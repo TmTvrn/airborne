@@ -72,7 +72,7 @@ export const COLORS = {
 } as const;
 
 export const LIMITS = {
-  aaShells: 8, mortarShells: 4, enemyProjectiles: 14, helicopters: 6, transports: 2, jets: 2, infantry: 16, tanks: 3, particles: 900, decals: 36
+  aaShells: 8, mortarShells: 4, enemyProjectiles: 14, helicopters: 6, transports: 2, jets: 2, infantry: 16, tanks: 3, particles: 1400, decals: 36
 } as const;
 
 export const WEAPONS = {

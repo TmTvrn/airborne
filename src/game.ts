@@ -63,7 +63,7 @@ export class Game {
   captionSub = '';
   captionTimer = 0;
   captionsShown = new Set<string>();
-  phaseIndex = -1;
+  phaseIndex = 0;
   shake = 0;
   shakePhase = 0;
   flash = 0;
@@ -121,7 +121,7 @@ export class Game {
     this.aircraft = []; this.troopers = []; this.tanks = []; this.mines = []; this.aaShells = []; this.mortarShells = []; this.enemyProjectiles = [];
     this.banzai = []; this.explosions = []; this.particles = []; this.decals = []; this.friendlies = []; this.rockets = []; this.events = [];
     this.hintElapsed = 0; this.hintReplay = false; this.hintAimed = false; this.hintFired = false; this.hintSwitched = false;
-    this.caption = ''; this.captionSub = ''; this.captionTimer = 0; this.captionsShown = new Set(); this.phaseIndex = -1;
+    this.caption = ''; this.captionSub = ''; this.captionTimer = 0; this.captionsShown = new Set(); this.phaseIndex = 0;
     this.shake = 0; this.shakePhase = 0; this.flash = 0; this.hitStop = 0; this.damageVignette = 0; this.heldFor = 0;
     this.initialMouse = null; this.pendingDamage = []; this.reliefPhase = 0; this.reliefBannerAt = 0;
     this.didDominoOrCrush = false; this.hotSwapVents = 0; this.everOverheated = false;
@@ -198,6 +198,27 @@ export class Game {
     if (this.status === 'lost') {
       this.statusTimer += dt; this.updateAircraft(dt); this.updateTroopers(dt); this.updateTanks(dt); this.updateMines(dt);
       this.updatePlayerProjectiles(dt, false); this.updateEnemyProjectiles(dt);
+      if (this.fx.next() < dt * 38) {
+        this.addParticle(
+          BUNKER.x + this.fx.range(-22, 22), BUNKER.y - 6 + this.fx.range(-4, 4), 'fire',
+          this.fx.range(-18, 18), this.fx.range(-95, -42), this.fx.range(0.32, 0.62),
+          this.fx.range(5, 11), 6, this.fx.next() < 0.35 ? COLORS.fireCore : COLORS.fire, true
+        );
+      }
+      if (this.fx.next() < dt * 22) {
+        this.addParticle(
+          BUNKER.x + this.fx.range(-24, 24), BUNKER.y - 6, 'spark',
+          this.fx.range(-38, 38), this.fx.range(-165, -80), this.fx.range(0.6, 1.25),
+          this.fx.range(1.4, 2.3), 0, this.fx.next() < 0.5 ? '#FFF5CC' : '#FFB84D', true
+        );
+      }
+      if (this.fx.next() < dt * 18) {
+        this.addParticle(
+          BUNKER.x + this.fx.range(-20, 20), BUNKER.y - 6, 'smoke',
+          this.fx.range(-18, 22), this.fx.range(-68, -32), this.fx.range(1.2, 2.2),
+          this.fx.range(6, 12), 16, this.fx.next() < 0.5 ? 'rgba(92,78,66,0.55)' : 'rgba(116,100,86,0.46)'
+        );
+      }
       this.updateCosmetics(dt); this.cleanup();
       if (this.statusTimer > 6) this.reset();
       return;
@@ -230,11 +251,14 @@ export class Game {
 
   private updatePhaseCaption() {
     let idx = 0; for (let i = 0; i < PHASES.length; i++) if (this.elapsed >= PHASES[i]!.start) idx = i;
-    if (idx !== this.phaseIndex) {
+    if (idx !== this.phaseIndex || (idx === 0 && !this.captionsShown.has('phase0'))) {
       this.phaseIndex = idx;
+      if (idx === 0) this.captionsShown.add('phase0');
       const subs = ['Hold the ridge. Relief in six minutes.', 'Transports and gunships inbound.', 'Enemy jets and air-mines in the sky.', 'Armor, commandos, and air strikes.', 'Everything they have left.'];
       if (this.elapsed > 0.5 || idx === 0) this.say(PHASES[idx]!.name, subs[idx] ?? '', 2.6);
     }
+    if (this.elapsed >= 350) this.sayOnce('cd10', '10 SECONDS', "Final push—don't give an inch!", 2.2);
+    else if (this.elapsed >= 330) this.sayOnce('cd30', '30 SECONDS', 'Relief wing inbound—hold the ridge!', 2.2);
   }
 
   private updateHeat(input: InputState, dt: number) {
@@ -271,9 +295,16 @@ export class Game {
       const heading = -a;
       this.aaShells.push({ id: this.id(), kind: 'aa', x: m.x, y: m.y, px: m.x, py: m.y, vx, vy, alive: true, life: WEAPONS.aa.life, angle: heading, initialAngle: heading, turnRate: 0, radius: WEAPONS.aa.radius, trail: [{ x: m.x, y: m.y }] });
       h.cooldown = WEAPONS.aa.interval; h.value = Math.min(1.08, h.value + WEAPONS.aa.heatPerShot);
-      this.aaRecoil = 1; this.muzzleFlash = 0.06;
+      this.aaRecoil = 1; this.muzzleFlash = 0.09;
       this.events.push({ type: 'aaShot', x: m.x, y: m.y, strength: h.value }); this.hintFired = true;
-      this.addParticle(PIVOT.x - 4, PIVOT.y + 2, 'brass', this.fx.range(-70, -30), this.fx.range(-120, -70), 0.9, 1.6, 0, '#E8C060');
+      for (let i = 0; i < 2; i++) {
+        this.addParticle(
+          PIVOT.x - 4 + this.fx.range(-2, 2), PIVOT.y + 1 + i * 2, 'brass',
+          this.fx.range(-85, -32), this.fx.range(-145, -80), this.fx.range(0.85, 1.2),
+          this.fx.range(1.7, 2.2), 0, i === 0 ? '#F2CC66' : '#DFB248'
+        );
+      }
+      this.addParticle(m.x, m.y, 'spark', Math.cos(a) * this.fx.range(160, 260) + this.fx.range(-40, 40), -Math.sin(a) * this.fx.range(160, 260) + this.fx.range(-40, 40), 0.12, 1.6, 0, '#FFF5CC', true);
       if (h.value >= 1) { h.overheated = true; this.everOverheated = true; h.lock = WEAPONS.aa.lockMin; this.events.push({ type: 'overheat', x: PIVOT.x, y: PIVOT.y }); this.addTrauma(0.18); this.sayOnce('heat', 'GUN OVERHEATED', 'Ease off the trigger, or switch to the mortar.', 2); }
       return true;
     } else {
@@ -284,7 +315,19 @@ export class Game {
       h.cooldown = WEAPONS.mortar.interval; h.value = Math.min(1.08, h.value + WEAPONS.mortar.heatPerShot);
       this.mortarRecoil = 1; this.addTrauma(0.22);
       this.events.push({ type: 'mortarShot', x: s.x0, y: s.y0 }); this.hintFired = true;
-      for (let i = 0; i < 7; i++) this.addParticle(s.x0, s.y0 - 4, 'smoke', s.vx * 0.12 + this.fx.range(-30, 30), s.vy * 0.12 + this.fx.range(-30, 10), this.fx.range(0.5, 1.1), 3, 16, 'rgba(225,215,240,0.55)');
+      const mAng = Math.atan2(s.vy, s.vx), cosM = Math.cos(mAng), sinM = Math.sin(mAng);
+      const tipX = MORTAR_ORIGIN.x + cosM * 22, tipY = MORTAR_ORIGIN.y + sinM * 22;
+      this.addParticle(tipX, tipY, 'fire', cosM * 30, sinM * 30, 0.16, 8, 18, COLORS.fireCore, true);
+      for (let i = 0; i < 10; i++) {
+        const ringAng = (i / 10) * TAU + this.fx.range(-0.15, 0.15);
+        const perp = Math.cos(ringAng), radial = Math.sin(ringAng);
+        const rvx = cosM * (36 + radial * 18) - sinM * (perp * 55);
+        const rvy = sinM * (36 + radial * 18) + cosM * (perp * 55);
+        this.addParticle(tipX, tipY, i % 3 === 0 ? 'dust' : 'smoke', rvx, rvy, this.fx.range(0.45, 0.95), this.fx.range(3.5, 5.5), 14, i % 3 === 0 ? 'rgba(224,190,145,0.6)' : 'rgba(235,228,242,0.62)');
+      }
+      for (let i = 0; i < 4; i++) {
+        this.addParticle(tipX, tipY, 'spark', cosM * this.fx.range(90, 180) + this.fx.range(-35, 35), sinM * this.fx.range(90, 180) + this.fx.range(-35, 35), this.fx.range(0.18, 0.32), 1.6, 0, '#FFF5CC', true);
+      }
       if (h.value >= 1) { h.overheated = true; this.everOverheated = true; h.lock = WEAPONS.mortar.lockMin; this.events.push({ type: 'overheat', x: PIVOT.x, y: PIVOT.y }); }
       return true;
     }
@@ -358,7 +401,7 @@ export class Game {
       if (!a.alive) continue;
       a.px = a.x; a.py = a.y; a.hitFlash = Math.max(0, a.hitFlash - dt * 6);
       if (a.state === 'dying') { this.updateDying(a, dt); continue; }
-      if (a.hp < a.maxHp) { a.smokeTimer -= dt; if (a.smokeTimer <= 0) { a.smokeTimer = 0.05; this.addParticle(a.x + 10, a.y - 4, 'smoke', this.fx.range(10, 40), this.fx.range(-30, -10), 1.2, 4, 12, 'rgba(40,34,32,0.55)'); } }
+      if (a.hp < a.maxHp) { a.smokeTimer -= dt; if (a.smokeTimer <= 0) { a.smokeTimer = 0.05; this.addParticle(a.x + 10, a.y - 4, 'smoke', this.fx.range(10, 40), this.fx.range(-30, -10), 1.2, 4, 12, 'rgba(82,72,64,0.52)'); } }
       if (a.kind === 'helicopter') this.updateHelicopter(a, dt);
       else if (a.kind === 'transport') this.updateTransport(a, dt);
       else this.updateJet(a, dt);
@@ -370,7 +413,7 @@ export class Game {
     if (a.smokeTimer <= 0) {
       a.smokeTimer = 0.025;
       this.addParticle(a.x, a.y, 'fire', this.fx.range(-20, 20), this.fx.range(-40, 0), 0.35, 5, 8, COLORS.fire, true);
-      this.addParticle(a.x, a.y, 'smoke', this.fx.range(-25, 25), this.fx.range(-50, -10), 1.6, 5, 20, 'rgba(38,30,28,0.42)');
+      this.addParticle(a.x, a.y, 'smoke', this.fx.range(-25, 25), this.fx.range(-50, -10), 1.6, 5, 20, 'rgba(84,72,62,0.48)');
     }
     const gy = groundAt(a.x) - (a.kind === 'transport' ? 6 : 2);
     if (a.y >= gy || a.x < -150) {
@@ -419,6 +462,11 @@ export class Game {
           h.dropsDone++; h.state = 'flying';
         }
       }
+    } else if (this.status === 'lost') {
+      // Gently steer lingering helicopters upward and off-screen so they never overlap centered loss text.
+      h.lane = lerp(h.lane, Math.min(h.lane, 95), Math.min(1, dt * 2.4));
+      h.vx = lerp(h.vx, -Math.max(h.speed, 185), Math.min(1, dt * 2.5));
+      h.x += h.vx * dt; h.tilt = lerp(h.tilt, -0.14, dt * 3);
     } else {
       h.vx = lerp(h.vx, -h.speed, Math.min(1, dt * 2)); h.x += h.vx * dt; h.tilt = lerp(h.tilt, -0.08, dt * 3);
     }
@@ -441,6 +489,9 @@ export class Game {
         t.vx = lerp(t.vx, -55, Math.min(1, dt * 4)); t.tell -= dt;
         if (t.tell <= 0) { this.spawnTank(t.x + 20, t.y + 26); t.cargoReleased = true; t.state = 'flying'; }
       }
+    } else if (this.status === 'lost') {
+      t.y = lerp(t.y, Math.min(t.y, 100), Math.min(1, dt * 2.0));
+      t.vx = lerp(t.vx, -195, Math.min(1, dt * 2));
     } else t.vx = lerp(t.vx, -t.speed, Math.min(1, dt * 1.5));
     t.x += t.vx * dt;
     if (t.x < -160) t.alive = false;
@@ -454,6 +505,8 @@ export class Game {
     if (this.status === 'active' && !j.fired) {
       if (!j.lockStarted && j.x < PIVOT.x + 600) { j.lockStarted = true; j.lock = 0.38; }
       if (j.lockStarted) { j.lock -= dt; if (j.lock <= 0) { this.spawnMissile(j.x - 20, j.y + 8); j.fired = true; this.events.push({ type: 'missileRelease', x: j.x, y: j.y }); } }
+    } else if (this.status === 'lost') {
+      j.y = lerp(j.y, Math.min(j.y, 95), Math.min(1, dt * 2.5));
     } else if (j.fired) j.y = lerp(j.y, j.altitude - 40, dt * 1.2);
     if (j.x < -130) j.alive = false;
   }
@@ -1005,28 +1058,54 @@ export class Game {
     else for (const p of this.enemyProjectiles) if (p.alive) { p.alive = false; this.explode(p.x, p.y, 0.4, 'air'); }
     if (this.reliefPhase === 0 && this.statusTimer >= 0.6) {
       this.reliefPhase = 1;
-      for (let i = 0; i < 3; i++) {
-        const y = 90 + i * 42;
-        this.friendlies.push({ id: this.id(), x: -120 - i * 70, y, px: -120 - i * 70, py: y, vx: 560, vy: 0, alive: true, fired: 0 });
+      const ys = [78, 108, 138, 168, 198] as const;
+      for (let i = 0; i < ys.length; i++) {
+        const y = ys[i]!;
+        const x = -90 - Math.abs(i - 2) * 62;
+        this.friendlies.push({ id: this.id(), x, y, px: x, py: y, vx: 560, vy: 0, alive: true, fired: 0 });
       }
-      this.events.push({ type: 'friendlyJet', x: 0, y: 100 });
+      this.events.push({ type: 'friendlyJet', x: 0, y: 138 });
+    }
+    // Keep a celebratory pair of friendly jets sweeping high across the sunset sky during victory aftermath.
+    if (this.reliefPhase >= 2 && this.friendlies.length === 0) {
+      const pair: ReadonlyArray<readonly [number, number]> = [[-60, 84], [-126, 112]];
+      for (const [x, y] of pair) {
+        this.friendlies.push({ id: this.id(), x, y, px: x, py: y, vx: 310, vy: 0, alive: true, fired: 99 });
+      }
     }
     // Enemies keep moving (minus spawning/firing) until struck.
     this.updateAircraft(dt); this.updateTroopers(dt); this.updateTanks(dt); this.updateMines(dt);
     for (const f of this.friendlies) {
       if (!f.alive) continue;
       f.px = f.x; f.py = f.y; f.x += f.vx * dt;
-      // Each jet looks for the nearest unclaimed hostile just ahead and fires a rocket at it.
-      const claimed = new Set(this.rockets.map(r => r.target));
-      const pool: Array<{ id: number; x: number; y: number }> = [
-        ...this.aircraft.filter(a => a.alive && a.state !== 'dying'), ...this.troopers.filter(t => t.alive), ...this.tanks.filter(t => t.alive), ...this.mines.filter(m => m.alive)
-      ];
-      for (const e of pool) {
-        if (claimed.has(e.id)) continue;
-        if (e.x > f.x + 40 && e.x < f.x + 260 && f.fired < 12) {
-          const T = 0.45, vx = (e.x - f.x) / T, vy = (e.y - f.y) / T;
-          this.rockets.push({ id: this.id(), x: f.x, y: f.y, px: f.x, py: f.y, vx, vy, target: e.id, alive: true, trail: [] });
-          f.fired++; claimed.add(e.id); break;
+      if (this.reliefPhase >= 2) {
+        if (this.fx.next() < 0.85) {
+          this.addParticle(f.x - 22, f.y + 1, 'smoke', this.fx.range(-25, -5), this.fx.range(-6, 6), this.fx.range(0.75, 1.3), 2.6, 8, this.fx.next() < 0.5 ? 'rgba(255,232,204,0.52)' : 'rgba(246,214,182,0.44)');
+        }
+        if (this.fx.next() < 0.55) {
+          this.addParticle(f.x - 24, f.y + this.fx.range(-2, 2), 'spark', this.fx.range(-70, -20), this.fx.range(-18, 18), this.fx.range(0.28, 0.55), 1.6, 0, this.fx.next() < 0.5 ? '#FFF5CC' : '#FFB84D', true);
+        }
+      } else {
+        if (this.fx.next() < 0.75) {
+          this.addParticle(f.x - 22, f.y, 'fire', this.fx.range(-50, -15), this.fx.range(-10, 10), 0.16, 3.2, 3, this.fx.next() < 0.4 ? COLORS.fireCore : COLORS.fire, true);
+        }
+        if (this.fx.next() < 0.65) {
+          this.addParticle(f.x - 24, f.y, 'smoke', this.fx.range(-25, -5), this.fx.range(-10, 6), 0.65, 2.5, 7, 'rgba(220,196,170,0.46)');
+        }
+      }
+      // Each strike jet looks for the nearest unclaimed hostile just ahead and fires a rocket at it.
+      if (this.reliefPhase === 1 && f.fired < 12) {
+        const claimed = new Set(this.rockets.map(r => r.target));
+        const pool: Array<{ id: number; x: number; y: number }> = [
+          ...this.aircraft.filter(a => a.alive && a.state !== 'dying'), ...this.troopers.filter(t => t.alive), ...this.tanks.filter(t => t.alive), ...this.mines.filter(m => m.alive)
+        ];
+        for (const e of pool) {
+          if (claimed.has(e.id)) continue;
+          if (e.x > f.x + 40 && e.x < f.x + 260) {
+            const T = 0.45, vx = (e.x - f.x) / T, vy = (e.y - f.y) / T;
+            this.rockets.push({ id: this.id(), x: f.x, y: f.y, px: f.x, py: f.y, vx, vy, target: e.id, alive: true, trail: [] });
+            f.fired++; claimed.add(e.id); break;
+          }
         }
       }
       if (f.x > W + 150) f.alive = false;
@@ -1036,7 +1115,13 @@ export class Game {
       const tgt = [...this.aircraft, ...this.troopers, ...this.tanks, ...this.mines].find(e => e.id === r.target && e.alive);
       if (tgt) { const n = norm(tgt.x - r.x, tgt.y - r.y); r.vx = lerp(r.vx, n.x * 700, dt * 6); r.vy = lerp(r.vy, n.y * 700, dt * 6); }
       r.px = r.x; r.py = r.y; r.x += r.vx * dt; r.y += r.vy * dt; r.trail.push({ x: r.x, y: r.y }); if (r.trail.length > 10) r.trail.shift();
-      if (this.fx.next() < 0.7) this.addParticle(r.x, r.y, 'smoke', 0, -10, 0.6, 2, 6, 'rgba(230,240,240,0.5)');
+      this.addParticle(r.x, r.y, 'fire', -r.vx * 0.08 + this.fx.range(-16, 16), -r.vy * 0.08 + this.fx.range(-16, 16), this.fx.range(0.14, 0.24), this.fx.range(3.5, 5.5), 4, this.fx.next() < 0.4 ? COLORS.fireCore : COLORS.fire, true);
+      if (this.fx.next() < 0.78) {
+        this.addParticle(r.x, r.y, 'spark', -r.vx * 0.14 + this.fx.range(-38, 38), -r.vy * 0.14 + this.fx.range(-38, 38), this.fx.range(0.18, 0.36), 1.6, 0, this.fx.next() < 0.5 ? '#FFF5CC' : '#FFB84D', true);
+      }
+      if (this.fx.next() < 0.85) {
+        this.addParticle(r.x, r.y, 'smoke', this.fx.range(-12, 12), this.fx.range(-18, -4), this.fx.range(0.55, 0.95), 2.8, 9, this.fx.next() < 0.5 ? 'rgba(138,116,96,0.52)' : 'rgba(238,205,168,0.46)');
+      }
       const hit = tgt ? sweptHit(r.px, r.py, r.x, r.y, tgt.px, tgt.py, tgt.x, tgt.y, 24) !== null : r.y >= GROUND_Y || r.x > W + 40;
       if (hit) {
         r.alive = false; this.explode(r.x, Math.min(r.y, GROUND_Y), 1, r.y > GROUND_Y - 30 ? 'ground' : 'air');
@@ -1050,6 +1135,13 @@ export class Game {
       }
     }
     this.rockets = this.rockets.filter(r => r.alive);
+    if (this.reliefPhase >= 2 && this.fx.next() < dt * 26) {
+      this.addParticle(
+        this.fx.range(70, W - 70), this.fx.range(240, GROUND_Y), 'spark',
+        this.fx.range(-26, 26), this.fx.range(-220, -110), this.fx.range(1.1, 2.2),
+        this.fx.range(1.6, 2.8), 0, this.fx.next() < 0.3 ? COLORS.relief : this.fx.next() < 0.5 ? '#FFF5CC' : '#FFB84D', true
+      );
+    }
     this.updatePlayerProjectiles(dt, false);
     this.updateCosmetics(dt);
     this.cleanup();
@@ -1063,7 +1155,7 @@ export class Game {
       this.awardRibbons();
       this.reliefPhase = 2; this.reliefBannerAt = this.statusTimer;
       this.events.push({ type: 'relief', x: W / 2, y: 150 }); this.flash = 0.5; this.flashColor = COLORS.relief;
-      for (let i = 0; i < 40; i++) this.addParticle(this.fx.range(100, 860), this.fx.range(-20, 40), 'spark', this.fx.range(-30, 30), this.fx.range(40, 140), 3, 3, 0, this.fx.next() < 0.5 ? COLORS.relief : COLORS.warning);
+      for (let i = 0; i < 40; i++) this.addParticle(this.fx.range(100, 860), this.fx.range(-20, 40), 'spark', this.fx.range(-30, 30), this.fx.range(40, 140), 3, 3, 0, this.fx.next() < 0.5 ? COLORS.relief : COLORS.warning, true);
     }
     if (this.reliefPhase === 2 && this.statusTimer - this.reliefBannerAt > 1.4) this.reliefPhase = 3;
     if (this.statusTimer > 14) this.reset();
@@ -1074,16 +1166,69 @@ export class Game {
     this.explosions.push({ x, y, life: 0.42 + size * 0.12, maxLife: 0.42 + size * 0.12, radius: 30 + size * 26, kind });
     this.addTrauma(Math.min(0.45, 0.10 + size * 0.14)); this.flashAt(Math.min(0.5, 0.12 + size * 0.1));
     const n = Math.round(8 + size * 10);
-    for (let i = 0; i < n; i++) {
-      const a = kind === 'ground' || kind === 'big' ? this.fx.range(Math.PI * 1.05, Math.PI * 1.95) : this.fx.range(0, TAU), sp = this.fx.range(40, 150) * (0.7 + size * 0.4);
-      this.addParticle(x, y, 'fire', Math.cos(a) * sp, Math.sin(a) * sp, this.fx.range(0.2, 0.5), this.fx.range(4, 8) * (0.7 + size * 0.3), 12, COLORS.fire, true);
+    const grounded = kind === 'ground' || kind === 'big';
+    // Stage 1: bright white-gold fire core bursts + roaring orange fireball
+    const coreCount = Math.max(3, Math.round(n * 0.45));
+    for (let i = 0; i < coreCount; i++) {
+      const a = grounded ? this.fx.range(Math.PI * 1.05, Math.PI * 1.95) : this.fx.range(0, TAU);
+      const sp = this.fx.range(24, 95) * (0.7 + size * 0.35);
+      this.addParticle(x + this.fx.range(-4, 4), y + this.fx.range(-4, 2), 'fire', Math.cos(a) * sp, Math.sin(a) * sp, this.fx.range(0.14, 0.32), this.fx.range(5, 9) * (0.7 + size * 0.3), 14, COLORS.fireCore, true);
     }
     for (let i = 0; i < n; i++) {
-      const a = this.fx.range(Math.PI * 1.1, Math.PI * 1.9), sp = this.fx.range(20, 80) * (0.6 + size * 0.3);
-      this.addParticle(x + this.fx.range(-8, 8), y + this.fx.range(-6, 4), 'smoke', Math.cos(a) * sp, Math.sin(a) * sp - 20, this.fx.range(1.0, 2.2) * (0.8 + size * 0.2), this.fx.range(6, 12) * (0.7 + size * 0.3), 18, 'rgba(48,38,34,0.6)');
+      const a = grounded ? this.fx.range(Math.PI * 1.05, Math.PI * 1.95) : this.fx.range(0, TAU);
+      const sp = this.fx.range(45, 160) * (0.7 + size * 0.4);
+      this.addParticle(x, y, 'fire', Math.cos(a) * sp, Math.sin(a) * sp, this.fx.range(0.22, 0.52), this.fx.range(4.5, 9) * (0.7 + size * 0.3), 12, i % 3 === 0 ? COLORS.fireCore : COLORS.fire, true);
     }
-    for (let i = 0; i < n * 0.8; i++) { const a = this.fx.range(0, TAU), sp = this.fx.range(120, 320) * (0.6 + size * 0.3); this.addParticle(x, y, 'spark', Math.cos(a) * sp, Math.sin(a) * sp, this.fx.range(0.2, 0.6), 1.6, 0, COLORS.fireCore, true); }
-    if (kind === 'ground' || kind === 'big') for (let i = 0; i < n; i++) { const a = this.fx.range(Math.PI * 1.15, Math.PI * 1.85), sp = this.fx.range(60, 220); this.addParticle(x, y, 'debris', Math.cos(a) * sp, Math.sin(a) * sp, this.fx.range(0.6, 1.2), this.fx.range(1.5, 3), 0, '#6A4A32'); }
+    // Stage 2: warm-tan/charcoal billowing smoke puffs (no pitch-black blobs)
+    for (let i = 0; i < n; i++) {
+      const a = this.fx.range(Math.PI * 1.08, Math.PI * 1.92), sp = this.fx.range(22, 84) * (0.6 + size * 0.3);
+      const smokeCol = i % 2 === 0 ? 'rgba(92,78,66,0.62)' : 'rgba(116,100,86,0.52)';
+      this.addParticle(x + this.fx.range(-10, 10), y + this.fx.range(-6, 4), 'smoke', Math.cos(a) * sp, Math.sin(a) * sp - 22, this.fx.range(1.0, 2.1) * (0.8 + size * 0.2), this.fx.range(6, 12) * (0.7 + size * 0.3), 17, smokeCol);
+    }
+    // Stage 3: hot velocity-streaked spark showers
+    const sparkCount = Math.round(n * 1.1);
+    for (let i = 0; i < sparkCount; i++) {
+      const a = grounded ? this.fx.range(Math.PI * 1.02, Math.PI * 1.98) : this.fx.range(0, TAU);
+      const sp = this.fx.range(140, 350) * (0.65 + size * 0.3);
+      this.addParticle(x, y, 'spark', Math.cos(a) * sp, Math.sin(a) * sp, this.fx.range(0.22, 0.62), this.fx.range(1.5, 2.2), 0, i % 2 === 0 ? '#FFF5CC' : '#FFB84D', true);
+    }
+    // Stage 4: crisp debris chunks
+    const debrisCount = grounded ? n : Math.max(4, Math.round(n * 0.45));
+    for (let i = 0; i < debrisCount; i++) {
+      const a = grounded ? this.fx.range(Math.PI * 1.12, Math.PI * 1.88) : this.fx.range(0, TAU);
+      const sp = this.fx.range(75, 240) * (0.75 + size * 0.25);
+      this.addParticle(x, y, 'debris', Math.cos(a) * sp, Math.sin(a) * sp, this.fx.range(0.6, 1.25), this.fx.range(1.6, 3.2), 0, i % 2 === 0 ? '#6A4A32' : '#4A382B');
+    }
+    // Stage 5: tall vertical desert sand-and-fire geyser for ground & big impacts
+    if (grounded) {
+      const dustCount = Math.round(8 + size * 7);
+      for (let i = 0; i < dustCount; i++) {
+        this.addParticle(
+          x + this.fx.range(-10, 10), y, 'dust',
+          this.fx.range(-46, 46) * (0.7 + size * 0.25), this.fx.range(-300, -110) * (0.75 + size * 0.28),
+          this.fx.range(0.65, 1.35), this.fx.range(4, 9) * (0.75 + size * 0.2), 10,
+          i % 2 === 0 ? 'rgba(222,184,132,0.72)' : 'rgba(204,162,110,0.62)'
+        );
+      }
+      const geyserFire = Math.round(4 + size * 4);
+      for (let i = 0; i < geyserFire; i++) {
+        this.addParticle(
+          x + this.fx.range(-7, 7), y - 2, 'fire',
+          this.fx.range(-30, 30), this.fx.range(-240, -105) * (0.75 + size * 0.25),
+          this.fx.range(0.24, 0.48), this.fx.range(5, 9.5) * (0.7 + size * 0.25), 10,
+          i % 2 === 0 ? COLORS.fireCore : COLORS.fire, true
+        );
+      }
+      const sandClods = Math.round(5 + size * 4);
+      for (let i = 0; i < sandClods; i++) {
+        this.addParticle(
+          x + this.fx.range(-8, 8), y, 'debris',
+          this.fx.range(-38, 38) * (0.7 + size * 0.2), this.fx.range(-340, -175) * (0.75 + size * 0.25),
+          this.fx.range(0.7, 1.35), this.fx.range(1.8, 3.4), 0,
+          i % 2 === 0 ? '#C89E68' : '#A67C4B'
+        );
+      }
+    }
   }
   private flak(x: number, y: number) {
     this.explosions.push({ x, y, life: 0.25, maxLife: 0.25, radius: 14, kind: 'flak' });
@@ -1107,7 +1252,7 @@ export class Game {
     for (let i = 0; i < 3 - this.integrity; i++) {
       if (this.fx.next() < dt * 9) {
         const x = BUNKER.x - 40 + i * 38, y = BUNKER.y - 4;
-        this.addParticle(x, y, 'smoke', this.fx.range(-5, 5), -30, 1.2, 3, 10, 'rgba(40,34,30,0.5)');
+        this.addParticle(x, y, 'smoke', this.fx.range(-5, 5), -30, 1.2, 3, 10, 'rgba(92,78,66,0.48)');
       }
     }
     for (const e of this.explosions) e.life -= dt;
@@ -1132,6 +1277,11 @@ export class Game {
       this.sayOnce('rally', 'TROOPS GATHERING', `${n} at the cactus will charge. Mortar them (SPACE).`, 2.6);
     }
     if (this.tanks.some(t => t.state === 'aiming')) this.sayOnce('tankAim', 'TANK AIMING', 'A mortar hit spoils its shot.', 2);
+    const activeHeat = this.weapon === 'aa' ? this.aaHeat : this.mortarHeat;
+    const activeWarn = this.weapon === 'aa' ? WEAPONS.aa.warn : WEAPONS.mortar.warn;
+    if (!activeHeat.overheated && activeHeat.value >= activeWarn) {
+      this.sayOnce('hotswap', 'HOT SWAP', 'Press SPACE to vent heat & switch weapons.', 2.4);
+    }
   }
   private id() { return this.nextId++; }
 }
