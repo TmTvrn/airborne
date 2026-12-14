@@ -2,7 +2,7 @@ import type { Vec } from './types.js';
 
 export function clamp(v: number, a: number, b: number) { return Math.max(a, Math.min(b, v)); }
 export function lerp(a: number, b: number, t: number) { return a + (b - a) * t; }
-export function smoothstep(a: number, b: number, x: number) { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
+export function smoothstep(a: number, b: number, x: number) { if (b === a) return x < a ? 0 : 1; const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
 export function dist2(ax: number, ay: number, bx: number, by: number) { const dx = ax - bx, dy = ay - by; return dx * dx + dy * dy; }
 export function norm(x: number, y: number): Vec { const d = Math.hypot(x, y) || 1; return { x: x / d, y: y / d }; }
 export function angleDelta(a: number, b: number) { let d = (b - a + Math.PI) % (Math.PI * 2) - Math.PI; if (d < -Math.PI) d += Math.PI * 2; return d; }

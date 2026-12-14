@@ -14,7 +14,14 @@ const PUFF_SIZE = 64;
 const puffCache = new Map<string, HTMLCanvasElement>();
 export function resetRenderCaches() { puffCache.clear(); }
 function clearColor(c: string) {
-  return c.startsWith('rgba(') ? c.replace(/,\s*[\d.]+\)$/, ',0)') : 'rgba(0,0,0,0)';
+  if (c.startsWith('rgba(')) return c.replace(/,\s*[\d.]+\)$/, ',0)');
+  if (c.startsWith('rgb(')) return c.replace(/^rgb\(/, 'rgba(').replace(/\)$/, ',0)');
+  if (c.startsWith('#') && (c.length === 7 || c.length === 4)) {
+    const hex = c.length === 4 ? c[1]! + c[1]! + c[2]! + c[2]! + c[3]! + c[3]! : c.slice(1);
+    const r = parseInt(hex.slice(0, 2), 16), g = parseInt(hex.slice(2, 4), 16), b = parseInt(hex.slice(4, 6), 16);
+    if (!Number.isNaN(r) && !Number.isNaN(g) && !Number.isNaN(b)) return `rgba(${r},${g},${b},0)`;
+  }
+  return 'rgba(0,0,0,0)';
 }
 function getPuff(color: string, fire = false): HTMLCanvasElement {
   const key = fire ? 'fire' : color;
@@ -40,7 +47,7 @@ const reducedMotion = typeof window !== 'undefined' && typeof window.matchMedia 
   ? window.matchMedia('(prefers-reduced-motion: reduce)')
   : null;
 
-export function render(ctx: CanvasRenderingContext2D, g: Game, alpha: number, scaleX: number, scaleY: number, dt: number) {
+export function render(ctx: CanvasRenderingContext2D, g: Game, alpha: number, scaleX: number, scaleY: number, dt: number, showCursor = true) {
   clock += dt;
   ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
@@ -72,7 +79,7 @@ export function render(ctx: CanvasRenderingContext2D, g: Game, alpha: number, sc
   drawCaption(ctx, g);
   drawFooter(ctx, g);
   drawStatus(ctx, g);
-  drawCursor(ctx, g);
+  if (showCursor) drawCursor(ctx, g);
 }
 
 function duskAmount(g: Game) { return smoothstep(0.18, 1, g.elapsed / MISSION_SECONDS); }
@@ -347,7 +354,11 @@ function drawCanopy(ctx: CanvasRenderingContext2D, x: number, y: number, open: n
   ctx.beginPath(); ctx.moveTo(-r * 0.92, -lines); ctx.lineTo(0, 0); ctx.lineTo(r * 0.92, -lines); ctx.moveTo(-r * 0.4, -lines - hh * 0.2); ctx.lineTo(0, 0); ctx.lineTo(r * 0.4, -lines - hh * 0.2); ctx.stroke();
   ctx.translate(0, -lines);
   ctx.fillStyle = officer ? '#B83232' : COLORS.canopy; ctx.beginPath(); ctx.moveTo(-r, 0); ctx.bezierCurveTo(-r, -hh * 1.3, r, -hh * 1.3, r, 0);
-  for (let i = 3; i >= -3; i--) ctx.quadraticCurveTo(i * r / 3.5 + r / 7, -hh * 0.18, i * r / 3.5 - r / 7 + (i === -3 ? -r / 7 : 0), 0);
+  const scallops = 6, step = (r * 2) / scallops;
+  for (let i = 0; i < scallops; i++) {
+    const x0 = r - i * step, x1 = x0 - step;
+    ctx.quadraticCurveTo((x0 + x1) * 0.5, -hh * 0.18, x1, 0);
+  }
   ctx.closePath(); ctx.fill();
   ctx.fillStyle = officer ? '#FFD24D' : big ? '#8C6F4A' : COLORS.canopyStripe; ctx.beginPath(); ctx.moveTo(-r * 0.25, 0); ctx.bezierCurveTo(-r * 0.25, -hh * 1.1, r * 0.25, -hh * 1.1, r * 0.25, 0); ctx.closePath(); ctx.fill();
   ctx.strokeStyle = 'rgba(70,50,40,0.55)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-r, 0); ctx.bezierCurveTo(-r, -hh * 1.3, r, -hh * 1.3, r, 0); ctx.stroke();

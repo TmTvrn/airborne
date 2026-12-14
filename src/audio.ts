@@ -20,6 +20,7 @@ export class AudioManager {
   muted = false;
   suspended = false;
   voices = 0;
+  private suspendTimer: number | null = null;
 
   async unlock() {
     if (!this.ctx) {
@@ -47,8 +48,9 @@ export class AudioManager {
   toggle() { this.muted = !this.muted; this.rampMaster(); return this.muted; }
   setSuspended(v: boolean) {
     this.suspended = v; this.rampMaster();
+    if (this.suspendTimer !== null) { window.clearTimeout(this.suspendTimer); this.suspendTimer = null; }
     if (!this.ctx) return;
-    if (v) { setTimeout(() => { if (this.suspended) void this.ctx?.suspend(); }, 120); }
+    if (v) { this.suspendTimer = window.setTimeout(() => { this.suspendTimer = null; if (this.suspended) void this.ctx?.suspend(); }, 120); }
     else void this.ctx.resume();
   }
   private rampMaster() {
@@ -108,7 +110,7 @@ export class AudioManager {
   }
 
   updateContinuous(g: Game) {
-    if (!this.ctx) return;
+    if (!this.ctx || this.suspended || this.ctx.state !== 'running') return;
     let hc = 0, hx = 0, tc = 0, tx = 0, jc = 0, jx = 0, kc = 0, kx = 0;
     for (const a of g.aircraft) {
       if (!a.alive) continue;
@@ -170,7 +172,7 @@ export class AudioManager {
   }
 
   private play(e: GameEvent) {
-    if (!this.ctx || !this.sfx || this.voices > 48) return;
+    if (!this.ctx || !this.sfx || this.suspended || this.ctx.state !== 'running' || this.voices > 48) return;
     const x = e.x, s = e.strength ?? 1;
     switch (e.type) {
       case 'aaShot':

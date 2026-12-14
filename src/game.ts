@@ -300,13 +300,17 @@ export class Game {
       else this.spawnJet();
       s.done = true;
     }
-    // Dead-air compression: a clean sky pulls the next wave forward (clock unchanged).
+    // Dead-air compression: a clean sky pulls the next wave forward (clock unchanged),
+    // without pulling a wave from a future phase before that phase begins.
     const busy = this.aircraft.length + this.troopers.filter(t => t.state !== 'rallied').length + this.tanks.length + this.mines.length + this.enemyProjectiles.length;
     if (busy === 0) {
       let next: SpawnEventState | undefined;
       for (const s of this.schedule) if (!s.done && (!next || s.due < next.due)) next = s;
       const floor = this.elapsed < PHASE_TIME.heavyDrop ? 1.8 : 1.4;
-      if (next && next.due - this.elapsed > floor) next.due = Math.max(this.elapsed + floor, next.time - 6);
+      const nextPhaseStart = PHASES[this.phaseIndex + 1]?.start ?? MISSION_SECONDS;
+      if (next && next.time < nextPhaseStart && next.due - this.elapsed > floor) {
+        next.due = Math.max(this.elapsed + floor, next.time - 6);
+      }
     }
   }
   private atCap(kind: 'helicopter' | 'transport' | 'jet') {
@@ -731,8 +735,9 @@ export class Game {
       } else {
         s.turnRate = 0;
       }
-      s.x += s.vx * dt; s.y += s.vy * dt; s.trail.push({ x: s.x, y: s.y }); if (s.trail.length > 7) s.trail.shift();
+      s.x += s.vx * dt; s.y += s.vy * dt;
       if (collide) this.resolveAAHit(s);
+      s.trail.push({ x: s.x, y: s.y }); if (s.trail.length > 7) s.trail.shift();
       if (s.alive && s.y >= groundAt(s.x)) { s.alive = false; this.addBurst(s.x, groundAt(s.x), 'dust', 5, 70, 'rgba(216,176,122,0.6)'); }
       if (s.x < -30 || s.x > W + 30 || s.y < -30) s.alive = false;
     }
@@ -887,7 +892,7 @@ export class Game {
   private spawnTankShell(x: number, y: number) {
     if (this.enemyProjectiles.filter(p => p.alive).length >= LIMITS.enemyProjectiles) return;
     // Lob that lands on the bunker: solve with mild gravity.
-    const tx = BUNKER.x + 6, ty = BUNKER.y - 4, T = Math.hypot(tx - x, ty - y) / 250;
+    const tx = BUNKER.x + 6, ty = BUNKER.y - 4, T = Math.max(0.25, Math.hypot(tx - x, ty - y) / 250);
     const vx = (tx - x) / T, vy = (ty - y - 0.5 * 70 * T * T) / T;
     this.enemyProjectiles.push({ id: this.id(), kind: 'tankShell', x, y, px: x, py: y, vx, vy, alive: true, radius: 5, angle: Math.atan2(vy, vx), trail: [] });
   }
@@ -914,7 +919,7 @@ export class Game {
       a.state = 'dying'; a.vy = a.kind === 'helicopter' ? -30 : 0; a.vx *= 0.8;
       const big = a.kind === 'transport' ? 1.8 : a.kind === 'jet' ? 1.4 : 1.1;
       this.explode(a.x, a.y, big * 0.8, 'air'); this.events.push({ type: 'vehicleDestroyed', x: a.x, y: a.y, strength: big });
-      this.hitStop = a.kind === 'helicopter' ? 0.03 : 0.06;
+      if (this.status === 'active') this.hitStop = a.kind === 'helicopter' ? 0.03 : 0.06;
       if (a.kind === 'transport' && !a.cargoReleased) {
         if (this.status === 'active') this.downedLoadedTransport = true;
         this.sayOnce('cargo', 'CARGO DESTROYED', 'The tank went down with its transport.', 1.6);
@@ -929,7 +934,7 @@ export class Game {
     if (t.hp <= 0) {
       t.alive = false; t.state = 'dead';
       this.explode(t.x, t.y, 1.8, 'big'); this.events.push({ type: 'vehicleDestroyed', x: t.x, y: t.y, strength: 2 }); this.addDecal(t.x, GROUND_Y, 30, 'wreck');
-      this.hitStop = 0.06;
+      if (this.status === 'active') this.hitStop = 0.06;
       for (let i = 0; i < 9; i++) this.addParticle(t.x, t.y, 'debris', this.fx.range(-150, 150), this.fx.range(-260, -60), this.fx.range(0.9, 1.6), this.fx.range(2, 4.5), 0, '#2E2620');
     }
   }
@@ -1032,7 +1037,7 @@ export class Game {
       if (tgt) { const n = norm(tgt.x - r.x, tgt.y - r.y); r.vx = lerp(r.vx, n.x * 700, dt * 6); r.vy = lerp(r.vy, n.y * 700, dt * 6); }
       r.px = r.x; r.py = r.y; r.x += r.vx * dt; r.y += r.vy * dt; r.trail.push({ x: r.x, y: r.y }); if (r.trail.length > 10) r.trail.shift();
       if (this.fx.next() < 0.7) this.addParticle(r.x, r.y, 'smoke', 0, -10, 0.6, 2, 6, 'rgba(230,240,240,0.5)');
-      const hit = tgt ? dist2(r.x, r.y, tgt.x, tgt.y) < 20 * 20 : r.y >= GROUND_Y || r.x > W + 40;
+      const hit = tgt ? sweptHit(r.px, r.py, r.x, r.y, tgt.px, tgt.py, tgt.x, tgt.y, 24) !== null : r.y >= GROUND_Y || r.x > W + 40;
       if (hit) {
         r.alive = false; this.explode(r.x, Math.min(r.y, GROUND_Y), 1, r.y > GROUND_Y - 30 ? 'ground' : 'air');
         if (tgt) {
@@ -1122,7 +1127,10 @@ export class Game {
     this.banzai = this.banzai.filter(g => !g.resolved); this.friendlies = this.friendlies.filter(f => f.alive);
   }
   private contextCaptions() {
-    if (this.elapsed > 8 && this.troopers.some(t => t.state === 'rallied')) this.sayOnce('rally', 'TROOPS GATHERING', 'Three at the cactus will charge. Mortar them (SPACE).', 2.6);
+    if (this.elapsed > 8 && this.troopers.some(t => t.state === 'rallied')) {
+      const n = this.banzaiSize() === 4 ? 'Four' : 'Three';
+      this.sayOnce('rally', 'TROOPS GATHERING', `${n} at the cactus will charge. Mortar them (SPACE).`, 2.6);
+    }
     if (this.tanks.some(t => t.state === 'aiming')) this.sayOnce('tankAim', 'TANK AIMING', 'A mortar hit spoils its shot.', 2);
   }
   private id() { return this.nextId++; }

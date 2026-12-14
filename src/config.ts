@@ -54,6 +54,7 @@ export const RALLY_X = 600;                                   // troops gather j
 export const TANK_SLOTS = [470, 545, 620] as const;
 
 export function groundAt(x: number) {
+  if (x <= KNOLL[0]!.x) return KNOLL[0]!.y;
   if (x >= KNOLL_FOOT_X) return GROUND_Y;
   for (let i = 1; i < KNOLL.length; i++) {
     const a = KNOLL[i - 1]!, b = KNOLL[i]!;
