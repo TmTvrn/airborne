@@ -11,6 +11,7 @@ scores the screenshots + `telemetry.json` against `RUBRIC.md`.
 | 2 | 14 | 11 | 14 | 11 | 11 | 12.5 | **73.5** | FAIL (total; all dims ≥ 70%) |
 | 3 | 15 | 10 | 15 | 11.5 | 11 | 11.5 | **74** | FAIL (D2 67%) |
 | 4 | 15 | 11 | 15 | 11 | 11.5 | 12.5 | **76** | FAIL (total; all dims ≥ 70%) |
+| 5 | 15 | 11 | 15 | 12 | 11 | 13 | **77** | FAIL (total; all dims ≥ 70%) |
 
 ## Round 0 → 1 defects addressed
 1. Empty battlefield, no escalation → density director (avg peak hostiles 1.3–1.9 → 4.7 → 23.7 by phase).
@@ -46,6 +47,13 @@ scores the screenshots + `telemetry.json` against `RUBRIC.md`.
 3. Enemy fire camouflages against the dusk palette and the red defeat wash.
 4. No last-30 s crescendo; the relief leaves tanks and paratroopers intact; identical relief jets.
 5. HUD/caption layers collide with in-world elements ("DEMO PLAY" over a label, caption over the jet lane, off-frame lock source, "ARMOR" word clutter).
+
+## Round 5 → 6 top defects (from the Blind Critic)
+1. Harmless suppressive fire and lethal fire look identical (27 red capsules on screen, 1 lethal); no tank aim telegraphs in the climax frame.
+2. Silhouettes merge at density (helicopter knot, a nose-to-tail tank row, infantry blobs).
+3. Big explosions are flat repeated two-tone templates (mushroom wall; the cactus shows through).
+4. Lethal danger stays flat (0/1/1/3/3 rounds) and the first hit comes at 4:04; the middle of the run plateaus.
+5. Static floating UI glyphs (pit brackets, cursor pin, diamonds, pips, labels) clutter the painted world.
 
 ## Harness changes
 - Round 2: the 07 defeat capture is now a *fighting* loss (autopilot on its last sandbag from 4:50 until overrun, idle fallback) instead of an idle gunner, so the after-action report shows real numbers. Gameplay frames 01–06 are unchanged fixed-time scenarios.
