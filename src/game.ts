@@ -1,6 +1,6 @@
 import {
-  AIRSPACE, ARMOR_WATCH, BUNKER, BUNKER_RADIUS, COLORS, DIRECTOR, EGRESS, FIXED_DT, GAMEPLAY_SEED, GROUND_LANES, GROUND_Y, KEEPER, KNOLL_FOOT_X, LIMITS, MERCY_AFTER_HIT, MISSION_SECONDS,
-  MORTAR_ORIGIN, PHASE_TIME, PHASES, PIVOT, PRESSURE, RALLY_COL_GAP, RALLY_COLS, RALLY_X, RIBBONS, SCHEDULE, SETPIECE, SKY, SURGE, TANK_CROSS_GAP, TANK_LANE_SLOTS, TANK_LANES, TANK_MIN_X,
+  AIRSPACE, ARMOR_WATCH, BUNKER, BUNKER_RADIUS, COLORS, DIRECTOR, EGRESS, FIXED_DT, GAMEPLAY_SEED, GROUND_LANES, GROUND_Y, HOLD_CAPS, KEEPER, KNOLL_FOOT_X, LIMITS, MERCY_AFTER_HIT, MISSION_SECONDS,
+  BANZAI_FORM, INFANTRY_GAP, MORTAR_ORIGIN, PHASE_TIME, PHASES, PIVOT, PRESSURE, RALLY_COL_GAP, RALLY_COLS, RALLY_LANE_DX, RALLY_X, RIBBONS, SCHEDULE, SETPIECE, SKY, SURGE, TANK_CROSS_GAP, TANK_LANE_SLOTS, TANK_LANES, TANK_MIN_X,
   TANK_SEPARATION, TANK_SLOTS, TRANSPORT_SCALE, UNITS, W, WEAPONS, groundAt
 } from './config.js';
 import { clamp, dist2, lerp, norm, sweptHit, turnToward } from './collision.js';
@@ -17,6 +17,18 @@ const RIBBON_STORAGE_KEY = 'airborne.ribbons.v1';
 const TUTORIAL_CAPTIONS = new Set(['heat', 'transport', 'cut', 'ricochet', 'rally', 'hotswap', 'cargo']);
 /** Gunship rocket speed and the commando's fall + ledge time after leaving the helicopter (attack-clock estimates). */
 const ROCKET_SPEED = 212, TANK_SHELL_SPEED = 210, TANK_SHELL_GRAVITY = 70;
+/**
+ * An aimed gunship rocket drops off its rail nose-low (`angle` rad below its line to the pit) at `speed0` of full speed,
+ * then its motor lights over `boost` s and it curves onto the pit at up to `turn` rad/s. It leaves the pod below the line
+ * the gunner's fire is walking along, so a salvo is a visible pair of rockets in flight to be shot down, not a round that
+ * dies on its own launch rail. `lag`: the extra seconds that adds to its flight.
+ */
+const ROCKET_DROP = { angle: 0.36, speed0: 0.55, boost: 0.4, turn: 1.1, lag: 0.16 } as const;
+/**
+ * Seconds after launch before AA fire can pick off an aimed gunship rocket or a jet's missile (see offTheRail): a missile
+ * clears the jet's wake first, so its lock ring and line to the pit are always read in flight before it can be engaged.
+ */
+const RAIL_TIME = { rocket: 0.35, missile: 0.6 } as const;
 /** Gunship salvo wind-up (nose down, pods lit) before the first rocket. */
 const GUNSHIP_TELL = 1.4;
 /** Minimum seconds between a ground assault's impact (banzai, commando) and any other attack's impact. */
@@ -29,24 +41,29 @@ const DAMAGE_GRACE = MERCY_AFTER_HIT;
 /**
  * Relief finale: infantry at or right of this x is the enemy's staging area. The first strike wing clears the sky
  * and the near field (knoll foot, cactus) and cripples the armor, which falls back toward the right edge with a
- * reserve rolling in; the staging area and the retreating armor are left for the second wave's napalm line and
+ * reserve rolling in; the staging area and the retreating armor are left for the second wave's rolling bomb line and
  * carpet, so the victory frame shows live armor and infantry being destroyed.
  */
 const STAGING_X = 690;
 /** Armor the relief finds on the field (a reserve rolls in to make it up), and the stand-offs at the right edge. */
 const RESERVE_TANKS = 3, RESERVE_EDGE = 890, RESERVE_GAP = 98;
 /**
- * The second strike's napalm line: it walks the staging area from x0 to x1 between `from` and `to` s after the
- * victory banner, so by the victory frame (~0.9 s) every tank on the field is erupting, every chute is burning
- * and the infantry in the staging area is going up.
+ * The second strike's bomb line. The wing launches once the near field is clear and the victory banner follows
+ * `banner` s later. Its bombs land in sequence left to right, from x0 at `from` s to x1 at `to` s after the launch, so
+ * the victory frame (~0.9 s after the banner) catches a rolling line: smoke columns on the left, fireballs mid-field,
+ * a fresh flash and shock ring at the front and bombs still falling onto the armor on the right.
  */
-const NAPALM = { x0: 440, x1: 962, from: 0.26, to: 0.84, step: 46 } as const;
+const ROLL = { x0: 418, x1: 952, from: 1.25, to: 2.2, banner: 0.85 } as const;
+/** Second wave: a bomber's bomb keeps this share of its speed (it trails the jet a little as it falls). */
+const BOMB_CARRY = 0.82;
 /** Relief carpet bombs fall under this gravity (px/s^2), so they arc down instead of flying ruler-straight. */
 const BOMB_GRAVITY = 1050;
 /** Ruin pieces never come to rest left of this x (the HUD frame and the plate's edge vignette would clip them). */
 const RUIN_MIN_X = 46;
 /** Where the loader thrown forward out of the pit comes to rest on the slope (the overrun leaves him a gap). */
 const CREW_REST_X = 332;
+/** Height (px) of a transport's tail fin above its centre as drawn (1.15x sprite, per-airframe size and tilt included). */
+const TRANSPORT_FIN = 44;
 /** Machine-gun tracer speed (px/s) for strafing runs and door guns. */
 const TRACER_SPEED = 720;
 /** A settled ground scar's `life` while it is held on the field (renderers read it as an old, fully opaque mark). */
@@ -142,7 +159,7 @@ export class Game {
   lastHitAt = -1;
   /** Scripted blasts keyed on statusTimer: the relief carpet run and the defeat cascade. */
   blasts: QueuedBlast[] = [];
-  /** statusTimer by which the relief's napalm line has crossed the field (the last of the enemy reserve goes up then). */
+  /** statusTimer by which the relief's bomb line has crossed the field (the last of the enemy reserve goes up then). */
   reliefSweepEnd = Infinity;
   /** Gun-pit wreckage thrown when the position is lost (AA barrel, mortar tube, gunner). Drawn by the bunker layer. */
   ruin: RuinPiece[] = [];
@@ -157,6 +174,10 @@ export class Game {
   /** Relief: hulls the second wave blows up and chutes it sets alight (entity id, statusTimer), and its screen-flash beats. */
   private reliefTargets: Array<{ id: number; at: number }> = [];
   private reliefFlashes: number[] = [];
+  /** statusTimer at which the relief's second wave launched (-1 before). The banner follows ROLL.banner s later. */
+  private wave2At = -1;
+  /** Second-wave bomb releases still to come: from jet `jet` at statusTimer `at`, to burst at (x, gy) at statusTimer `t`. */
+  private bombQueue: Array<{ at: number; jet: number; x: number; t: number; gy: number; size: number; blast: 'ground' | 'big' | 'air'; tank: number }> = [];
   private readonly impactBuf: number[] = [];
   /** Parallel to impactBuf: true when that pending attack is a ground assault answered by the mortar (banzai, commando). */
   private readonly impactGround: boolean[] = [];
@@ -222,13 +243,13 @@ export class Game {
     this.didDominoOrCrush = false; this.hotSwapVents = 0; this.everOverheated = false;
     this.downedLoadedTransport = false; this.interceptedMissile = false; this.earnedRibbons = []; this.stats = Game.emptyStats();
     this.directorTimer = 0; this.squadTimer = 0; this.threatReadyAt = 0; this.mercyUntil = 0; this.tankFireReadyAt = 0; this.banzaiReadyAt = 0; this.aheadSince = -1; this.lastHitAt = -1; this.blasts = []; this.ruin = []; this.reliefSweepEnd = Infinity;
-    this.captionTutorial = false; this.quietFor = 0; this.reliefTargets = []; this.reliefFlashes = []; this.pushed = false;
+    this.captionTutorial = false; this.quietFor = 0; this.reliefTargets = []; this.reliefFlashes = []; this.pushed = false; this.wave2At = -1; this.bombQueue = [];
     const d = new Date(); this.christmas = d.getMonth() === 11 && d.getDate() >= 24 && d.getDate() <= 26;
     this.schedule = SCHEDULE.map(s => ({
       time: s.time, due: s.time + (s.exact ? 0 : this.rng.range(-1.5, 1.5)), kind: s.kind, drops: s.drops ?? 1,
       phaseEnd: s.phaseEnd, commando: s.commando ?? false, lane: s.lane, variant: s.variant ?? 'troop', done: false,
       count: s.count ?? 1, cargo: s.cargo ?? 1, caption: s.caption ?? '', captionSub: s.captionSub ?? '', force: s.force ?? false,
-      ...(s.mines !== undefined ? { mines: s.mines } : {})
+      ...(s.mines !== undefined ? { mines: s.mines } : {}), ...(s.wingDelay !== undefined ? { wingDelay: s.wingDelay } : {})
     })).sort((a, b) => a.due - b.due);
   }
 
@@ -460,7 +481,9 @@ export class Game {
   /** The COMBINED ARMS set piece is on (see SETPIECE). */
   setPiece() { return this.status === 'active' && this.elapsed >= SETPIECE.start && this.elapsed < SETPIECE.end; }
   /** Live cap for a class of unit: LIMITS, raised during the set piece and the final crescendo. */
-  private limit(kind: 'helicopters' | 'transports' | 'jets' | 'infantry' | 'tracers') { return this.surging() ? SURGE[kind] : this.setPiece() ? SETPIECE[kind] : LIMITS[kind]; }
+  private limit(kind: 'helicopters' | 'transports' | 'jets' | 'infantry' | 'tracers') {
+    return this.surging() ? SURGE[kind] : this.setPiece() ? SETPIECE[kind] : this.status === 'active' && this.phaseAt() >= 4 ? HOLD_CAPS[kind] : LIMITS[kind];
+  }
   /** 0..1: progress through the current phase (the director's floor and ceiling climb with it). */
   private phaseRamp() {
     const p = this.phaseAt(), start = PHASES[p]!.start, end = PHASES[p + 1]?.start ?? MISSION_SECONDS;
@@ -490,7 +513,7 @@ export class Game {
       if (s.kind === 'jet' && !s.force && !this.canLaunch(this.jetSpawnLead())) { s.due += 0.25; if (s.due >= s.phaseEnd) s.done = true; continue; }
       if (s.kind === 'helicopter') this.spawnHeliFormation(s.count, s.drops, s.commando, s.lane, s.variant);
       else if (s.kind === 'transport') this.spawnTransport(s.cargo, s.mines);
-      else this.spawnJetFlight(s.count);
+      else this.spawnJetFlight(s.count, s.wingDelay);
       if (s.caption) this.sayMajor(s.caption, s.captionSub, 2.4);
       s.done = true;
     }
@@ -601,7 +624,7 @@ export class Game {
     const squad: Trooper[] = [];
     for (let i = 0; i < n; i++) {
       if (this.troopers.filter(t => t.alive).length >= this.limit('infantry')) break;
-      const x = W - 4 + i * this.rng.range(15, 21), y = GROUND_Y - UNITS.trooperH, id = this.id(), lane = (lead + i) % 3;
+      const x = W - 4 + i * this.rng.range(INFANTRY_GAP.squad[0], INFANTRY_GAP.squad[1]), y = GROUND_Y - UNITS.trooperH, id = this.id(), lane = (lead + i) % 3;
       const t: Trooper = {
         id, kind: 'trooper', x, y, px: x, py: y, vx: 0, vy: 0, alive: true, state: 'walking', stateTimer: 0, canopy: 0, fallStartY: y, drift: 0,
         chargeGroup: null, slot: -1, depth: this.laneDepth(lane, id), lane, phase: this.rng.range(0, TAU), swing: 0, commando: false, officer: false, speedMult: this.rng.range(0.9, 1.12),
@@ -624,12 +647,11 @@ export class Game {
     let xOff = 0, first: Helicopter | undefined;
     for (let i = 0; i < count; i++) {
       if (i > 0 && this.atCap('helicopter')) break;
-      const h = this.spawnHelicopter(drops, commando && i === 0, order[i]! as 0 | 1 | 2, variant, xOff, i);
+      const h = this.spawnHelicopter(drops, commando && i === 0, order[i]! as 0 | 1 | 2, variant, xOff, i, strike !== undefined ? first : undefined);
       if (!h) break;
       if (strike !== undefined) {
         h.strike = strike;
-        if (first) h.dropXs = [Math.min(W - 70, first.dropXs[0]! + clamp(h.x - first.x, 70, 150) * 0.94)];
-        else first = h;
+        if (!first) first = h;
       }
       xOff += this.rng.range(96, 122);
     }
@@ -639,20 +661,27 @@ export class Game {
    * right edge (a commando carrier always comes): the sky fills as fast as the edge can take them, never as a column of
    * ships stacked up off-screen.
    */
-  private spawnHelicopter(drops: number, commando: boolean, laneIdx: 0 | 1 | 2, variant: 'troop' | 'gunship' = 'troop', xOff = 0, wing = 0): Helicopter | undefined {
+  private spawnHelicopter(drops: number, commando: boolean, laneIdx: 0 | 1 | 2, variant: 'troop' | 'gunship' = 'troop', xOff = 0, wing = 0, pairOf?: Helicopter): Helicopter | undefined {
     const x = W + 60 + xOff;
     const phase = this.phaseAt();
     if (variant === 'gunship') {
-      // Gunships on station never line up at one altitude: each takes the band step the others leave free.
+      // Gunships on station never line up at one altitude: each takes the band step the others leave free. A strike pair
+      // flies a stepped echelon: the wingman a full airframe height below the lead and a little behind it, at its speed,
+      // so the two reach station together and never overlap (the wingman steps down, below the troop ships' lanes).
       let onStation = 0; for (const o of this.aircraft) if (o.alive && o.kind === 'helicopter' && o.variant === 'gunship' && o.state !== 'dying') onStation++;
-      const lane = SKY.gunship + ([0, -15, 13, -7] as const)[onStation % 4]! + this.rng.range(-4, 4), speed = this.rng.range(92, 108);
+      const lane = pairOf ? pairOf.lane + AIRSPACE.gunshipPairStep + this.rng.range(-3, 3) : SKY.gunship + ([0, -15, 13, -7] as const)[onStation % 4]! + this.rng.range(-4, 4);
+      // (The opening pair runs in fast: it is on station before the gunner has found it.)
+      const speed = pairOf ? pairOf.speed : phase === 0 ? this.rng.range(126, 136) : this.rng.range(92, 108);
       const sx = this.laneEntryX(lane, x);
       if (sx > W + 360 + xOff) return undefined;
-      // The opening gunships (CONTACT) stand off further out and take a hit more: the first rockets of the fight get away.
-      const hp = phase >= 3 || phase === 0 ? 3 : 2;
+      // The opening gunships (CONTACT) stand off further out and are armored (a hit more): the first rockets of the fight
+      // get away.
+      const hp = phase === 0 ? 4 : phase >= 3 ? 3 : 2;
+      const station = pairOf ? Math.min(W - 64, pairOf.dropXs[0]! + this.rng.range(78, 96))
+        : phase === 0 ? this.rng.range(846, 866) + wing * 50 : this.gunshipStation(lane, this.rng.range(640, 740) + wing * 50);
       const g: Helicopter = {
         id: this.id(), kind: 'helicopter', variant: 'gunship', hp, maxHp: hp, x: sx, y: lane, px: sx, py: lane, vx: -speed, vy: 0, alive: true,
-        speed, lane, dropXs: [(phase === 0 ? this.rng.range(770, 820) : this.rng.range(640, 740)) + wing * 50], dropsDone: 0, dropTell: 0, commando: false, commandoDone: false, state: 'flying',
+        speed, lane, dropXs: [station], dropsDone: 0, dropTell: 0, commando: false, commandoDone: false, state: 'flying',
         spin: 0, tilt: 0, hitFlash: 0, smokeTimer: 0, burn: 0, secondaries: 0, secondaryTimer: 0, stick: 1, hold: 0, salvoLeft: 0, dodge: 0
       };
       this.aircraft.push(g);
@@ -683,6 +712,22 @@ export class Game {
     };
     this.aircraft.push(h);
     return h;
+  }
+  /**
+   * Firing station for a new gunship: the preferred x unless another gunship already holds (or is heading for) a station
+   * there at a similar altitude, in which case the nearest x in 600-800 a full hull and a half clear of every such station:
+   * gunships hovering on station never stack nose to tail or overlap.
+   */
+  private gunshipStation(lane: number, want: number) {
+    const taken: number[] = [];
+    for (const o of this.aircraft) {
+      if (!o.alive || o.kind !== 'helicopter' || o.variant !== 'gunship' || o.state === 'dying' || o.egress !== undefined || Math.abs(o.lane - lane) > 44) continue;
+      const st = o.dropXs[o.dropsDone]; if (st !== undefined) taken.push(st);
+    }
+    const clear = (x: number) => taken.every(t => Math.abs(t - x) >= 118);
+    if (clear(want)) return want;
+    for (let d = 8; d <= 200; d += 8) for (const x of [want - d, want + d]) if (x >= 600 && x <= 800 && clear(x)) return x;
+    return want;
   }
   /**
    * Entry x that keeps a new helicopter clear of everything already entering: a full airframe behind anything in its own
@@ -730,6 +775,7 @@ export class Game {
         x = o.x + sep; y = (o.alt ?? o.y) < (SKY.transport[0] + SKY.transport[1]) / 2 ? SKY.transport[1] + this.rng.range(-2, 8) : SKY.transport[0] + this.rng.range(-8, 2);
       }
     }
+    y = Math.max(y, EGRESS.transportFinTop + TRANSPORT_FIN);
     const hp = phase >= 3 ? 6 : phase >= 2 ? 5 : 4, speed = this.rng.range(92, 102);
     // First tank goes out early over the right of the field so armor actually lands.
     this.aircraft.push({
@@ -739,10 +785,10 @@ export class Game {
     });
     this.sayOnce('transport', 'HEAVY TRANSPORT', 'Down it before the tank drops.', 2.4);
   }
-  private spawnJetFlight(count = 1) {
+  private spawnJetFlight(count = 1, wingDelay = 0.32) {
     const lead = Math.min(2, Math.floor(this.rng.next() * 3));
     // From AIR ALARM on a pair is a coordinated strike: both jets lock and fire (twin missiles, one attack on the clock).
-    const twin = count > 1 && this.phaseAt() >= 2, strike = twin ? this.id() : undefined;
+    const twin = count > 1 && this.elapsed >= PHASE_TIME.airAlarm - 2, strike = twin ? this.id() : undefined;
     // With a transport in the sky the pair streaks across the top band, clear over the transport's fin.
     const high = this.aircraft.some(a => a.alive && a.kind === 'transport' && a.state !== 'dying' && a.egress === undefined && a.x < W + 320 && (a.alt ?? a.y) < 165);
     for (let i = 0; i < count; i++) {
@@ -750,7 +796,7 @@ export class Game {
       // Wingman flies a band step off the lead's altitude and enters a beat later; early on only the lead carries a missile.
       const altitude = high ? SKY.jet[0] - 2 + this.rng.range(-2, 2) + (i === 0 ? 0 : 5)
         : SKY.jet[i === 0 ? lead : (lead + 2) % 3]! + this.rng.range(-4, 4) + (i === 0 ? 0 : 6);
-      const j = this.spawnJet(altitude, i * 0.32, i === 0 || twin);
+      const j = this.spawnJet(altitude, i * wingDelay, i === 0 || twin);
       if (strike !== undefined) j.strike = strike;
     }
   }
@@ -779,7 +825,8 @@ export class Game {
     return { x: bx + Math.cos(t.barrel) * UNITS.tankBarrelLen, y: by + Math.sin(t.barrel) * UNITS.tankBarrelLen };
   }
   private shellFlight(t: Tank) { const m = this.muzzleOf(t); return Math.max(0.25, Math.hypot(BUNKER.x + 6 - m.x, BUNKER.y - 4 - m.y) / TANK_SHELL_SPEED); }
-  private rocketFlight(x: number, y: number) { return Math.hypot(BUNKER.x - x, BUNKER.y - y) / ROCKET_SPEED; }
+  /** A gunship rocket's flight to the pit: its drop off the rail and boost (ROCKET_DROP) add a little to the straight run. */
+  private rocketFlight(x: number, y: number) { return Math.hypot(BUNKER.x - x, BUNKER.y - y) / ROCKET_SPEED + ROCKET_DROP.lag; }
   private missileFlight(x: number, y: number) { return Math.hypot(BUNKER.x - x, BUNKER.y - y) / this.missileSpeed() + 0.3; }
   /** Seconds for a charging trooper at x to reach the sandbags. */
   private runTime(x: number) {
@@ -809,7 +856,8 @@ export class Game {
     const mark = (n: number) => { while (ground.length < out.length - n) ground.push(false); for (let i = 0; i < n; i++) ground.push(true); };
     const now = this.elapsed;
     // A coordinated strike (gunship pair, twin-missile jet pair) is one attack: one entry, keyed on its strike id.
-    let salvos: number[] | null = null, carriers = 0, watch = 0;
+    let salvos: number[] | null = null, carriers = 0, watch = 0, inbound = 0;
+    const opening = this.status === 'active' && this.phaseAt() <= 1;
     for (const a of this.aircraft) {
       if (!a.alive || a.state === 'dying') continue;
       if (a.kind === 'jet') {
@@ -823,6 +871,14 @@ export class Game {
           out.push(now + a.dropTell + this.rocketFlight(a.x - 24, a.y + 10));
           (salvos ??= []).push(key);
         } else if (a.commando && !a.commandoDone && a.id !== this.checkingCarrier) { out.push(now + this.commandoLead(a.x, a.y, Math.abs(a.vx))); mark(1); carriers++; }
+        else if (opening && a.variant === 'gunship' && a.state === 'flying' && a.egress === undefined && a.dropsDone === 0 && a.x > (a.dropXs[0] ?? 0) + 2) {
+          // An early gunship strike (CONTACT, HEAVY DROP) holds its impact slot while it flies in to station, so it fires the
+          // moment it gets there: the first rockets of the fight are not crowded out by the banzai and armor rhythm.
+          const key = a.strike ?? a.id;
+          if (salvos?.includes(key)) continue;
+          (salvos ??= []).push(key);
+          out.push(now + (a.x - (a.dropXs[0] ?? a.x)) / Math.max(40, Math.abs(a.vx), a.speed * 0.8) + this.gunshipTell() + this.rocketFlight(a.x - 24, a.y + 10)); inbound++;
+        }
       }
     }
     for (const p of this.enemyProjectiles) {
@@ -857,11 +913,16 @@ export class Game {
     let reserved = 0;
     if (this.status === 'active') {
       for (const s of this.schedule) {
-        if (s.done || !s.force || s.kind !== 'jet' || s.due - now > 9) continue;
-        out.push(Math.max(now, s.due) + this.jetSpawnLead()); reserved++;
+        if (s.done || s.due - now > 9) continue;
+        if (s.force && s.kind === 'jet') { out.push(Math.max(now, s.due) + this.jetSpawnLead()); reserved++; }
+        // (So is an early scheduled gunship strike's: entry, the run in to station, its quick wind-up and the rockets' flight.)
+        else if (s.kind === 'helicopter' && s.variant === 'gunship' && s.time < PHASE_TIME.airAlarm) {
+          out.push(Math.max(now, s.due) + (s.time < PHASE_TIME.heavyDrop ? 1.3 + 0.5 + 3.6 : 3.4 + 1.0 + 3.0)); reserved++;
+        }
       }
     }
     mark(0);
+    reserved += inbound;
     this.impactSlots = out.length - carriers - reserved - watch; this.reservedImpacts = reserved;
     return out;
   }
@@ -870,8 +931,9 @@ export class Game {
    * commando) are answered with the mortar while everything else is answered with the AA gun, so their
    * impacts keep a wider berth from other attacks: nobody can mortar a charge and shoot down a missile at once.
    */
-  private canLaunch(lead: number, ignoreCount = false, groundAssault = false) {
-    if (this.status !== 'active' || this.elapsed < this.threatReadyAt) return false;
+  private canLaunch(lead: number, ignoreCount = false, groundAssault = false, reserved = false) {
+    // (`reserved`: an early gunship strike that held its slot on the way in needs only the plain impact gaps.)
+    if (this.status !== 'active' || (this.elapsed < this.threatReadyAt && !reserved)) return false;
     const tune = this.tune();
     const imp = this.pendingImpacts(), gnd = this.impactGround;
     if (!ignoreCount && this.impactSlots >= this.maxAttacks()) return false;
@@ -883,7 +945,7 @@ export class Game {
       : Math.max(gap, GROUND_ASSAULT_GAP * this.strain());
     for (let i = 0; i < imp.length; i++) {
       if (this.impactWatch.includes(i)) continue; // an armor-watch wind-up re-times itself around a new attack
-      if (Math.abs(imp[i]! - at) < (groundAssault || gnd[i] ? wide : gap)) return false;
+      if (Math.abs(imp[i]! - at) < ((groundAssault || gnd[i]) && !reserved ? wide : gap)) return false;
     }
     return true;
   }
@@ -930,6 +992,11 @@ export class Game {
     for (const m of this.mines) if (m.alive && m.armed) out.push({ id: m.id, kind: 'mine', x: m.x, y: m.y, eta: Math.max(0, groundAt(m.x) - 10 - m.y) / Math.max(1, m.vy) });
     return out.sort((a, b) => a.eta - b.eta);
   }
+  /**
+   * A missile or aimed rocket still within RAIL_TIME s of its launch: AA fire walking onto the launcher cannot pick it off
+   * on the rail (the rounds strike the airframe), so every salvo is a visible round in flight that has to be shot down.
+   */
+  offTheRail(p: EnemyProjectile) { return p.kind === 'missile' ? (p.age ?? 1) < RAIL_TIME.missile : p.kind === 'rocket' && p.boost !== undefined && p.boost < RAIL_TIME.rocket; }
   /** Ranging shells and suppressive rockets: visible incoming fire that never targets the pit. */
   isSuppressive(p: EnemyProjectile) { return (p.kind === 'tankShell' || p.kind === 'rocket') && p.ranging === true; }
   /** Small machine-gun tracer round (strafing, door guns): suppressive, harmless and not interceptable. */
@@ -1206,6 +1273,8 @@ export class Game {
   // fire and black smoke, and the bigger ones break apart with mid-air secondary explosions.
   private updateDying(a: Aircraft, dt: number) {
     const burn = (a.burn ?? 0) + dt; a.burn = burn;
+    // Once the relief arrives, anything still falling blows apart in the air: no hulk comes down across the victory.
+    if (this.status === 'relief' && burn > 0.25 + (a.id % 4) * 0.08) { this.breakUp(a, a.kind === 'transport' ? 1.6 : a.kind === 'jet' ? 1.3 : 1.0); return; }
     if (a.kind === 'helicopter') {
       a.vy += 230 * dt; a.vx = a.vx * (1 - 0.5 * dt) + Math.sin(burn * 9 + a.id) * 140 * dt; a.spin += 9 * dt;
     } else if (a.kind === 'jet') {
@@ -1264,19 +1333,22 @@ export class Game {
         // A gunship pair strikes together: the first on station holds (bounded) until its wingman is on station too.
         const mates = this.strikeMates(h);
         const late = mates.filter(o => { const ox = o.dropXs[o.dropsDone]; return ox === undefined || o.x > ox + 3; });
-        if (late.length && (h.hold ?? 0) < 3.5) { h.hold = (h.hold ?? 0) + dt; hovering = true; }
+        // (The opening pair barely waits: its first rockets must get away before the gunner finds it.)
+        if (late.length && (h.hold ?? 0) < (this.phaseAt() === 0 ? 0.45 : 3.5)) { h.hold = (h.hold ?? 0) + dt; hovering = true; }
         else {
           const group = [h, ...mates.filter(o => !late.includes(o))];
           let flight = 0; for (const o of group) flight = Math.max(flight, this.rocketFlight(o.x - 24, o.y + 10));
-          if (this.canLaunch(GUNSHIP_TELL + flight)) {
+          // (An early strike held its slot on the way in: it only needs the impact gaps, not the launch spacing.)
+          const tell = this.gunshipTell();
+          if (this.canLaunch(tell + flight, false, false, this.phaseAt() <= 1)) {
             // On the last sandbag a pair strike ripples one rocket fewer per ship (still a wall of fire, still answerable).
             const salvo = group.length > 1 && this.integrity <= 1 ? Math.max(1, tune.salvo - 1) : tune.salvo;
             group.forEach((o, i) => {
-              o.state = 'dropTell'; o.dropTell = GUNSHIP_TELL + i * 0.14; o.salvoLeft = salvo; o.hold = 0;
+              o.state = 'dropTell'; o.dropTell = tell + i * 0.14; o.salvoLeft = salvo; o.hold = 0;
               this.events.push({ type: 'tankLock', x: o.x, y: o.y });
             });
             this.spendThreat(group.length > 1 ? 1.4 : 1);
-            this.joinFire(h.strike ?? h.id, GUNSHIP_TELL + flight);
+            this.joinFire(h.strike ?? h.id, tell + flight);
             this.sayOnce('gunship', 'GUNSHIP INBOUND', 'AA fire flinches its salvo.', 2.2);
           } else if ((h.hold ?? 0) < 7) {
             // Gunships hover on station until the attack clock gives them an impact slot (bounded).
@@ -1291,6 +1363,8 @@ export class Game {
         }
       } else if (!h.commando && this.fieldCount() >= this.capNow()) {
         h.dropsDone++; // the field is at the phase's ceiling: this stick stays aboard
+      } else if (!h.commando && !this.dropColumnClear(h)) {
+        if (h.x < tx - 90) h.dropsDone++; // never found clear air below: this stick stays aboard
       } else {
         h.state = 'dropTell'; h.dropTell = 0.4;
       }
@@ -1321,12 +1395,14 @@ export class Game {
             this.spawnGunshipRocket(h.x - 24, h.y + 10, ([0, -12, 10] as const)[(left - 1) % 3]!, undefined, h.strike ?? h.id);
             this.events.push({ type: 'missileRelease', x: h.x, y: h.y });
             h.salvoLeft = Math.max(0, (h.salvoLeft ?? 1) - 1);
-            if (h.salvoLeft > 0) { h.dropTell = 0.3; }
+            // (Late salvos ripple faster: a pair's whole salvo is in the air at once, a wall of rockets to shoot down. On the
+            // last sandbag they ripple at the gentler early pace.)
+            if (h.salvoLeft > 0) { h.dropTell = this.phaseAt() >= 3 && this.integrity >= 2 ? 0.12 : 0.24; }
             else { h.dropsDone++; h.state = 'flying'; }
           } else {
             const officer = h.dropXs.length === 3 && h.dropsDone === h.dropXs.length - 1;
             const stick = h.commando ? 1 : Math.max(1, Math.min(h.stick ?? 1, this.capNow() - this.fieldCount()));
-            for (let i = 0; i < stick; i++) this.spawnTrooper(h.x + i * 12, h.y + 18, false, officer && i === 0, i * 0.22);
+            for (let i = 0; i < stick; i++) this.spawnTrooper(h.x + i * 12, h.y + 18, false, officer && i === 0, i * 0.22, h.id);
             h.dropsDone++; h.state = 'flying';
           }
         }
@@ -1366,6 +1442,12 @@ export class Game {
     best.state = 'aiming'; best.aimTotal = bestAim; best.stateTimer = bestAim; best.vx = 0; best.watch = false; best.strike = strike;
     this.events.push({ type: 'tankLock', x: best.x, y: best.y });
   }
+  /**
+   * Gunship salvo wind-up (s). The early gunships (CONTACT, HEAVY DROP) wind up faster, so their rockets get away before
+   * the gunner can knock them down: the first lethal rounds of the fight are in the air early, and each is answered by
+   * shooting it down (a rocket takes ~3 s to reach the pit).
+   */
+  private gunshipTell() { return ([0.5, 1.0] as const)[this.phaseAt()] ?? GUNSHIP_TELL; }
   /** Wingmen of a coordinated gunship strike that have not attacked yet. */
   private strikeMates(h: Helicopter) {
     const out: Helicopter[] = [];
@@ -1382,36 +1464,78 @@ export class Game {
    */
   private heliDone(h: Helicopter) {
     if (h.state === 'dying') return false;
-    if (this.status === 'lost') return h.variant !== 'gunship' || this.statusTimer > 2.6 + (h.id % 5) * 0.5;
+    if (this.status === 'lost') return h.variant !== 'gunship' || !this.loiters(h);
     if (this.status !== 'active' || h.state !== 'flying') return false;
     if (h.commando) return h.commandoDone && h.x < BUNKER.x + UNITS.commandoDropOffset + 60;
     if (h.dropsDone < h.dropXs.length) return false;
     return h.x < (h.variant === 'gunship' ? EGRESS.gunshipX : EGRESS.heliX);
   }
   /**
+   * Position lost: the two gunships nearest the ridge loiter over the overrun, nose up; every other ship breaks away.
+   */
+  private loiters(h: Helicopter) {
+    let rank = 0;
+    for (const o of this.aircraft) {
+      if (o === h || !o.alive || o.kind !== 'helicopter' || o.variant !== 'gunship' || o.state === 'dying' || o.x < 150 || o.x > 820) continue;
+      if (o.x < h.x) rank++;
+    }
+    return h.x >= 150 && h.x <= 820 && rank < 2;
+  }
+  /**
+   * Position lost: a ship breaks away at its own pace, holding its altitude well below the telegram band at the top of the
+   * frame (it never climbs over the debrief), so the sky over the overrun clears: one already over the ridge runs on out to
+   * the left, nose down; the rest back off to the right, nose high.
+   */
+  private breakAway(h: Helicopter, dt: number) {
+    const e = (h.egress ?? 0) + dt; h.egress = e;
+    if (h.breakLeft === undefined) h.breakLeft = h.x < 420;
+    const sp = (150 + (h.id % 4) * 22) * clamp(e / 0.7, 0.3, 1) * (h.breakLeft ? -1 : 1);
+    h.vx = lerp(h.vx, sp, Math.min(1, dt * 2.6));
+    const floor = 132 + (h.id % 3) * 14;
+    h.vy = lerp(h.vy, h.y < floor ? 45 : 0, Math.min(1, dt * 2));
+    h.x += h.vx * dt; h.y += h.vy * dt;
+    h.tilt = lerp(h.tilt, h.breakLeft ? -0.16 : 0.16 + (h.id % 3) * 0.04, Math.min(1, dt * 3));
+    if (h.x > W + 100 || h.x < -100) h.alive = false;
+  }
+  /**
    * Climb-out: nose down, accelerating up and away off the top of the frame (it levels off for a moment rather than climb
-   * into a transport above it). In the defeat each ship climbs at its own rate, so the gaggle breaks up as it leaves.
+   * into a transport above it). Once the position is lost a ship breaks away instead (see breakAway).
    */
   private climbOut(h: Helicopter, dt: number) {
+    if (this.status === 'lost') { this.breakAway(h, dt); return; }
     const e = (h.egress ?? 0) + dt; h.egress = e;
     // It never climbs into another airframe: with one just above (in its path up), it holds level (or, under another ship
     // that is itself climbing away, climbs gently) and eases off to let that one draw ahead, then climbs out behind it.
     const above = this.climbBlocker(h);
-    // (Position lost: each ship climbs away steeply at its own rate, drifting on only slowly: they break off over the field.)
-    const lost = this.status === 'lost', rate = lost ? 58 + (h.id % 4) * 15 : EGRESS.heliClimb;
-    const climb = rate * clamp(e / 0.6, 0.3, 1) * (!above ? 1 : above.egress !== undefined && above.vy < -20 ? 0.3 : 0);
+    // (Nor up through a chute or an air mine drifting down: it dips and slips under it instead.)
+    const chute = this.chuteOverhead(h);
+    const climb = chute ? -26 : EGRESS.heliClimb * clamp(e / 0.6, 0.3, 1) * (!above ? 1 : above.egress !== undefined && above.vy < -20 ? 0.3 : 0);
     h.vy = lerp(h.vy, -climb, Math.min(1, dt * 3.5));
-    let speed = lost ? 26 + (h.id % 3) * 12 : Math.max(EGRESS.heliSpeed, h.speed);
-    // (It drops back behind a blocker ahead of it; one coming up from behind it is left to pass.)
+    let speed = Math.max(EGRESS.heliSpeed, h.speed);
+    // (It drops back behind a blocker ahead of it; one coming up from behind it is left to pass, and from under a transport
+    // running out behind it, it pulls ahead so it can climb out in front of it.)
     if (above && above.x < h.x) speed *= 0.55;
+    else if (above && above.kind === 'transport') speed *= 1.45;
     // ...and never runs up behind (into) an airframe ahead of it at its altitude.
     const lead = this.laneLeader(h, true);
     if (lead) speed = Math.min(speed, Math.max(0, -lead.vx) * (h.x - lead.x < this.airBox(h)[0] + this.airBox(lead)[0] ? 0.8 : 1));
     h.vx = lerp(h.vx, -speed, Math.min(1, dt * 2.5));
     h.x += h.vx * dt; h.y += h.vy * dt;
-    // (Position lost: each ship pulls up nose-high and breaks away at its own attitude.)
-    h.tilt = lerp(h.tilt, lost ? 0.1 + (h.id % 3) * 0.06 : -0.15, Math.min(1, dt * 3));
+    h.tilt = lerp(h.tilt, -0.15, Math.min(1, dt * 3));
     if (h.y < EGRESS.gone || h.x < -90) h.alive = false;
+  }
+  /**
+   * A chute, air mine or tank canopy just above (or on) a climbing helicopter, in its way up over the next half second. Over
+   * the left third it climbs on regardless (it never crosses the sky above the pit).
+   */
+  private chuteOverhead(h: Helicopter) {
+    if (h.x < 380) return false;
+    const [hw, hh] = this.airBox(h);
+    const hit = (ox: number, oy: number, ow: number, oh: number) => ox - h.x < hw + ow + 4 && h.x - ox < hw + ow + 4 - h.vx * 0.5 && h.y - oy > -(hh + oh) && h.y - oy < hh + oh + 30;
+    for (const t of this.troopers) if (t.alive && t.carrier !== h.id && (t.state === 'parachute' || t.state === 'falling') && hit(t.x, t.y - 14, AIRSPACE.chute[0], AIRSPACE.chute[1])) return true;
+    for (const m of this.mines) if (m.alive && hit(m.x, m.y - 14, AIRSPACE.mine[0], AIRSPACE.mine[1])) return true;
+    for (const t of this.tanks) if (t.alive && t.state === 'descending' && hit(t.x, t.y - 30, 30, 46)) return true;
+    return false;
   }
   /**
    * What blocks a climbing-out airframe's path up, if anything: an airframe just above it (it would climb into it) or a
@@ -1429,7 +1553,15 @@ export class Game {
         if (ahead > -ow - hw && ahead < 600 && a.y - hh > o.y + oh - 2 && a.y - hh - o.y < 70 + oh) return o;
         continue;
       }
-      if (Math.abs(o.x - a.x) < hw + ow + 8 && o.y < a.y && a.y - o.y < hh + oh + 26) return o;
+      if (Math.abs(o.x - a.x) < hw + ow + 8 && o.y < a.y && a.y - o.y < hh + oh + 26) {
+        // (A transport running out from behind it is only a block if it would arrive before the ship has climbed clear
+        // of its altitude: otherwise the ship climbs out ahead of it instead of crawling level across the ridge under it.)
+        if (o.kind === 'transport' && o.egress !== undefined && o.x > a.x) {
+          const reach = (o.x - a.x - (hw + ow)) / Math.max(1, a.vx - o.vx), clear = (a.y + hh - (o.y - oh)) / EGRESS.heliClimb;
+          if (reach > clear + 0.25) continue;
+        }
+        return o;
+      }
     }
     return undefined;
   }
@@ -1446,7 +1578,7 @@ export class Game {
     for (let k = -1; k < steps.length; k++) {
       const c = k < 0 ? cur : steps[k]!;
       const y = base + c;
-      if (k >= 0 && (y < AIRSPACE.heliBand[0] || y > AIRSPACE.heliBand[1])) continue;
+      if (k >= 0 && (y < AIRSPACE.heliBand[0] || y > (h.variant === 'gunship' ? AIRSPACE.gunshipFloor : AIRSPACE.heliBand[1]))) continue;
       let cost = Math.abs(c) * 0.9 + Math.abs(c - cur) * 0.6;
       for (const o of this.aircraft) {
         if (o === h || !o.alive || o.kind === 'jet') continue;
@@ -1457,12 +1589,43 @@ export class Game {
         for (const T of [0, 0.5]) {
           const ix = hw + ow + 6 - Math.abs(h.x + h.vx * T - (o.x + o.vx * T));
           const iy = hh + oh + 3 - Math.abs(y - (o.y + (wreck ? o.vy * T : 0)));
-          if (ix > 0 && iy > 0) cost += ix * iy * (wreck ? 2 : 1);
+          // (Another airframe weighs far more than a chute: a ship never dodges a canopy into a hull.)
+          if (ix > 0 && iy > 0) cost += ix * iy * (wreck ? 8 : 4);
         }
       }
+      // Nor through a chute (another ship's stick, an air mine on its drogue, a tank under its canopy): the ship steps up
+      // or down a band rather than run its rotor through a canopy.
+      for (const t of this.troopers) {
+        if (!t.alive || t.carrier === h.id || (t.state !== 'parachute' && t.state !== 'falling')) continue;
+        cost += 0.5 * this.chuteCost(h, hw, hh, y, t.x, t.y - 14, t.vx, t.vy, AIRSPACE.chute[0], AIRSPACE.chute[1]);
+      }
+      for (const m of this.mines) if (m.alive) cost += 0.6 * this.chuteCost(h, hw, hh, y, m.x, m.y - 14, m.vx, m.vy, AIRSPACE.mine[0], AIRSPACE.mine[1]);
+      for (const t of this.tanks) if (t.alive && t.state === 'descending') cost += 0.6 * this.chuteCost(h, hw, hh, y, t.x, t.y - 30, t.vx, 88, 30, 46);
       if (cost < bestCost - 1e-6) { bestCost = cost; best = c; }
     }
     return best;
+  }
+  /** Airspace cost of a helicopter at altitude y against a falling chute (box centre ox, oy; half extents ow, oh), now and 0.5 s on. */
+  private chuteCost(h: Helicopter, hw: number, hh: number, y: number, ox: number, oy: number, ovx: number, ovy: number, ow: number, oh: number) {
+    let cost = 0;
+    for (const T of [0, 0.5]) {
+      const ix = hw + ow + 4 - Math.abs(h.x + h.vx * T - (ox + ovx * T));
+      const iy = hh + oh + 2 - Math.abs(y - (oy + ovy * T));
+      if (ix > 0 && iy > 0) cost += ix * iy * 1.5;
+    }
+    return cost;
+  }
+  /**
+   * A troop ship only opens its door over clear air: no airframe in the drop column below it (its stick would fall through
+   * a rotor). It flies on a little and tries again; past that it keeps the stick aboard.
+   */
+  private dropColumnClear(h: Helicopter) {
+    for (const o of this.aircraft) {
+      if (o === h || !o.alive || o.state === 'dying' || o.kind === 'jet') continue;
+      const [ow] = this.airBox(o), dy = o.y - h.y;
+      if (dy > 12 && dy < 170 && Math.abs(o.x + o.vx * 0.6 - h.x) < ow + 22) return false;
+    }
+    return true;
   }
   /** Altitude before collision avoidance: the lane plus a slow weave (bands, not lines); troop ships dip to drop. */
   private heliBaseY(h: Helicopter) {
@@ -1485,9 +1648,11 @@ export class Game {
       else t.cargoReleased = true; // no clear ground left on the flat: the armor stays aboard
     }
     // Air mines go out after the armor (AIR ALARM onward), one by one over the middle of the field.
-    if (active && this.elapsed >= PHASE_TIME.airAlarm && t.state === 'flying' && t.cargoReleased && (t.mines ?? 0) > 0 && t.x <= Math.min(t.releaseX - 70, 700)) {
+    // (Out of the rear ramp, behind the transport, and only over clear air: never onto a helicopter flying below.)
+    if (active && this.elapsed >= PHASE_TIME.airAlarm && t.state === 'flying' && t.egress === undefined && t.cargoReleased && (t.mines ?? 0) > 0 && t.x <= Math.min(t.releaseX - 70, 700)
+      && this.mineColumnClear(t.x + 40 * TRANSPORT_SCALE, t.y)) {
       t.mines = (t.mines ?? 1) - 1; t.mineReleased = true;
-      this.releaseAirMine(t.x - 40 * TRANSPORT_SCALE, t.y + 20 * TRANSPORT_SCALE);
+      this.releaseAirMine(t.x + 40 * TRANSPORT_SCALE, t.y + 22 * TRANSPORT_SCALE);
       if ((t.mines ?? 0) > 0) t.releaseX = t.x - this.rng.range(140, 200) + 70;
     }
     if (t.state === 'dropTell') {
@@ -1502,16 +1667,37 @@ export class Game {
         }
       }
     } else if (t.egress !== undefined) {
-      // Climb-out: banking up and away off the top of the frame (it levels off for a moment under another transport).
+      // Run-out: its job done, it opens the throttle and flies out to the left level at its cruise altitude, never climbing
+      // into the caption strip (its fin stays below EGRESS.transportFinTop, so the whole airframe is always in frame); over
+      // the ridge it passes far above the pit. It never runs up behind another transport.
       const e = t.egress + dt; t.egress = e;
-      const lost = this.status === 'lost', rate = lost ? 44 + (t.id % 3) * 12 : EGRESS.transportClimb;
-      const under = this.climbBlocker(t) !== undefined;
-      const hold = under;
-      t.vy = lerp(t.vy, hold ? 0 : -rate * clamp(e / 1.2, 0.2, 1), Math.min(1, dt * 2));
-      t.vx = lerp(t.vx, -(lost ? 64 : hold ? EGRESS.transportSpeed * 0.75 : EGRESS.transportSpeed), Math.min(1, dt * 1.5));
-      t.x += t.vx * dt; t.y += t.vy * dt; t.alt = t.y;
-      t.tilt = lerp(t.tilt, lost ? 0.1 : 0.07, Math.min(1, dt * 2));
-      if (t.y < EGRESS.gone - 12 || t.x < -160) t.alive = false;
+      // (One cruising up in the caption strip already, as the attract demo flies them behind its title, climbs away off the
+      // top instead.)
+      if ((t.alt ?? t.y) < EGRESS.transportFinTop + TRANSPORT_FIN - 1) {
+        t.vy = lerp(t.vy, -EGRESS.transportClimb * clamp(e / 1.2, 0.2, 1), Math.min(1, dt * 2));
+        t.vx = lerp(t.vx, -EGRESS.transportSpeed, Math.min(1, dt * 1.5));
+        t.x += t.vx * dt; t.y += t.vy * dt; t.alt = t.y; t.tilt = lerp(t.tilt, 0.07, Math.min(1, dt * 2));
+        if (t.y < EGRESS.gone - 12 || t.x < -160) t.alive = false;
+        return;
+      }
+      // (Nor over a helicopter climbing away through its altitude: it eases off behind it until that one is clear.)
+      let lead: Aircraft | undefined, need = 0;
+      const [tw, th] = this.airBox(t);
+      for (const o of this.aircraft) {
+        if (o === t || !o.alive || o.kind === 'jet' || o.state === 'dying' || o.x >= t.x) continue;
+        const [ow, oh] = this.airBox(o), gap = o.kind === 'transport' ? 230 : tw + ow + 16;
+        // (A ship holding level below it, waiting for it to pass, is flown over.)
+        const near = o.kind === 'transport' ? Math.abs((o.alt ?? o.y) - (t.alt ?? t.y)) < 80 : Math.abs(o.y - t.y) < th + oh - 4;
+        if (near && t.x - o.x < gap + 30 && (!lead || o.x > lead.x)) { lead = o; need = gap; }
+      }
+      const cruise = this.status === 'lost' ? 165 + (t.id % 3) * 15 : EGRESS.transportSpeed;
+      const want = lead && t.x - lead.x < need ? Math.min(cruise, Math.max(0, -lead.vx)) : cruise;
+      t.vx = lerp(t.vx, -want, Math.min(1, dt * clamp(e / 1.5, 0.4, 1.2)));
+      t.vy = 0; t.x += t.vx * dt;
+      const alt = Math.max(t.alt ?? t.y, EGRESS.transportFinTop + TRANSPORT_FIN);
+      t.y = lerp(t.y, alt + Math.sin(this.elapsed * 0.45 + t.id) * 3, Math.min(1, dt * 1.6));
+      t.tilt = lerp(t.tilt, -0.03, Math.min(1, dt * 2));
+      if (t.x < -170) t.alive = false;
       return;
     } else {
       // Never closes on a slower transport ahead at a similar altitude (one slowing to drop its cargo): it holds a full
@@ -1543,6 +1729,15 @@ export class Game {
    * Air mine under a drogue chute. Armed mines (when the attack clock has an impact slot free) drift
    * onto the gun pit and must be shot down; the rest drift down harmlessly onto the knoll foot.
    */
+  /** No helicopter in the fall column below a mine released at (x, y), now or over the next second. */
+  private mineColumnClear(x: number, y: number) {
+    for (const a of this.aircraft) {
+      if (!a.alive || a.state === 'dying' || a.kind !== 'helicopter') continue;
+      const dy = a.y - y;
+      if (dy > 0 && dy < 230 && Math.min(Math.abs(a.x - x), Math.abs(a.x + a.vx - x)) < this.airBox(a)[0] + AIRSPACE.mine[0] + 10) return false;
+    }
+    return true;
+  }
   private releaseAirMine(mx: number, my: number) {
     const vy = this.rng.range(27, 32);
     const fall = (x: number) => (groundAt(x) - 10 - my) / vy;
@@ -1553,7 +1748,7 @@ export class Game {
     const armed = mx > armedX + 160 && this.elapsed >= PHASE_TIME.airAlarm + 9 && this.canLaunch(fall(armedX));
     const landX = armed ? armedX : Math.min(mx - 30, this.rng.range(345, 480));
     const vx = Math.min(-12, (landX - mx) / fall(landX));
-    this.mines.push({ id: this.id(), kind: 'airMine', x: mx, y: my, px: mx, py: my, vx, vy, alive: true, pulse: 0, armed });
+    this.mines.push({ id: this.id(), kind: 'airMine', x: mx, y: my, px: mx, py: my, vx, vy, alive: true, pulse: 0, armed, landX, drift: 0 });
     if (armed) this.spendThreat(0.5);
     this.events.push({ type: 'airMineDrop', x: mx, y: my });
     this.sayOnce('airMine', 'AIR MINE!', 'Shoot it near enemies for a chain blast.', 2.4);
@@ -1585,17 +1780,18 @@ export class Game {
     const lost = this.status === 'lost';
     // (The lock dive stays shallow over a transport, so the jet never cuts through its fin.)
     const over = j.lockStarted && !j.fired && this.aircraft.some(a => a.alive && a.kind === 'transport' && a.state !== 'dying' && a.x < j.x + 60 && a.x > j.x - 360 && a.y - j.y < 70);
-    const want = lost ? -(170 + (j.id % 3) * 40) : j.fired ? -14 : j.lockStarted ? (over ? 2 : 16) : 0;
-    j.dive = lerp(j.dive ?? 0, want, Math.min(1, dt * (lost ? 0.9 : j.fired ? 1.6 : 3.2)));
+    // (Position lost: the jets break off level, low under the telegram band, and streak out of the frame.)
+    const want = lost ? Math.max(0, 106 - j.altitude) : j.fired ? -14 : j.lockStarted ? (over ? 2 : 16) : 0;
+    j.dive = lerp(j.dive ?? 0, want, Math.min(1, dt * (lost ? 1.5 : j.fired ? 1.6 : 3.2)));
     const prevY = j.y;
-    // Never climbs into the caption strip at the top of the frame (until it leaves the lost battle).
-    j.y = lost ? j.altitude + j.dive : Math.max(SKY.jetCeiling, j.altitude + j.dive);
+    // Never climbs into the caption strip at the top of the frame.
+    j.y = Math.max(SKY.jetCeiling, j.altitude + j.dive);
     j.tilt = lerp(j.tilt, clamp((prevY - j.y) / Math.max(1e-3, dt) / Math.max(1, -j.vx), -0.25, 0.25), Math.min(1, dt * 6));
     if (j.x < -130 || j.y < -50) j.alive = false;
   }
 
   // ---- infantry ---------------------------------------------------------------
-  private spawnTrooper(x: number, y: number, commando: boolean, officer = false, fallDelay = 0) {
+  private spawnTrooper(x: number, y: number, commando: boolean, officer = false, fallDelay = 0, carrier?: number) {
     if (!commando && this.troopers.filter(t => t.alive).length >= this.limit('infantry')) return;
     // A commando steers his chute onto the knoll's right slope (x ~240-265), so his satchel crawl ends inside
     // the mortar's reach from its closest aim point; a drifting stick spreads out.
@@ -1603,7 +1799,8 @@ export class Game {
     const id = this.id(), lane = this.pickLane(x);
     this.troopers.push({
       id, kind: 'trooper', x, y, px: x, py: y, vx: commando ? this.rng.range(-8, -2) : this.rng.range(-20, -6), vy: 60, alive: true, state: 'falling', stateTimer: 0.3 + fallDelay, canopy: 0, fallStartY: y, drift,
-      chargeGroup: null, slot: -1, depth: this.laneDepth(lane, id), lane, phase: this.rng.range(0, TAU), swing: 0, commando, officer, speedMult: this.rng.range(0.90, 1.12)
+      chargeGroup: null, slot: -1, depth: this.laneDepth(lane, id), lane, phase: this.rng.range(0, TAU), swing: 0, commando, officer, speedMult: this.rng.range(0.90, 1.12),
+      ...(carrier !== undefined ? { carrier } : {})
     });
   }
   private isGround(t: Trooper) { return t.state !== 'falling' && t.state !== 'parachute' && t.state !== 'hardFall' && t.state !== 'dead'; }
@@ -1620,7 +1817,7 @@ export class Game {
   // Rally crowd at the cactus: a grid of RALLY_COLS columns x 3 depth lanes, each lane staggered in x,
   // so a crowd of 15+ stays individually countable. Slot s -> column floor(s / 3), lane s % 3.
   slotLane(slot: number) { return slot % 3; }
-  slotX(slot: number) { return RALLY_X + Math.floor(slot / 3) * RALLY_COL_GAP + ([0, 8.5, 4] as const)[slot % 3]!; }
+  slotX(slot: number) { return RALLY_X + Math.floor(slot / 3) * RALLY_COL_GAP + RALLY_LANE_DX[slot % 3]!; }
   /** Nearest-to-the-cactus free slot whose lane is clear between the soldier and the slot (no walking through a rallied man). */
   private freeSlot(t: Trooper) {
     const used = new Set<number>();
@@ -1711,14 +1908,15 @@ export class Game {
             t.y = groundAt(t.x) - UNITS.trooperH;
             break;
           }
-          if (t.slot < 0) { t.slot = this.freeSlot(t); t.lane = this.slotLane(t.slot); }
-          const goal = this.slotX(t.slot), dir = Math.sign(goal - t.x), sp = speed * (t.march ? 1.9 : 1);
+          // (A man whose squad is forming a charge steps out to his jump-off spot instead of a rally slot.)
+          if (t.formX === undefined && t.slot < 0) { t.slot = this.freeSlot(t); t.lane = this.slotLane(t.slot); }
+          const goal = t.formX ?? this.slotX(t.slot), dir = Math.sign(goal - t.x), sp = speed * (t.march ? 1.9 : 1);
           if (Math.abs(goal - t.x) <= sp * dt) {
             t.x = goal; t.vx = 0; t.march = false;
             t.state = t.chargeGroup !== null && this.banzai.some(b => b.id === t.chargeGroup && !b.resolved && !b.committed) ? 'windup' : 'rallied';
             if (t.officer) this.events.push({ type: 'officerWhistle', x: t.x, y: t.y });
           } else {
-            const nx = this.laneSpaced(t, t.x + dir * sp * dt, dir, 11, ['walking']);
+            const nx = this.laneSpaced(t, t.x + dir * sp * dt, dir, INFANTRY_GAP.walk, ['walking']);
             t.vx = (nx - t.x) / dt; t.x = nx;
           }
           t.y = groundAt(t.x) - UNITS.trooperH;
@@ -1731,7 +1929,7 @@ export class Game {
           if (lost && t.goalX === undefined) this.joinOverrun(t);
           const base = lost ? -230 : -this.chargeSpeed();
           // (The overrun rushes up in open order, a few paces apart, never a single mass.)
-          const nx = this.laneSpaced(t, t.x + base * t.speedMult * dt, -1, lost ? 22 : 13, ['charging', 'climbing']);
+          const nx = this.laneSpaced(t, t.x + base * t.speedMult * dt, -1, lost ? INFANTRY_GAP.overrun : INFANTRY_GAP.charge, ['charging', 'climbing']);
           t.vx = (nx - t.x) / dt; t.x = nx; t.y = groundAt(t.x) - UNITS.trooperH;
           if (this.fx.next() < dt * 10) this.addParticle(t.x + 4, t.y + 8, 'dust', this.fx.range(10, 40), this.fx.range(-20, -5), 0.5, 2, 5, 'rgba(216,176,122,0.5)');
           if (t.x <= KNOLL_FOOT_X) t.state = 'climbing';
@@ -1740,7 +1938,7 @@ export class Game {
         case 'climbing': {
           if (this.status === 'relief') { t.vx = 0; break; }
           if (lost && t.goalX === undefined) this.joinOverrun(t);
-          const nx = this.laneSpaced(t, t.x - (lost ? 165 : this.climbSpeed()) * t.speedMult * dt, -1, lost ? 22 : 13, ['charging', 'climbing']);
+          const nx = this.laneSpaced(t, t.x - (lost ? 165 : this.climbSpeed()) * t.speedMult * dt, -1, lost ? INFANTRY_GAP.overrun : INFANTRY_GAP.charge, ['charging', 'climbing']);
           t.vx = (nx - t.x) / dt; t.x = nx; t.y = groundAt(t.x) - UNITS.trooperH;
           if (lost) {
             // Overrun: they crest the knoll and take the sandbags, rifles raised.
@@ -1774,7 +1972,7 @@ export class Game {
       // lanes staggered, so the crowd stays individually countable and never masses into one blob. The spot where the
       // second crewman was thrown onto the slope is left open.
       let n = 0; for (const o of this.troopers) if (o !== t && o.alive && o.goalX !== undefined && o.lane === t.lane) n++;
-      let x = BUNKER.x + 84 + n * 44 + t.lane * 15 + ((t.id * 0.6180339) % 1) * 5;
+      let x = BUNKER.x + 84 + n * 50 + t.lane * 17 + ((t.id * 0.6180339) % 1) * 5;
       if (Math.abs(x - CREW_REST_X) < 16) x = CREW_REST_X + 16 + (x - CREW_REST_X + 16) * 0.4;
       t.goalX = x;
     }
@@ -1814,8 +2012,27 @@ export class Game {
     const g: BanzaiGroup = { id: this.id(), members: members.map(t => t.id), timer: windup, committed: false, resolved: false };
     this.banzai.push(g);
     if (this.status === 'active') { this.spendThreat(); this.banzaiReadyAt = this.elapsed + this.tune().banzaiGap * this.strain(); }
-    for (const t of members) { t.chargeGroup = g.id; if (t.state === 'rallied') t.state = 'windup'; }
+    // The squad steps out of the crowd onto the jump-off line: a man every BANZAI_FORM.gap px across the depth lanes, in the
+    // open between the cactus and the crowd and clear of any parked hull (armor draws in front of infantry).
+    const spots = this.jumpOffSpots(members.length);
+    const order = [...members].sort((a, b) => a.x - b.x);
+    order.forEach((t, i) => {
+      t.chargeGroup = g.id; t.formX = spots[i]!; t.lane = BANZAI_FORM.lanes[i % BANZAI_FORM.lanes.length]!; t.slot = -1;
+      if (t.state === 'rallied' || t.state === 'windup') t.state = Math.abs(t.x - t.formX) > 2 ? 'walking' : 'windup';
+    });
     this.events.push({ type: 'banzaiWarning', x: RALLY_X, y: GROUND_Y }); this.sayOnce('banzai', 'BANZAI CHARGE!', 'Mortar them before they reach the ridge.', 2);
+  }
+  /** Jump-off x for each man of a squad of n: left to right from BANZAI_FORM.x, stepping past any parked hull. */
+  private jumpOffSpots(n: number) {
+    const out: number[] = [];
+    const hulls = this.tanks.filter(t => t.alive && t.state !== 'descending' && t.state !== 'hardFall').map(t => t.x);
+    let x = BANZAI_FORM.x;
+    for (let i = 0; i < n; i++) {
+      while (hulls.some(h => Math.abs(h - x) < BANZAI_FORM.tankClear) && x < BANZAI_FORM.x + 160) x += 8;
+      out.push(x + ((i * 0.6180339) % 1 - 0.5) * 4);
+      x += BANZAI_FORM.gap;
+    }
+    return out;
   }
   private updateBanzai(dt: number) {
     // Early on, a squad doubling in from the edge may form up for its charge on the move (the telegraph rides in with it).
@@ -1835,15 +2052,15 @@ export class Game {
       if (g.resolved) continue;
       const members = g.members.map(id => this.troopers.find(t => t.id === id && t.alive)).filter((t): t is Trooper => Boolean(t));
       if (!g.committed && members.length < 2) {
-        for (const t of members) { t.chargeGroup = null; if (t.state === 'windup') t.state = 'walking'; }
+        for (const t of members) { t.chargeGroup = null; delete t.formX; t.slot = -1; if (t.state === 'windup') t.state = 'walking'; }
         g.resolved = true; continue;
       }
-      // A squad still doubling in to the cactus holds its wind-up until it has arrived.
+      // A squad still doubling in to the cactus (or stepping out to its jump-off line) holds its wind-up until it is there.
       if (!g.committed && !members.some(t => t.state === 'walking')) {
         g.timer -= dt;
         if (g.timer <= 0) {
           g.committed = true;
-          for (const t of members) { t.slot = -1; if (t.state === 'windup') t.state = 'charging'; }
+          for (const t of members) { t.slot = -1; delete t.formX; if (t.state === 'windup') t.state = 'charging'; }
         }
       }
       if (g.committed && members.length === 0) g.resolved = true;
@@ -1958,6 +2175,15 @@ export class Game {
     }
     return null;
   }
+  /** True if a hull moving to nx would close within BANZAI_FORM.tankClear of a soldier of a squad still forming its charge. */
+  private squadAhead(t: Tank, nx: number) {
+    for (const o of this.troopers) {
+      if (!o.alive || o.chargeGroup === null || (o.state !== 'windup' && !(o.state === 'walking' && o.formX !== undefined))) continue;
+      const x = o.formX ?? o.x;
+      if (Math.abs(x - nx) < BANZAI_FORM.tankClear + 4 && Math.abs(x - nx) < Math.abs(x - t.x)) return true;
+    }
+    return false;
+  }
   /** True if a hull at nx moving in direction dir would close within TANK_SEPARATION of another ground tank ahead of it on its lane. */
   private hullAhead(t: Tank, nx: number, dir: number) {
     for (const o of this.tanks) {
@@ -2009,7 +2235,9 @@ export class Game {
         // Armor crawls in toward its firing slot, never closing within TANK_SEPARATION of a hull ahead of it.
         const d = t.slotX - t.x, crawl = (t.crawl ?? 24) * (lost ? 1.1 : 1);
         const nx = Math.abs(d) <= crawl * dt ? t.slotX : t.x + Math.sign(d) * crawl * dt;
-        if (d !== 0 && this.hullAhead(t, nx, Math.sign(d))) {
+        // (Armor halts short of a squad forming its charge: it never rolls in front of the wind-up, and goes on once they go.)
+        if (d !== 0 && active && this.squadAhead(t, nx)) { t.vx = 0; }
+        else if (d !== 0 && this.hullAhead(t, nx, Math.sign(d))) {
           t.vx = 0; t.blocked = (t.blocked ?? 0) + dt;
           // Held up too long: take the nearest firing position that does not mean driving through that hull.
           if (t.blocked > 1.2 && this.status !== 'relief') {
@@ -2092,6 +2320,7 @@ export class Game {
     for (const m of this.mines) {
       if (!m.alive) continue;
       m.px = m.x; m.py = m.y; m.pulse += dt;
+      if (m.landX !== undefined && this.status !== 'lost') this.steerMine(m, dt);
       m.x += m.vx * dt; m.y += m.vy * dt;
       const gy = groundAt(m.x) - 10;
       if (m.y >= gy) {
@@ -2103,6 +2332,24 @@ export class Game {
         m.alive = false;
       }
     }
+  }
+  /**
+   * An air mine steers its drogue onto its landing point, swinging sideways (AIRSPACE.mineClear px of separation) away from
+   * any airframe it would come down on, so its chute never sits on a rotor; the swing fades out over its last two seconds.
+   */
+  private steerMine(m: AirMine, dt: number) {
+    const fall = Math.max(0.4, (groundAt(m.x) - 10 - m.y) / Math.max(1, m.vy));
+    let push = 0;
+    if (fall > 2) {
+      for (const a of this.aircraft) {
+        if (!a.alive || a.state === 'dying' || a.kind === 'jet') continue;
+        const [aw, ah] = this.airBox(a), dx = m.x - (a.x + a.vx * 0.4), dy = (m.y - 14) - a.y;
+        const reachX = aw + AIRSPACE.mine[0] + AIRSPACE.mineClear, reachY = ah + AIRSPACE.mine[1] + AIRSPACE.mineClear;
+        if (Math.abs(dx) < reachX && Math.abs(dy) < reachY) push += (dx >= 0 ? 1 : -1) * (1 - Math.abs(dx) / reachX + 0.35) * 70;
+      }
+    }
+    m.drift = lerp(m.drift ?? 0, clamp(push, -70, 70), Math.min(1, dt * 3));
+    m.vx = clamp((m.landX! - m.x) / fall, -60, 60) + m.drift;
   }
   private detonateAirMine(m: AirMine) {
     if (!m.alive) return;
@@ -2117,7 +2364,7 @@ export class Game {
       if (t.alive && dist2(m.x, m.y, t.x, t.y) <= r2) { this.killTrooper(t, 'blast'); hits++; }
     }
     for (const p of this.enemyProjectiles) {
-      if (p.alive && !this.isTracer(p) && dist2(m.x, m.y, p.x, p.y) <= r2) {
+      if (p.alive && !this.isTracer(p) && !this.offTheRail(p) && dist2(m.x, m.y, p.x, p.y) <= r2) {
         this.interceptProjectile(p);
         this.explode(p.x, p.y, 0.4, 'air'); hits++;
       }
@@ -2245,7 +2492,7 @@ export class Game {
     const hits: Hit[] = [];
     const add = (t: number | null, priority: number, act: () => void) => { if (t !== null) hits.push({ t, priority, act }); };
     // Proximity fuse: AA rounds burst near hostile rounds, so interceptions stay answerable in a busy sky.
-    for (const p of this.enemyProjectiles) if (p.alive && !this.isTracer(p)) add(sweptHit(s.px, s.py, s.x, s.y, p.px, p.py, p.x, p.y, s.radius + p.radius + (this.isSuppressive(p) ? 2 : 15)), 1, () => {
+    for (const p of this.enemyProjectiles) if (p.alive && !this.isTracer(p) && !this.offTheRail(p)) add(sweptHit(s.px, s.py, s.x, s.y, p.px, p.py, p.x, p.y, s.radius + p.radius + (this.isSuppressive(p) ? 2 : 15)), 1, () => {
       this.interceptProjectile(p);
       this.triggerHitMarker(COLORS.friendly); this.events.push({ type: 'impact', x: p.x, y: p.y, strength: 0.6 }); this.explode(p.x, p.y, 0.5, 'air');
     });
@@ -2340,6 +2587,7 @@ export class Game {
       if (!p.alive) continue;
       p.px = p.x; p.py = p.y;
       if (p.kind === 'missile') {
+        p.age = (p.age ?? 0) + dt;
         let desired = Math.atan2(BUNKER.y - p.y, BUNKER.x - p.x);
         if (p.weave > 0 && dist2(p.x, p.y, BUNKER.x, BUNKER.y) > 180 ** 2) {
           desired += Math.sin(this.elapsed * 9 + p.id) * p.weave;
@@ -2350,7 +2598,14 @@ export class Game {
         const smokeColor = p.weave > 0 ? 'rgba(245,165,215,0.55)' : 'rgba(225,220,215,0.5)';
         if (this.fx.next() < 0.8) this.addParticle(p.x - Math.cos(p.angle) * 10, p.y - Math.sin(p.angle) * 10, 'smoke', this.fx.range(-8, 8), this.fx.range(-12, 4), 0.9, 2.5, 9, smokeColor);
       } else if (p.kind === 'rocket') {
-        p.angle = Math.atan2(p.vy, p.vx);
+        if (p.boost !== undefined && p.boost < ROCKET_DROP.boost + 0.6) {
+          // Aimed rocket: off the rail nose-low, then the motor lights and it curves onto the pit.
+          p.boost += dt;
+          const desired = Math.atan2(BUNKER.y - p.y, BUNKER.x - p.x);
+          p.angle = turnToward(Math.atan2(p.vy, p.vx), desired, ROCKET_DROP.turn * dt);
+          const sp = ROCKET_SPEED * lerp(ROCKET_DROP.speed0, 1, clamp(p.boost / ROCKET_DROP.boost, 0, 1));
+          p.vx = Math.cos(p.angle) * sp; p.vy = Math.sin(p.angle) * sp;
+        } else p.angle = Math.atan2(p.vy, p.vx);
         if (!p.tracer && this.fx.next() < 0.75) this.addParticle(p.x - Math.cos(p.angle) * 8, p.y - Math.sin(p.angle) * 8, 'smoke', this.fx.range(-8, 8), this.fx.range(-10, 4), 0.65, 2.2, 7, 'rgba(255,155,85,0.5)');
       } else {
         p.vy += TANK_SHELL_GRAVITY * dt; p.angle = Math.atan2(p.vy, p.vx);
@@ -2391,13 +2646,16 @@ export class Game {
     if (this.heavyRounds() >= LIMITS.enemyProjectiles) return;
     const n = norm(BUNKER.x - x, BUNKER.y - y), a = Math.atan2(n.y, n.x) - 0.22;
     const weave = this.elapsed >= PHASE_TIME.holdLine ? 0.27 : 0;
-    this.enemyProjectiles.push({ id: this.id(), kind: 'missile', x, y, px: x, py: y, vx: Math.cos(a) * 220, vy: Math.sin(a) * 220, alive: true, radius: 8, angle: a, weave, trail: [] });
+    this.enemyProjectiles.push({ id: this.id(), kind: 'missile', x, y, px: x, py: y, vx: Math.cos(a) * 220, vy: Math.sin(a) * 220, alive: true, radius: 8, angle: a, weave, trail: [], age: 0 });
   }
   private spawnGunshipRocket(x: number, y: number, offsetY: number, slopeX?: number, salvo?: number) {
     if (this.heavyRounds() >= LIMITS.enemyProjectiles) return;
     const tx = slopeX ?? BUNKER.x, ty = slopeX !== undefined ? groundAt(slopeX) : BUNKER.y + offsetY;
-    const n = norm(tx - x, ty - y), a = Math.atan2(n.y, n.x);
-    const r: GunshipRocket = { id: this.id(), kind: 'rocket', x, y, px: x, py: y, vx: n.x * ROCKET_SPEED, vy: n.y * ROCKET_SPEED, alive: true, radius: 8, angle: a, trail: [], ranging: slopeX !== undefined };
+    const n = norm(tx - x, ty - y), aimed = slopeX === undefined;
+    // (An aimed rocket drops off the rail nose-low below its line to the pit; a slope rocket flies straight.)
+    const a = Math.atan2(n.y, n.x) + (aimed ? Math.sign(n.x || -1) * ROCKET_DROP.angle : 0), sp = ROCKET_SPEED * (aimed ? ROCKET_DROP.speed0 : 1);
+    const r: GunshipRocket = { id: this.id(), kind: 'rocket', x, y, px: x, py: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, alive: true, radius: 8, angle: a, trail: [], ranging: !aimed };
+    if (aimed) r.boost = 0;
     if (salvo !== undefined) r.salvo = salvo;
     this.enemyProjectiles.push(r);
     // Launch flash + exhaust puff at the pod: the salvo reads in a still frame.
@@ -2450,9 +2708,10 @@ export class Game {
       this.addBurst(hx, hy, 'spark', 3, 150, '#FFFFFF');
       this.flakPuff(hx, hy, 0.9);
     } else this.addBurst(a.x, a.y, 'spark', 8, 170, COLORS.fireCore);
-    // AA fire flinches a gunship's salvo, until its last half second: by then the rockets are committed.
-    if (a.hp > 0 && a.kind === 'helicopter' && a.variant === 'gunship' && a.state === 'dropTell' && a.dropTell > 0.45) {
-      a.dropTell = Math.min(GUNSHIP_TELL, a.dropTell + 0.45);
+    // AA fire flinches a gunship's salvo, until its last half second: by then the rockets are committed. An early gunship
+    // (CONTACT, HEAVY DROP) flinches once, then fires anyway (`hold` counts its flinches while it winds up).
+    if (a.hp > 0 && a.kind === 'helicopter' && a.variant === 'gunship' && a.state === 'dropTell' && a.dropTell > 0.45 && (this.phaseAt() >= 2 || (a.hold ?? 0) < 1)) {
+      a.dropTell = Math.min(this.gunshipTell(), a.dropTell + 0.45); a.hold = (a.hold ?? 0) + 1;
     }
     if (a.hp <= 0) {
       if (this.status === 'active') this.stats.aircraftDowned++;
@@ -2464,11 +2723,11 @@ export class Game {
       a.secondaryTimer = this.fx.range(0.18, 0.3);
       const big = a.kind === 'transport' ? 1.8 : a.kind === 'jet' ? 1.4 : 1.1;
       this.explode(a.x, a.y, big * 0.8, 'air'); this.events.push({ type: 'vehicleDestroyed', x: a.x, y: a.y, strength: big });
-      // Kills right over the gun pit (and, during the relief strike, over the ridge or beyond two burning wrecks already
-      // falling) disintegrate in the air: no wreck crashing onto the pit or filling the sky above the gunner, and the
-      // busiest frames stay cheap to draw. Everywhere else the airframe goes down burning.
-      if ((this.status === 'relief' && (a.x < 340 || this.aircraft.filter(o => o !== a && o.alive && o.state === 'dying').length >= 2))
-        || (this.status === 'active' && a.x < 236 && a.y < 230)) {
+      // Kills right over the gun pit, and every kill of the relief strike, disintegrate in the air: no wreck crashing onto
+      // the pit or filling the sky above the gunner, and the victory frame is never dominated by a falling black hulk.
+      // Everywhere else the airframe goes down burning.
+      if (this.status === 'relief') this.breakUp(a, big);
+      else if (this.status === 'active' && a.x < 236 && a.y < 230) {
         a.alive = false; this.explode(a.x + this.fx.range(-12, 12), a.y + this.fx.range(-8, 8), big, 'air', 0.6);
       }
       if (this.status === 'active') this.hitStop = a.kind === 'helicopter' ? 0.03 : 0.06;
@@ -2484,6 +2743,18 @@ export class Game {
         : a.kind === 'helicopter' && a.variant === 'gunship' ? [[8.5, 'blade'], [7.5, 'blade'], [6, 'panel'], [5.5, 'panel']] : [[8, 'blade'], [7, 'blade'], [5.5, 'panel']];
       for (const [size, chunk] of pieces) this.addChunk(a.x + this.fx.range(-12, 12), a.y + this.fx.range(-6, 6), a.vx * 0.35 + this.fx.range(-150, 150), this.fx.range(-240, -70), size, chunk);
     }
+  }
+  /**
+   * An airframe blown apart in mid-air (relief strike): a main burst and a smaller secondary torn off along the
+   * fuselage, the airframe gone at once (no falling hulk), its parts flung out burning.
+   */
+  private breakUp(a: Aircraft, big: number) {
+    if (!a.alive) return;
+    a.alive = false;
+    const span = a.kind === 'transport' ? 44 : 16;
+    this.explode(a.x + this.fx.range(-8, 8), a.y + this.fx.range(-6, 6), big * 1.1, 'air', 0.55);
+    this.explode(a.x + this.fx.range(-span, span), a.y + this.fx.range(-10, 10), big * 0.6, 'air', 0.3);
+    for (let i = 0; i < 3; i++) this.addChunk(a.x + this.fx.range(-span, span), a.y + this.fx.range(-6, 6), a.vx * 0.25 + this.fx.range(-170, 170), this.fx.range(-260, -60), this.fx.range(4.5, 7), i ? 'panel' : (a.kind === 'jet' ? 'panel' : 'blade'));
   }
   private damageTank(t: Tank, dmg: number) {
     if (!t.alive) return;
@@ -2564,7 +2835,7 @@ export class Game {
     for (const m of this.mines) {
       if (!m.alive || !m.armed) continue;
       const landX = this.rng.range(330, 420), fall = Math.max(0.5, (groundAt(landX) - 10 - m.y) / Math.max(1, m.vy));
-      m.armed = false; m.vx = clamp((landX - m.x) / fall, -40, 60);
+      m.armed = false; m.vx = clamp((landX - m.x) / fall, -40, 60); m.landX = landX;
     }
     this.events.push({ type: 'bunkerHit', x: BUNKER.x, y: BUNKER.y, strength: 4 }); this.addTrauma(0.78); this.flash = 0.6; this.flashColor = COLORS.critical; this.hitStop = 0.08;
     this.explode(BUNKER.x + 10, BUNKER.y - 10, 1.4, 'big');
@@ -2617,11 +2888,11 @@ export class Game {
     let infantry = 0;
     for (const t of this.troopers) if (t.alive && t.x >= 780 && !t.commando) infantry++;
     for (let i = 0; i < 5 - infantry; i++) {
-      const x = W + 14 + i * this.rng.range(15, 21), y = GROUND_Y - UNITS.trooperH, id = this.id(), lane = i % 3;
+      const x = W + 14 + i * this.rng.range(INFANTRY_GAP.squad[0], INFANTRY_GAP.squad[1]), y = GROUND_Y - UNITS.trooperH, id = this.id(), lane = i % 3;
       this.troopers.push({
         id, kind: 'trooper', x, y, px: x, py: y, vx: 0, vy: 0, alive: true, state: 'walking', stateTimer: 0, canopy: 0, fallStartY: y, drift: 0,
         chargeGroup: null, slot: -1, depth: this.laneDepth(lane, id), lane, phase: this.rng.range(0, TAU), swing: 0, commando: false, officer: false,
-        speedMult: 1, march: true, goalX: RESERVE_EDGE - RESERVE_GAP * (0.5 + (i % 2)) + (i >> 1) * 15 - 8 + this.rng.range(-4, 4)
+        speedMult: 1, march: true, goalX: RESERVE_EDGE - RESERVE_GAP * (0.5 + (i % 2)) + (i >> 1) * 22 - 8 + this.rng.range(-4, 4)
       });
     }
   }
@@ -2651,14 +2922,16 @@ export class Game {
     if (changed) this.saveRibbons();
   }
   // Relief finale timeline (statusTimer):
-  //   0    the enemy breaks: armor falls back toward the right edge, infantry in the staging area holds;
+  //   0    the enemy breaks: armor falls back toward the right edge, infantry in the staging area holds; anything still
+  //        falling blows apart in the air;
   //   0.6  the enemy reserve moves up (tanks rolling in from the edge, a squad doubling in) while a seven-ship
-  //        strike wing crosses in a V, rocketing every aircraft, mine and soldier in the near field and
-  //        carpet-bombing the knoll foot and the cactus (its bombs only cripple armor);
-  //   T2   (reliefPhase 2, banner, once the near field is clear) a second wave sweeps in bombing the right half
-  //        while a napalm line walks across it, timed on the armor: the rearmost hull goes up ~0.65 s after the
-  //        banner and the rest one by one after ~1.1 s, then wreck cook-offs; the last of the reserve goes up
-  //        at reliefSweepEnd.
+  //        strike wing crosses in a V, rocketing every aircraft, mine and soldier in the near field (each kill bursts in
+  //        the air) and carpet-bombing the knoll foot and the cactus (its bombs only cripple armor);
+  //   W    (once the near field is clear) the second wave sweeps in low over the ridge: bombers whose sticks land in
+  //        sequence left to right (ROLL), escorts firing rockets into the staging area; the banner follows ROLL.banner s
+  //        later (reliefPhase 2), so the victory frame catches the rolling line mid-field: the armor goes up as the line
+  //        reaches it, a heavy beat (flash, shake, shock ring) lands just before the frame, then wreck cook-offs; the
+  //        last of the reserve goes up at reliefSweepEnd.
   private updateRelief(dt: number) {
     this.statusTimer += dt;
     // Hostile rounds already in the air still count for a moment.
@@ -2687,14 +2960,15 @@ export class Game {
     // Enemies keep moving (minus spawning/firing) until struck; the armor falls back to its stand-offs.
     this.reserveLayout();
     this.updateAircraft(dt); this.updateTroopers(dt); this.updateTanks(dt); this.updateMines(dt);
+    this.releaseBombs();
     for (const f of this.friendlies) {
       if (!f.alive) continue;
       f.px = f.x; f.py = f.y; f.x += f.vx * dt; f.y += f.vy * dt;
       // Thin, short-lived contrail streaks (never puff rows) plus a small afterburner flicker.
       if (this.fx.next() < 0.7) this.addParticle(f.x - 26, f.y + this.fx.range(-1, 1), 'spark', -f.vx * 0.45 + this.fx.range(-25, 25), this.fx.range(-4, 4), this.fx.range(0.1, 0.17), 1.1, 0, 'rgba(255,248,232,0.85)', true);
       if (this.fx.next() < 0.45) this.addParticle(f.x - 24, f.y, 'fire', this.fx.range(-50, -15), this.fx.range(-8, 8), 0.1, 2.6, 2, this.fx.next() < 0.4 ? COLORS.fireCore : COLORS.fire, true);
-      // Each strike jet looks for the nearest unclaimed hostile just ahead and fires a rocket at it.
-      if (this.reliefPhase === 1 && f.fired < 12) {
+      // First wave: each strike jet looks for the nearest unclaimed hostile just ahead and fires a rocket at it.
+      if (this.reliefPhase === 1 && f.role === undefined && f.fired < 12) {
         const claimed = new Set(this.rockets.map(r => r.target));
         const pool: Array<{ id: number; x: number; y: number }> = [
           ...this.aircraft.filter(a => a.alive && a.state !== 'dying'), ...this.troopers.filter(t => t.alive && t.x < STAGING_X), ...this.mines.filter(m => m.alive)
@@ -2708,13 +2982,28 @@ export class Game {
           }
         }
       }
-      // Carpet bombs: released ahead of the target so they arc down onto the staging area.
+      // Second-wave escorts: low over the ridge, they ripple rockets into the staging area well ahead of them (infantry
+      // and chutes only: the armor is the bomb line's), one every ~0.16 s.
+      if (f.role === 'escort' && f.fired < 4 && f.x > 60 && f.x < 700 && this.fx.next() < dt / 0.16) {
+        const claimed = new Set(this.rockets.map(r => r.target));
+        let best: Trooper | undefined;
+        for (const t of this.troopers) {
+          if (!t.alive || claimed.has(t.id) || t.state === 'hardFall' || t.x < f.x + 160 || t.x > f.x + 620) continue;
+          if (!best || Math.abs(t.x - f.x - 380) < Math.abs(best.x - f.x - 380)) best = t;
+        }
+        if (best) {
+          const T = 0.55, vx = (best.x - f.x) / T, vy = (best.y - f.y) / T;
+          this.rockets.push({ id: this.id(), x: f.x + 10, y: f.y + 4, px: f.x + 10, py: f.y + 4, vx, vy, target: best.id, alive: true, trail: [] });
+          f.fired++;
+        }
+      }
+      // First-wave carpet bombs: released ahead of the target so they arc down onto the near field.
       const bx = f.bombs?.[0];
       if (bx !== undefined && f.x >= bx - (f.reach ?? 260)) {
         f.bombs!.shift();
         // A bomb, not a rocket: it leaves the rack slower than the jet and curves down under gravity onto its mark.
         const T = 0.8, vx = (bx - f.x) / T, vy = Math.max(-40, (GROUND_Y - f.y - 6 - 0.5 * BOMB_GRAVITY * T * T) / T);
-        this.rockets.push({ id: this.id(), x: f.x, y: f.y + 6, px: f.x, py: f.y + 6, vx, vy, target: this.reliefPhase >= 2 ? -2 : -1, alive: true, trail: [] });
+        this.rockets.push({ id: this.id(), x: f.x, y: f.y + 6, px: f.x, py: f.y + 6, vx, vy, target: -1, alive: true, trail: [] });
       }
       if (f.x > W + 150) f.alive = false;
     }
@@ -2724,17 +3013,30 @@ export class Game {
       if (tgt) { const n = norm(tgt.x - r.x, tgt.y - r.y); r.vx = lerp(r.vx, n.x * 700, dt * 6); r.vy = lerp(r.vy, n.y * 700, dt * 6); }
       else if (r.target < 0) r.vy += BOMB_GRAVITY * dt;
       r.px = r.x; r.py = r.y; r.x += r.vx * dt; r.y += r.vy * dt; r.trail.push({ x: r.x, y: r.y }); if (r.trail.length > 10) r.trail.shift();
-      this.addParticle(r.x, r.y, 'fire', -r.vx * 0.08 + this.fx.range(-16, 16), -r.vy * 0.08 + this.fx.range(-16, 16), this.fx.range(0.12, 0.2), this.fx.range(3, 4.5), 4, this.fx.next() < 0.4 ? COLORS.fireCore : COLORS.fire, true);
-      if (this.fx.next() < 0.5) {
-        this.addParticle(r.x, r.y, 'spark', -r.vx * 0.14 + this.fx.range(-38, 38), -r.vy * 0.14 + this.fx.range(-38, 38), this.fx.range(0.14, 0.28), 1.4, 0, this.fx.next() < 0.5 ? '#FFF5CC' : '#FFB84D', true);
+      if (r.target < 0) {
+        // A falling bomb: no motor, only a faint glint off its fins now and then.
+        if (this.fx.next() < 0.3) this.addParticle(r.x, r.y, 'spark', -r.vx * 0.1 + this.fx.range(-20, 20), -r.vy * 0.1 + this.fx.range(-20, 20), this.fx.range(0.08, 0.14), 1.2, 0, '#FFF5CC', true);
+      } else {
+        this.addParticle(r.x, r.y, 'fire', -r.vx * 0.08 + this.fx.range(-16, 16), -r.vy * 0.08 + this.fx.range(-16, 16), this.fx.range(0.12, 0.2), this.fx.range(3, 4.5), 4, this.fx.next() < 0.4 ? COLORS.fireCore : COLORS.fire, true);
+        if (this.fx.next() < 0.5) {
+          this.addParticle(r.x, r.y, 'spark', -r.vx * 0.14 + this.fx.range(-38, 38), -r.vy * 0.14 + this.fx.range(-38, 38), this.fx.range(0.14, 0.28), 1.4, 0, this.fx.next() < 0.5 ? '#FFF5CC' : '#FFB84D', true);
+        }
       }
-      const hit = tgt ? sweptHit(r.px, r.py, r.x, r.y, tgt.px, tgt.py, tgt.x, tgt.y, 24) !== null : r.y >= GROUND_Y || r.x > W + 40;
+      const floor = r.ground ?? GROUND_Y;
+      const hit = tgt ? sweptHit(r.px, r.py, r.x, r.y, tgt.px, tgt.py, tgt.x, tgt.y, 24) !== null : r.y >= floor - 0.01 || r.x > W + 40;
       if (hit) {
         r.alive = false;
         if (r.target < 0) {
-          const gx = clamp(r.x, 0, W), gy = groundAt(gx);
-          this.explode(gx, gy, 1.25, this.fx.next() < 0.5 ? 'big' : 'ground', 0.5);
-          this.strikeDamage(gx, gy, r.target === -2);
+          const gx = clamp(r.x, 0, W), gy = r.ground !== undefined ? Math.min(r.ground, groundAt(gx)) : groundAt(gx);
+          const blast = r.blast ?? (this.fx.next() < 0.5 ? 'big' : 'ground');
+          this.explode(gx, gy, r.size ?? 1.25, blast, blast === 'big' ? 0.42 : 0.5);
+          if (blast === 'air') {
+            // A cluster bomb pops open over the line and its bomblets pepper the ground below it a beat later.
+            for (let b = 0; b < 3; b++) {
+              const bx = gx + (b - 1) * this.fx.range(20, 30) + this.fx.range(-5, 5);
+              this.blasts.push({ at: this.statusTimer + this.fx.range(0.12, 0.24), x: bx, y: groundAt(bx), size: this.fx.range(0.5, 0.68), kind: 'ground', particles: 0.3 });
+            }
+          } else this.strikeDamage(gx, groundAt(gx), r.target === -2);
         } else this.explode(r.x, Math.min(r.y, GROUND_Y), 1, r.y > GROUND_Y - 30 ? 'ground' : 'air', 0.7);
         if (tgt) {
           if (tgt.kind === 'trooper') this.killTrooper(tgt, 'blast');
@@ -2747,8 +3049,8 @@ export class Game {
     }
     this.rockets = this.rockets.filter(r => r.alive);
     this.updateBlasts();
-    // The second wave's fire reaches each hull (it goes up in one huge eruption, turret thrown high) and each chute still
-    // in the air (the canopy bursts into flame and the man falls).
+    // The second wave's bombs reach each hull (it goes up in one huge eruption, turret thrown high) and the line sets each
+    // chute still in the air alight (the canopy bursts into flame and the man falls).
     if (this.reliefTargets.length) {
       const due = this.reliefTargets.filter(c => c.at <= this.statusTimer);
       if (due.length) {
@@ -2761,34 +3063,38 @@ export class Game {
         }
       }
     }
-    // The carpet landing: a screen-wide flash and a hard shake on each heavy beat.
+    // The heavy beats: a screen-wide flash and a hard shake.
     while (this.reliefFlashes.length && this.reliefFlashes[0]! <= this.statusTimer) {
       this.reliefFlashes.shift();
       this.flash = Math.max(this.flash, 0.9); this.flashColor = COLORS.fireCore; this.addTrauma(0.85);
     }
-    // Warm embers drifting up off the burning staging area once the carpet has landed.
-    if (this.reliefPhase >= 2 && this.fx.next() < dt * 30) {
-      this.addParticle(this.fx.range(470, 940), GROUND_Y - this.fx.range(0, 8), 'fire', this.fx.range(-14, 14), this.fx.range(-90, -40), this.fx.range(0.7, 1.2), this.fx.range(2, 3.2), -1, this.fx.next() < 0.4 ? COLORS.fireCore : COLORS.fire, true);
+    // Warm embers drifting up off the burning field once the line has passed over it.
+    if (this.wave2At >= 0 && this.statusTimer > this.wave2At + ROLL.from && this.fx.next() < dt * 30) {
+      const front = this.rollFront();
+      if (front > 450) this.addParticle(this.fx.range(430, front), GROUND_Y - this.fx.range(0, 8), 'fire', this.fx.range(-14, 14), this.fx.range(-90, -40), this.fx.range(0.7, 1.2), this.fx.range(2, 3.2), -1, this.fx.next() < 0.4 ? COLORS.fireCore : COLORS.fire, true);
     }
     this.updatePlayerProjectiles(dt, false);
     this.updateCosmetics(dt);
     this.cleanup();
-    // The banner comes once the sky and the near field are clear (the staging area is the second wave's job).
+    // The second wave comes once the sky and the near field are clear (the staging area is its job).
     let near = this.mines.length;
     for (const a of this.aircraft) if (a.state !== 'dying') near++;
     for (const t of this.troopers) if (t.x < STAGING_X) near++;
-    if (this.reliefPhase === 1 && this.statusTimer > 2.2 && (near === 0 || this.statusTimer > 4.2)) {
-      // anything that slipped past the strike is mopped up
+    if (this.reliefPhase === 1 && this.wave2At < 0 && this.statusTimer > 1.2 && (near === 0 || this.statusTimer > 3.2)) {
+      // anything that slipped past the first wave is mopped up (aircraft blow apart in the air)
       for (const a of this.aircraft) if (a.state !== 'dying') this.damageAircraft(a, 9);
       for (const t of [...this.troopers]) if (t.x < STAGING_X) { this.explode(t.x, t.y, 0.7, 'ground', 0.5); this.killTrooper(t, 'blast'); }
       for (const m of [...this.mines]) if (m.alive) this.detonateAirMine(m);
-      this.awardRibbons();
-      this.reliefPhase = 2; this.reliefBannerAt = this.statusTimer;
-      this.events.push({ type: 'relief', x: W / 2, y: 150 }); this.flash = 0.5; this.flashColor = COLORS.relief;
+      this.wave2At = this.statusTimer;
       this.launchSecondStrike();
     }
+    if (this.reliefPhase === 1 && this.wave2At >= 0 && this.statusTimer >= this.wave2At + ROLL.banner) {
+      this.awardRibbons();
+      this.reliefPhase = 2; this.reliefBannerAt = this.statusTimer;
+      this.events.push({ type: 'relief', x: W / 2, y: 150 }); this.flash = Math.max(this.flash, 0.5); this.flashColor = COLORS.relief;
+    }
     if (this.reliefPhase === 2 && this.statusTimer - this.reliefBannerAt > 1.4) this.reliefPhase = 3;
-    // The last of the reserve goes up once the napalm line has crossed the staging area.
+    // The last of the reserve goes up once the bomb line has crossed the staging area.
     if (this.reliefPhase >= 2 && this.statusTimer > this.reliefSweepEnd) {
       // (Men already falling from burnt chutes are left to fall.)
       for (const t of [...this.troopers]) {
@@ -2800,47 +3106,120 @@ export class Game {
     }
     if (this.statusTimer > 14) this.reset();
   }
+  /** Mission time (statusTimer) at which the second wave's bomb line reaches x. */
+  private rollAt(x: number) { return this.wave2At + ROLL.from + clamp((x - ROLL.x0) / (ROLL.x1 - ROLL.x0), 0, 1) * (ROLL.to - ROLL.from); }
+  /** Where the bomb line's front is now (x). */
+  private rollFront() { return ROLL.x0 + clamp((this.statusTimer - this.wave2At - ROLL.from) / (ROLL.to - ROLL.from), 0, 1) * (ROLL.x1 - ROLL.x0); }
   /**
-   * Second strike wave: a loose wing sweeps in low and a napalm line walks the whole staging area between NAPALM.from
-   * and NAPALM.to s after the banner, so by the victory frame (~0.9 s) every tank is erupting (turret in the air), the
-   * infantry is going up and every chute still in the sky is burning; then wreck cook-offs keep the field burning.
+   * Second strike wave: three bombers and three escorts sweep in low over the ridge in a loose, uneven gaggle (own
+   * altitude, speed, size and a slight dive each). The bombers' sticks are timed so their bombs land in sequence left to
+   * right along ROLL: each impact is handed to the bomber that can drop it most naturally (its bomb keeping ~BOMB_CARRY of
+   * the jet's speed as it falls; a high-drag retarded bomb keeps less, a toss from the pull-up more), the armor goes up as
+   * the line reaches it, and a heavy beat lands just
+   * before the victory frame. Impact sizes and kinds alternate, so the line rolls instead of stamping a wall.
    */
   private launchSecondStrike() {
-    const t0 = this.statusTimer;
-    // Never a stamped echelon: irregular spacing, altitude, speed, attitude and size per ship. [x, y, vx, bank, scale]
-    // Five bombers high, and a low pair of top cover sweeping in under them through the smoke (nearer, so larger).
-    // Attitudes are picked so the ships spread apart in altitude as they cross (never converge into a row by the time
-    // the victory frame is taken).
-    const wing: ReadonlyArray<readonly [number, number, number, number, number]> = [
-      [-30, 136, 720, 0.03, 1.07], [-104, 91, 668, -0.03, 0.93], [-160, 193, 748, 0.05, 1.1], [-250, 125, 690, -0.05, 0.97], [-360, 124, 650, 0.04, 1.0],
-      [-70, 249, 700, 0.04, 1.13], [-228, 258, 742, -0.03, 1.17]
+    const w = this.wave2At, cap = ROLL.banner + 0.9;
+    // [x, y at the victory frame, speed, bank (- = nose down), scale, role]: launched off-screen left, so each ship is
+    // where the frame wants it ~0.9 s after the banner: escorts low over the ridge, bombers spread over the field.
+    const wing: ReadonlyArray<readonly [number, number, number, number, number, 'bomber' | 'escort']> = [
+      [650, 250, 430, -0.05, 1.04, 'bomber'], [775, 175, 490, -0.04, 0.95, 'bomber'], [905, 268, 560, -0.07, 1.12, 'bomber'],
+      [232, 334, 520, -0.06, 1.17, 'escort'], [440, 212, 540, -0.04, 1.0, 'escort'], [1025, 212, 640, -0.03, 0.93, 'escort']
     ];
-    wing.forEach(([x, y, vx, bank, scale], i) => {
-      // Each bomber lobs two bombs onto the staging area (released well ahead: they arc down as the napalm passes).
-      const bombs = i < 5 ? [0, 1].map(m => 520 + (i + m * 5) * 40 + this.fx.range(-12, 12)) : [];
-      this.friendlies.push({ id: this.id(), x, y, px: x, py: y, vx, vy: -vx * Math.sin(bank) * 0.5, alive: true, fired: 99, bombs, bank, scale, reach: 400 });
-    });
-    this.events.push({ type: 'friendlyJet', x: 0, y: 140 });
-    // The napalm line: from the knoll foot to the right edge in ~0.6 s, a second line chasing it, both irregular.
-    const N = NAPALM, span = N.x1 - N.x0, when = (x: number) => t0 + N.from + clamp((x - N.x0) / span, 0, 1) * (N.to - N.from);
-    for (let x = N.x0, i = 0; x <= N.x1; x += N.step, i++) {
-      const jx = x + this.fx.range(-9, 9), at = when(jx) + this.fx.range(-0.025, 0.025);
-      this.blasts.push({ at, x: jx, y: groundAt(jx), size: this.fx.range(1.15, 1.5), kind: i % 2 ? 'ground' : 'big', particles: 0.28 });
-      if (i % 3 === 1) this.blasts.push({ at: at + 0.3, x: jx + this.fx.range(10, 22), y: groundAt(jx) - this.fx.range(4, 14), size: this.fx.range(0.85, 1.15), kind: 'big', particles: 0.22 });
+    const bombers: FriendlyJet[] = [];
+    for (const [xc, yc, vx, bank, scale, role] of wing) {
+      const vy = -vx * Math.sin(bank) * 0.5, x = xc - vx * cap, y = yc - vy * cap;
+      const f: FriendlyJet = { id: this.id(), x, y, px: x, py: y, vx, vy, alive: true, fired: role === 'bomber' ? 99 : 0, bombs: [], bank, scale, role };
+      this.friendlies.push(f);
+      if (role === 'bomber') bombers.push(f);
     }
-    // Every hull goes up as the line reaches it, wherever it has got to (its own eruption and turret pop).
-    for (const t of this.tanks) if (t.alive) this.reliefTargets.push({ id: t.id, at: Math.min(t0 + N.to, when(t.x) + 0.02) });
+    this.events.push({ type: 'friendlyJet', x: 0, y: 240 });
+    // The bomb line: impacts every 26-38 px, sizes and kinds alternating (a small pop, a fireball, a low airburst, a
+    // heavy eruption), each landing as the line reaches it.
+    type Imp = { x: number; t: number; size: number; blast: 'ground' | 'big' | 'air'; gy: number; tank: number };
+    const imps: Imp[] = [];
+    // Heavy bombs, cluster bombs that pop open in the air and scatter bomblets, and smaller bombs, each well apart: blasts
+    // of every size and at every height, never a stamped row.
+    for (let x = ROLL.x0 + this.fx.range(0, 10), i = 0; x <= ROLL.x1; x += this.fx.range(40, 56), i++) {
+      const r = i % 3, gy = groundAt(x);
+      const blast: Imp['blast'] = r === 0 ? 'big' : r === 1 ? 'air' : 'ground';
+      const size = blast === 'big' ? this.fx.range(1.35, 1.65) : blast === 'air' ? this.fx.range(0.6, 0.75) : this.fx.range(0.85, 1.1);
+      imps.push({ x, t: this.rollAt(x) + this.fx.range(-0.03, 0.03), size, blast, gy: blast === 'air' ? gy - this.fx.range(78, 132) : gy, tank: -1 });
+    }
+    // Every hull gets a heavy bomb of its own as the line reaches it (aimed where it will be when the bomb lands).
+    for (const t of this.tanks) {
+      if (!t.alive) continue;
+      const tx = clamp(t.slotX, t.x - 60, t.x + 60);
+      for (let i = imps.length - 1; i >= 0; i--) if (Math.abs(imps[i]!.x - tx) < 16) imps.splice(i, 1);
+      const at = this.rollAt(tx);
+      // (The hull's own eruption is the big blast: the bomb itself only throws up the dirt under it.)
+      imps.push({ x: tx, t: at, size: 0.95, blast: 'ground', gy: groundAt(tx), tank: t.id });
+      this.reliefTargets.push({ id: t.id, at: at + 0.02 });
+    }
+    // The heavy beat: the biggest bomb of the strike lands at the front just before the victory frame (white flash, hard
+    // shake, the shock ring racing out), and a second heavy one a beat earlier so its ring is already spreading.
+    for (const [dtc, size] of [[0.07, 2.8], [0.2, 2.0]] as const) {
+      const at = w + cap - dtc;
+      let best = -1;
+      for (let i = 0; i < imps.length; i++) if (imps[i]!.tank < 0 && (best < 0 || Math.abs(imps[i]!.t - at) < Math.abs(imps[best]!.t - at))) best = i;
+      const im = best >= 0 && Math.abs(imps[best]!.t - at) < 0.1 ? imps[best]! : undefined;
+      if (im) { im.t = at; im.size = Math.max(im.size, size); im.blast = 'big'; im.gy = groundAt(im.x); }
+      this.reliefFlashes.push(at);
+    }
+    imps.sort((a, b) => a.t - b.t);
+    // Hand each impact to the bomber that drops it most naturally; one with no bomber in reach lands as a scripted blast.
+    const sticks = new Map<number, number[]>();
+    for (const im of imps) {
+      let best: FriendlyJet | undefined, bestS = Infinity, bestTau = 0;
+      for (const f of bombers) {
+        const s0 = f.x, y0 = f.y;
+        const yAt = (s: number) => y0 + f.vy * (s - w);
+        let T = Math.sqrt(2 * Math.max(40, im.gy - yAt(im.t - 0.6)) / BOMB_GRAVITY);
+        T = Math.sqrt(2 * Math.max(40, im.gy - yAt(im.t - T)) / BOMB_GRAVITY);
+        const tau = im.t - T, xr = s0 + f.vx * (tau - w), k = (im.x - xr) / (f.vx * T);
+        if (tau < w + 0.05 || xr < -6 || k < 0.3 || k > 1.6) continue;
+        const own = sticks.get(f.id) ?? [];
+        if (own.length >= 6 || own.some(u => Math.abs(u - tau) < 0.07)) continue;
+        // (Sticks are shared out: every bomber drops, so bombs fall from several jets at once.)
+        const score = Math.abs(k - BOMB_CARRY) + own.length * 0.07;
+        if (score < bestS) { bestS = score; best = f; bestTau = tau; }
+      }
+      if (best) {
+        sticks.set(best.id, [...(sticks.get(best.id) ?? []), bestTau]);
+        this.bombQueue.push({ at: bestTau, jet: best.id, x: im.x, t: im.t, gy: im.gy, size: im.size, blast: im.blast, tank: im.tank });
+      } else this.blasts.push({ at: im.t, x: im.x, y: im.gy, size: im.size, kind: im.blast, particles: 0.4 });
+    }
+    this.bombQueue.sort((a, b) => a.at - b.at);
+    this.reliefFlashes.sort((a, b) => a - b);
     // Chutes still in the sky catch fire as the line passes under them.
-    for (const t of this.troopers) if (t.alive && (t.state === 'parachute' || t.state === 'falling')) this.reliefTargets.push({ id: t.id, at: clamp(when(t.x) - 0.06, t0 + 0.3, t0 + N.to - 0.04) });
-    // Heavy beats: the carpet's first full width, its middle and the last hull.
-    this.reliefFlashes = [t0 + N.from + 0.16, t0 + (N.from + N.to) / 2 + 0.06, t0 + N.to - 0.06];
-    this.reliefSweepEnd = t0 + N.to + 0.06;
+    for (const t of this.troopers) if (t.alive && (t.state === 'parachute' || t.state === 'falling')) this.reliefTargets.push({ id: t.id, at: clamp(this.rollAt(t.x) - 0.06, w + ROLL.from, w + ROLL.to) });
+    this.reliefSweepEnd = w + ROLL.to + 0.08;
     // Wreck cook-offs and secondary fires keep the field erupting after the line has passed.
     const wrecks = this.decals.filter(d => d.kind === 'wreck' && d.x > 430);
     for (let i = 0; i < 9; i++) {
-      const w = wrecks[i % Math.max(1, wrecks.length)];
-      const x = w && i < wrecks.length ? w.x : this.fx.range(500, 930);
+      const wr = wrecks[i % Math.max(1, wrecks.length)];
+      const x = wr && i < wrecks.length ? wr.x : this.fx.range(500, 930);
       this.blasts.push({ at: this.reliefSweepEnd + 0.25 + i * 0.16 + this.fx.range(0, 0.06), x, y: groundAt(x), size: this.fx.range(0.9, 1.5), kind: i % 3 === 0 ? 'big' : 'ground', particles: 0.3 });
+    }
+  }
+  /**
+   * Second-wave bombs due for release now: each leaves its bomber's rack with the velocity that lands it on its mark at
+   * its time (solved for the fixed-step integration, so the line keeps its rhythm). A bomb for a hull re-aims at the hull.
+   */
+  private releaseBombs() {
+    while (this.bombQueue.length && this.bombQueue[0]!.at <= this.statusTimer) {
+      const q = this.bombQueue.shift()!;
+      const f = this.friendlies.find(o => o.id === q.jet && o.alive);
+      // (The bomb takes its first step this tick: it lands n - 1 ticks from now, at its time.)
+      const n = Math.max(2, Math.round((q.t - this.statusTimer) / FIXED_DT) + 1);
+      if (!f) { this.blasts.push({ at: q.t, x: q.x, y: q.gy, size: q.size, kind: q.blast, particles: 0.4 }); continue; }
+      let x = q.x;
+      const tank = q.tank >= 0 ? this.tanks.find(o => o.id === q.tank && o.alive) : undefined;
+      if (tank) x = clamp(tank.x + tank.vx * n * FIXED_DT, Math.min(tank.x, tank.slotX), Math.max(tank.x, tank.slotX));
+      const x0 = f.x + 4, y0 = f.y + 7, T = n * FIXED_DT;
+      // Semi-implicit Euler: y_n = y0 + n dt vy + g dt^2 n (n + 1) / 2.
+      const vx = (x - x0) / T, vy = (q.gy - y0 - BOMB_GRAVITY * FIXED_DT * FIXED_DT * n * (n + 1) / 2) / T;
+      this.rockets.push({ id: this.id(), x: x0, y: y0, px: x0, py: y0, vx, vy, target: -2, alive: true, trail: [], size: q.size, blast: q.blast, ground: q.gy });
     }
   }
   /** A chute set alight by the strike: the canopy bursts into flame and tears away, the man falls. */

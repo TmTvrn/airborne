@@ -50,6 +50,8 @@ export interface SpawnEventState {
   caption: string; captionSub: string; force: boolean;
   /** Air mines a scheduled transport carries (overrides the phase default). */
   mines?: number;
+  /** Jet pair: seconds the wingman enters behind the lead (default 0.32). */
+  wingDelay?: number;
 }
 
 interface AirBase extends Kinematic {
@@ -81,7 +83,7 @@ export interface Helicopter extends AirBase {
   hold?: number;
   /** Countdown to the next suppressive rocket a holding gunship puts into the knoll slope. */
   suppress?: number;
-  /** Rockets still to come in the current salvo (late gunships ripple 2-3 rockets, 0.3 s apart, staying in 'dropTell'). */
+  /** Rockets still to come in the current salvo (late gunships ripple 2-3 rockets, 0.12-0.24 s apart, staying in 'dropTell'). */
   salvoLeft?: number;
   /** Altitude offset (px) the helicopter is easing toward to stay clear of a falling wreck or another airframe. */
   dodge?: number;
@@ -89,6 +91,8 @@ export interface Helicopter extends AirBase {
   strafe?: number;
   /** Tracer rounds left in the current burst, and the slope x the burst is walking toward the pit. */
   burstLeft?: number; burstX?: number;
+  /** Position lost: this ship breaks away to the left (it was over the ridge) rather than backing off to the right. */
+  breakLeft?: boolean;
 }
 export interface Transport extends AirBase {
   kind: 'transport'; speed: number; releaseX: number; tell: number; cargoReleased: boolean; mineReleased: boolean; state: 'flying' | 'dropTell' | 'dying';
@@ -119,6 +123,10 @@ export interface Trooper extends Kinematic {
   goalX?: number;
   /** Marching in at the double from beyond the right edge (cleared on reaching the rally point). */
   march?: boolean;
+  /** Id of the troop ship that dropped this soldier (it never dodges its own stick). */
+  carrier?: number;
+  /** Banzai jump-off spot (x) this soldier steps out to while his squad forms its charge (cleared when it goes). */
+  formX?: number;
 }
 export interface Tank extends Kinematic {
   kind: 'tank'; state: 'descending' | 'hardFall' | 'driving' | 'aiming' | 'recovery' | 'dead'; canopy: boolean; fallStartY: number;
@@ -157,6 +165,10 @@ export interface AirMine extends Kinematic {
   kind: 'airMine'; pulse: number;
   /** Drifting onto the gun pit (a real attack); unarmed mines drift down harmlessly onto the slope. */
   armed?: boolean;
+  /** Where it comes down (x): it steers its drogue onto it, swinging clear of aircraft on the way (see `drift`). */
+  landX?: number;
+  /** Sideways swing (px/s) on its drogue away from a nearby airframe; it fades out before landing. */
+  drift?: number;
 }
 export interface AAShell extends Kinematic {
   kind: 'aa'; life: number; angle: number; initialAngle: number; turnRate: number; radius: number; trail: Vec[];
@@ -173,6 +185,8 @@ export interface TankShell extends Kinematic {
 }
 export interface Missile extends Kinematic {
   kind: 'missile'; radius: number; angle: number; weave: number; trail: Vec[];
+  /** Seconds since launch (a round just off the rail cannot be hit yet: AA fire there strikes the launcher). */
+  age?: number;
   /** Strike id of a twin-missile jet pair (both missiles are one attack on the clock). */
   salvo?: number;
 }
@@ -181,6 +195,8 @@ export interface GunshipRocket extends Kinematic {
   /** Suppressive fire into the slope, never aimed at the pit. */ ranging?: boolean;
   /** Salvo id: rockets rippled from one gunship attack share it (one attack, one possible hit). */
   salvo?: number;
+  /** Aimed rocket only: seconds since it left the rail (it drops nose-low, then boosts and curves onto the pit). */
+  boost?: number;
   /**
    * Small machine-gun tracer round (always with `ranging: true`): gunship strafing runs and door-gun bursts
    * raking the slope in front of the pit. Purely suppressive: no damage, no telegraph, cannot be shot down.
@@ -204,10 +220,21 @@ export interface FriendlyJet extends Kinematic {
   scale?: number;
   /** Horizontal lead (px) ahead of its bomb point at which this jet releases (default 260). */
   reach?: number;
+  /** Second wave: 'bomber' (drops a stick onto the rolling bomb line) or 'escort' (low top cover firing rockets ahead). */
+  role?: 'bomber' | 'escort';
 }
 /** A scripted ground or air blast queued against statusTimer (relief carpet run, defeat cascade). */
 export interface QueuedBlast { at: number; x: number; y: number; size: number; kind: 'ground' | 'air' | 'big'; particles: number; }
-export interface ReliefRocket extends Kinematic { target: number; trail: Vec[]; }
+/**
+ * A relief rocket (target >= 0: homing on that entity id) or bomb (target -1 first wave, -2 second wave: falls under
+ * gravity). A second-wave bomb carries its own blast: it bursts at `ground` (y) with `size` / `blast`, so the bomb line
+ * rolls across the field left to right with varied blasts instead of a stamped wall.
+ */
+export interface ReliefRocket extends Kinematic {
+  target: number; trail: Vec[];
+  /** Bomb only: blast size and kind on impact, and the y at which it bursts (ground, or a low airburst above it). */
+  size?: number; blast?: 'ground' | 'big' | 'air'; ground?: number;
+}
 /**
  * Wreckage thrown out of the gun pit when the position is lost: the AA barrel torn off its mount,
  * the mortar tube and the gunner. Tumbles ballistically (angle/spin), bounces, then rests on the knoll.
