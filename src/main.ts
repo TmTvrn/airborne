@@ -42,11 +42,15 @@ let manualQA = urlParams.has('qa');
 // While the title card is up, a silent demo plays behind it: the QA autopilot fights a mid-mission
 // wave (fixed seed, fixed 60 Hz steps), so the battlefield is alive before the first click.
 // It drives its own InputState, drops every sim event (no audio) and hides captions.
-// The demo cycles through short segments of the mission (mid COMBINED ARMS first: busy below the
-// logo cartouche, clear around it), cutting through a quick fade so the title always has fresh action.
-const ATTRACT_SEGMENTS = [190, 312, 150, 262] as const;
+// The demo cycles through short segments of the mission, cutting through a quick fade so the title always
+// has fresh action. It opens on early COMBINED ARMS: a spaced line of helicopters, a tank floating down
+// under its chute, a charge forming on the slope and the gun firing, all clear of the cartouche. That is
+// lively and readable without the stacked fireballs and smoke of the late phases, so the title renders as
+// smoothly as early gameplay (explosion overdraw is what costs most under software raster). The busier
+// segments come later in the loop.
+const ATTRACT_SEGMENTS = [180, 80, 240, 300] as const;
 const ATTRACT_SEGMENT_SECONDS = 30;
-const ATTRACT_PREROLL = 5;     // seconds simulated up front so the sky is already busy
+const ATTRACT_PREROLL = 7;     // seconds simulated up front so the sky is already busy
 const attractInput: InputState = { mouse: { x: 600, y: 200 }, fireHeld: false, focused: true };
 let attractActive = false, attractSeed = GAMEPLAY_SEED, attractSegment = 0, attractT = 0, attractAcc = 0;
 
