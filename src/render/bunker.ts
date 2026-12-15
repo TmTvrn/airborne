@@ -5,8 +5,10 @@ import { clamp, lerp, smoothstep } from '../collision.js';
 import type { Game } from '../game.js';
 import {
   TAU, BEDROCK_Y, clock, reducedMotion, mixHeat, fract, hash01, drawGlow, drawFlame, drawSmokeColumn, sootHalo, smokePuff, SMOKE,
-  FillBatch, glowInto, drawLightPool, drawFireball
+  FillBatch, glowInto, drawLightPool, drawFireball, puffCache
 } from './common.js';
+import { regradePlateClip } from './world.js';
+import { drawStatusUnderlay } from './hud.js';
 
 // Damage spots on the sandbag ring (match the sim's smoke emitters at BUNKER.x - 40 + i * 38).
 const SPOT_A = { x: BUNKER.x - 40, y: BUNKER.y + 4 } as const;
@@ -125,24 +127,51 @@ const CREW: Thrown[] = [
   { t0: 0.1, x0: BUNKER.x - 44, y0: BUNKER.y - 12, vx: -96, vy: -280, spin: -5.4 }
 ];
 
+/** One bag of the slumped ruin ring (deterministic). */
+function ringBag(i: number) {
+  const th = Math.PI * (0.04 + 0.92 * (i / 12)) + (hash01(i * 3.7) - 0.5) * 0.12;
+  const bx = BUNKER.x + 6 + Math.cos(th) * 80, by = BUNKER.y + 6 + Math.sin(th) * 15 - (hash01(i * 2.3) - 0.3) * 6;
+  const rot = (hash01(i * 5.1) - 0.5) * 0.9, bw = 15 + hash01(i * 1.9) * 6, bh = 7 + hash01(i * 7.3) * 2.5;
+  return { bx, by, bw, bh, rot };
+}
+const RING = { x: BUNKER.x - 90, y: BUNKER.y - 14, w: 192, h: 52, s: 2 } as const;
+/** The burnt, slumped sandbag ring of the lost pit, baked once (it never moves). */
+function ruinRing(): HTMLCanvasElement {
+  let c = puffCache.get('ruin:ring');
+  if (c) return c;
+  c = document.createElement('canvas'); c.width = RING.w * RING.s; c.height = RING.h * RING.s;
+  const x = c.getContext('2d');
+  if (x) {
+    x.setTransform(RING.s, 0, 0, RING.s, -RING.x * RING.s, -RING.y * RING.s);
+    const body = new Path2D(), top = new Path2D();
+    for (let i = 0; i < 13; i++) {
+      if (i === 4 || i === 9) continue; // blown gaps
+      const { bx, by, bw, bh, rot } = ringBag(i);
+      bag(body, bx, by, bw, bh, rot);
+      bag(top, bx - Math.sin(rot) * bh * 0.22, by - bh * 0.24, bw * 0.78, bh * 0.36, rot);
+    }
+    x.fillStyle = '#2A1E16'; x.fill(body);
+    x.fillStyle = '#4E3C2A'; x.fill(top);
+  }
+  puffCache.set('ruin:ring', c);
+  return c;
+}
+
 function drawRuin(ctx: CanvasRenderingContext2D, g: Game, mx: number, my: number) {
   const t = g.statusTimer;
   // Charred crater of the pit
   sootHalo(ctx, BUNKER.x, BUNKER.y - 4, 96, 30, 1.35);
-  // The sandbag ring blown apart: slumped, burnt bags with glowing seams over the painted ring.
+  // The sandbag ring blown apart: slumped, burnt bags (static: one cached sprite) with glowing seams.
   {
-    const rb = ruinBatch, body = rb.path('#2A1E16', 1), top = rb.path('#4E3C2A', 1), seamP = rb.path('#FF7A22', 0.85, 'lighter', 1.2);
-    for (let i = 0; i < 13; i++) {
-      const th = Math.PI * (0.04 + 0.92 * (i / 12)) + (hash01(i * 3.7) - 0.5) * 0.12;
-      if (i === 4 || i === 9) continue; // blown gaps
-      const bx = BUNKER.x + 6 + Math.cos(th) * 80, by = BUNKER.y + 6 + Math.sin(th) * 15 - (hash01(i * 2.3) - 0.3) * 6;
-      const rot = (hash01(i * 5.1) - 0.5) * 0.9, bw = 15 + hash01(i * 1.9) * 6, bh = 7 + hash01(i * 7.3) * 2.5;
-      bag(body, bx, by, bw, bh, rot);
-      bag(top, bx - Math.sin(rot) * bh * 0.22, by - bh * 0.24, bw * 0.78, bh * 0.36, rot);
-      if (i % 3 === 0) { seamP.moveTo(bx - bw * 0.3, by + 0.5); seamP.lineTo(bx + bw * 0.25, by - 0.5 + Math.sin(clock * 6 + i)); }
+    ctx.drawImage(ruinRing(), RING.x, RING.y, RING.w, RING.h);
+    const seamP = ruinBatch.path('#FF7A22', 0.85, 'lighter', 1.2);
+    for (let i = 0; i < 13; i += 3) {
+      if (i === 9) continue; // blown gap
+      const { bx, by, bw } = ringBag(i);
+      seamP.moveTo(bx - bw * 0.3, by + 0.5); seamP.lineTo(bx + bw * 0.25, by - 0.5 + Math.sin(clock * 6 + i));
     }
     ctx.lineCap = 'round';
-    rb.flush(ctx);
+    ruinBatch.flush(ctx);
     ctx.lineCap = 'butt';
   }
   // Cracked mount with the gun cradle knocked onto its side and one barrel bent over the bags
@@ -287,6 +316,45 @@ function drawRuinBlasts(ctx: CanvasRenderingContext2D, t: number) {
   }
 }
 
+/** Silhouette of the painted front sandbag stack (logical px): the only part of the plate redrawn over the gun bases and crew. */
+const BAG_FRONT: ReadonlyArray<readonly [number, number]> = [
+  [66, 401], [70, 394], [80, 388], [92, 381], [104, 377.5], [120, 376.5], [150, 376], [172, 375.5], [190, 375], [201, 376.5], [208, 380],
+  [212, 386], [212, 393], [207, 398.5], [192, 401], [165, 403], [135, 404.5], [105, 405], [82, 404.5], [69, 404]
+];
+let bagPath: Path2D | null = null;
+function bagFrontPath(): Path2D {
+  if (!bagPath) {
+    const p = new Path2D();
+    BAG_FRONT.forEach(([x, y], i) => (i ? p.lineTo(x, y) : p.moveTo(x, y)));
+    p.closePath();
+    bagPath = p;
+  }
+  return bagPath;
+}
+/**
+ * The front sandbags of a plate, cut once into a small cached canvas masked to the bag silhouette
+ * (so whatever was drawn around the bags stays visible: no rectangular seam). Also avoids a
+ * per-frame sub-rect draw of the full-size plate JPEG, which makes headless Chrome pin a fresh
+ * image copy each frame and stall on a ~600 ms flush every dozen frames.
+ */
+function platePatch(img: HTMLImageElement, i: number): HTMLCanvasElement {
+  const key = `bags:${i}:${img.naturalWidth}`;
+  let c = puffCache.get(key);
+  if (c) return c;
+  const { x: fx, y: fy, w: fw, h: fh } = SANDBAG_OVERLAY;
+  const sxk = img.naturalWidth / W, syk = img.naturalHeight / H;
+  c = document.createElement('canvas'); c.width = Math.max(1, Math.round(fw * sxk)); c.height = Math.max(1, Math.round(fh * syk));
+  const x = c.getContext('2d');
+  if (x) {
+    x.drawImage(img, fx * sxk, fy * syk, fw * sxk, fh * syk, 0, 0, c.width, c.height);
+    x.globalCompositeOperation = 'destination-in';
+    x.setTransform(c.width / fw, 0, 0, c.height / fh, -fx * c.width / fw, -fy * c.height / fh);
+    x.fill(bagFrontPath());
+  }
+  puffCache.set(key, c);
+  return c;
+}
+
 export function drawBunker(ctx: CanvasRenderingContext2D, g: Game, dusk: number) {
   const lost = g.status === 'lost';
   const sw = g.switchAnim;
@@ -295,7 +363,14 @@ export function drawBunker(ctx: CanvasRenderingContext2D, g: Game, dusk: number)
   const mAng = Math.atan2(sol.vy, sol.vx);
   const mx = MORTAR_ORIGIN.x, my = MORTAR_ORIGIN.y;
   if (!lost) {
-    ctx.save(); ctx.translate(mx, my + g.mortarRecoil * 2.4); ctx.rotate(mAng);
+    // Tube kick: the round's recoil drives the tube back down its own axis and dips the bipod.
+    const mk0 = g.mortarRecoil, kickBack = (mk0 > 0.5 ? 1 : mk0 * 2) * 4.5;
+    if (mk0 > 0.05) {
+      // Dust slapped off the baseplate by the kick.
+      for (let i = 0; i < 2; i++) smokePuff(ctx, 'pit', SMOKE.dust, i + 3, mx - 6 + i * 12 + (1 - mk0) * (i ? 8 : -8), my + 12 - (1 - mk0) * 6, 4 + (1 - mk0) * 7, 0.55 * mk0);
+      ctx.globalAlpha = 1;
+    }
+    ctx.save(); ctx.translate(mx - Math.cos(mAng) * kickBack, my - Math.sin(mAng) * kickBack + mk0 * 2.4); ctx.rotate(mAng);
     const hot = g.mortarHeat.value;
     ctx.fillStyle = mixHeat('#5C5A6E', hot); ctx.strokeStyle = '#1E1B24'; ctx.lineWidth = 1.2;
     ctx.beginPath(); ctx.roundRect(-3, -4.5, 26, 9, 2); ctx.fill(); ctx.stroke();
@@ -343,12 +418,16 @@ export function drawBunker(ctx: CanvasRenderingContext2D, g: Game, dusk: number)
   const firingAA = active && (fresh > 0 || (g.lastInput.fireHeld && g.aaHeat.cooldown > 0) || sinceShot < 0.4);
   const flick = reducedMotion?.matches ? 0.5 : 0.5 + 0.5 * Math.sin(clock * 97 + g.nextId * 1.7);
   const mf = Math.max(fresh, firingAA ? (0.5 + 0.3 * flick) * (1 - 0.5 * clamp(sinceShot / 0.4, 0, 1)) : 0);
+  // Visual recoil: the sim's kick (1 at a shot, gone in ~0.09 s) stretched by the newest tracer's
+  // age, so most frames of a burst catch the barrel thrown back and the cradle rocked up.
+  const kickT = firingAA || fresh > 0 ? clamp(1 - sinceShot / 0.15, 0, 1) : 0;
+  const kick = reducedMotion?.matches ? g.aaRecoil * 0.5 : Math.max(g.aaRecoil, kickT ** 0.7);
   if (!lost) {
     const topActive = (g.nextId & 1) === 0;
-    const recTop = g.aaRecoil * (topActive ? 6.5 : 1.4);
-    const recBot = g.aaRecoil * (topActive ? 1.4 : 6.5);
+    const recTop = kick * (topActive ? 9 : 2);
+    const recBot = kick * (topActive ? 2 : 9);
     const hot = g.aaHeat.value;
-    ctx.save(); ctx.translate(PIVOT.x, PIVOT.y); ctx.rotate(-g.aimAngle);
+    ctx.save(); ctx.translate(PIVOT.x, PIVOT.y + kick * 0.8); ctx.rotate(-g.aimAngle - kick * 0.07); ctx.translate(-kick * 3, 0);
     ctx.fillStyle = mixHeat('#4E5A60', hot); ctx.strokeStyle = '#1C2226'; ctx.lineWidth = 1;
     ctx.fillRect(4 - recTop, -5, 30, 3.4); ctx.strokeRect(4 - recTop, -5, 30, 3.4);
     ctx.fillRect(4 - recBot, 1.6, 30, 3.4); ctx.strokeRect(4 - recBot, 1.6, 30, 3.4);
@@ -407,9 +486,10 @@ export function drawBunker(ctx: CanvasRenderingContext2D, g: Game, dusk: number)
       ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
     }
     ctx.restore();
-    // pedestal
+    // pedestal (jolts down under each shot)
+    const pj = kick * 0.9;
     ctx.fillStyle = '#3B4549'; ctx.strokeStyle = '#1C2226'; ctx.lineWidth = 1.2;
-    ctx.beginPath(); ctx.moveTo(PIVOT.x - 7, PIVOT.y + 4); ctx.lineTo(PIVOT.x + 7, PIVOT.y + 4); ctx.lineTo(PIVOT.x + 10, PIVOT.y + 18); ctx.lineTo(PIVOT.x - 10, PIVOT.y + 18); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(PIVOT.x - 7, PIVOT.y + 4 + pj); ctx.lineTo(PIVOT.x + 7, PIVOT.y + 4 + pj); ctx.lineTo(PIVOT.x + 10, PIVOT.y + 18); ctx.lineTo(PIVOT.x - 10, PIVOT.y + 18); ctx.closePath(); ctx.fill(); ctx.stroke();
     // Gun smoke curling off the muzzles during a burst.
     if (firingAA || sinceShot < 0.9) {
       const ca = Math.cos(g.aimAngle), sa = Math.sin(g.aimAngle);
@@ -432,7 +512,7 @@ export function drawBunker(ctx: CanvasRenderingContext2D, g: Game, dusk: number)
     ctx.save(); ctx.translate(sx, sy); ctx.scale(sc, sc);
     drawCrewman(ctx, sw > 0.5 ? 2 : 1, dusk);
     ctx.restore();
-    const gx = lerp(PIVOT.x - 15, mx - 13, sw), gy = PIVOT.y + 17 - Math.sin(sw * Math.PI) * 3 + g.aaRecoil * 0.8;
+    const gx = lerp(PIVOT.x - 15, mx - 13, sw) - kick * 1.2 * (1 - sw), gy = PIVOT.y + 17 - Math.sin(sw * Math.PI) * 3 + kick * 1.1 * (1 - sw);
     ctx.save(); ctx.translate(gx, gy); ctx.scale(sc, sc);
     drawCrewman(ctx, sw > 0.5 ? 2 : 0, dusk, sw > 0.5 ? 0 : Math.sin(g.aimAngle) * 6);
     ctx.restore();
@@ -440,16 +520,19 @@ export function drawBunker(ctx: CanvasRenderingContext2D, g: Game, dusk: number)
   // Re-draw the front sandbags over the gun bases so the pit has depth.
   const src = [assets.plateDay, assets.plateDusk];
   const { x: fx, y: fy, w: fw, h: fh } = SANDBAG_OVERLAY;
+  const duskOnly = !!assets.plateDusk && dusk >= 0.97; // same blend as drawBackdrop
   const drawBags = (base: number) => {
     for (let i = 0; i < 2; i++) {
-      const img = src[i]; if (!img) continue;
-      const al = (i === 0 ? 1 : dusk) * base; if (al <= 0.001) continue;
-      const sxk = img.naturalWidth / W, syk = img.naturalHeight / H;
-      ctx.globalAlpha = al; ctx.drawImage(img, fx * sxk, fy * syk, fw * sxk, fh * syk, fx, fy, fw, fh);
+      const img = src[i]; if (!img || (i === 0 && duskOnly)) continue;
+      const al = (i === 0 ? 1 : duskOnly ? 1 : dusk) * base; if (al <= 0.001) continue;
+      ctx.globalAlpha = al; ctx.drawImage(platePatch(img, i), fx, fy, fw, fh);
     }
   };
   drawBags(1);
   ctx.globalAlpha = 1;
+  // The bags are raw plate: give them the same world grade (and status underlay) as the rest of the plate.
+  regradePlateClip(ctx, bagFrontPath());
+  ctx.save(); ctx.clip(bagFrontPath()); drawStatusUnderlay(ctx, g); ctx.restore();
 
   // Warm muzzle bounce-light across sandbags and gunner while the gun is firing.
   if (mf > 0.02) {
@@ -512,102 +595,111 @@ export function drawBunker(ctx: CanvasRenderingContext2D, g: Game, dusk: number)
   }
 }
 
+/**
+ * The player's own mortar preview, in the friendly cyan language: a thin dotted arc, a cyan landing
+ * ellipse and corner brackets on targets in the blast. Deliberately quiet (drawn under the enemy
+ * telegraphs, which come after) so it never reads as an incoming threat.
+ */
 export function drawAimAids(ctx: CanvasRenderingContext2D, g: Game) {
-  if (g.status !== 'active') return;
-  if (g.weapon === 'mortar') {
-    const s = g.mortarSolution(g.mortarTargetX), gy = groundAt(g.mortarTargetX);
-    const traceArc = () => {
-      ctx.beginPath();
-      for (let i = 0; i <= 28; i++) {
-        const t = s.t * i / 28, x = s.x0 + s.vx * t, y = s.y0 + s.vy * t + 0.5 * WEAPONS.mortar.gravity * t * t;
-        i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
-      }
-      ctx.stroke();
-    };
-    ctx.save();
-    ctx.lineCap = 'round';
-    ctx.setLineDash([7, 6]);
-    // Dark charcoal outer stroke for crisp contrast over bright sky & desert
-    ctx.strokeStyle = 'rgba(18,12,10,0.68)'; ctx.lineWidth = 4.5;
-    traceArc();
-    // Bright lavender dashed arc (friendly mortar language)
-    ctx.strokeStyle = '#D2C9FF'; ctx.lineWidth = 2.2;
-    traceArc();
-    ctx.setLineDash([]);
-
-    // Crisp landing zone ellipses with dark underlay + bright inner lethal ring
-    const pulse = 0.5 + 0.5 * Math.sin(clock * 6);
-    ctx.strokeStyle = 'rgba(18,12,10,0.52)'; ctx.lineWidth = 4.2;
-    ctx.beginPath(); ctx.ellipse(g.mortarTargetX, gy, WEAPONS.mortar.lethalOuter, WEAPONS.mortar.lethalOuter * 0.18, 0, 0, TAU); ctx.stroke();
-    ctx.strokeStyle = `rgba(234,226,255,${0.72 + pulse * 0.25})`; ctx.lineWidth = 2.1;
-    ctx.beginPath(); ctx.ellipse(g.mortarTargetX, gy, WEAPONS.mortar.lethalOuter, WEAPONS.mortar.lethalOuter * 0.18, 0, 0, TAU); ctx.stroke();
-    ctx.strokeStyle = 'rgba(234,226,255,0.34)'; ctx.lineWidth = 1.4;
-    ctx.beginPath(); ctx.ellipse(g.mortarTargetX, gy, WEAPONS.mortar.stunOuter, WEAPONS.mortar.stunOuter * 0.18, 0, 0, TAU); ctx.stroke();
-
-    // Subtle pulsing target brackets on any enemies/tanks inside the mortar blast zone
-    const bp = 0.55 + 0.45 * Math.sin(clock * 12);
-    const drawBracket = (ux: number, uy: number, rw: number, rh: number, lethal: boolean) => {
-      const col = lethal ? `rgba(255,220,120,${0.65 + 0.35 * bp})` : `rgba(234,226,255,${0.45 + 0.35 * bp})`;
-      ctx.strokeStyle = 'rgba(18,12,10,0.65)'; ctx.lineWidth = 3;
-      const strokeCorners = () => {
-        ctx.beginPath();
-        // top-left
-        ctx.moveTo(ux - rw, uy - rh + 5); ctx.lineTo(ux - rw, uy - rh); ctx.lineTo(ux - rw + 5, uy - rh);
-        // top-right
-        ctx.moveTo(ux + rw - 5, uy - rh); ctx.lineTo(ux + rw, uy - rh); ctx.lineTo(ux + rw, uy - rh + 5);
-        // bottom-left
-        ctx.moveTo(ux - rw, uy + rh - 5); ctx.lineTo(ux - rw, uy + rh); ctx.lineTo(ux - rw + 5, uy + rh);
-        // bottom-right
-        ctx.moveTo(ux + rw - 5, uy + rh); ctx.lineTo(ux + rw, uy + rh); ctx.lineTo(ux + rw, uy + rh - 5);
-        ctx.stroke();
-      };
-      strokeCorners();
-      ctx.strokeStyle = col; ctx.lineWidth = 1.5;
-      strokeCorners();
-    };
-    for (const t of g.tanks) {
-      if (!t.alive || t.state === 'descending' || t.state === 'hardFall') continue;
-      const dist = Math.abs(t.x - g.mortarTargetX);
-      if (dist <= WEAPONS.mortar.stunOuter) drawBracket(t.x, t.y - 4, 34, 21, dist <= WEAPONS.mortar.lethalOuter);
-    }
-    for (const tr of g.troopers) {
-      if (!tr.alive || tr.state === 'falling' || tr.state === 'parachute' || tr.state === 'hardFall') continue;
-      const dist = Math.abs(tr.x - g.mortarTargetX);
-      if (dist <= WEAPONS.mortar.stunOuter) drawBracket(tr.x, tr.y - 2 + tr.depth * 0.4, 12, 14, dist <= WEAPONS.mortar.lethalOuter);
-    }
-    ctx.restore();
+  if (g.status !== 'active' || g.weapon !== 'mortar') return;
+  const s = g.mortarSolution(g.mortarTargetX), gy = groundAt(g.mortarTargetX), tx = g.mortarTargetX;
+  const arc = new Path2D();
+  for (let i = 0; i <= 28; i++) {
+    const t = s.t * i / 28, x = s.x0 + s.vx * t, y = s.y0 + s.vy * t + 0.5 * WEAPONS.mortar.gravity * t * t;
+    if (i) arc.lineTo(x, y); else arc.moveTo(x, y);
   }
+  ctx.save();
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  // Dotted arc: dark pips under cyan pips, marching toward the impact point.
+  ctx.setLineDash([0.1, 8]); ctx.lineDashOffset = -clock * 22;
+  ctx.strokeStyle = 'rgba(4,18,24,0.6)'; ctx.lineWidth = 4.4; ctx.stroke(arc);
+  ctx.strokeStyle = 'rgba(127,227,240,0.9)'; ctx.lineWidth = 2.4; ctx.stroke(arc);
+  ctx.setLineDash([]); ctx.lineDashOffset = 0;
+  // Landing zone: cyan lethal ellipse over a dark underlay, a faint stun ring, a centre pip.
+  const pulse = 0.5 + 0.5 * Math.sin(clock * 6);
+  const lo = WEAPONS.mortar.lethalOuter, so = WEAPONS.mortar.stunOuter;
+  ctx.strokeStyle = 'rgba(4,18,24,0.5)'; ctx.lineWidth = 3.6;
+  ctx.beginPath(); ctx.ellipse(tx, gy, lo, lo * 0.18, 0, 0, TAU); ctx.stroke();
+  ctx.strokeStyle = COLORS.friendly; ctx.globalAlpha = 0.7 + 0.25 * pulse; ctx.lineWidth = 1.7;
+  ctx.beginPath(); ctx.ellipse(tx, gy, lo, lo * 0.18, 0, 0, TAU); ctx.stroke();
+  ctx.globalAlpha = 0.3; ctx.lineWidth = 1.2; ctx.setLineDash([5, 6]);
+  ctx.beginPath(); ctx.ellipse(tx, gy, so, so * 0.18, 0, 0, TAU); ctx.stroke();
+  ctx.setLineDash([]); ctx.globalAlpha = 0.85;
+  ctx.fillStyle = 'rgba(4,18,24,0.6)'; ctx.beginPath(); ctx.ellipse(tx, gy, 4.2, 1.9, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = COLORS.friendly; ctx.beginPath(); ctx.ellipse(tx, gy, 2.6, 1.1, 0, 0, TAU); ctx.fill();
+  ctx.globalAlpha = 1;
+  // Corner brackets on targets inside the blast zone (lethal: bright, stun: dim), one path per tone.
+  const under = new Path2D(), lethalP = new Path2D(), stunP = new Path2D();
+  const bracket = (ux: number, uy: number, rw: number, rh: number, lethal: boolean) => {
+    for (const p of [under, lethal ? lethalP : stunP]) {
+      p.moveTo(ux - rw, uy - rh + 5); p.lineTo(ux - rw, uy - rh); p.lineTo(ux - rw + 5, uy - rh);
+      p.moveTo(ux + rw - 5, uy - rh); p.lineTo(ux + rw, uy - rh); p.lineTo(ux + rw, uy - rh + 5);
+      p.moveTo(ux - rw, uy + rh - 5); p.lineTo(ux - rw, uy + rh); p.lineTo(ux - rw + 5, uy + rh);
+      p.moveTo(ux + rw - 5, uy + rh); p.lineTo(ux + rw, uy + rh); p.lineTo(ux + rw, uy + rh - 5);
+    }
+  };
+  let any = false;
+  for (const t of g.tanks) {
+    if (!t.alive || t.state === 'descending' || t.state === 'hardFall') continue;
+    const dist = Math.abs(t.x - tx);
+    if (dist <= so) { bracket(t.x, t.y - 4, 34, 21, dist <= lo); any = true; }
+  }
+  for (const tr of g.troopers) {
+    if (!tr.alive || tr.state === 'falling' || tr.state === 'parachute' || tr.state === 'hardFall') continue;
+    const dist = Math.abs(tr.x - tx);
+    if (dist <= so) { bracket(tr.x, tr.y - 2 + tr.depth * 0.4, 12, 14, dist <= lo); any = true; }
+  }
+  if (any) {
+    const bp = 0.55 + 0.45 * Math.sin(clock * 12);
+    ctx.strokeStyle = 'rgba(4,18,24,0.6)'; ctx.lineWidth = 3; ctx.stroke(under);
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = `rgba(200,250,255,${0.7 + 0.3 * bp})`; ctx.stroke(lethalP);
+    ctx.strokeStyle = `rgba(127,227,240,${0.4 + 0.3 * bp})`; ctx.stroke(stunP);
+  }
+  ctx.restore();
 }
 
+/**
+ * Player crosshair: about 31 logical px across (~46 px in a 1440 capture), every stroke laid over a
+ * solid dark outline so it holds over smoke, fire and bright sky; heat arc just outside it.
+ */
 export function drawCursor(ctx: CanvasRenderingContext2D, g: Game) {
   if (g.status !== 'active') return;
   const m = g.lastInput.mouse;
   if (!g.lastInput.focused) return;
   ctx.save(); ctx.translate(m.x, m.y);
-  const col = g.weapon === 'aa' ? COLORS.friendly : COLORS.mortar;
-  const heat = g.weapon === 'aa' ? g.aaHeat : g.mortarHeat;
-  ctx.strokeStyle = 'rgba(10,10,10,0.5)'; ctx.lineWidth = 3.5; reticle(ctx, g.weapon === 'aa');
-  ctx.strokeStyle = heat.overheated ? COLORS.heatHot : col; ctx.lineWidth = 1.6; reticle(ctx, g.weapon === 'aa');
+  ctx.lineCap = 'round';
+  const aa = g.weapon === 'aa';
+  const col = aa ? COLORS.friendly : COLORS.mortar;
+  const heat = aa ? g.aaHeat : g.mortarHeat;
+  ctx.strokeStyle = 'rgba(6,10,12,0.88)'; ctx.lineWidth = 4.6; reticle(ctx, aa);
+  ctx.strokeStyle = heat.overheated ? COLORS.heatHot : col; ctx.lineWidth = 2.1; reticle(ctx, aa);
+  // centre pip
+  ctx.fillStyle = 'rgba(6,10,12,0.88)'; ctx.beginPath(); ctx.arc(0, 0, 2.3, 0, TAU); ctx.fill();
+  ctx.fillStyle = heat.overheated ? COLORS.heatHot : col; ctx.beginPath(); ctx.arc(0, 0, 1.2, 0, TAU); ctx.fill();
   // heat arc around the reticle
-  ctx.strokeStyle = heat.value > 0.85 ? COLORS.heatHot : heat.value > 0.65 ? COLORS.warning : 'rgba(255,255,255,0.5)'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.arc(0, 0, 17, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(heat.value, 0, 1)); ctx.stroke();
+  if (heat.value > 0.02) {
+    const end = -Math.PI / 2 + TAU * clamp(heat.value, 0, 1);
+    ctx.strokeStyle = 'rgba(6,10,12,0.8)'; ctx.lineWidth = 4.4;
+    ctx.beginPath(); ctx.arc(0, 0, 19.5, -Math.PI / 2, end); ctx.stroke();
+    ctx.strokeStyle = heat.value > 0.85 ? COLORS.heatHot : heat.value > 0.65 ? COLORS.warning : 'rgba(255,255,255,0.75)'; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.arc(0, 0, 19.5, -Math.PI / 2, end); ctx.stroke();
+  }
   if (g.hitMarker > 0) {
     const hm = clamp(g.hitMarker / 0.11, 0, 1);
     ctx.globalAlpha = hm;
-    ctx.strokeStyle = g.hitMarkerColor; ctx.lineWidth = 2; ctx.lineCap = 'round';
-    ctx.beginPath();
-    for (const [dx, dy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]] as const) {
-      ctx.moveTo(dx * 6, dy * 6); ctx.lineTo(dx * 12, dy * 12);
-    }
-    ctx.stroke();
-    ctx.lineCap = 'butt'; ctx.globalAlpha = 1;
+    const marks = () => { ctx.beginPath(); for (const [dx, dy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]] as const) { ctx.moveTo(dx * 7, dy * 7); ctx.lineTo(dx * 14, dy * 14); } ctx.stroke(); };
+    ctx.strokeStyle = 'rgba(6,10,12,0.85)'; ctx.lineWidth = 4.2; marks();
+    ctx.strokeStyle = g.hitMarkerColor; ctx.lineWidth = 2.2; marks();
+    ctx.globalAlpha = 1;
   }
+  ctx.lineCap = 'butt';
   ctx.restore();
 }
 
 export function reticle(ctx: CanvasRenderingContext2D, aa: boolean) {
   ctx.beginPath();
-  if (aa) { ctx.arc(0, 0, 10, 0, TAU); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) { ctx.moveTo(dx * 5, dy * 5); ctx.lineTo(dx * 13, dy * 13); } }
-  else { ctx.moveTo(-9, 0); ctx.lineTo(9, 0); ctx.moveTo(0, -12); ctx.lineTo(0, 4); ctx.moveTo(-6, -6); ctx.lineTo(0, 0); ctx.lineTo(6, -6); }
+  if (aa) { ctx.arc(0, 0, 10.5, 0, TAU); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) { ctx.moveTo(dx * 6, dy * 6); ctx.lineTo(dx * 15.5, dy * 15.5); } }
+  else { ctx.moveTo(-12, 0); ctx.lineTo(12, 0); ctx.moveTo(0, -15); ctx.lineTo(0, 5); ctx.moveTo(-8, -8); ctx.lineTo(0, 0); ctx.lineTo(8, -8); ctx.moveTo(11, 0); ctx.arc(0, 0, 11, 0, TAU); }
   ctx.stroke();
 }

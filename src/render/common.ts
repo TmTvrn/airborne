@@ -558,11 +558,20 @@ export class FillBatch {
   }
   get size() { return this.order.length; }
   flush(ctx: CanvasRenderingContext2D) {
+    // Context state setters parse their values (colour strings especially), so only set what changes.
+    let op: GlobalCompositeOperation | '' = '', al = -1, fs = '', ss = '', lw = -1;
     for (const b of this.order) {
       if (b.alpha <= 0) continue;
-      ctx.globalCompositeOperation = b.op; ctx.globalAlpha = b.alpha;
-      if (b.lw) { ctx.strokeStyle = b.style; ctx.lineWidth = b.lw; ctx.stroke(b.path); }
-      else { ctx.fillStyle = b.style; ctx.fill(b.path); }
+      if (b.op !== op) { ctx.globalCompositeOperation = op = b.op; }
+      if (b.alpha !== al) { ctx.globalAlpha = al = b.alpha; }
+      if (b.lw) {
+        if (b.style !== ss) { ctx.strokeStyle = ss = b.style; }
+        if (b.lw !== lw) { ctx.lineWidth = lw = b.lw; }
+        ctx.stroke(b.path);
+      } else {
+        if (b.style !== fs) { ctx.fillStyle = fs = b.style; }
+        ctx.fill(b.path);
+      }
     }
     for (const byLw of this.groups.values()) for (const byStyle of byLw.values()) for (const grp of byStyle.values()) grp.fill(undefined);
     this.order.length = 0;
@@ -591,19 +600,24 @@ const PUFF_LOBES: ReadonlyArray<ReadonlyArray<readonly [number, number, number]>
  */
 export function puffInto(b: FillBatch, color: string, x: number, y: number, r: number, alpha: number, seed: number, fireLit = false) {
   if (alpha <= 0.05 || r < 0.6) return;
-  const t = toneOf(color), tc = toneColors(t), al = Math.min(1, alpha), dense = t < 4 ? 1.22 : 1;
+  // Opacity snaps to sixths so a busy frame's puffs share a handful of union fills per tone.
+  const t = toneOf(color), tc = toneColors(t), al = Math.max(1 / 6, Math.min(1, Math.round(alpha * 6) / 6)), dense = t < 4 ? 1.22 : 1;
   if (r < 6) { b.circle(tc.body, al * 0.55, x, y, r * 0.9); return; }
   const lay = PUFF_LOBES[Math.floor(hash01(seed * 0.37) * 4)]!, flip = hash01(seed * 1.91) < 0.5 ? -1 : 1;
-  const sq = 0.86 + 0.2 * hash01(seed * 2.7), n = r >= 12 ? 4 : 3;
+  const sq = 0.86 + 0.2 * hash01(seed * 2.7);
+  // LOD: faint or small puffs (most of a busy frame) keep their lumpy silhouette with two lobes and
+  // a heart, but skip the lit caps and the shadow pass.
+  const lod = al < 0.26 || r < 9, n = lod ? 2 : r >= 12 ? 4 : 3;
   // Lumpy outer body, a denser heart, one soft shadow underneath and light on the top lobes.
   // Dark smoke is denser, so black plumes keep their weight under the golden relief grade.
-  const outer = b.path(tc.body, al * 0.5 * dense), lit = b.path(fireLit ? tc.fire : tc.lit, al * (fireLit ? 0.55 : 0.34));
+  const outer = b.path(tc.body, al * 0.5 * dense), lit = lod ? null : b.path(fireLit ? tc.fire : tc.lit, al * (fireLit ? 0.55 : 0.34));
   for (let i = 0; i < n; i++) {
-    const [ox, oy, rr] = lay[i]!, lx = x + ox * r * flip, ly = y + oy * r * sq, lr = rr * r * 1.06;
+    const [ox, oy, rr] = lay[i]!, lx = x + ox * r * flip, ly = y + oy * r * sq, lr = rr * r * (lod ? 1.18 : 1.06);
     outer.moveTo(lx + lr, ly); outer.arc(lx, ly, lr, 0, TAU);
-    if (!fireLit && oy < -0.1) { const cx = lx + lr * 0.28, cy = ly - lr * 0.36, cr = lr * 0.38; lit.moveTo(cx + cr, cy); lit.arc(cx, cy, cr, 0, TAU); }
+    if (lit && !fireLit && oy < -0.1) { const cx = lx + lr * 0.28, cy = ly - lr * 0.36, cr = lr * 0.38; lit.moveTo(cx + cr, cy); lit.arc(cx, cy, cr, 0, TAU); }
   }
   b.circle(tc.body, al * 0.42, x, y + r * 0.04, r * 0.5);
+  if (lod) return;
   if (fireLit) b.ellipse(tc.fire, al * 0.55, x, y + r * 0.34, r * 0.56, r * 0.28);
   else b.ellipse(tc.core, al * 0.26, x - r * 0.06 * flip, y + r * 0.3, r * 0.62, r * 0.32);
 }
@@ -612,7 +626,7 @@ export function puffInto(b: FillBatch, color: string, x: number, y: number, r: n
  * deep-red rim, orange body, yellow heart and (while hot) a white core offset upward, so the ball
  * is lumpy and mottled instead of a bullseye.
  */
-export function fireballInto(b: FillBatch, x: number, y: number, F: number, heat: number, variant: number, alpha = 1) {
+export function fireballInto(b: FillBatch, x: number, y: number, F: number, heat: number, variant: number, alpha = 1, maxLayers = 4) {
   if (F < 0.5 || alpha <= 0.05) return;
   const h = clamp(heat, 0, 3), i = Math.floor(h), f = h - i;
   const cols = FB_FALLBACK[f > 0.5 && i < 3 ? i + 1 : i]!;
@@ -620,7 +634,7 @@ export function fireballInto(b: FillBatch, x: number, y: number, F: number, heat
   // Hot spot sits high and off-centre; inner layers are pulled toward it, so the heat gradient
   // runs across the ball (no per-lobe bullseye rings).
   const hx = x + F * 0.18 * flip * (hash01(variant * 2.9) - 0.3), hy = y - F * 0.22;
-  const layers = F < 14 ? 2 : h > 2.2 ? 3 : 4;
+  const layers = Math.min(maxLayers, F < 14 ? 2 : h > 2.2 ? 3 : 4);
   for (let L = 0; L < layers; L++) {
     const p = b.path(cols[L]!, al * (L ? 1 : 0.92)), sc = [1.12, 0.84, 0.6, 0.34][L]!, pull = [0, 0.35, 0.6, 0.85][L]!;
     for (let j = 0; j < (L >= 2 ? 2 : 3); j++) {
@@ -681,9 +695,9 @@ export type BudgetKey = keyof typeof fxBudget;
 let fxTotal = 0;
 let prewarmed = false;
 export function resetFxBudget(ctx?: CanvasRenderingContext2D) {
-  fxBudget.decal = 4; fxBudget.proj = 6; fxBudget.expl = 4; fxBudget.part = 10; fxBudget.pit = 5; fxBudget.glow = 4;
+  fxBudget.decal = 4; fxBudget.proj = 6; fxBudget.expl = 4; fxBudget.part = 8; fxBudget.pit = 5; fxBudget.glow = 4;
   fxBudget.fire = 5; fxBudget.flame = 6; fxBudget.pool = 2;
-  fxTotal = 28;
+  fxTotal = 26;
   if (!prewarmed) { prewarmed = true; prewarmFx(ctx); }
 }
 /** Rebalances the frame budget once the position is lost: the burning ruin is the hero of the frame. */
@@ -840,7 +854,7 @@ export function drawSmokeColumn(ctx: CanvasRenderingContext2D, x: number, y: num
   for (let m = 0; m < n; m++) {
     const j = (j0 - m + n) % n;
     const t = fract(base + j / n);
-    if (body && t > 0.62) continue;
+    if (body && (t > 0.62 || (j & 1))) continue; // over a body sprite, a few faint puffs carry the motion
     const rise = t * o.height;
     const hj = hash01(seed * 7 + j * 3.3), hk = hash01(seed * 3 + j * 5.9);
     const sway = (Math.sin(t * 4.6 + seed * 3 + j * 1.7) * 0.22 + (hj - 0.5) * 0.8) * o.width * (0.3 + t * 1.2);
