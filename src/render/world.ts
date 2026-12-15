@@ -740,7 +740,7 @@ function drawGroundLight(ctx: CanvasRenderingContext2D, g: Game) {
   lightBatch.flush(ctx); // the small ember glows in fresh craters (queued by drawDecals)
   ctx.restore();
 }
-const POOL_MAX = 14;
+const POOL_MAX = 12;
 
 export function drawCactus(ctx: CanvasRenderingContext2D, g: Game, dusk: number) {
   const s = assets.sprites.cactus;
@@ -830,7 +830,7 @@ function fireGlow(ctx: CanvasRenderingContext2D, x: number, y: number, r: number
  * the three newest blasts and the burning hulks, each a ~2.5x-radius glow.
  */
 function drawFireLight(ctx: CanvasRenderingContext2D, g: Game, dusk: number) {
-  const gain = (0.16 + 0.28 * dusk) * (g.status === 'relief' ? 0.6 : 1);
+  const gain = (0.16 + 0.28 * dusk) * (g.status === 'relief' ? 0.85 : 1);
   ctx.save();
   ctx.beginPath(); ctx.rect(0, 0, W, BEDROCK_Y); ctx.clip();
   ctx.globalCompositeOperation = 'lighter';
@@ -844,7 +844,7 @@ function drawFireLight(ctx: CanvasRenderingContext2D, g: Game, dusk: number) {
     const k = clamp(1 - e.life / e.maxLife, 0, 1);
     const a = Math.min(budget, (1 - k) ** 1.2 * gain * (e.kind === 'big' ? 1.25 : e.kind === 'air' ? 0.8 : 1));
     budget -= a;
-    fireGlow(ctx, e.x, e.y - e.radius * 0.3, Math.min(150, e.radius * 2.6), a);
+    fireGlow(ctx, e.x, e.y - e.radius * 0.3, Math.min(124, e.radius * 2.25), a * 1.12);
   }
   let hulks = 0;
   for (let i = g.decals.length - 1; i >= 0 && hulks < 3; i--) {
@@ -936,8 +936,9 @@ export function drawGrade(ctx: CanvasRenderingContext2D, g: Game, _dusk: number)
   }
   // (No second full-canvas vignette over the units: the world vignette is baked into the plate.)
   // A short top-level kick of the blast flash (most of it lights the plate behind the units).
+  // (In the relief strike the kick is a touch stronger: the carpet landing is the brightest frame.)
   const fl = g.flash * (reducedMotion?.matches ? 0.4 : 1);
-  if (fl > 0.01) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = fl * 0.1; ctx.fillStyle = g.flashColor; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
+  if (fl > 0.01) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = fl * (relief > 0 ? 0.15 : 0.1); ctx.fillStyle = g.flashColor; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
   if (g.damageVignette > 0) blitOverlay(ctx, 'hurt', g.damageVignette * 0.5);
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
 }
@@ -1012,6 +1013,17 @@ function paintStaticGrade(ctx: CanvasRenderingContext2D, dusk: number, relief: n
     wash.addColorStop(0, '#FFB45A'); wash.addColorStop(0.6, '#FFC878'); wash.addColorStop(1, '#E88A3C');
     ctx.fillStyle = wash; ctx.fillRect(X, Y, PW, PH);
     ctx.globalAlpha = 1;
+    // The relief carpet's fire floods the field with warm light from the ground up (baked, so the
+    // finale is the brightest frame of the run at no per-frame cost; units are drawn over it).
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.save();
+    ctx.beginPath(); ctx.rect(X, Y, PW, BEDROCK_Y - Y); ctx.clip();
+    ctx.translate(W * 0.62, GROUND_Y - 16); ctx.scale(1, 0.5);
+    const gl = ctx.createRadialGradient(0, 0, 10, 0, 0, W * 0.6);
+    gl.addColorStop(0, `rgba(255,214,150,${0.5 * relief})`); gl.addColorStop(0.4, `rgba(255,168,90,${0.24 * relief})`); gl.addColorStop(0.75, `rgba(255,120,60,${0.06 * relief})`); gl.addColorStop(1, 'rgba(255,100,40,0)');
+    ctx.fillStyle = gl; ctx.fillRect(-W * 0.62, -W * 0.62, W * 1.24, W * 1.24);
+    ctx.restore();
+    ctx.globalCompositeOperation = 'source-over';
   }
   ctx.globalCompositeOperation = 'source-over';
   // Edge vignette on the world (dusk deepens it; lighter during the victory).
