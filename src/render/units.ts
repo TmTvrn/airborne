@@ -1204,7 +1204,8 @@ export function drawWarnings(ctx: CanvasRenderingContext2D, g: Game) {
   // rounds in the air: every one raises the pit alarm, the nearest few get incoming lines
   const inbound: Array<{ pr: EnemyProjectile; d: number }> = [];
   for (const pr of g.enemyProjectiles) {
-    if (!pr.alive) continue;
+    // Ranging / suppressive rounds are aimed at the slope and never hit the pit: no alarm for them.
+    if (!pr.alive || g.isSuppressive(pr)) continue;
     const d = Math.hypot(PIT.x - pr.x, PIT.y - pr.y);
     inbound.push({ pr, d });
     threat = Math.max(threat, 0.6 + 0.4 * clamp(1 - d / 600, 0, 1));
