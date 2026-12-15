@@ -51,16 +51,22 @@ export const KNOLL: ReadonlyArray<{ x: number; y: number }> = [
 ];
 export const KNOLL_FOOT_X = 420;
 export const CACTUS = { x: 566, y: GROUND_Y } as const;     // landmark + infantry rally point
-export const RALLY_X = 600;                                   // troops gather just right of the cactus
+export const RALLY_X = 664;                                   // troops gather right of the cactus, behind the jump-off line
+/**
+ * Banzai jump-off line: a squad forming a charge steps out of the crowd to stand in the open between the cactus and the
+ * rally crowd (x from `x`, a man every `gap` px, cycling depth lanes `lanes`), clear of any parked hull, so every member
+ * can be counted and nothing hides the wind-up.
+ */
+export const BANZAI_FORM = { x: 596, gap: 23, lanes: [2, 0, 1, 2] as const, tankClear: 42 } as const;
 // Armor parks on two ground depth lanes (Tank.lane / Tank.depth, px; negative = further back): the far lane sits
 // higher on screen (drawn slightly smaller and hazier), the near lane lower. Firing positions per lane are staggered
 // (far between near), so a group reads as a formation in depth instead of hulls nose to tail, and a near hull never
-// fully hides a far one. Every slot is off the rally grid at the cactus (~x 596-716), so a parked hull never hides
-// the infantry crowd and a banzai squad forms up in the gap between the two armor groups.
+// fully hides a far one. Every slot is off the banzai jump-off line and the rally grid (~x 590-765), so a parked hull
+// never hides a squad forming its charge or the infantry crowd.
 export const TANK_LANES = [-10, 6] as const;
-export const TANK_LANE_SLOTS: readonly [readonly number[], readonly number[]] = [[497, 752, 838, 922], [452, 541, 795, 880]];
+export const TANK_LANE_SLOTS: readonly [readonly number[], readonly number[]] = [[497, 780, 853, 926], [452, 541, 816, 889]];
 /** Every firing position (both lanes), left to right. */
-export const TANK_SLOTS = [452, 497, 541, 752, 795, 838, 880, 922] as const;
+export const TANK_SLOTS = [452, 497, 541, 780, 816, 853, 889, 926] as const;
 /** Closest a tank hull centre may sit to the knoll (treads stay on the flat). */
 export const TANK_MIN_X = 446;
 /** Minimum x distance between two ground tanks' hull centres on the same depth lane: hulls (barrels included) never overlap. */
@@ -88,22 +94,38 @@ export const TRANSPORT_SCALE = 1.15;
  * at most a sliver even at 40 hostiles. Helicopters keep inside `heliBand` (top, bottom) while they manoeuvre.
  */
 export const AIRSPACE = {
-  heli: [42, 18] as const, gunship: [46, 19] as const, transport: [96, 36] as const, jet: [52, 13] as const,
-  heliBand: [178, 322] as const, steps: [0, -17, 17, -34, 34, -51, 51] as const
+  heli: [42, 18] as const, gunship: [50, 19] as const, transport: [96, 36] as const, jet: [52, 13] as const,
+  heliBand: [178, 322] as const, steps: [0, -17, 17, -34, 34, -51, 51] as const,
+  /** Lowest altitude (y) a gunship manoeuvres down to (below the troop ships' band: a stepped-down wingman lives there). */
+  gunshipFloor: 352,
+  /** A gunship strike pair's wingman flies this far (px) below the lead: a stepped echelon, never two hulls overlapping. */
+  gunshipPairStep: 44,
+  /** Half extents of a paratrooper under his canopy and of an air mine under its drogue (centred 14 px above the body). */
+  chute: [17, 25] as const, mine: [18, 28] as const,
+  /** Extra clearance (px) an air mine swings its drogue to keep from any airframe below or beside it. */
+  mineClear: 16
 };
 /**
- * Climb-out: once its job is done (every stick dropped, the salvo fired, the commando out, the cargo and mines away), a
- * helicopter or transport climbs away off the top of the frame before it reaches the left third of the sky, so nothing
- * but an attack ever crosses over the gun pit. `heliX` / `gunshipX` / `transportX`: x at (or left of) which a finished
- * airframe starts its climb; `heliClimb` / `transportClimb`: climb rate (px/s); `heliSpeed` / `transportSpeed`: forward
- * speed while climbing (px/s); `gone`: y above which it has left the frame.
+ * Egress: once its job is done (every stick dropped, the salvo fired, the commando out, the cargo and mines away), a
+ * helicopter climbs away off the top of the frame before it reaches the left third of the sky, so nothing but an attack
+ * crosses low over the gun pit. A transport never climbs into the caption strip: it opens the throttle and runs out to
+ * the left at its cruise altitude, its tail fin always below `transportFinTop` (y), far above the pit.
+ * `heliX` / `gunshipX` / `transportX`: x at (or left of) which a finished airframe starts its egress; `heliClimb`: climb
+ * rate (px/s; `transportClimb` for a transport already cruising in the caption strip, as in the attract demo);
+ * `heliSpeed` / `transportSpeed`: forward speed on the way out (px/s); `gone`: y above which it has left the frame.
  */
-export const EGRESS = { heliX: 610, gunshipX: 700, transportX: 700, heliClimb: 118, transportClimb: 92, heliSpeed: 96, transportSpeed: 92, gone: -64 } as const;
+export const EGRESS = { heliX: 610, gunshipX: 700, transportX: 700, heliClimb: 118, transportClimb: 92, heliSpeed: 96, transportSpeed: 104, gone: -64, transportFinTop: 64 } as const;
 
-// Ground depth lanes (Trooper.depth, px; negative = further back) and the rally grid at the cactus.
-export const GROUND_LANES = [-10, -3, 5] as const;
-export const RALLY_COLS = 6;
-export const RALLY_COL_GAP = 17;
+// Ground depth lanes (Trooper.depth, px; negative = further back) and the rally grid right of the cactus. The lanes sit
+// ~10 px apart (soldiers draw ~33 / 39 / 44 px tall far to near), and the spacing below is sized for those figures: a
+// crowd of ten stands as three staggered ranks, never one band.
+export const GROUND_LANES = [-12, -3, 7] as const;
+export const RALLY_COLS = 5;
+export const RALLY_COL_GAP = 23;
+/** x offset of each depth lane inside a rally column (back, middle, near): the ranks stagger instead of stacking. */
+export const RALLY_LANE_DX = [0, 13, 6.5] as const;
+/** Closest two soldiers on one depth lane walk (`walk`) or charge (`charge`), px; the overrun spreads wider (`overrun`). */
+export const INFANTRY_GAP = { walk: 15, charge: 17, overrun: 28, squad: [22, 28] as const } as const;
 
 export function groundAt(x: number) {
   if (x <= KNOLL[0]!.x) return KNOLL[0]!.y;
@@ -165,12 +187,18 @@ export const SURGE = {
 } as const;
 
 /**
+ * HOLD THE LINE (until the final crescendo): a little more air and infantry allowed on the field than earlier phases, so
+ * the climb from COMBINED ARMS to the crescendo never sags (these caps replace LIMITS for those seconds).
+ */
+export const HOLD_CAPS = { helicopters: 10, transports: 3, jets: 3, infantry: 17, tracers: 22 } as const;
+
+/**
  * Mid-mission set piece (COMBINED ARMS, 3:12-3:38): a gunship pair strike, a heavy transport drop, an armored push and a
  * jet pair land together. For these seconds the field's ceiling and floor rise (and the air caps below replace LIMITS),
  * so the 3:29 frame is visibly the busiest of the middle game; lethal attacks stay on the attack clock.
  */
 export const SETPIECE = {
-  start: 192, end: 218, cap: 28, floor: 16,
+  start: 192, end: 218, cap: 31, floor: 20,
   helicopters: 9, transports: 4, jets: 3, infantry: 17, tracers: 22
 } as const;
 
@@ -197,6 +225,8 @@ export interface SpawnSpec {
   caption?: string; captionSub?: string;
   /** Set-piece jets launch on time instead of waiting for the previous attack to resolve. */
   force?: boolean;
+  /** Jet pair: seconds the wingman enters behind the lead (default 0.32). */
+  wingDelay?: number;
 }
 
 // Authored six-minute mission with rapid threat escalation. Everything enters from the right.
@@ -240,9 +270,9 @@ export const DIRECTOR = [
     strafe: 6, strafeGap: 2.8, doorGun: 3.6, doorBurst: 3, tracers: 8, strafeClear: 3.2, assaultHold: true, suppress: 2, suppressBusy: 1, rangeGap: [2.0, 3.4], pincer: 4.2, idleReload: 3 },
   { floor: 9, floorEnd: 12, cap: 13, capEnd: 18, gap: 1.5, threatGap: 2.0, maxAttacks: 2, impactGap: 2.8, tankGap: 6.0, banzaiGap: 5.0, aim: 1.95, salvo: 2, tanks: 3,
     strafe: 7, strafeGap: 2.4, doorGun: 4.0, doorBurst: 3, tracers: 11, strafeClear: 2.4, assaultHold: true, suppress: 3, suppressBusy: 1, rangeGap: [1.8, 3.0], pincer: 2.0, idleReload: 2 },
-  { floor: 11, floorEnd: 15, cap: 16, capEnd: 23, gap: 1.3, threatGap: 1.6, maxAttacks: 3, impactGap: 2.5, tankGap: 5.2, banzaiGap: 4.6, aim: 1.9, salvo: 2, tanks: 4,
+  { floor: 16, floorEnd: 20, cap: 22, capEnd: 28, gap: 1.1, threatGap: 1.6, maxAttacks: 3, impactGap: 2.5, tankGap: 5.2, banzaiGap: 4.6, aim: 1.9, salvo: 2, tanks: 4,
     strafe: 7, strafeGap: 2.2, doorGun: 4.0, doorBurst: 4, tracers: 11, strafeClear: 1.4, assaultHold: false, suppress: 3, suppressBusy: 2, rangeGap: [1.5, 2.6], pincer: 1.6, idleReload: 2 },
-  { floor: 18, floorEnd: 22, cap: 25, capEnd: 31, gap: 0.9, threatGap: 1.3, maxAttacks: 3, impactGap: 2.2, tankGap: 4.6, banzaiGap: 4.2, aim: 1.85, salvo: 3, tanks: 4,
+  { floor: 24, floorEnd: 27, cap: 31, capEnd: 36, gap: 0.8, threatGap: 1.3, maxAttacks: 3, impactGap: 2.2, tankGap: 4.6, banzaiGap: 4.2, aim: 1.85, salvo: 3, tanks: 4,
     strafe: 10, strafeGap: 1.6, doorGun: 3.2, doorBurst: 4, tracers: 22, strafeClear: 0.5, assaultHold: false, suppress: 5, suppressBusy: 4, rangeGap: [1.0, 1.9], pincer: 1.4, idleReload: 2 },
   // Final crescendo (SURGE.start on): the HOLD THE LINE row with a higher ceiling, faster reinforcement and a wall of
   // suppressive fire. Impact gaps widen a touch: the gunner has a sky full of targets to work through, and every hit
@@ -271,8 +301,8 @@ export const MERCY_AFTER_HIT = 6;
  * `rampPincer` x, so a skilled gunner takes chip damage in the middle phases instead of coasting.
  */
 export const PRESSURE = {
-  par: [105, 285] as const,
-  ahead2: 0.65, ahead1: 0.75, even: 1.08, evenLate: 1.3, behind1: 1.55, behind2: 2.1, lastStand: 2.6,
+  par: [100, 282] as const,
+  ahead2: 0.65, ahead1: 0.75, even: 1.08, evenLate: 1.3, behind1: 1.55, behind2: 2.1, lastStand: 3.4,
   ramp: 25, rampFloor: 0.65, rampPincer: 0.5,
   /** For `recover` seconds after a sandbag is lost, strain is at least `recoverStrain`. */
   recover: 30, recoverStrain: 1.5
@@ -287,18 +317,19 @@ const commando = (time: number): RawSpawn => ({ time, kind: 'helicopter', count:
 
 const RAW_SCHEDULE: RawSpawn[] = [
   // Phase 0: CONTACT (0:00-0:36) - a light opening: single troop ships, a pair over the field at 0:14, a commando run at 0:22,
-  // and a first gunship pair coming in to put a rocket each on the pit (one strike) before HEAVY DROP
+  // and a first gunship running in fast to put a rocket on the pit before HEAVY DROP
   h(2, 1, 2, { exact: true, lane: 1 }), h(6.5, 1, 2), h(11.2, 2, 2, { exact: true }), h(18, 1, 2), commando(22), h(25, 1, 2),
-  gs(26.5, 2), h(29.5, 2, 2), h(34, 1, 2),
+  gs(26.5), h(29.5, 2, 2), h(34, 1, 2),
   // Phase 1: HEAVY DROP (0:36-1:25) - transports open it so armor is rolling by 0:50, first gunships, and troop-ship
   // pairs crossing the upper sky; a mine-layer closes it so air mines are drifting down as AIR ALARM opens
   tr(36.2, 2), h(38.6, 2, 2, { exact: true, lane: 0 }), h(40, 1, 3), h(42.8, 2, 2, { exact: true, lane: 2 }), h(44, 2, 2), tr(47), gs(49),
   h(50.2, 2, 2, { exact: true, lane: 0 }), tr(51.4), h(54, 1, 3), tr(59), commando(62), h(64, 2, 2), h(66.6, 2, 2, { exact: true, lane: 2 }), gs(68),
   h(70.5, 2, 2, { exact: true, lane: 0 }), h(73, 1, 3), tr(76, 2),
   gs(79), tr(80.4, 1, { mines: 2 }), h(82, 2, 2),
-  // Phase 2: AIR ALARM (1:25-2:30) - the opening jet runs in on time (a clean lock-on read), air mines, gunships on station;
+  // Phase 2: AIR ALARM (1:25-2:30) - the opening jet pair runs in on time, the wingman half a second behind the lead (a clean
+  // lock-on read: the lead's missile is in the air while the wingman is still locking), air mines, gunships on station;
   // from 1:51 the first gunship pair strikes (both salvos at once) and the jets come in pairs with twin missiles
-  jet(85.4, 1, { force: true }), h(89, 1, 3), tr(93), gs(98), h(101, 2, 2), jet(105), tr(108, 2), gs(111, 2), h(113, 1, 3), commando(116), jet(120, 2), h(123, 2, 2), gs(127),
+  jet(85.1, 2, { force: true, wingDelay: 0.5 }), h(89, 1, 3), tr(93), gs(98), h(101, 2, 2), jet(105), tr(108, 2), gs(111, 2), h(113, 1, 3), commando(116), jet(120, 2), h(123, 2, 2), gs(127),
   tr(130, 2), jet(135, 2), h(138, 2, 2), commando(142), gs(145, 2),
   // Phase 3: COMBINED ARMS (2:30-4:15) - sustained multi-threat pressure, gunship pairs and heavier transports
   h(151, 2, 3, { exact: true }), tr(153, 2), jet(158), gs(162), h(165, 2, 2), commando(169), tr(172, 2), jet(177, 2), gs(180, 2), h(183, 2, 2),
