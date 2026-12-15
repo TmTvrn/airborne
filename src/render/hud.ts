@@ -88,6 +88,95 @@ export function measure(ctx: CanvasRenderingContext2D, s: string, size: number, 
   return ctx.measureText(s).width - spacing;
 }
 
+// ---- painted finish ----------------------------------------------------------------------------
+// The HUD sits on hand-painted plates, so its metal and enamel carry the same brushwork: one small
+// tileable texture (soft mottling, horizontal brush drag and fine grain, warm light / umber dark) baked
+// once, then laid over plate faces and brass frames as a pattern. Console chrome is cached, so there the
+// texture costs nothing per frame; floating plates (captions, debrief) add one small pattern fill.
+const GRAIN_N = 128;
+let grainSrc: HTMLCanvasElement | null | undefined;
+function grainTexture(): HTMLCanvasElement | null {
+  if (grainSrc !== undefined) return grainSrc;
+  grainSrc = null;
+  if (typeof document === 'undefined') return null;
+  const N = GRAIN_N, c = document.createElement('canvas');
+  c.width = N; c.height = N;
+  const x = c.getContext('2d');
+  if (!x) return null;
+  let s = 0x2f6b1d3;
+  const rnd = () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4294967296; };
+  // Tileable value noise on a gx x gy lattice (smoothstep-interpolated, wrapped at the edges).
+  const lattice = (gx: number, gy: number) => {
+    const v = Array.from({ length: gx * gy }, rnd);
+    return (px: number, py: number) => {
+      const fx = px / N * gx, fy = py / N * gy, i = Math.floor(fx), j = Math.floor(fy);
+      const tx = fx - i, ty = fy - j, sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
+      const at = (a: number, b: number) => v[((b % gy) + gy) % gy * gx + ((a % gx) + gx) % gx]!;
+      const top = at(i, j) + (at(i + 1, j) - at(i, j)) * sx, bot = at(i, j + 1) + (at(i + 1, j + 1) - at(i, j + 1)) * sx;
+      return (top + (bot - top) * sy) * 2 - 1;
+    };
+  };
+  const mottle = lattice(5, 5), drag = lattice(3, 22), fine = lattice(32, 32);
+  const img = x.createImageData(N, N), d = img.data;
+  for (let py = 0; py < N; py++) for (let px = 0; px < N; px++) {
+    const v = clamp(mottle(px, py) * 0.55 + drag(px, py) * 0.5 + fine(px, py) * 0.18 + (rnd() * 2 - 1) * 0.1, -1, 1);
+    const o = (py * N + px) * 4;
+    // warm ochre light and umber dark: reads as paint, never as grey dust
+    if (v >= 0) { d[o] = 232; d[o + 1] = 186; d[o + 2] = 122; } else { d[o] = 14; d[o + 1] = 7; d[o + 2] = 3; }
+    d[o + 3] = Math.round(Math.abs(v) * 120);
+  }
+  x.putImageData(img, 0, 0);
+  grainSrc = c;
+  return c;
+}
+let grainPatterns = new WeakMap<CanvasRenderingContext2D, CanvasPattern | null>();
+/** Lay the painted texture over the current path (already built by the caller) at `alpha`. `seed`
+ *  shifts the tile so neighbouring plates never show the same brushwork. */
+export function paintGrain(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, alpha: number, seed = 0) {
+  const src = grainTexture();
+  if (!src || alpha <= 0) return;
+  let pat = grainPatterns.get(ctx);
+  if (pat === undefined) { pat = ctx.createPattern(src, 'repeat'); grainPatterns.set(ctx, pat); }
+  if (!pat) return;
+  ctx.save();
+  ctx.clip();
+  if (typeof DOMMatrix !== 'undefined') pat.setTransform(new DOMMatrix([1, 0, 0, 1, (seed * 37) % GRAIN_N, (seed * 61) % GRAIN_N]));
+  ctx.globalAlpha *= alpha; ctx.fillStyle = pat; ctx.fillRect(x, y, w, h);
+  ctx.restore();
+}
+/** Warm worn brass frame: the gradient body, brushed with the painted texture, rubbed bright along the
+ *  top lip and darkened (patina) toward the bottom. Fills the rounded rect (x, y, w, h, r). */
+function brassFrame(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number, tint: string = UI.brass, seed = 0) {
+  const fr = ctx.createLinearGradient(0, y, 0, y + h);
+  if (tint === UI.brass) { fr.addColorStop(0, UI.brassHi); fr.addColorStop(0.4, UI.brass); fr.addColorStop(1, UI.brassLo); }
+  else { fr.addColorStop(0, tint); fr.addColorStop(1, tint); }
+  ctx.fillStyle = fr; rr(ctx, x, y, w, h, r); ctx.fill();
+  rr(ctx, x, y, w, h, r); paintGrain(ctx, x, y, w, h, 0.5, seed);
+  // patina pooling at the bottom corners, rubbed-bright lip along the top
+  const pat = ctx.createLinearGradient(0, y + h * 0.5, 0, y + h);
+  pat.addColorStop(0, 'rgba(60,36,14,0)'); pat.addColorStop(1, 'rgba(60,36,14,0.35)');
+  ctx.fillStyle = pat; rr(ctx, x, y, w, h, r); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,244,214,0.55)'; ctx.lineWidth = 0.8;
+  ctx.beginPath(); ctx.moveTo(x + r, y + 0.6); ctx.lineTo(x + w - r, y + 0.6); ctx.stroke();
+}
+/** Enamel plate face inside a frame: gradient body, painted texture, a soft warm light pooled toward the
+ *  upper middle, and an inset bevel (the frame lip's shadow along the top, caught light along the bottom). */
+function paintedFace(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number, top: string, bot: string, seed = 0, grain = 0.45) {
+  const pl = ctx.createLinearGradient(0, y, 0, y + h);
+  pl.addColorStop(0, top); pl.addColorStop(1, bot);
+  ctx.fillStyle = pl; rr(ctx, x, y, w, h, r); ctx.fill();
+  const lit = ctx.createRadialGradient(x + w * 0.42, y - h * 0.2, 4, x + w * 0.42, y - h * 0.2, Math.max(w * 0.75, h * 1.6));
+  lit.addColorStop(0, 'rgba(255,214,150,0.12)'); lit.addColorStop(1, 'rgba(255,214,150,0)');
+  ctx.fillStyle = lit; rr(ctx, x, y, w, h, r); ctx.fill();
+  rr(ctx, x, y, w, h, r); paintGrain(ctx, x, y, w, h, grain, seed + 3);
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = 'rgba(0,0,0,0.7)'; rr(ctx, x + 0.5, y + 0.5, w - 1, h - 1, Math.max(0, r - 0.5)); ctx.stroke();
+  ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+  ctx.beginPath(); ctx.moveTo(x + r, y + 1.6); ctx.lineTo(x + w - r, y + 1.6); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,226,170,0.13)';
+  ctx.beginPath(); ctx.moveTo(x + r, y + h - 1.4); ctx.lineTo(x + w - r, y + h - 1.4); ctx.stroke();
+}
+
 function rivet(ctx: CanvasRenderingContext2D, x: number, y: number, r = 2) {
   ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.beginPath(); ctx.arc(x + 0.4, y + 0.6, r + 0.3, 0, TAU); ctx.fill();
   ctx.fillStyle = UI.brass; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
@@ -103,7 +192,9 @@ function nameplate(ctx: CanvasRenderingContext2D, x: number, y: number, label: s
   const gr = ctx.createLinearGradient(0, y, 0, y + h);
   gr.addColorStop(0, tint === UI.brass ? UI.brassHi : tint); gr.addColorStop(1, tint === UI.brass ? UI.brass : tint);
   ctx.fillStyle = gr; rr(ctx, x, y, w, h, 2); ctx.fill();
+  rr(ctx, x, y, w, h, 2); paintGrain(ctx, x, y, w, h, 0.35, Math.round(x));
   ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(x + 2, y + 1, w - 4, 1);
+  ctx.fillStyle = 'rgba(40,22,8,0.3)'; ctx.fillRect(x + 2, y + h - 1.2, w - 4, 1);
   ctx.textBaseline = 'middle';
   text(ctx, label, x + 6, y + h / 2 + 0.5, { size: TAB.size, weight: 800, spacing: TAB.spacing, color: UI.stencil });
   return w;
@@ -128,16 +219,9 @@ export function consolePanel(ctx: CanvasRenderingContext2D, x: number, y: number
   ctx.save();
   ctx.fillStyle = 'rgba(10,5,3,0.32)'; rr(ctx, x - 1, y + 2, w + 2, h + 3, 7); ctx.fill();
   ctx.fillStyle = 'rgba(8,4,2,0.5)'; rr(ctx, x + 1, y + 2.5, w, h, 6); ctx.fill();
-  const fr = ctx.createLinearGradient(0, y, 0, y + h);
-  fr.addColorStop(0, UI.brassHi); fr.addColorStop(0.4, UI.brass); fr.addColorStop(1, UI.brassLo);
-  ctx.fillStyle = fr; rr(ctx, x, y, w, h, 6); ctx.fill();
-  const pl = ctx.createLinearGradient(0, y, 0, y + h);
-  pl.addColorStop(0, UI.plateTop); pl.addColorStop(1, UI.plateBot);
-  ctx.fillStyle = pl; rr(ctx, x + 2, y + 2, w - 4, h - 4, 4.5); ctx.fill();
-  ctx.lineWidth = 1;
-  ctx.strokeStyle = 'rgba(0,0,0,0.65)'; rr(ctx, x + 2.5, y + 2.5, w - 5, h - 5, 4); ctx.stroke();
-  ctx.strokeStyle = 'rgba(255,228,175,0.08)';
-  ctx.beginPath(); ctx.moveTo(x + 8, y + 3.5); ctx.lineTo(x + w - 8, y + 3.5); ctx.stroke();
+  const seed = Math.round(x * 0.7 + y * 0.3);
+  brassFrame(ctx, x, y, w, h, 6, UI.brass, seed);
+  paintedFace(ctx, x + 2, y + 2, w - 4, h - 4, 4.5, UI.plateTop, UI.plateBot, seed);
   rivet(ctx, x + w - 5.5, y + 5.5, 1.6); rivet(ctx, x + 5.5, y + h - 5.5, 1.6); rivet(ctx, x + w - 5.5, y + h - 5.5, 1.6);
   if (title) nameplate(ctx, x + 9, y - TAB.lift, title, tint);
   else rivet(ctx, x + 5.5, y + 5.5, 1.6);
@@ -155,6 +239,11 @@ function panelAlert(ctx: CanvasRenderingContext2D, x: number, y: number, w: numb
 function well(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, edge = 'rgba(255,236,205,0.13)') {
   ctx.fillStyle = UI.well; rr(ctx, x, y, w, h, 4); ctx.fill();
   ctx.strokeStyle = edge; ctx.lineWidth = 1; rr(ctx, x + 0.5, y + 0.5, w - 1, h - 1, 3.5); ctx.stroke();
+  // pressed into the plate: the upper lip shades the floor, the lower lip catches the light
+  ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+  ctx.beginPath(); ctx.moveTo(x + 4, y + 1.5); ctx.lineTo(x + w - 4, y + 1.5); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,232,190,0.1)';
+  ctx.beginPath(); ctx.moveTo(x + 4, y + h + 0.5); ctx.lineTo(x + w - 4, y + h + 0.5); ctx.stroke();
 }
 
 // ---- static-layer cache ----------------------------------------------------------------------
@@ -162,7 +251,7 @@ function well(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h:
 // pixel-exact, so the console adds almost nothing to per-frame raster cost.
 interface Layer { key: string; canvas: HTMLCanvasElement; dx: number; dy: number; }
 const layers = new Map<string, Layer>();
-export function resetHudCache() { layers.clear(); }
+export function resetHudCache() { layers.clear(); grainSrc = undefined; grainPatterns = new WeakMap(); }
 export function cachedLayer(ctx: CanvasRenderingContext2D, id: string, key: string, x0: number, y0: number, x1: number, y1: number, paint: (c: CanvasRenderingContext2D) => void) {
   const m = ctx.getTransform();
   if (typeof document === 'undefined' || m.b !== 0 || m.c !== 0) { paint(ctx); return; }
@@ -604,12 +693,12 @@ function reportChrome(c: CanvasRenderingContext2D, won: boolean, y: number, h: n
   c.textBaseline = 'middle';
   infoTab(c, REPORT.x + REPORT.w - 9, y, [[won ? 'MISSION COMPLETE \u00b7 RIDGE HELD' : 'MISSION FAILED \u00b7 RIDGE OVERRUN', accent]]);
   const cw = reportChipW();
+  // Six identical recessed cells; TIME HELD differs only in its accent-coloured clock numerals.
   REPORT_STATS.forEach((s, i) => {
     const cx = REPORT.x + 8 + i * (cw + 6);
-    if (s.lcd) lcd(c, cx, y + CHIP.y, cw, CHIP.h);
-    else well(c, cx, y + CHIP.y, cw, CHIP.h);
+    well(c, cx, y + CHIP.y, cw, CHIP.h);
     c.fillStyle = accent; c.globalAlpha = 0.75; rr(c, cx + 10, y + CHIP.y + 3, cw - 20, 1.5, 0.75); c.fill(); c.globalAlpha = 1;
-    text(c, s.label, cx + cw / 2, y + CHIP.y + 11, { size: 8, weight: 800, spacing: 0.6, color: s.lcd ? UI.lcdLabel : UI.label, align: 'center', maxW: cw - 10 });
+    text(c, s.label, cx + cw / 2, y + CHIP.y + 11, { size: 8, weight: 800, spacing: 0.6, color: UI.label, align: 'center', maxW: cw - 10 });
   });
 }
 function reportModule(ctx: CanvasRenderingContext2D, g: Game, won: boolean, y: number) {
@@ -776,10 +865,38 @@ export function drawCaption(ctx: CanvasRenderingContext2D, g: Game) {
   if (!capText || g.status === 'lost' || (g.status === 'relief' && g.reliefPhase >= 2)) return;
   if (still()) open = 1;
   if (open <= 0.02) return;
-  drawCaptionPlate(ctx, capText, capSub, clamp(open, 0, 1));
+  drawCaptionPlate(ctx, g, capText, capSub, clamp(open, 0, 1));
 }
 
-function drawCaptionPlate(ctx: CanvasRenderingContext2D, caption: string, sub: string, open: number) {
+/** Rough on-screen half extents (sprite plus rotor / exhaust) of everything that flies, around its (x, y). */
+function airHalf(kind: string): readonly [number, number] {
+  return kind === 'transport' ? [92, 46] : kind === 'jet' ? [56, 18] : [52, 26];
+}
+/** How deeply anything airborne (enemy aircraft, relief jets, air mines) sits inside a screen rect: 0 when
+ *  clear, 1 once it is well inside. Plates over the sky turn slightly translucent by this amount, so an
+ *  airframe passing behind one reads as a deliberate layer and is never simply hidden. */
+export function airspaceCover(g: Game, x0: number, y0: number, x1: number, y1: number): number {
+  let k = 0;
+  const test = (x: number, y: number, hw: number, hh: number) => {
+    const dx = Math.min(x + hw - x0, x1 - (x - hw)), dy = Math.min(y + hh - y0, y1 - (y - hh));
+    if (dx > 0 && dy > 0) k = Math.max(k, clamp(Math.min(dx, dy) / 10, 0, 1));
+  };
+  for (const a of g.aircraft) {
+    if (!a.alive || (a.kind === 'jet' && a.state === 'warning')) continue;
+    const [hw, hh] = airHalf(a.kind);
+    test(a.x, a.y, hw, hh);
+  }
+  for (const f of g.friendlies) if (f.alive) test(f.x, f.y, 52, 18);
+  for (const m of g.mines) if (m.alive) test(m.x, m.y, 14, 22);
+  return k;
+}
+/** Plate opacity while something flies behind it (about 85%, the glass the aircraft is seen through). */
+const COVER_FADE = 0.16;
+
+/** Caption plate: compact (ends at y 48, its short shadow by y 54) so it stays above the jet lanes, which
+ *  start below y 62. */
+export const CAPTION_PLATE = { y: 8, h: 40, hNoSub: 28 } as const;
+function drawCaptionPlate(ctx: CanvasRenderingContext2D, g: Game, caption: string, sub: string, open: number) {
   const phaseIdx = PHASES.findIndex(p => p.name === caption);
   let accent: string = COLORS.friendly, titleCol: string = UI.text;
   if (CRITICAL_CAPS.has(caption)) { accent = COLORS.critical; titleCol = '#FF7A99'; }
@@ -789,31 +906,37 @@ function drawCaptionPlate(ctx: CanvasRenderingContext2D, caption: string, sub: s
   ctx.save();
   ctx.textBaseline = 'middle';
   const kicker = phaseIdx >= 0 ? `PHASE ${phaseIdx + 1}` : '';
-  const tSize = 19, sSize = 11.5, subMax = 460;
+  const tSize = 18, sSize = 11, subMax = 460;
   const kw = kicker ? measure(ctx, kicker, 8, 800, UI_FONT, 0.8) + 12 : 0;
   const tw = measure(ctx, caption, tSize, 900, UI_DISPLAY, 1.2) + (kicker ? kw + 8 : 0);
   const sw = sub ? Math.min(subMax, measure(ctx, sub, sSize, 600)) : 0;
-  const pw = Math.round(Math.max(tw, sw) + 44), ph = sub ? 45 : 30;
-  const px = Math.round(W / 2 - pw / 2), py = 8;
+  const pw = Math.round(Math.max(tw, sw) + 44), ph = sub ? CAPTION_PLATE.h : CAPTION_PLATE.hNoSub;
+  const px = Math.round(W / 2 - pw / 2), py = CAPTION_PLATE.y;
+  ctx.globalAlpha = 1 - COVER_FADE * airspaceCover(g, px - 2, py - 2, px + pw + 2, py + ph + 2);
   // Plate shadow and keyline wipe open with the plate itself.
   const half = (pw / 2 + 4) * open;
-  ctx.beginPath(); ctx.rect(W / 2 - half, 0, half * 2, py + ph + 14); ctx.clip();
-  floatingCard(ctx, px, py, pw, ph, 6);
-  ctx.fillStyle = '#18110D'; rr(ctx, px, py, pw, ph, 6); ctx.fill();
-  ctx.strokeStyle = 'rgba(235,203,139,0.6)'; ctx.lineWidth = 1; rr(ctx, px + 0.5, py + 0.5, pw - 1, ph - 1, 5.5); ctx.stroke();
-  // accent rails on both ends
-  ctx.fillStyle = accent;
-  rr(ctx, px + 7, py + 7, 3, ph - 14, 1.5); ctx.fill();
-  rr(ctx, px + pw - 10, py + 7, 3, ph - 14, 1.5); ctx.fill();
-  let tx = W / 2 - tw / 2;
-  const ty = py + 15.5;
-  if (kicker) {
-    ctx.fillStyle = accent; rr(ctx, tx, ty - 6.5, kw, 13, 2.5); ctx.fill();
-    text(ctx, kicker, tx + kw / 2, ty + 0.5, { size: 8, weight: 800, spacing: 0.8, color: UI.ink, align: 'center' });
-    tx += kw + 8;
-  }
-  text(ctx, caption, tx, ty + 0.5, { size: tSize, weight: 900, family: UI_DISPLAY, spacing: 1.2, color: titleCol, outline: 'rgba(8,4,2,0.9)', outlineW: 3 });
-  if (sub) text(ctx, sub, W / 2, py + 33, { size: sSize, weight: 600, color: '#F6EBDA', align: 'center', maxW: subMax });
+  ctx.beginPath(); ctx.rect(W / 2 - half, 0, half * 2, py + ph + 8); ctx.clip();
+  // The whole plate (chrome and type) is baked once per caption; the wipe clips the cached blit.
+  cachedLayer(ctx, 'caption', `${caption}|${sub}`, px - 8, 0, px + pw + 8, py + ph + 8, c => {
+    c.textBaseline = 'middle';
+    floatingCard(c, px, py, pw, ph, 6, 0.45);
+    // thin worn-brass bezel around a painted enamel face
+    brassFrame(c, px, py, pw, ph, 6, UI.brass, pw);
+    paintedFace(c, px + 1.5, py + 1.5, pw - 3, ph - 3, 5, '#211812', '#140E0A', pw);
+    // accent rails on both ends
+    c.fillStyle = accent;
+    rr(c, px + 7, py + 7, 3, ph - 14, 1.5); c.fill();
+    rr(c, px + pw - 10, py + 7, 3, ph - 14, 1.5); c.fill();
+    let tx = W / 2 - tw / 2;
+    const ty = py + (sub ? 14 : ph / 2);
+    if (kicker) {
+      c.fillStyle = accent; rr(c, tx, ty - 6.5, kw, 13, 2.5); c.fill();
+      text(c, kicker, tx + kw / 2, ty + 0.5, { size: 8, weight: 800, spacing: 0.8, color: UI.ink, align: 'center' });
+      tx += kw + 8;
+    }
+    text(c, caption, tx, ty + 0.5, { size: tSize, weight: 900, family: UI_DISPLAY, spacing: 1.2, color: titleCol, outline: 'rgba(8,4,2,0.9)', outlineW: 3 });
+    if (sub) text(c, sub, W / 2, py + 29.5, { size: sSize, weight: 600, color: '#F6EBDA', align: 'center', maxW: subMax });
+  });
   if (open < 1) {
     // bright accent edges ride the wipe so a mid-wipe frame reads as motion, not a glitch
     ctx.fillStyle = accent;
@@ -824,11 +947,12 @@ function drawCaptionPlate(ctx: CanvasRenderingContext2D, caption: string, sub: s
 
 /** Soft stacked drop shadow (no shadowBlur) plus a crisp dark keyline just outside the card's edge.
  *  Live aircraft always pass near cards; this makes every overlap read as a deliberate layer. */
-export function floatingCard(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+export function floatingCard(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number, depth = 1) {
+  // depth < 1 keeps the shadow tight under plates pinned to the top edge, so it never spills into the jet lanes
   for (let i = 4; i >= 1; i--) {
-    ctx.fillStyle = 'rgba(6,3,2,0.1)'; rr(ctx, x - i * 1.2, y + 1 + i * 1.1, w + i * 2.4, h + i * 1.6, r + i * 1.2); ctx.fill();
+    ctx.fillStyle = 'rgba(6,3,2,0.1)'; rr(ctx, x - i * 1.2, y + 1 + i * 1.1 * depth, w + i * 2.4, h + i * 1.6 * depth, r + i * 1.2); ctx.fill();
   }
-  ctx.fillStyle = 'rgba(4,2,1,0.45)'; rr(ctx, x, y + 3, w, h, r); ctx.fill();
+  ctx.fillStyle = 'rgba(4,2,1,0.45)'; rr(ctx, x, y + 3 * depth, w, h, r); ctx.fill();
   ctx.fillStyle = UI.edge; rr(ctx, x - 1.5, y - 1.5, w + 3, h + 3, r + 1.5); ctx.fill();
 }
 
@@ -868,14 +992,9 @@ export function drawCtaPill(ctx: CanvasRenderingContext2D, label: string, cx: nu
 /** Top-anchored debrief plate, sized to its content. A soft stacked shadow, a crisp dark keyline and
  *  a brass edge keep it reading as a deliberate layer even where live aircraft pass behind it. */
 function debriefPlate(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, accent: string) {
-  floatingCard(ctx, x, y, w, h, 10);
-  const fr = ctx.createLinearGradient(0, y, 0, y + h);
-  fr.addColorStop(0, UI.brassHi); fr.addColorStop(0.45, UI.brass); fr.addColorStop(1, UI.brassLo);
-  ctx.fillStyle = fr; rr(ctx, x, y, w, h, 10); ctx.fill();
-  const pl = ctx.createLinearGradient(0, y, 0, y + h);
-  pl.addColorStop(0, '#251B15'); pl.addColorStop(1, '#130D0A');
-  ctx.fillStyle = pl; rr(ctx, x + 2, y + 2, w - 4, h - 4, 8.5); ctx.fill();
-  ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 1; rr(ctx, x + 2.5, y + 2.5, w - 5, h - 5, 8); ctx.stroke();
+  floatingCard(ctx, x, y, w, h, 10, 0.5);
+  brassFrame(ctx, x, y, w, h, 10, UI.brass, 7);
+  paintedFace(ctx, x + 2, y + 2, w - 4, h - 4, 8.5, '#251B15', '#130D0A', 7);
   // accent rail along the top lip (the verdict tab is riveted over it)
   ctx.fillStyle = accent; rr(ctx, x + 28, y + 2, w - 56, 2.5, 1.25); ctx.fill();
   rivet(ctx, x + 9, y + 9); rivet(ctx, x + w - 9, y + 9); rivet(ctx, x + 9, y + h - 9); rivet(ctx, x + w - 9, y + h - 9);
@@ -901,7 +1020,7 @@ interface Debrief {
  *  the relief strike wing (second wave leads at y 96, the victory pair at y 84) never touches it; the
  *  numbers live in the after-action report on the console below. */
 export const BANNER = { y: 8, h: 56 } as const;
-function debriefBanner(ctx: CanvasRenderingContext2D, o: Debrief) {
+function debriefBanner(ctx: CanvasRenderingContext2D, g: Game, o: Debrief) {
   const padX = 26, gap = 20, ph = BANNER.h, py = BANNER.y - o.drop, cy = py + ph / 2;
   const kickW = measure(ctx, o.kicker, 8.5, 800, UI_FONT, 1.4) + 26;
   const titleW = measure(ctx, o.title, o.titleSize, 900, UI_DISPLAY, 1.2), subW = measure(ctx, o.sub, 12, 600);
@@ -909,8 +1028,11 @@ function debriefBanner(ctx: CanvasRenderingContext2D, o: Debrief) {
   const n = o.ribbons.length, rbW = n <= 2 ? 76 : n === 3 ? 62 : 56, rbH = 12, rbGap = n >= 3 ? 16 : 14, ribbonsW = n ? n * rbW + (n - 1) * rbGap : 0;
   const ctaH = 30, ctaW = Math.max(196, measure(ctx, o.cta, 11.5, 800, UI_FONT, 1.6) + 64);
   const pw = Math.round(padX * 2 + leftW + (n ? gap * 2 + ribbonsW : 0) + gap * 2 + ctaW), px = Math.round(W / 2 - pw / 2);
+  // A relief jet or enemy airframe passing behind the banner shows through it.
+  o = { ...o, alpha: o.alpha * (1 - COVER_FADE * airspaceCover(g, px - 2, py - 2, px + pw + 2, py + ph + 2)) };
   ctx.globalAlpha = o.alpha;
-  debriefPlate(ctx, px, py, pw, ph, o.accent);
+  // the painted plate body is baked (re-baked only while it drops in)
+  cachedLayer(ctx, 'debrief', `${px}|${py.toFixed(2)}|${pw}|${o.accent}`, px - 8, py - 8, px + pw + 8, py + ph + 10, c => debriefPlate(c, px, py, pw, ph, o.accent));
   const lx = px + padX + leftW / 2;
   verdictTab(ctx, lx, py - 6, o.kicker, o.kickerFill);
   ctx.save(); ctx.translate(lx, py + 25); ctx.scale(o.slam, o.slam);
@@ -977,13 +1099,33 @@ function drawVictory(ctx: CanvasRenderingContext2D, g: Game) {
   const v = ctx.createRadialGradient(W / 2, 250, 300, W / 2, 250, 660);
   v.addColorStop(0, 'rgba(20,12,6,0)'); v.addColorStop(1, `rgba(20,12,6,${0.18 * k1})`);
   ctx.fillStyle = v; ctx.fillRect(0, 0, W, CONSOLE_TOP - 10);
-  debriefBanner(ctx, {
+  debriefBanner(ctx, g, {
     kicker: 'MISSION COMPLETE', kickerFill: COLORS.relief, title: 'RELIEF ARRIVED', titleSize: 29, titleColor: COLORS.relief,
     titleOutline: 'rgba(6,24,20,0.9)', sub: commendation(g.earnedRibbons), accent: COLORS.relief, cta: 'CLICK TO PLAY AGAIN',
     progress: g.canRestart() ? 1 : clamp(t / 1.4, 0, 0.97), ribbons: RIBBONS.filter(r => g.earnedRibbons.includes(r.id)),
     alpha: k1, rightAlpha: k2, drop: (1 - k1) * 26, slam: 1
   });
   ctx.restore();
+}
+
+/** One line on who took the ridge, read off the field as it falls: the armor, the charge, the infantry or
+ *  the gunships the player can see in the frame. Fixed for the rest of the defeat once read. */
+let story = { heldFor: -1, text: '' };
+export function overrunStory(g: Game): string {
+  if (story.heldFor === g.heldFor && story.text) return story.text;
+  const left = fmt(Math.max(0, Math.ceil(MISSION_SECONDS - g.heldFor)));
+  const tanks = g.tanks.some(t => t.alive);
+  const charge = g.banzai.some(b => !b.resolved && b.committed);
+  const infantry = g.troopers.filter(t => t.alive && !t.commando && (t.state === 'walking' || t.state === 'rallied' || t.state === 'windup' || t.state === 'charging' || t.state === 'climbing')).length;
+  const gunships = g.aircraft.some(a => a.alive && a.kind === 'helicopter' && a.variant === 'gunship' && a.state !== 'dying');
+  const by: string[] = [];
+  if (tanks) by.push('armor');
+  if (charge) by.push('a banzai charge');
+  else if (infantry >= 2) by.push('infantry');
+  if (by.length < 2 && gunships) by.push('gunships');
+  const text = by.length ? `Overrun by ${by.join(' and ')}, ${left} short of relief.` : `The ridge fell ${left} short of relief.`;
+  story = { heldFor: g.heldFor, text };
+  return text;
 }
 
 function drawDefeat(ctx: CanvasRenderingContext2D, g: Game) {
@@ -996,10 +1138,9 @@ function drawDefeat(ctx: CanvasRenderingContext2D, g: Game) {
   const v = ctx.createRadialGradient(W / 2, 260, 260, W / 2, 270, 620);
   v.addColorStop(0, 'rgba(70,0,14,0)'); v.addColorStop(1, `rgba(70,0,14,${0.26 * k})`);
   ctx.fillStyle = v; ctx.fillRect(0, 0, W, CONSOLE_TOP - 10);
-  const left = Math.max(0, Math.ceil(MISSION_SECONDS - g.heldFor));
-  debriefBanner(ctx, {
+  debriefBanner(ctx, g, {
     kicker: 'MISSION FAILED', kickerFill: COLORS.critical, title: 'POSITION LOST', titleSize: 30, titleColor: COLORS.critical,
-    titleOutline: 'rgba(30,2,8,0.92)', sub: `Held for ${fmt(g.heldFor)}. Relief was ${fmt(left)} away.`, accent: COLORS.critical,
+    titleOutline: 'rgba(30,2,8,0.92)', sub: overrunStory(g), accent: COLORS.critical,
     cta: 'CLICK TO TRY AGAIN', progress: g.canRestart() ? 1 : clamp(t / 1.2, 0, 0.97), ribbons: [],
     alpha: k, rightAlpha: k, drop: 0, slam: still() ? 1 : 1 + 0.22 * (1 - ease(t / 0.3))
   });
@@ -1016,18 +1157,32 @@ export function drawStatusUnderlay(ctx: CanvasRenderingContext2D, g: Game) {
   const k = still() ? 1 : ease(g.statusTimer / 0.6);
   if (k <= 0.01) return;
   ctx.save();
-  const o = 24;
+  const o = 24, gy = GROUND_Y + 8;
   // Multiply keeps the painted light and shadow; the tint fades out across the bedrock band so there
   // is no hard seam above the console.
-  const tint = `rgb(255,${Math.round(255 - 112 * k)},${Math.round(255 - 116 * k)})`;
-  const grade = ctx.createLinearGradient(0, GROUND_Y + 8, 0, CONSOLE_TOP);
-  grade.addColorStop(0, tint); grade.addColorStop(1, '#FFFFFF');
+  const g1 = Math.round(255 - 112 * k), b1 = Math.round(255 - 116 * k), tint = `rgb(255,${g1},${b1})`;
   ctx.globalCompositeOperation = 'multiply';
-  ctx.fillStyle = grade; ctx.fillRect(-o, -o, W + o * 2, CONSOLE_TOP + o);
+  // Sky and ridge: the setting sun is held out of the grade (identity at the disc, full tint by its halo)
+  // so it stays a bright, readable disc burning through the red dusk.
+  const sky = ctx.createRadialGradient(SUN.x, SUN.y, SUN.r, SUN.x, SUN.y, SUN.r * 3.2);
+  sky.addColorStop(0, `rgb(255,${Math.round(255 - 18 * k)},${Math.round(255 - 60 * k)})`);
+  sky.addColorStop(0.35, `rgb(255,${Math.round(255 - 70 * k)},${Math.round(255 - 90 * k)})`);
+  sky.addColorStop(1, tint);
+  ctx.fillStyle = sky; ctx.fillRect(-o, -o, W + o * 2, gy + o);
+  const grade = ctx.createLinearGradient(0, gy, 0, CONSOLE_TOP);
+  grade.addColorStop(0, tint); grade.addColorStop(1, '#FFFFFF');
+  ctx.fillStyle = grade; ctx.fillRect(-o, gy, W + o * 2, CONSOLE_TOP - gy);
   ctx.globalCompositeOperation = 'source-over';
   // Darken the terrain toward the edges: the figures in the middle ground pop forward.
   const v = ctx.createRadialGradient(W / 2, 300, 200, W / 2, 300, 640);
   v.addColorStop(0, 'rgba(40,0,8,0)'); v.addColorStop(1, `rgba(40,0,8,${0.42 * k})`);
   ctx.fillStyle = v; ctx.fillRect(-o, -o, W + o * 2, H + o * 2);
+  // Give the disc back the light the edge vignette took (a soft screen glow, no hard rim).
+  const sun = ctx.createRadialGradient(SUN.x, SUN.y, 0, SUN.x, SUN.y, SUN.r * 2.2);
+  sun.addColorStop(0, `rgba(255,206,130,${0.4 * k})`); sun.addColorStop(0.45, `rgba(255,160,96,${0.2 * k})`); sun.addColorStop(1, 'rgba(255,130,80,0)');
+  ctx.globalCompositeOperation = 'screen';
+  ctx.fillStyle = sun; ctx.fillRect(SUN.x - SUN.r * 2.2, SUN.y - SUN.r * 2.2, SUN.r * 4.4, SUN.r * 4.4);
   ctx.restore();
 }
+/** The setting sun disc on the dusk plate (matches world.ts), which the defeat grade keeps readable. */
+const SUN = { x: 872, y: 336, r: 28 } as const;

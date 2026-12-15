@@ -5,7 +5,7 @@ import type { Game } from '../game.js';
 import { clock, reducedMotion } from './common.js';
 import {
   CONSOLE_H, CONSOLE_TOP, CONTROL_ROWS, MIN_TEXT, UI, UI_DISPLAY, UI_FONT,
-  cachedLayer, consolePanel, controlsModule, drawCtaPill, floatingCard, infoTab, keyRow, lcd, lcdDigits, lockedRibbon, measure, medalRibbon, rr, text
+  cachedLayer, consolePanel, controlsModule, drawCtaPill, floatingCard, infoTab, keyRow, lcd, lcdDigits, lockedRibbon, measure, medalRibbon, paintGrain, rr, text
 } from './hud.js';
 
 const blink = (rate: number) => reducedMotion?.matches ? 1 : 0.5 + 0.5 * Math.sin(clock * rate);
@@ -49,8 +49,8 @@ const TITLE = {
 
 /** Feathered shadow around a rounded plate: stacked rounded rects whose combined opacity follows a smooth
  *  S-curve from 0 (FEATHER px out) to FEATHER.alpha at the plate edge. Baked once into the title layer. */
-function featherEdge(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
-  const N = 26, F = FEATHER;
+function featherEdge(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number, F: { side: number; bottom: number; top: number; alpha: number } = FEATHER) {
+  const N = 26;
   let prev = 0;
   for (let i = 1; i <= N; i++) {
     const t = i / N, target = F.alpha * t * t * (3 - 2 * t);
@@ -74,6 +74,8 @@ function logoPlate(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   const glow = ctx.createRadialGradient(x + w / 2, y + h * 0.44, 10, x + w / 2, y + h * 0.44, w * 0.5);
   glow.addColorStop(0, 'rgba(255,190,110,0.16)'); glow.addColorStop(1, 'rgba(255,190,110,0)');
   ctx.fillStyle = glow; rr(ctx, x, y, w, h, 12); ctx.fill();
+  // the same painted brushwork as the console plates
+  rr(ctx, x, y, w, h, 12); paintGrain(ctx, x, y, w, h, 0.32, 11);
   const fr = ctx.createLinearGradient(0, y, 0, y + h);
   fr.addColorStop(0, UI.brassHi); fr.addColorStop(0.5, UI.brass); fr.addColorStop(1, UI.brassLo);
   ctx.strokeStyle = fr; ctx.lineWidth = 2; rr(ctx, x + 1, y + 1, w - 2, h - 2, 11); ctx.stroke();
@@ -91,7 +93,7 @@ export function drawTitle(ctx: CanvasRenderingContext2D, game: Game) {
   const unlocked = RIBBONS.filter(r => game.unlockedRibbons.has(r.id)).map(r => r.id);
   cachedLayer(ctx, 'title', unlocked.join(','), 0, 0, W, H, c => titleStatic(c, new Set(unlocked)));
   // Live bits: the blinking demo lamp and the pulsing call to action.
-  ctx.fillStyle = `rgba(255,61,110,${0.35 + 0.65 * blink(4)})`; ctx.beginPath(); ctx.arc(24, 20, 3, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = `rgba(255,61,110,${0.35 + 0.65 * blink(4)})`; ctx.beginPath(); ctx.arc(DEMO.lampX, DEMO.h / 2, 3, 0, Math.PI * 2); ctx.fill();
   const a = TITLE.arms;
   drawCtaPill(ctx, 'CLICK TO MAN THE GUN', a.x + a.w / 2, CONSOLE_TOP + 31, COLORS.friendly, 0.78 + 0.22 * blink(3.2), 1, a.w - 24, 30);
   ctx.restore();
@@ -107,13 +109,7 @@ function titleStatic(ctx: CanvasRenderingContext2D, unlockedIds: Set<string>) {
   bot.addColorStop(0, 'rgba(12,6,4,0)'); bot.addColorStop(1, 'rgba(12,6,4,0.3)');
   ctx.fillStyle = bot; ctx.fillRect(0, GROUND_Y + 9, W, H - GROUND_Y - 9);
 
-  // Attract-mode badge
-  const dw = measure(ctx, 'DEMO PLAY', 8, 800, UI_FONT, 1) + 26;
-  ctx.fillStyle = UI.edge; rr(ctx, 12.5, 10.5, dw + 3, 19, 9.5); ctx.fill();
-  ctx.fillStyle = '#1A120D'; rr(ctx, 14, 12, dw, 16, 8); ctx.fill();
-  ctx.strokeStyle = 'rgba(235,203,139,0.55)'; ctx.lineWidth = 1; rr(ctx, 14.5, 12.5, dw - 1, 15, 7.5); ctx.stroke();
-  ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.beginPath(); ctx.arc(24, 20, 4, 0, Math.PI * 2); ctx.fill();
-  text(ctx, 'DEMO PLAY', 32, 20.5, { size: 8, weight: 800, spacing: 1, color: UI.label });
+  demoBadge(ctx);
 
   // Logo cartouche, sunk into its feathered shadow
   const L = LOGO_PLATE, lx = W / 2 - L.w / 2, ly = L.y;
@@ -160,6 +156,29 @@ function titleStatic(ctx: CanvasRenderingContext2D, unlockedIds: Set<string>) {
 
   const c = TITLE.controls;
   controlsModule(ctx, c.x, y, c.w, h, null);
+}
+
+/** Attract badge tucked into the frame's top-left corner like a maker's plate: flush with both canvas edges
+ *  (the bezel's rounded corner trims it), a brass lip on its two free edges, and a feathered shadow, so an
+ *  airframe crossing the corner sinks under it as a deliberate layer instead of being clipped by a pill. */
+const DEMO = { h: 22, lampX: 13, r: 9 } as const;
+const DEMO_FEATHER = { side: 22, bottom: 16, top: 0, alpha: 0.7 } as const;
+function demoBadge(ctx: CanvasRenderingContext2D) {
+  const w = Math.round(measure(ctx, 'DEMO PLAY', 8, 800, UI_FONT, 1) + 34), h = DEMO.h;
+  featherEdge(ctx, -30, -30, w + 30, h + 30, DEMO.r, DEMO_FEATHER);
+  const body = (inset: number) => { ctx.beginPath(); ctx.roundRect(-20, -20, w + 20 - inset, h + 20 - inset, [0, 0, Math.max(0, DEMO.r - inset), 0]); };
+  ctx.fillStyle = UI.edge; body(-1.5); ctx.fill();
+  const fr = ctx.createLinearGradient(0, 0, 0, h);
+  fr.addColorStop(0, UI.brass); fr.addColorStop(1, UI.brassLo);
+  ctx.fillStyle = fr; body(0); ctx.fill();
+  const face = ctx.createLinearGradient(0, 0, 0, h);
+  face.addColorStop(0, '#1F1610'); face.addColorStop(1, '#140E0A');
+  ctx.fillStyle = face; body(1.5); ctx.fill();
+  body(1.5); paintGrain(ctx, 0, 0, w, h, 0.32, 5);
+  ctx.strokeStyle = 'rgba(255,226,170,0.12)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(4, h - 2.2); ctx.lineTo(w - DEMO.r - 2, h - 2.2); ctx.stroke();
+  ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.beginPath(); ctx.arc(DEMO.lampX, h / 2, 4, 0, Math.PI * 2); ctx.fill();
+  text(ctx, 'DEMO PLAY', DEMO.lampX + 8, h / 2 + 0.5, { size: 8, weight: 800, spacing: 1, color: UI.label });
 }
 
 /** Service ribbon rack: a 2 x 2 grid of medal slots in a recessed well. Earned ribbons hang on their
