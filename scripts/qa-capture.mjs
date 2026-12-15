@@ -47,29 +47,40 @@ await page.waitForFunction(() => window.__airborne?.isReady?.() === true, null, 
 
 const qa = (fn, ...args) => page.evaluate(([f, a]) => window.__airborne[f](...a), [fn, args]);
 
+let continuous = true;
+// Advance the continuous run to mission time t. Falls back to a staged jump (from `stage`)
+// if the run has already been lost.
+async function playTo(t, stage) {
+  if (continuous) {
+    const tel = await qa('getTelemetry');
+    if (tel.status === 'active' && tel.elapsed < t) await qa('autoplay', t - tel.elapsed, 'lost');
+    const after = await qa('getTelemetry');
+    if (after.status === 'active') return;
+    continuous = false;
+  }
+  await qa('restoreState', SEED); await qa('jumpToTime', stage ?? 0); await qa('autoplay', t - (stage ?? 0));
+}
+
 const scenarios = [
   { id: '00_title', label: 'Title / attract screen', run: async () => {
     await qa('restoreState', SEED);
     // If the build has an attract-mode demo behind the title, step it deterministically.
     if (await page.evaluate(() => typeof window.__airborne.attract === 'function')) await qa('attract', 6);
   } },
-  { id: '01_contact', label: 'Phase 1 CONTACT ~0:14 — helicopters dropping paratroopers, AA tracers', run: async () => {
-    await qa('restoreState', SEED); await qa('start'); await qa('autoplay', 14.2);
+  // 01–06 are ONE continuous autopilot playthrough of the seed (the same run as the pacing
+  // trace), captured at fixed mission times, so HUD stats, integrity and escalation are
+  // continuous across the suite. If the run is lost before a capture point, the remaining
+  // shots fall back to a staged jump and are flagged `staged: true` in telemetry.
+  { id: '01_contact', label: 'Phase 1 CONTACT ~0:14 — helicopters dropping paratroopers, AA tracers', at: 14.2, run: async () => {
+    await qa('restoreState', SEED); await qa('start'); await playTo(14.2);
   } },
-  { id: '02_heavy_drop', label: 'Phase 2 HEAVY DROP ~0:54 — transports, tanks landed, gunship, mortar', run: async () => {
-    await qa('restoreState', SEED); await qa('jumpToTime', 34); await qa('autoplay', 20.4);
-  } },
-  { id: '03_air_alarm', label: 'Phase 3 AIR ALARM ~1:28 — jet lock + missile release telegraph', run: async () => {
-    await qa('restoreState', SEED); await qa('jumpToTime', 82); await qa('autoplay', 6.3);
-  } },
-  { id: '04_combined_arms', label: 'Phase 4 COMBINED ARMS ~3:29 — sustained multi-threat firefight', run: async () => {
-    await qa('restoreState', SEED); await qa('jumpToTime', 196); await qa('autoplay', 13.4);
-  } },
-  { id: '05_hold_the_line', label: 'Phase 5 HOLD THE LINE ~5:34 — dusk climax, everything at once', run: async () => {
-    await qa('restoreState', SEED); await qa('jumpToTime', 318); await qa('autoplay', 16.3);
-  } },
-  { id: '06_relief_victory', label: 'Relief finale — friendly strike wing + victory banner', run: async () => {
-    await qa('restoreState', SEED); await qa('jumpToTime', 350); await qa('autoplay', 30, 'relief2'); await qa('stepSim', 0.9);
+  { id: '02_heavy_drop', label: 'Phase 2 HEAVY DROP ~0:54 — transports, tanks landed, gunship, mortar', at: 54.2, run: () => playTo(54.2, 34) },
+  { id: '03_air_alarm', label: 'Phase 3 AIR ALARM ~1:28 — jets, missiles, air mines', at: 88.3, run: () => playTo(88.3, 82) },
+  { id: '04_combined_arms', label: 'Phase 4 COMBINED ARMS ~3:29 — sustained multi-threat firefight', at: 209.4, run: () => playTo(209.4, 196) },
+  { id: '05_hold_the_line', label: 'Phase 5 HOLD THE LINE ~5:34 — dusk climax, everything at once', at: 334.3, run: () => playTo(334.3, 318) },
+  { id: '06_relief_victory', label: 'Relief finale — friendly strike wing + victory banner, full-run debrief', run: async () => {
+    await playTo(359.9, 350); // reach the final second (or stage from 5:50 if the run was lost)
+    await qa('autoplay', 40, 'relief2'); await qa('stepSim', 0.9);
   } },
   { id: '07_defeat', label: 'Defeat — a fighting gunner on the last sandbag is overrun', run: async () => {
     // Realistic loss: the autopilot keeps fighting from 4:50 on its last sandbag until a hit lands
@@ -97,7 +108,8 @@ for (const s of scenarios) {
   const telemetry = await qa('getTelemetry');
   const file = `${s.id}.png`;
   await page.screenshot({ path: join(outDir, file) });
-  shots.push({ id: s.id, file, label: s.label, renderMs, newErrors: consoleErrors.length + pageErrors.length - errBefore, telemetry });
+  const staged = s.id === '07_defeat' ? true : s.id === '00_title' ? false : !continuous;
+  shots.push({ id: s.id, file, label: s.label, staged, renderMs, newErrors: consoleErrors.length + pageErrors.length - errBefore, telemetry });
   console.log(`${file}  t=${telemetry.elapsed}s  status=${telemetry.status}  integrity=${telemetry.integrity}  render=${renderMs}ms  ` +
     `air=${telemetry.counts.aircraft} troops=${telemetry.counts.troopers} tanks=${telemetry.counts.tanks} fx=${telemetry.counts.particles}p/${telemetry.counts.explosions}e`);
 }

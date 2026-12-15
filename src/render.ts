@@ -1,11 +1,11 @@
 // Frame compositor: draws every layer in order. Layers live in src/render/*.ts.
 import type { Game } from './game.js';
 import { advanceClock, reducedMotion, duskAmount } from './render/common.js';
-import { drawBackdrop, drawDecals, drawCactus, drawShadows, drawGrade } from './render/world.js';
+import { drawBackdrop, drawDecals, drawCactus, drawShadows, drawGrade, drawPlateGrade } from './render/world.js';
 import { drawRallyMarker, drawAircraft, drawFriendlies, drawTanks, drawTroopers, drawMines, drawWarnings } from './render/units.js';
 import { drawProjectiles, drawExplosions, drawParticles } from './render/fx.js';
 import { drawBunker, drawAimAids, drawCursor } from './render/bunker.js';
-import { drawHud, drawCaption, drawFooter, drawStatus } from './render/hud.js';
+import { drawHud, drawCaption, drawFooter, drawStatus, drawStatusUnderlay } from './render/hud.js';
 
 export function render(ctx: CanvasRenderingContext2D, g: Game, alpha: number, scaleX: number, scaleY: number, dt: number, showCursor = true, showHud = true) {
   advanceClock(dt);
@@ -19,6 +19,9 @@ export function render(ctx: CanvasRenderingContext2D, g: Game, alpha: number, sc
   drawBackdrop(ctx, dusk);
   drawDecals(ctx, g);
   drawCactus(ctx, g, dusk);
+  // Grade the painted world before any unit is drawn, so sprites keep their contrast.
+  drawPlateGrade(ctx, g, dusk);
+  drawStatusUnderlay(ctx, g);
   drawShadows(ctx, g, alpha);
   drawRallyMarker(ctx, g);
   // Infantry first so armour always reads in front of a crowd.

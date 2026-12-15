@@ -834,3 +834,10 @@ function drawDefeat(ctx: CanvasRenderingContext2D, g: Game) {
   });
   ctx.restore();
 }
+
+/**
+ * Status tint for the world only (e.g. the defeat red grade), drawn by the compositor right
+ * after drawPlateGrade and BEFORE any unit, so silhouettes keep full contrast on end screens.
+ * Round 3 contract: track D moves world-wide status tints here from drawStatus.
+ */
+export function drawStatusUnderlay(_ctx: CanvasRenderingContext2D, _g: Game) { /* filled by track D */ }

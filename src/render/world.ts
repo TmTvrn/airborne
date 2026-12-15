@@ -626,3 +626,10 @@ export function drawGrade(ctx: CanvasRenderingContext2D, g: Game, dusk: number) 
   }
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
 }
+
+/**
+ * Colour grade for the painted world only (plate, decals, cactus): called by the compositor
+ * right after those layers and BEFORE any unit, so dusk/relief/fire tints never wash out
+ * hostile outlines. Round 3 contract: track C moves the world tint here from drawGrade.
+ */
+export function drawPlateGrade(_ctx: CanvasRenderingContext2D, _g: Game, _dusk: number) { /* filled by track C */ }
