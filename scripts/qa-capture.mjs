@@ -136,19 +136,20 @@ const pacing = await page.evaluate((seed) => {
   const q = window.__airborne; q.restoreState(seed); q.start();
   const rows = [];
   for (let t = 0; t < 380; t += 5) {
-    let peakHostiles = 0, peakProjectiles = 0, telegraphSamples = 0;
+    let peakHostiles = 0, peakProjectiles = 0, peakLethal = 0, telegraphSamples = 0;
     for (let i = 0; i < 10; i++) {
       q.autoplay(0.5);
       const g = q.game;
       if (g.tanks.some(t => t.alive && t.state === 'aiming') || g.aircraft.some(a => a.kind === 'jet' && a.alive && a.lockStarted && !a.fired)
         || g.enemyProjectiles.some(p => p.alive && !g.isSuppressive(p)) || g.banzai.some(b => !b.resolved)
         || g.troopers.some(t => t.alive && t.commando && t.state === 'ledge') || g.mines.some(m => m.alive)) telegraphSamples++;
+      peakLethal = Math.max(peakLethal, g.enemyProjectiles.filter(p => p.alive && !g.isSuppressive(p)).length);
       const c = q.getTelemetry().counts;
       peakHostiles = Math.max(peakHostiles, c.aircraft + c.troopers + c.tanks + c.mines);
       peakProjectiles = Math.max(peakProjectiles, c.enemyProjectiles);
     }
     const tel = q.getTelemetry();
-    rows.push({ t: tel.elapsed, phase: tel.phaseName, status: tel.status, integrity: tel.integrity, peakHostiles, peakProjectiles, telegraphShare: telegraphSamples / 10, ...tel.counts });
+    rows.push({ t: tel.elapsed, phase: tel.phaseName, status: tel.status, integrity: tel.integrity, peakHostiles, peakProjectiles, peakLethalRounds: peakLethal, telegraphShare: telegraphSamples / 10, ...tel.counts });
     if (tel.status !== 'active') break;
   }
   return rows;
@@ -161,6 +162,7 @@ const pacingSummary = Object.fromEntries(Object.entries(byPhase).map(([k, rs]) =
   avgPeakHostiles: Number(avg(rs.map(r => r.peakHostiles)).toFixed(2)),
   maxPeakHostiles: Math.max(...rs.map(r => r.peakHostiles)),
   maxEnemyProjectiles: Math.max(...rs.map(r => r.peakProjectiles)),
+  maxLethalRounds: Math.max(...rs.map(r => r.peakLethalRounds)),
   telegraphedThreatShare: Number(avg(rs.map(r => r.telegraphShare)).toFixed(2)),
   integrityAtPhaseEnd: rs.at(-1).integrity
 }]));

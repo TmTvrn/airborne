@@ -47,6 +47,11 @@ These are the bar. Score against them, not against "good for a browser game".
   a busy frame.
 - Danger to the player is legible in the world, not only in HUD text.
 
+- Note on telemetry: `enemyProjectiles` / `maxEnemyProjectiles` count every hostile round, including
+  *suppressive* fire (strafing tracers, ranging shells) that is aimed at the slope and can never damage
+  the position. `peakLethalRounds` / `maxLethalRounds` count only rounds that can hit the position;
+  `telegraphShare` is the share of samples with at least one telegraphed threat to the position on screen.
+
 ### 3. Juice, VFX & kinetic energy (/20)
 - Multi-stage explosions (flash, fireball, smoke, debris, embers, shockwave).
 - Muzzle flash, tracers, recoil, brass, impacts and hit flashes on the gun.
