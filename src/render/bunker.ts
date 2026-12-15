@@ -1,11 +1,11 @@
 // The player position: sandbag pit, AA gun, mortar, gunner, aim aids and cursor reticle.
 import { assets } from '../assets.js';
-import { BUNKER, COLORS, H, MORTAR_ORIGIN, PIVOT, SANDBAG_OVERLAY, UNITS, W, WEAPONS, groundAt } from '../config.js';
+import { BUNKER, COLORS, GROUND_Y, H, MORTAR_ORIGIN, PIVOT, SANDBAG_OVERLAY, UNITS, W, WEAPONS, groundAt } from '../config.js';
 import { clamp, lerp, smoothstep } from '../collision.js';
 import type { Game } from '../game.js';
 import {
   TAU, BEDROCK_Y, clock, reducedMotion, mixHeat, fract, hash01, drawGlow, drawFlame, drawSmokeColumn, sootHalo, sootStain, smokePuff, SMOKE, getFlash,
-  FillBatch, glowInto, drawLightPool, drawFireball, puffCache
+  FillBatch, glowInto, drawLightPool, drawFireball, puffCache, getFireball, fireStage, FIREBALL_SPAN, spend, puffInto
 } from './common.js';
 import { regradePlateClip, drawPlateClip } from './world.js';
 import { drawStatusUnderlay } from './hud.js';
@@ -24,10 +24,15 @@ function duskMix(day: readonly [number, number, number], duskC: readonly [number
  * it in a lumpy, shaded pile (matched to the plate's sand, day or dusk) and burst bags with frayed
  * ends. Everything is shaded so it sits in the painting (no flat wedges).
  */
-function drawTornBags(ctx: CanvasRenderingContext2D, x: number, y: number, seed: number, dusk = 0) {
+function drawTornBags(ctx: CanvasRenderingContext2D, bx0: number, by0: number, seed: number, dusk = 0) {
   ctx.save();
-  sootStain(ctx, x, y - 1, 26, 9, 0.55, 'burn');
-  sootStain(ctx, x, y - 2, 15, 6, 0.6, 'soot');
+  // Drawn 1.4x so a breach reads at a glance in a still: the ring visibly holed, scorched and spilled.
+  ctx.translate(bx0, by0); ctx.scale(1.4, 1.4);
+  const x = 0, y = 0;
+  sootStain(ctx, x, y - 1, 30, 10, 0.62, 'burn');
+  sootStain(ctx, x, y - 3, 17, 7, 0.7, 'soot');
+  // Scorch licked up the neighbouring bags.
+  sootStain(ctx, x - 12, y - 5, 7, 5, 0.45, 'soot'); sootStain(ctx, x + 12, y - 6, 6, 5, 0.4, 'soot');
   ctx.globalAlpha = 1;
   // Breach punched into the ring (a small dark notch with a lit lip: a gap in the bags, not a body)
   ctx.fillStyle = '#2A1A10';
@@ -54,11 +59,11 @@ function drawTornBags(ctx: CanvasRenderingContext2D, x: number, y: number, seed:
   ctx.fillStyle = sandD;
   for (let i = 0; i < 7; i++) ctx.fillRect(x - 8 + hash01(seed + i * 2.1) * 18, y + 3 + hash01(seed + i * 3.7) * 9, 1.1, 1.1);
   // Burst bags with tied ends and a seam, dusk-matched light burlap, lying nearly flat (never limb-like).
-  const bagC = duskMix([172, 140, 98], [132, 94, 78], dusk), bagL = duskMix([210, 182, 136], [164, 120, 98], dusk), bagD = duskMix([118, 90, 60], [90, 60, 50], dusk);
+  const bagC = duskMix([178, 124, 74], [150, 94, 76], dusk), bagL = duskMix([214, 162, 102], [186, 114, 90], dusk), bagD = duskMix([112, 74, 44], [92, 56, 48], dusk);
   const bags: ReadonlyArray<readonly [number, number, number]> = [[-14, -2.5, -0.22], [14, -3.5, 0.2], [3, 5, 0.06]];
   bags.forEach(([bx, by, rot], i) => {
     ctx.save(); ctx.translate(x + bx, y + by); ctx.rotate(rot + (hash01(seed + i) - 0.5) * 0.12);
-    ctx.fillStyle = bagC; ctx.strokeStyle = '#3A2A1C'; ctx.lineWidth = 1;
+    ctx.fillStyle = bagC; ctx.strokeStyle = '#3A2A1C'; ctx.lineWidth = 0.8;
     ctx.beginPath(); ctx.moveTo(-6.5, -3); ctx.quadraticCurveTo(0, -4.4, 5, -3); ctx.lineTo(6.8, -1.2); ctx.lineTo(5.6, 0); ctx.lineTo(6.8, 1.4); ctx.lineTo(5, 3); ctx.quadraticCurveTo(0, 4, -6.5, 3); ctx.quadraticCurveTo(-8, 0, -6.5, -3); ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.fillStyle = bagL; ctx.fillRect(-5, -2.6, 8.5, 1.4);
     ctx.fillStyle = bagD; ctx.fillRect(-6, 1.2, 10, 1.2);
@@ -92,18 +97,32 @@ const HELMET = '#6A8A60', CYAN_D = '#1C8FA6';
  * outline all round, light sage kit with a lit back edge (never a dark blob, even next to fire or
  * under smoke), and the friendly cyan language: helmet band, scarf and shoulder flash, so the
  * defenders can never be mistaken for enemy infantry. pose: 0 gunner (arms on the gun),
- * 1 spotter (binoculars), 2 loader (shell), 3 cheering.
+ * 1 spotter (binoculars), 2 loader (shell), 3 victory (both fists punched up in a V),
+ * 4 victory (helmet off, waved high in one hand, the other fist up).
  */
-function drawCrewman(ctx: CanvasRenderingContext2D, pose: 0 | 1 | 2 | 3, dusk: number, armLift = 0) {
+function drawCrewman(ctx: CanvasRenderingContext2D, pose: 0 | 1 | 2 | 3 | 4, dusk: number, armLift = 0) {
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  // pose 3: cheering, fist punched up (armLift wobbles it).
-  const hx = pose === 0 ? 12 : pose === 1 ? 7 : pose === 3 ? 5 + armLift * 0.3 : 8, hy = pose === 0 ? -17 - armLift : pose === 1 ? -25 : pose === 3 ? -37 - armLift : -15;
+  const hx = pose === 0 ? 12 : pose === 1 ? 7 : 8, hy = pose === 0 ? -17 - armLift : pose === 1 ? -25 : -15;
+  // Arms as [shoulder x, y, hand x, y]; the first of a victory pose is the far arm (behind the torso).
+  const arms: ReadonlyArray<readonly [number, number, number, number]> = pose === 3
+    ? [[-2, -20.5, -8.5 - armLift * 0.4, -37 - armLift * 0.6], [1.5, -20, 9 + armLift * 0.3, -38 + armLift * 0.5]]
+    : pose === 4 ? [[-2, -20.5, -7.5, -36 + armLift * 0.3], [1.5, -20, 5 + armLift * 1.2, -41 - Math.abs(armLift) * 0.3]]
+    : [[1, -19, hx, hy]];
+  const bare = pose === 4;
   // Silhouette underlay: one dark pass a touch larger than the figure = crisp outline.
   ctx.fillStyle = INK; ctx.strokeStyle = INK; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.roundRect(-7.2, -24.6, 14.4, 25.6, 4.4); ctx.fill();
   ctx.beginPath(); ctx.arc(0.8, -26.2, 5.4, 0, TAU); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(0, -28.6, 7.9, 5.6, 0, Math.PI, TAU); ctx.fill();
-  ctx.lineWidth = 6.6; ctx.beginPath(); ctx.moveTo(1, -19); ctx.lineTo(hx, hy); ctx.stroke();
+  if (!bare) { ctx.beginPath(); ctx.ellipse(0, -28.6, 7.9, 5.6, 0, Math.PI, TAU); ctx.fill(); }
+  ctx.lineWidth = 6.6; ctx.beginPath();
+  for (const [sx, sy, ex, ey] of arms) { ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); }
+  ctx.stroke();
+  const arm = (sx: number, sy: number, ex: number, ey: number, fist: number) => {
+    ctx.strokeStyle = OLIVE; ctx.lineWidth = 3.6; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
+    ctx.strokeStyle = OLIVE_L; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(sx, sy - 1.3); ctx.lineTo(ex - 0.5, ey - 1.3); ctx.stroke();
+    ctx.fillStyle = SKIN; ctx.beginPath(); ctx.arc(ex, ey, fist, 0, TAU); ctx.fill();
+  };
+  if (arms.length > 1) { const [sx, sy, ex, ey] = arms[0]!; arm(sx, sy, ex, ey, 2.4); }
   // Legs + torso
   ctx.fillStyle = TROUSER; ctx.fillRect(-4.6, -11, 4, 11); ctx.fillRect(0.8, -11, 4, 11);
   ctx.fillStyle = '#4A4430'; ctx.fillRect(-4.6, -2.2, 4, 2.2); ctx.fillRect(0.8, -2.2, 4, 2.2); // boots
@@ -117,21 +136,29 @@ function drawCrewman(ctx: CanvasRenderingContext2D, pose: 0 | 1 | 2 | 3, dusk: n
   ctx.beginPath(); ctx.moveTo(-3.8, -23.8); ctx.lineTo(4.2, -23.8); ctx.lineTo(1.8, -20.4); ctx.lineTo(-1.4, -20.8); ctx.closePath(); ctx.fill();
   ctx.beginPath(); ctx.moveTo(-3.2, -22.4); ctx.lineTo(-7.4, -19 + Math.sin(clock * 9) * 0.9); ctx.lineTo(-4.4, -21.2); ctx.closePath(); ctx.fill();
   ctx.fillRect(-5.3, -19.6, 2.2, 2.4);
-  // Arm (outlined sleeve), hand
-  ctx.strokeStyle = OLIVE; ctx.lineWidth = 3.6; ctx.beginPath(); ctx.moveTo(1, -19); ctx.lineTo(hx, hy); ctx.stroke();
-  ctx.strokeStyle = OLIVE_L; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(1, -20.3); ctx.lineTo(hx - 0.5, hy - 1.3); ctx.stroke();
-  ctx.fillStyle = SKIN; ctx.beginPath(); ctx.arc(hx, hy, pose === 3 ? 2.4 : 1.9, 0, TAU); ctx.fill();
+  // Near arm, hand (and what it holds)
+  { const [sx, sy, ex, ey] = arms[arms.length - 1]!; arm(sx, sy, ex, ey, pose >= 3 ? 2.4 : 1.9); }
   if (pose === 1) { ctx.fillStyle = '#1C2228'; ctx.fillRect(hx - 1, hy - 2.4, 4.6, 3); ctx.fillStyle = 'rgba(170,236,255,0.9)'; ctx.fillRect(hx + 2.8, hy - 2, 1, 2); }
   if (pose === 2) { ctx.fillStyle = '#6A6878'; ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(hx - 2, hy - 6, 4, 8, 1.6); ctx.fill(); ctx.stroke(); ctx.fillStyle = COLORS.mortar; ctx.fillRect(hx - 2, hy - 2, 4, 1.2); }
-  // Head + helmet with a broad cyan band and a rim light
+  // Head + helmet with a broad cyan band and a rim light (or bare-headed, the helmet waved overhead)
   ctx.fillStyle = SKIN; ctx.beginPath(); ctx.arc(1, -26, 3.8, 0, TAU); ctx.fill();
   ctx.fillStyle = '#1C1612'; ctx.fillRect(2.6, -27, 1.4, 1.4);
-  ctx.fillStyle = HELMET; ctx.beginPath(); ctx.ellipse(0, -28.4, 6.6, 4.6, 0, Math.PI, TAU); ctx.fill();
-  ctx.fillRect(-6.8, -28.7, 13.8, 1.9);
-  ctx.fillStyle = COLORS.friendly; ctx.fillRect(-6, -30.3, 12, 2);
-  ctx.fillStyle = CYAN_D; ctx.fillRect(-6, -28.6, 12, 0.6);
-  ctx.strokeStyle = dusk > 0.45 ? 'rgba(255,210,150,0.85)' : 'rgba(244,250,226,0.8)'; ctx.lineWidth = 1.2;
-  ctx.beginPath(); ctx.arc(-0.4, -28.6, 4.6, Math.PI * 1.12, Math.PI * 1.62); ctx.stroke();
+  if (bare) {
+    ctx.fillStyle = '#4A3222'; ctx.beginPath(); ctx.ellipse(0.4, -27.8, 4.3, 2.8, 0, Math.PI * 0.95, TAU + 0.1); ctx.fill();
+    const [, , ex, ey] = arms[1]!;
+    ctx.save(); ctx.translate(ex + 0.5, ey - 3.6); ctx.rotate(-0.35 + armLift * 0.12);
+    ctx.fillStyle = INK; ctx.beginPath(); ctx.ellipse(0, 0, 8.2, 5.8, 0, Math.PI, TAU); ctx.fill(); ctx.fillRect(-8.4, -0.6, 16.8, 3.2);
+    ctx.fillStyle = HELMET; ctx.beginPath(); ctx.ellipse(0, 0, 6.8, 4.7, 0, Math.PI, TAU); ctx.fill(); ctx.fillRect(-7, -0.3, 14, 1.9);
+    ctx.fillStyle = COLORS.friendly; ctx.fillRect(-6.2, -2, 12.4, 2.1);
+    ctx.restore();
+  } else {
+    ctx.fillStyle = HELMET; ctx.beginPath(); ctx.ellipse(0, -28.4, 6.6, 4.6, 0, Math.PI, TAU); ctx.fill();
+    ctx.fillRect(-6.8, -28.7, 13.8, 1.9);
+    ctx.fillStyle = COLORS.friendly; ctx.fillRect(-6, -30.3, 12, 2);
+    ctx.fillStyle = CYAN_D; ctx.fillRect(-6, -28.6, 12, 0.6);
+    ctx.strokeStyle = dusk > 0.45 ? 'rgba(255,210,150,0.85)' : 'rgba(244,250,226,0.8)'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.arc(-0.4, -28.6, 4.6, Math.PI * 1.12, Math.PI * 1.62); ctx.stroke();
+  }
   ctx.lineJoin = 'miter'; ctx.lineCap = 'butt';
 }
 
@@ -261,22 +288,23 @@ function drawRuin(ctx: CanvasRenderingContext2D, g: Game, mx: number, my: number
       sand.moveTo(f.x, f.y); sand.lineTo(p.x, p.y);
     }
   }
-  // Crew thrown clear by the magazine going up (ragdoll silhouettes; lying on the slope once down).
-  const limbs = rb.path('#120D0A', 1, 'source-over', 3.4), fig = rb.path('#1A1410', 1), scarf = rb.path(COLORS.friendly, 1);
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  rb.flush(ctx);
+  ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
+  // The crew thrown clear by the magazine going up: full-colour ragdolls (olive kit, cyan helmet band
+  // and scarf, ink outline), tumbling, then lying flat along the slope with the helmet knocked off.
   for (const r of ruin) {
     if (r.kind !== 'crew') continue;
-    const sc = r.len / 14;
-    thrownCrew(limbs, fig, scarf, r.x, r.y - (r.grounded ? 3 : 0), r.angle, r.grounded ? 0.2 : Math.sin(r.age * 14 + r.x), sc);
+    const sc = (r.len / 14) * 1.22;
+    if (r.grounded) drawRagdoll(ctx, r.x, r.y - 1.5, r.angle - Math.PI / 2, 0.15, sc, true);
+    else drawRagdoll(ctx, r.x, r.y, r.angle, Math.sin(r.age * 14 + r.x), sc, false);
   }
   for (let i = 0; i < CREW.length && !simRuin; i++) {
     if (t < CREW[i]!.t0) continue;
     const f = flight(CREW[i]!, t);
     const sl = Math.atan2(groundAt(f.x + 6) - groundAt(f.x - 6), 12);
-    thrownCrew(limbs, fig, scarf, f.x, f.landed ? f.y - 3 : f.y, f.landed ? sl + (i ? -1.45 : 1.5) : f.rot, f.landed ? 0.2 : Math.sin(t * 14 + i));
+    drawRagdoll(ctx, f.x, f.landed ? f.y - 1.5 : f.y, f.landed ? sl + (i ? -Math.PI / 2 : Math.PI / 2) : f.rot, f.landed ? 0.15 : Math.sin(t * 14 + i), 1.1, f.landed);
   }
-  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  rb.flush(ctx);
-  ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
 }
 const ruinBatch = new FillBatch();
 /** Bevelled rotated sandbag outline appended to a path. */
@@ -286,17 +314,53 @@ function bag(p: Path2D, x: number, y: number, w: number, h: number, rot: number)
   for (let i = 0; i < pts.length; i++) { const [u, v] = pts[i]!, px = x + u * c - v * s, py = y + u * s + v * c; if (i) p.lineTo(px, py); else p.moveTo(px, py); }
   p.closePath();
 }
-/** Ragdoll silhouette of a thrown crewman (defeat): dark figure, limbs flung, cyan scarf glint. */
-function thrownCrew(limbs: Path2D, fig: Path2D, scarf: Path2D, x: number, y: number, rot: number, flail: number, scale = 1) {
-  const c = Math.cos(rot) * scale, s = Math.sin(rot) * scale;
-  const P = (u: number, v: number): [number, number] => [x + u * c - v * s, y + u * s + v * c];
-  const seg = (u0: number, v0: number, u1: number, v1: number) => { limbs.moveTo(...P(u0, v0)); limbs.lineTo(...P(u1, v1)); };
-  seg(-1, 6, -5 - flail * 2, 13); seg(1, 6, 5 + flail, 12); seg(0, -3, -7, -6 - flail * 3); seg(0, -3, 7, -1 + flail * 3);
-  const quadP = (p: Path2D, u0: number, v0: number, w: number, h: number) => { p.moveTo(...P(u0, v0)); p.lineTo(...P(u0 + w, v0)); p.lineTo(...P(u0 + w, v0 + h)); p.lineTo(...P(u0, v0 + h)); p.closePath(); };
-  quadP(fig, -4, -5, 8, 12);
-  const [hx, hy] = P(0, -8); fig.moveTo(hx + 3.8 * scale, hy); fig.arc(hx, hy, 3.8 * scale, 0, TAU);
-  const [kx, ky] = P(0, -10); fig.moveTo(kx + 5 * scale, ky); fig.ellipse(kx, ky, 5 * scale, 3.2 * scale, rot, Math.PI, TAU); fig.closePath();
-  quadP(scarf, -2.6, -4.6, 5, 1.5);
+/**
+ * A crewman thrown by the blast (defeat): a full-colour ragdoll in an ink outline (olive kit, cyan
+ * scarf and helmet band: unmistakably one of ours, even in the middle of the enemy rush), limbs
+ * flung by `flail`. Lying down (`down`), the helmet has been knocked off beside him.
+ */
+function drawRagdoll(ctx: CanvasRenderingContext2D, x: number, y: number, rot: number, flail: number, scale: number, down: boolean) {
+  const limbs: ReadonlyArray<readonly [number, number, number, number, string]> = [
+    [-1.5, 5, -4.5 - flail * 2, 13.5, TROUSER], [1.5, 5, 5 + flail, 13, TROUSER],
+    [0, -3, -8 + flail, -7.5 - flail * 3, OLIVE], [0, -3, 8, -1 + flail * 3.5, OLIVE]
+  ];
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(scale, scale);
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  // friendly cyan rim round the whole figure (enemy infantry carry a red one), then the ink outline
+  ctx.strokeStyle = COLORS.friendly; ctx.lineWidth = 7.6;
+  ctx.beginPath(); for (const [u0, v0, u1, v1] of limbs) { ctx.moveTo(u0, v0); ctx.lineTo(u1, v1); } ctx.stroke();
+  ctx.fillStyle = COLORS.friendly;
+  ctx.beginPath(); ctx.roundRect(-6.4, -7.7, 12.8, 15.8, 4); ctx.fill();
+  ctx.beginPath(); ctx.arc(0, -9.6, 6, 0, TAU); ctx.fill();
+  if (!down) { ctx.beginPath(); ctx.ellipse(0, -11.6, 8.4, 6.2, 0, Math.PI, TAU); ctx.fill(); }
+  ctx.strokeStyle = INK; ctx.lineWidth = 5.4;
+  ctx.beginPath(); for (const [u0, v0, u1, v1] of limbs) { ctx.moveTo(u0, v0); ctx.lineTo(u1, v1); } ctx.stroke();
+  ctx.fillStyle = INK;
+  ctx.beginPath(); ctx.roundRect(-5.3, -6.6, 10.6, 13.6, 3.2); ctx.fill();
+  ctx.beginPath(); ctx.arc(0, -9.6, 4.9, 0, TAU); ctx.fill();
+  if (!down) { ctx.beginPath(); ctx.ellipse(0, -11.6, 7.3, 5.2, 0, Math.PI, TAU); ctx.fill(); }
+  ctx.lineWidth = 3;
+  for (const [u0, v0, u1, v1, col] of limbs) { ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo(u0, v0); ctx.lineTo(u1, v1); ctx.stroke(); }
+  ctx.fillStyle = SKIN; for (const [, , u1, v1, col] of limbs) if (col === OLIVE) { ctx.beginPath(); ctx.arc(u1, v1, 1.7, 0, TAU); ctx.fill(); }
+  ctx.fillStyle = OLIVE; ctx.beginPath(); ctx.roundRect(-4, -5.2, 8, 11, 2.4); ctx.fill();
+  ctx.fillStyle = OLIVE_D; ctx.fillRect(-0.4, -4.6, 3.8, 10);
+  ctx.fillStyle = OLIVE_L; ctx.fillRect(-3.6, -4.6, 1.2, 9);
+  ctx.fillStyle = COLORS.friendly; ctx.fillRect(-3.4, -5.8, 6.8, 2.2);
+  ctx.fillStyle = SKIN; ctx.beginPath(); ctx.arc(0, -9.6, 3.5, 0, TAU); ctx.fill();
+  if (!down) {
+    ctx.fillStyle = HELMET; ctx.beginPath(); ctx.ellipse(0, -11.4, 6, 4.2, 0, Math.PI, TAU); ctx.fill();
+    ctx.fillStyle = COLORS.friendly; ctx.fillRect(-5.4, -12.9, 10.8, 1.9);
+  } else { ctx.fillStyle = '#4A3222'; ctx.beginPath(); ctx.ellipse(0, -10.8, 3.8, 2.4, 0, Math.PI, TAU); ctx.fill(); }
+  ctx.restore();
+  if (down) {
+    // the helmet, knocked off and lying on the sand beyond his head
+    const c = Math.cos(rot), sn = Math.sin(rot), hx = x - (-16) * sn * scale, gy = groundAt(hx) - 1;
+    ctx.save(); ctx.translate(hx, gy); ctx.rotate(Math.atan2(groundAt(hx + 4) - groundAt(hx - 4), 8) + 0.25 * Math.sign(c || 1));
+    ctx.fillStyle = INK; ctx.beginPath(); ctx.ellipse(0, 0, 7.4, 5.4, 0, Math.PI, TAU); ctx.fill(); ctx.fillRect(-7.6, -0.4, 15.2, 2.2);
+    ctx.fillStyle = HELMET; ctx.beginPath(); ctx.ellipse(0, -0.2, 6, 4.2, 0, Math.PI, TAU); ctx.fill();
+    ctx.fillStyle = COLORS.friendly; ctx.fillRect(-5.2, -2.1, 10.4, 1.9);
+    ctx.restore();
+  }
 }
 
 /** A piece of the gun thrown by the blast (sim Game.ruin piece or the scripted fallback). */
@@ -339,9 +403,69 @@ function bentBarrel(ctx: CanvasRenderingContext2D, pts: ReadonlyArray<readonly [
   ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
 }
 
+/** Stretched fireball sprite for the hero beat (vector ball once the fire budget is spent). */
+function heroBall(ctx: CanvasRenderingContext2D, x: number, y: number, F: number, heat: number, v: number, a: number, sx: number, sy: number) {
+  if (a <= 0.02) return;
+  if (!spend('fire')) { drawFireball(ctx, x, y, F * (sx + sy) * 0.5, heat, v, a, true); return; }
+  const s = F * FIREBALL_SPAN;
+  ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = Math.min(1, a);
+  ctx.translate(x, y); ctx.scale(sx, sy); ctx.drawImage(getFireball(v, fireStage(heat)), -s, -s, s * 2, s * 2);
+  ctx.restore();
+}
+const heroBatch = new FillBatch();
+const HERO = { x: BUNKER.x + 4, y: BUNKER.y - 8 } as const;
+/**
+ * The final beat of a lost position: the magazine goes up in one hero-sized blast (a white flash
+ * and a hot ground flare in the first instant), and its fireball climbs out of the pit into a
+ * mushroom: a cap of flattened fireballs cooling and wrapped in soot, over a ragged stem of dark
+ * billows, drifting downwind. Deterministic in statusTimer; it still towers over the ruin seconds later.
+ */
+function drawHeroBeat(ctx: CanvasRenderingContext2D, t: number) {
+  if (t > 5.4) return;
+  const fade = 1 - smoothstep(3.9, 5.4, t), grow = smoothstep(0, 0.35, t), rise = 1 - Math.exp(-t * 0.95);
+  const F = 20 + 14 * grow + 3.5 * Math.min(t, 3), capX = HERO.x - 4 * Math.min(t, 3), capY = HERO.y - 24 - 150 * rise;
+  const heat = clamp(0.05 + t * 0.78, 0, 2.8);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  if (t < 1.8) drawLightPool(ctx, HERO.x, HERO.y + 14, 200, (1 - t / 1.8) * 0.85, 0.3);
+  ctx.restore();
+  // stem: a ragged column of dark billows from the pit up into the cap, fire-lit low down
+  const sk = smoothstep(0.1, 0.5, t) * fade;
+  if (sk > 0.03) {
+    for (let j = 0; j < 7; j++) {
+      const tt = (j + 0.5) / 7, wob = Math.sin(j * 2.1 + t * 1.3) * 7 * tt + (hash01(j * 3.3) - 0.5) * 12;
+      const px = lerp(HERO.x, capX, tt) + wob, py = lerp(HERO.y - 4, capY + F * 0.55, tt);
+      puffInto(heroBatch, SMOKE.black, px, py, (17 - 7 * tt) * (0.8 + 0.4 * hash01(j * 5.1)) * (0.55 + 0.45 * grow), 0.94 * sk, j * 1.7 + 3, tt < 0.4);
+    }
+    heroBatch.flush(ctx);
+  }
+  // the cap: two flanking lobes and a wide crown ball, cooling from white-hot into soot-wrapped orange
+  heroBall(ctx, capX - F * 0.95, capY + F * 0.2, F * 0.72, heat + 0.3, 3, fade, 1.25, 0.86);
+  heroBall(ctx, capX + F * 0.95, capY + F * 0.16, F * 0.7, heat + 0.4, 6, fade, 1.25, 0.86);
+  heroBall(ctx, capX, capY - F * 0.1, F, heat, 1, fade, 1.4, 0.88);
+  // roll-under: dark billows curling under the cap's rim, lit from the fire above
+  if (sk > 0.03) {
+    for (let j = 0; j < 4; j++) {
+      const u = (j / 3 - 0.5) * 2;
+      puffInto(heroBatch, SMOKE.black, capX + u * F * 1.4, capY + F * (0.62 + 0.1 * Math.abs(u)), F * (0.34 - 0.06 * Math.abs(u)), 0.9 * sk, j * 2.9 + 1, true);
+    }
+    heroBatch.flush(ctx);
+  }
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  if (t < 1.5) drawGlow(ctx, 'warm', capX, capY, F * 1.5, 0.5 * (1 - t / 1.5) * fade);
+  if (t < 0.24) {
+    // white flash: a soft starburst far bigger than any other blast of the run
+    const f = (1 - t / 0.24) * (reducedMotion?.matches ? 0.4 : 1), r = 120 + 60 * t;
+    ctx.globalAlpha = f; ctx.translate(HERO.x, HERO.y - 20); ctx.rotate(0.3);
+    ctx.drawImage(getFlash(), -r, -r, r * 2, r * 2);
+  }
+  ctx.restore();
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+}
 /** Stacked secondary blasts in the pit (ammo cooking off): fireballs rising and charring, newest brightest. */
 function drawRuinBlasts(ctx: CanvasRenderingContext2D, t: number) {
-  for (let w = 0; w < RUIN_WAVES.length; w++) {
+  for (let w = 1; w < RUIN_WAVES.length; w++) {
     const age = t - RUIN_WAVES[w]!;
     if (age < 0 || age > 1.1) continue;
     const k = age / 1.1, size = w === 0 ? 1.35 : 1 - w * 0.08;
@@ -586,16 +710,18 @@ export function drawBunker(ctx: CanvasRenderingContext2D, g: Game, dusk: number)
   // accents. In the relief both stand up and cheer.
   const gx = lerp(PIVOT.x - 15, mx - 13, sw) - kick * 1.2 * (1 - sw), gy0 = PIVOT.y + 17 - Math.sin(sw * Math.PI) * 3 + kick * 1.1 * (1 - sw);
   if (!lost) {
-    const sc = 1.06;
+    // (0.95: the crew reads at about the height of the enemy infantry on the same ground.)
+    const sc = 0.95;
     const cheer = g.status === 'relief';
-    const hop = (ph: number) => (cheer ? -Math.abs(Math.sin(clock * 5.2 + ph)) * 2.6 : 0);
-    // Spotter (crouches while the mortar is laid, glasses the field otherwise)
+    const hop = (ph: number) => (cheer ? -Math.abs(Math.sin(clock * 5.2 + ph)) * 3.4 : 0);
+    // Spotter (crouches while the mortar is laid, glasses the field otherwise; fists up in the relief)
     const sx = BUNKER.x - 52, sy = BUNKER.y + 3 + (cheer ? -1 : sw * 3) + Math.sin(clock * 1.7) * 0.4 + hop(1.3);
     ctx.save(); ctx.translate(sx, sy); ctx.scale(sc, sc);
     drawCrewman(ctx, cheer ? 3 : sw > 0.5 ? 2 : 1, dusk, cheer ? Math.sin(clock * 10.4 + 1.3) * 2 : 0);
     ctx.restore();
-    ctx.save(); ctx.translate(gx, gy0 + hop(0)); ctx.scale(sc, sc);
-    drawCrewman(ctx, cheer ? 3 : sw > 0.5 ? 2 : 0, dusk, cheer ? Math.sin(clock * 10.4) * 2 : sw > 0.5 ? 0 : Math.sin(g.aimAngle) * 6);
+    // Gunner (in the relief he steps back off the gun, helmet off and waved overhead)
+    ctx.save(); ctx.translate(gx - (cheer ? 4 : 0), gy0 + hop(0)); ctx.scale(sc, sc);
+    drawCrewman(ctx, cheer ? 4 : sw > 0.5 ? 2 : 0, dusk, cheer ? Math.sin(clock * 7.6) * 3 : sw > 0.5 ? 0 : Math.sin(g.aimAngle) * 6);
     ctx.restore();
   }
   // Re-draw the front sandbags over the gun bases so the pit has depth: the baked, graded plate's
@@ -614,6 +740,7 @@ export function drawBunker(ctx: CanvasRenderingContext2D, g: Game, dusk: number)
     regradePlateClip(ctx, bagFrontPath());
   }
   ctx.save(); ctx.clip(bagFrontPath()); drawStatusUnderlay(ctx, g); ctx.restore();
+  if (g.status === 'active' && g.integrity === 1) drawAlarmBeacon(ctx);
 
   // Muzzle light-cast: each round throws a warm pool across the sandbag tops and lights the gunner.
   if (mf > 0.02 && !lost) {
@@ -643,6 +770,7 @@ export function drawBunker(ctx: CanvasRenderingContext2D, g: Game, dusk: number)
     flames.forEach(([dx, dy, w, h], i) => drawFlame(ctx, BUNKER.x + dx, BUNKER.y + dy, w, h * (0.88 + 0.12 * Math.sin(clock * 2 + i)), 3.1 + i * 1.37));
     ctx.globalAlpha = 1;
     drawRuinBlasts(ctx, t);
+    drawHeroBeat(ctx, t);
     drawEmbers(ctx, BUNKER.x, BUNKER.y - 10, 120, 170, 22, 5.5, 1);
   } else {
     // Damage states. integrity 2: torn, smoking sandbags. integrity 1: the ring is on fire.
@@ -674,6 +802,54 @@ export function drawBunker(ctx: CanvasRenderingContext2D, g: Game, dusk: number)
     drawGlow(ctx, 'red', BUNKER.x + 6, BUNKER.y - 4, 110, dv * 0.55);
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
   }
+}
+
+// ---- Critical state: the alarm beacon ---------------------------------------------------------
+// On the last sandbag a red rotating beacon on the left end of the pit sweeps its beam across the
+// knoll (and flashes when it faces the camera): danger read in the world, quiet enough never to
+// compete with a telegraph. The beam is one baked additive wedge.
+const BEACON = { x: 70, y: 382 } as const;
+function beamSprite(): HTMLCanvasElement {
+  let c = puffCache.get('beacon:beam');
+  if (c) return c;
+  c = document.createElement('canvas'); c.width = 128; c.height = 40;
+  const x = c.getContext('2d');
+  if (x) {
+    for (const [w, a] of [[1, 0.3], [0.62, 0.36], [0.3, 0.5]] as const) {
+      const gr = x.createLinearGradient(0, 0, 128, 0);
+      gr.addColorStop(0, `rgba(255,70,52,${a})`); gr.addColorStop(0.55, `rgba(255,52,40,${a * 0.45})`); gr.addColorStop(1, 'rgba(255,40,30,0)');
+      x.fillStyle = gr;
+      x.beginPath(); x.moveTo(0, 20 - 1.5 * w); x.lineTo(128, 20 - 19 * w); x.lineTo(128, 20 + 19 * w); x.lineTo(0, 20 + 1.5 * w); x.closePath(); x.fill();
+    }
+  }
+  puffCache.set('beacon:beam', c);
+  return c;
+}
+function drawAlarmBeacon(ctx: CanvasRenderingContext2D) {
+  const th = clock * 3.4, c = Math.cos(th), face = Math.sin(th), ac = Math.abs(c);
+  const calm = reducedMotion?.matches ? 0.5 : 1;
+  ctx.save();
+  // post and lamp housing
+  ctx.fillStyle = '#26221E'; ctx.strokeStyle = '#0E0B09'; ctx.lineWidth = 1;
+  ctx.fillRect(BEACON.x - 1.1, BEACON.y + 3, 2.2, 11);
+  ctx.beginPath(); ctx.roundRect(BEACON.x - 3.6, BEACON.y + 2, 7.2, 2.6, 0.8); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = face > 0.3 ? '#FF5A44' : '#C42222';
+  ctx.beginPath(); ctx.moveTo(BEACON.x - 3, BEACON.y + 2); ctx.lineTo(BEACON.x - 3, BEACON.y - 1.5); ctx.arc(BEACON.x, BEACON.y - 1.5, 3, Math.PI, TAU); ctx.lineTo(BEACON.x + 3, BEACON.y + 2); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,236,220,0.85)'; ctx.fillRect(BEACON.x - 1.6, BEACON.y - 3, 1, 3);
+  // the sweeping beam (pointing left or right as it turns, slightly down onto the knoll)
+  ctx.globalCompositeOperation = 'lighter';
+  const L = 110 + 110 * ac, hh = 32 * (0.65 + 0.35 * ac);
+  ctx.globalAlpha = 0.6 * (0.6 + 0.4 * ac) * calm;
+  ctx.translate(BEACON.x, BEACON.y - 1);
+  ctx.rotate(c >= 0 ? 0.1 : Math.PI - 0.1);
+  ctx.drawImage(beamSprite(), 0, -hh / 2, L, hh);
+  ctx.restore();
+  // lamp glow, flaring when the beam faces the camera
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  drawGlow(ctx, 'red', BEACON.x, BEACON.y - 1, 10 + 10 * Math.max(0, face), (0.45 + 0.55 * Math.max(0, face)) * calm);
+  ctx.restore();
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
 }
 
 /**
@@ -783,12 +959,16 @@ export function drawAimAids(ctx: CanvasRenderingContext2D, g: Game) {
   for (const t of g.tanks) {
     if (!t.alive || t.state === 'descending' || t.state === 'hardFall') continue;
     const dist = Math.abs(t.x - tx);
-    if (dist <= so) { bracket(t.x, t.y - 4, 34, 21, dist <= lo); any = true; }
+    // (Far-lane hulls are drawn ~0.9x: the bracket follows the lane scale.)
+    const ls = 1 + clamp(t.y - (GROUND_Y - UNITS.tankH), -12, 8) * 0.01;
+    if (dist <= so) { bracket(t.x, t.y - 4 * ls, 34 * ls, 21 * ls, dist <= lo); any = true; }
   }
   for (const tr of g.troopers) {
     if (!tr.alive || tr.state === 'falling' || tr.state === 'parachute' || tr.state === 'hardFall') continue;
     const dist = Math.abs(tr.x - tx);
-    if (dist <= so) { bracket(tr.x, tr.y - 2 + tr.depth * 0.4, 12, 14, dist <= lo); any = true; }
+    // (Sized for the 1.15x infantry; scaled with the soldier's depth lane.)
+    const ds = 1 + tr.depth * 0.012;
+    if (dist <= so) { bracket(tr.x, tr.y - 4 * ds + tr.depth * 0.4, 14 * ds, 16.5 * ds, dist <= lo); any = true; }
   }
   if (any) {
     const bp = 0.55 + 0.45 * Math.sin(clock * 12);
@@ -823,6 +1003,7 @@ export function drawCursor(ctx: CanvasRenderingContext2D, g: Game) {
   }
   ctx.strokeStyle = 'rgba(6,10,12,0.88)'; ctx.lineWidth = aa ? 4.6 : 3.6; reticle(ctx, aa);
   ctx.strokeStyle = heat.overheated ? COLORS.heatHot : col; ctx.lineWidth = aa ? 2.1 : 1.5; reticle(ctx, aa);
+  threatTick(ctx, g, m.x, m.y, aa ? 10.5 : 11);
   // centre pip
   ctx.fillStyle = 'rgba(6,10,12,0.88)'; ctx.beginPath(); ctx.arc(0, 0, 2.3, 0, TAU); ctx.fill();
   ctx.fillStyle = heat.overheated ? COLORS.heatHot : col; ctx.beginPath(); ctx.arc(0, 0, 1.2, 0, TAU); ctx.fill();
@@ -843,6 +1024,34 @@ export function drawCursor(ctx: CanvasRenderingContext2D, g: Game) {
     ctx.globalAlpha = 1;
   }
   ctx.lineCap = 'butt';
+  ctx.restore();
+}
+
+/**
+ * The next attack on the pit, merged into the crosshair: the stretch of the ring facing it lights up
+ * with a short pointer out of it, red when it lands within ~2 s, orange within ~4 s, amber after.
+ * Hidden once the cursor is already on the threat (within ~110 px).
+ */
+function threatTick(ctx: CanvasRenderingContext2D, g: Game, mx: number, my: number, ring: number) {
+  const th = g.nextThreats()[0];
+  if (!th) return;
+  const dx = th.x - mx, dy = th.y - my, d = Math.hypot(dx, dy);
+  if (d < 110) return;
+  const ang = Math.atan2(dy, dx);
+  const urgent = th.eta < 2, col = urgent ? '#FF3B2E' : th.eta < 4 ? '#FF8A1E' : '#FFC23A';
+  const pulse = urgent && !reducedMotion?.matches ? 0.75 + 0.25 * Math.sin(clock * 14) : 1;
+  ctx.save();
+  ctx.rotate(ang);
+  const tip = ring + 9, half = 4.6;
+  const wedge = () => { ctx.beginPath(); ctx.moveTo(ring + 0.5, -half); ctx.lineTo(tip, 0); ctx.lineTo(ring + 0.5, half); ctx.closePath(); };
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = 'rgba(6,10,12,0.9)'; ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.arc(0, 0, ring, -0.78, 0.78); ctx.stroke();
+  wedge(); ctx.lineWidth = 2.6; ctx.stroke();
+  ctx.globalAlpha = pulse;
+  ctx.strokeStyle = col; ctx.lineWidth = 2.6;
+  ctx.beginPath(); ctx.arc(0, 0, ring, -0.74, 0.74); ctx.stroke();
+  ctx.fillStyle = col; wedge(); ctx.fill();
   ctx.restore();
 }
 
