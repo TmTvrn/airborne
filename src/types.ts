@@ -10,10 +10,24 @@ export type GameEventType =
   | 'commandoWarning' | 'bunkerHit' | 'bunkerDestroyed' | 'relief' | 'friendlyJet' | 'transportDrop' | 'lost';
 export interface GameEvent { type: GameEventType; x?: number; y?: number; strength?: number; }
 
+/**
+ * Shape hint for a 'debris' particle, so it reads as a recognisable vehicle part rather than a generic shard:
+ * - 'blade': a long thin rotor / propeller blade (helicopters, transport props), tumbling fast;
+ * - 'panel': a flat skin or armour plate, hatch, wing or tail panel (aircraft and tanks; sandbag slabs in the defeat);
+ * - 'track': a short run of tank-track links (tank kills only);
+ * - 'shard': a small fragment of a blast or a body (no warhead-like hot tip: it is not a projectile).
+ * Undefined on sand clods (light, earth-coloured debris) and on non-debris particles. `size` stays the piece's
+ * half-length in px (blades and panels are 5-9.5, tracks ~3.5-5, shards 1.6-4).
+ */
+export type DebrisChunk = 'blade' | 'panel' | 'track' | 'shard';
 export interface Particle extends Kinematic {
   life: number; maxLife: number; size: number; grow: number; color: string; gravity: number; drag: number;
   kind: 'spark' | 'smoke' | 'fire' | 'debris' | 'dust' | 'brass' | 'rag';
   spin: number; angle: number; additive: boolean;
+  /** Debris shape hint (see DebrisChunk); renderers fall back to a generic shard when it is missing. */
+  chunk?: DebrisChunk;
+  /** Debris that is still burning (big airframe pieces on the way down): it may trail smoke or flame; nothing else should. */
+  burning?: boolean;
 }
 export interface Decal {
   x: number; y: number; r: number; life: number; kind: 'crater' | 'scorch' | 'wreck'; seed: number;
