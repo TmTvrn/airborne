@@ -4,3 +4,4 @@ dist/
 __pycache__/
 art-src/
 qa-out/
+.claude/worktrees/
