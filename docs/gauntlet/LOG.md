@@ -13,6 +13,7 @@ scores the screenshots + `telemetry.json` against `RUBRIC.md`.
 | 4 | 15 | 11 | 15 | 11 | 11.5 | 12.5 | **76** | FAIL (total; all dims ≥ 70%) |
 | 5 | 15 | 11 | 15 | 12 | 11 | 13 | **77** | FAIL (total; all dims ≥ 70%) |
 | 6 | 15 | 12 | 14 | 12 | 11.5 | 12.5 | **77** | FAIL (total; D3 on the floor) |
+| 7 | 15 | 11.5 | 15 | 12 | 11 | 12.5 | **77** | FAIL (total; all dims ≥ 70%) |
 
 ## Round 0 → 1 defects addressed
 1. Empty battlefield, no escalation → density director (avg peak hostiles 1.3–1.9 → 4.7 → 23.7 by phase).
@@ -63,9 +64,19 @@ scores the screenshots + `telemetry.json` against `RUBRIC.md`.
 4. Telegraphs pile up on the pit; suppressive and lethal fire still read alike.
 5. Infantry too small, merging into one band on one lane.
 
+## Round 7 → 8 top defects (from the Blind Critic)
+1. The relief finale is not the peak: a pastel-bleached grade, no shockwaves, no black smoke, and the enemy fleet vanishes with no visible shoot-down.
+2. The climax escalates in suppressive fire, not lethal threat (avg peak lethal 1.45 → 1.43; mines rare).
+3. Full-white hit flashes erase large targets (fixed by the coordinator after the round: tint capped at 55%).
+4. Telegraph knots: overlapping lock reticles, two near-parallel lines to the gun, tank arcs ending in mid-air, an AIR MINE caption with no mine.
+5. Scale and debris clutter: soldiers taller than tanks (fixed by the coordinator: TROOPER_SCALE 1.85 → 1.4), tan card debris, washed-out far tanks, a horde drawn through hulls.
+
+Note: judges now contradict each other round to round (wreck visibility, infantry size), and the total has held at 77 for three rounds.
+
 ## Harness changes
 - Round 2: the 07 defeat capture is now a *fighting* loss (autopilot on its last sandbag from 4:50 until overrun, idle fallback) instead of an idle gunner, so the after-action report shows real numbers. Gameplay frames 01–06 are unchanged fixed-time scenarios.
 - Round 3: frames 01–06 are one continuous autopilot playthrough (the same run as the pacing trace) captured at fixed mission times, so stats, integrity and escalation are continuous across the suite (the Round 2 judge flagged staged, non-monotonic kill counters). Shots that had to be staged are flagged `staged: true`.
 - Round 3: the QA autopilot ignores harmless suppressive fire (ranging shells, strafing tracers) instead of wasting rounds on it, as a skilled player would. 11/11 surveyed seeds still reach relief.
 - Round 3: render telemetry now replays each captured scene from requestAnimationFrame for 1 s (`sceneFps`, plus median and worst script time per frame), and `telemetry.environment` records the CPU software rasterizer and a Round 0 baseline reference. The old metric (12 back-to-back renders) was dominated by deferred raster flush artifacts and could not tell a fast frame from a stalled one.
 - Round 4: the 07 defeat replays the same continuous run to 4:50 before the last-sandbag stand, so its debrief covers the whole run.
+- Round 7: added shot 08_victory_debrief (the same continuous run 2.6 s after 06), since the climax frame now shows a slim victory strip and the full ceremony slides in afterwards.
