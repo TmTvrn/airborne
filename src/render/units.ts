@@ -484,7 +484,8 @@ function armorPlate(ctx: CanvasRenderingContext2D, x: number, y: number, hp: num
   ctx.save();
   ctx.font = `900 8px ${FONT_DISPLAY}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   const lw = ctx.measureText('ARMOR').width;
-  const w = 5 + lw + 5 + maxHp * (pw + gap) - gap + 5, h = 11, x0 = x - w / 2;
+  // Keep the plate fully on screen while its airframe enters or leaves past an edge.
+  const w = 5 + lw + 5 + maxHp * (pw + gap) - gap + 5, h = 11, x0 = clamp(x - w / 2, 4, W - 4 - w);
   ctx.fillStyle = 'rgba(20,10,8,0.84)';
   ctx.beginPath(); ctx.roundRect(x0, y - h / 2, w, h, 3); ctx.fill();
   ctx.strokeStyle = 'rgba(255,197,80,0.6)'; ctx.lineWidth = 1; ctx.stroke();
