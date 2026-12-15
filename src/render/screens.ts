@@ -5,7 +5,7 @@ import type { Game } from '../game.js';
 import { clock, reducedMotion } from './common.js';
 import {
   CONSOLE_H, CONSOLE_TOP, CONTROL_ROWS, MIN_TEXT, UI, UI_DISPLAY, UI_FONT,
-  cachedLayer, consolePanel, controlsModule, drawCtaPill, floatingCard, infoTab, keyRow, lcd, lcdDigits, lockedRibbon, measure, medalRibbon, paintGrain, rr, text
+  TAB_DIVIDER, cachedLayer, consolePanel, controlsModule, drawCtaPill, floatingCard, infoTab, keyRow, lcd, lcdDigits, lockedRibbon, measure, medalRibbon, paintGrain, rr, text
 } from './hud.js';
 
 const blink = (rate: number) => reducedMotion?.matches ? 1 : 0.5 + 0.5 * Math.sin(clock * rate);
@@ -88,10 +88,16 @@ function logoPlate(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   }
 }
 
+/** The title chrome is baked into two pixel-aligned bands at native resolution: the top (scrim, attract
+ *  badge, logo cartouche and its feather) and the bedrock console. The sky band between them is never
+ *  composited, so the overlay costs two partial blits a frame instead of a full-canvas one. */
+const TITLE_TOP_H = 172;
+const TITLE_BOT_Y = GROUND_Y + 9;
 export function drawTitle(ctx: CanvasRenderingContext2D, game: Game) {
   ctx.save();
   const unlocked = RIBBONS.filter(r => game.unlockedRibbons.has(r.id)).map(r => r.id);
-  cachedLayer(ctx, 'title', unlocked.join(','), 0, 0, W, H, c => titleStatic(c, new Set(unlocked)));
+  cachedLayer(ctx, 'titleTop', 'top', 0, 0, W, TITLE_TOP_H, titleTop);
+  cachedLayer(ctx, 'title', unlocked.join(','), 0, TITLE_BOT_Y, W, H, c => titleConsole(c, new Set(unlocked)));
   // Live bits: the blinking demo lamp and the pulsing call to action.
   ctx.fillStyle = `rgba(255,61,110,${0.35 + 0.65 * blink(4)})`; ctx.beginPath(); ctx.arc(DEMO.lampX, DEMO.h / 2, 3, 0, Math.PI * 2); ctx.fill();
   const a = TITLE.arms;
@@ -99,15 +105,12 @@ export function drawTitle(ctx: CanvasRenderingContext2D, game: Game) {
   ctx.restore();
 }
 
-function titleStatic(ctx: CanvasRenderingContext2D, unlockedIds: Set<string>) {
+function titleTop(ctx: CanvasRenderingContext2D) {
   ctx.textBaseline = 'middle';
   // A gentle top scrim seats the cartouche; the live demo below stays untouched.
   const top = ctx.createLinearGradient(0, 0, 0, 170);
   top.addColorStop(0, 'rgba(12,7,5,0.5)'); top.addColorStop(0.6, 'rgba(12,7,5,0.16)'); top.addColorStop(1, 'rgba(12,7,5,0)');
   ctx.fillStyle = top; ctx.fillRect(0, 0, W, 170);
-  const bot = ctx.createLinearGradient(0, GROUND_Y + 9, 0, H);
-  bot.addColorStop(0, 'rgba(12,6,4,0)'); bot.addColorStop(1, 'rgba(12,6,4,0.3)');
-  ctx.fillStyle = bot; ctx.fillRect(0, GROUND_Y + 9, W, H - GROUND_Y - 9);
 
   demoBadge(ctx);
 
@@ -134,6 +137,13 @@ function titleStatic(ctx: CanvasRenderingContext2D, unlockedIds: Set<string>) {
   const tag = 'Hold the ridge for six minutes until relief arrives.';
   text(ctx, tag, W / 2 + 1, ly + 103.5, { size: 14, weight: 600, spacing: 0.2, color: 'rgba(6,3,2,0.8)', align: 'center' });
   text(ctx, tag, W / 2, ly + 102, { size: 14, weight: 600, spacing: 0.2, color: '#F6EBDA', align: 'center' });
+}
+
+function titleConsole(ctx: CanvasRenderingContext2D, unlockedIds: Set<string>) {
+  ctx.textBaseline = 'middle';
+  const bot = ctx.createLinearGradient(0, TITLE_BOT_Y, 0, H);
+  bot.addColorStop(0, 'rgba(12,6,4,0)'); bot.addColorStop(1, 'rgba(12,6,4,0.3)');
+  ctx.fillStyle = bot; ctx.fillRect(0, TITLE_BOT_Y, W, H - TITLE_BOT_Y);
 
   // Bedrock console: briefing, the call to action, service ribbons and controls.
   const y = CONSOLE_TOP, h = CONSOLE_H;
@@ -148,9 +158,9 @@ function titleStatic(ctx: CanvasRenderingContext2D, unlockedIds: Set<string>) {
   text(ctx, '5 PHASES · RISING THREAT', rx, y + 43, { size: MIN_TEXT, weight: 800, spacing: 0.3, color: UI.label, maxW: rw });
 
   const a = TITLE.arms;
-  consolePanel(ctx, a.x, y, a.w, h, 'MAN THE GUN', 0, COLORS.friendly);
-  // weapon roles on a tab: "AA GUN · AIR   MORTAR · GROUND"
-  infoTab(ctx, a.x + a.w - 9, y, [['AA GUN', COLORS.friendly], [' · AIR  ', UI.label], ['MORTAR', COLORS.mortar], [' · GROUND', UI.label]]);
+  consolePanel(ctx, a.x, y, a.w, h, 'ARMAMENT', 0, COLORS.friendly);
+  // weapon roles on a tab, one evenly ruled pair per weapon: "AA GUN · AIR | MORTAR · GROUND"
+  infoTab(ctx, a.x + a.w - 9, y, [['AA GUN', COLORS.friendly], [' \u00b7 AIR', UI.label], [TAB_DIVIDER, 'rgba(235,203,139,0.45)'], ['MORTAR', COLORS.mortar], [' \u00b7 GROUND', UI.label]]);
 
   ribbonRack(ctx, unlockedIds, y, h);
 
