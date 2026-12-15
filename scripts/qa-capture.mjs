@@ -48,7 +48,11 @@ await page.waitForFunction(() => window.__airborne?.isReady?.() === true, null, 
 const qa = (fn, ...args) => page.evaluate(([f, a]) => window.__airborne[f](...a), [fn, args]);
 
 const scenarios = [
-  { id: '00_title', label: 'Title / attract screen', run: async () => { await qa('restoreState', SEED); } },
+  { id: '00_title', label: 'Title / attract screen', run: async () => {
+    await qa('restoreState', SEED);
+    // If the build has an attract-mode demo behind the title, step it deterministically.
+    if (await page.evaluate(() => typeof window.__airborne.attract === 'function')) await qa('attract', 6);
+  } },
   { id: '01_contact', label: 'Phase 1 CONTACT ~0:14 — helicopters dropping paratroopers, AA tracers', run: async () => {
     await qa('restoreState', SEED); await qa('start'); await qa('autoplay', 14.2);
   } },
