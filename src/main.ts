@@ -3,6 +3,7 @@ import { AudioManager } from './audio.js';
 import { assets, loadAssets } from './assets.js';
 import { Game } from './game.js';
 import { drawRibbonBar, render, resetRenderCaches } from './render.js';
+import { autopilot, resetAutopilot } from './qa.js';
 import type { InputState, WeaponMode } from './types.js';
 
 const canvasEl = document.querySelector<HTMLCanvasElement>('#game');
@@ -320,6 +321,7 @@ if (qaEnabled) {
       syncBodyCursor();
       game.reset(seed);
       game.christmas = false;
+      resetAutopilot();
       renderFrame(1, 0);
     },
     start: () => {
@@ -355,6 +357,26 @@ if (qaEnabled) {
         game.consumeEvents();
       }
       renderFrame(1, seconds);
+    },
+    // Fixed-timestep play with the QA autopilot driving aim, fire and weapon swaps.
+    autoplay: (seconds: number, until?: 'lost' | 'relief2') => {
+      started = true;
+      syncBodyCursor();
+      const n = Math.max(0, Math.round(seconds / FIXED_DT));
+      for (let i = 0; i < n; i++) {
+        autopilot(game, input, FIXED_DT);
+        game.update(input, FIXED_DT);
+        game.consumeEvents();
+        if (until === 'lost' && game.status === 'lost') break;
+        if (until === 'relief2' && game.status === 'relief' && game.reliefPhase >= 2) break;
+      }
+      renderFrame(1, FIXED_DT);
+    },
+    // Average wall-clock cost of a full render pass, for telemetry.
+    benchmarkRender: (frames = 30) => {
+      const t0 = performance.now();
+      for (let i = 0; i < frames; i++) renderFrame(1, 0);
+      return Number(((performance.now() - t0) / frames).toFixed(2));
     },
     renderNow: () => renderFrame(1, 0),
     getTelemetry: () => ({

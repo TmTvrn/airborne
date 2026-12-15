@@ -13,7 +13,7 @@ npm run dev
 
 Then open <http://localhost:4173/>.
 
-`npm run typecheck` checks types. `npm run build` writes the static site to `dist/`. The GitHub Pages workflow builds `dist/` in CI, so `dist/` is not committed.
+`npm run typecheck` checks types, `npm run lint` adds unused-code checks, and `npm test` builds and runs the headless simulation tests. `npm run check` runs all three. `npm run build` writes the static site to `dist/`. The GitHub Pages workflow builds `dist/` in CI, so `dist/` is not committed.
 
 ## Controls
 
@@ -73,6 +73,9 @@ Each weapon has its own heat bar. The stowed weapon cools 25% faster, which rewa
 | `src/audio.ts` | Fully procedural Web Audio: filtered-noise explosions, helicopter chop, jet roar, wind bed |
 | `src/assets.ts` | Image loading; every sprite is optional and falls back to procedural shapes |
 | `src/collision.ts` | Swept circle tests in the target's frame, so fast jets and big transports can't tunnel |
+| `src/qa.ts` | QA-only "skilled human" autopilot, used by the `?qa=1` bridge and the sim tests |
+| `scripts/qa-capture.mjs` | Headless capture harness: numbered screenshots and `telemetry.json` (`npm run qa:capture`) |
+| `test/sim.test.mjs` | Full-mission simulation tests (no DOM): determinism, NaN checks, victory and defeat paths |
 | `tools/process_art.py` | Offline art pipeline: crops plates to 16:10, chroma-keys and splits sprite sheets |
 
 ## Art
