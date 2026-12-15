@@ -12,7 +12,8 @@
     "deploy:itch": "rm -rf dist && npm run build && butler push dist stevencasteel/airborne:html5 --userversion $npm_package_version",
     "test": "npm run build && node --test test/sim.test.mjs",
     "check": "npm run typecheck && npm run lint && npm test",
-    "qa:capture": "npm run build && node scripts/qa-capture.mjs"
+    "qa:capture": "npm run build && node scripts/qa-capture.mjs",
+    "qa:pacing": "npm run build && node scripts/pacing.mjs"
   },
   "devDependencies": {
     "typescript": "^5.8.3"
