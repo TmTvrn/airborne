@@ -1,9 +1,12 @@
 // The player position: sandbag pit, AA gun, mortar, gunner, aim aids and cursor reticle.
 import { assets } from '../assets.js';
 import { BUNKER, COLORS, H, MORTAR_ORIGIN, PIVOT, SANDBAG_OVERLAY, W, WEAPONS, groundAt } from '../config.js';
-import { clamp, lerp } from '../collision.js';
+import { clamp, lerp, smoothstep } from '../collision.js';
 import type { Game } from '../game.js';
-import { TAU, clock, reducedMotion, mixHeat, fract, hash01, drawGlow, drawFlame, drawSmokeColumn, sootHalo, smokePuff, SMOKE } from './common.js';
+import {
+  TAU, BEDROCK_Y, clock, reducedMotion, mixHeat, fract, hash01, drawGlow, drawFlame, drawSmokeColumn, sootHalo, smokePuff, SMOKE,
+  FillBatch, glowInto, drawLightPool, drawFireball
+} from './common.js';
 
 // Damage spots on the sandbag ring (match the sim's smoke emitters at BUNKER.x - 40 + i * 38).
 const SPOT_A = { x: BUNKER.x - 40, y: BUNKER.y + 4 } as const;
@@ -35,19 +38,253 @@ function drawTornBags(ctx: CanvasRenderingContext2D, x: number, y: number, seed:
   ctx.restore();
 }
 
+const emberBatch = new FillBatch();
+/** Rising embers: glow halo + hot speck each, two union fills for the whole swarm. */
 function drawEmbers(ctx: CanvasRenderingContext2D, x: number, y: number, spread: number, height: number, n: number, seed: number, alpha: number) {
-  ctx.globalCompositeOperation = 'lighter';
   for (let i = 0; i < n; i++) {
     const t = fract(clock * (0.45 + 0.3 * hash01(seed + i)) + hash01(seed + i * 3.3));
     const ex = x + (hash01(seed + i * 5.1) - 0.5) * spread + Math.sin(t * 6 + i) * 6 + t * height * 0.25;
     const ey = y - t * height;
     const a = alpha * (1 - t) * (0.6 + 0.4 * Math.sin(clock * 20 + i * 2.1));
-    drawGlow(ctx, 'ember', ex, ey, 4.5, a);
-    ctx.globalAlpha = Math.max(0, a);
-    ctx.fillStyle = t < 0.4 ? '#FFF0B0' : '#FFA040';
-    ctx.fillRect(ex - 0.9, ey - 0.9, 1.8, 1.8);
+    if (a <= 0.05) continue;
+    glowInto(emberBatch, 'ember', ex, ey, 4.5, a);
+    const sp = emberBatch.path(t < 0.4 ? '#FFF0B0' : '#FFA040', a, 'lighter');
+    sp.rect(ex - 0.9, ey - 0.9, 1.8, 1.8);
   }
-  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  emberBatch.flush(ctx);
+}
+
+// ---- Crew ------------------------------------------------------------------------------------
+const INK = '#14100C', OLIVE = '#3F5A44', OLIVE_D = '#2A3D2F', SKIN = '#E2B08C';
+/**
+ * Friendly crewman, feet at (0, 0), facing right, about 30 px tall at scale 1: crisp dark
+ * outline, olive kit and the friendly cyan accent (helmet band + scarf) so the defenders read as
+ * peers of the enemy infantry. pose: 0 gunner (arms on the gun), 1 spotter (binoculars), 2 loader (shell).
+ */
+function drawCrewman(ctx: CanvasRenderingContext2D, pose: 0 | 1 | 2, dusk: number, armLift = 0) {
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  // Silhouette underlay: one dark pass a touch larger than the figure = crisp outline.
+  ctx.fillStyle = INK; ctx.strokeStyle = INK; ctx.lineWidth = 2.6;
+  ctx.beginPath(); ctx.roundRect(-6.6, -24.2, 13.2, 25, 4); ctx.fill();
+  ctx.beginPath(); ctx.arc(0.6, -26.2, 5.2, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(0, -28.6, 7.4, 5.2, 0, Math.PI, TAU); ctx.fill();
+  // Arm reach (outline)
+  const hx = pose === 0 ? 12 : pose === 1 ? 7 : 8, hy = pose === 0 ? -17 - armLift : pose === 1 ? -25 : -15;
+  ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(1, -19); ctx.lineTo(hx, hy); ctx.stroke();
+  // Legs + torso
+  ctx.fillStyle = '#4B4432'; ctx.fillRect(-4.6, -11, 4, 11); ctx.fillRect(0.8, -11, 4, 11);
+  ctx.fillStyle = OLIVE; ctx.beginPath(); ctx.roundRect(-5.4, -23, 10.8, 13.5, 3.2); ctx.fill();
+  ctx.fillStyle = OLIVE_D; ctx.fillRect(-4.8, -22, 3.4, 12);                       // shaded back
+  ctx.fillStyle = '#2C2418'; ctx.fillRect(-5.2, -12.6, 10.4, 1.8);                   // belt
+  ctx.fillStyle = '#6B5A3A'; ctx.fillRect(-7.2, -21.5, 2.6, 8);                       // pack strap / canteen
+  // Cyan scarf (friendly accent)
+  ctx.fillStyle = COLORS.friendly;
+  ctx.beginPath(); ctx.moveTo(-3.4, -23.6); ctx.lineTo(3.8, -23.6); ctx.lineTo(1.6, -20.8); ctx.lineTo(-1.2, -21.2); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-3, -22.4); ctx.lineTo(-6.4, -19.6 + Math.sin(clock * 9) * 0.8); ctx.lineTo(-4.2, -21.4); ctx.closePath(); ctx.fill();
+  // Arm
+  ctx.strokeStyle = OLIVE; ctx.lineWidth = 3.4; ctx.beginPath(); ctx.moveTo(1, -19); ctx.lineTo(hx, hy); ctx.stroke();
+  ctx.fillStyle = SKIN; ctx.beginPath(); ctx.arc(hx, hy, 1.7, 0, TAU); ctx.fill();
+  if (pose === 1) { ctx.fillStyle = '#1C2228'; ctx.fillRect(hx - 1, hy - 2.4, 4.6, 3); ctx.fillStyle = 'rgba(160,220,255,0.8)'; ctx.fillRect(hx + 2.8, hy - 2, 1, 2); }
+  if (pose === 2) { ctx.fillStyle = '#5A5868'; ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(hx - 2, hy - 6, 4, 8, 1.6); ctx.fill(); ctx.stroke(); ctx.fillStyle = COLORS.mortar; ctx.fillRect(hx - 2, hy - 2, 4, 1.2); }
+  // Head + helmet with the cyan band and a rim light
+  ctx.fillStyle = SKIN; ctx.beginPath(); ctx.arc(1, -26, 3.7, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#1C1612'; ctx.fillRect(2.6, -27, 1.4, 1.4);
+  ctx.fillStyle = '#3F5D46'; ctx.beginPath(); ctx.ellipse(0, -28.4, 6.4, 4.4, 0, Math.PI, TAU); ctx.fill();
+  ctx.fillRect(-6.6, -28.6, 13.4, 1.8);
+  ctx.fillStyle = COLORS.friendly; ctx.fillRect(-5.8, -29.6, 11.6, 1.3);
+  ctx.strokeStyle = dusk > 0.45 ? 'rgba(255,198,132,0.75)' : 'rgba(240,245,220,0.65)'; ctx.lineWidth = 1.1;
+  ctx.beginPath(); ctx.arc(-0.4, -28.6, 4.4, Math.PI * 1.15, Math.PI * 1.7); ctx.stroke();
+  ctx.lineJoin = 'miter'; ctx.lineCap = 'butt';
+}
+
+// ---- Defeat: scripted ruin (deterministic in statusTimer) -----------------------------------
+const G_RUIN = 700;
+interface Thrown { t0: number; x0: number; y0: number; vx: number; vy: number; spin: number; }
+/** Ballistic position at time t (or the resting spot on the ground once it has landed). */
+function flight(o: Thrown, t: number) {
+  const tt = Math.max(0, t - o.t0);
+  let x = o.x0 + o.vx * tt, y = o.y0 + o.vy * tt + 0.5 * G_RUIN * tt * tt, landed = false, rot = o.spin * tt;
+  if (y > groundAt(x) - 2 && o.vy * 1 + G_RUIN * tt > 0) {
+    // Find the landing time by bisection, then rest there.
+    let lo = 0, hi = tt;
+    for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2, mx = o.x0 + o.vx * m, my = o.y0 + o.vy * m + 0.5 * G_RUIN * m * m; if (my > groundAt(mx) - 2 && o.vy + G_RUIN * m > 0) hi = m; else lo = m; }
+    x = o.x0 + o.vx * hi; y = groundAt(x) - 2; landed = true; rot = o.spin * hi;
+  }
+  return { x, y, landed, rot, tt };
+}
+const RUIN_WAVES = [0, 0.85, 1.7, 2.55, 3.4];
+const BAGS: Thrown[] = [];
+for (let i = 0; i < 12; i++) {
+  const w = RUIN_WAVES[i % 4]! + 0.04 * (i >> 2);
+  const side = hash01(i * 7.7) < 0.35 ? -1 : 1;
+  BAGS.push({ t0: w, x0: BUNKER.x + (hash01(i * 3.1) - 0.5) * 90, y0: BUNKER.y - 4, vx: side * (70 + 170 * hash01(i * 5.3)), vy: -(240 + 170 * hash01(i * 9.1)), spin: (hash01(i * 2.2) - 0.5) * 18 });
+}
+const BARREL: Thrown = { t0: 0.04, x0: PIVOT.x + 8, y0: PIVOT.y - 4, vx: 165, vy: -360, spin: 7.5 };
+const CREW: Thrown[] = [
+  { t0: 0.06, x0: PIVOT.x - 14, y0: PIVOT.y - 6, vx: 118, vy: -330, spin: 6.2 },
+  { t0: 0.1, x0: BUNKER.x - 44, y0: BUNKER.y - 12, vx: -96, vy: -280, spin: -5.4 }
+];
+
+function drawRuin(ctx: CanvasRenderingContext2D, g: Game, mx: number, my: number) {
+  const t = g.statusTimer;
+  // Charred crater of the pit
+  sootHalo(ctx, BUNKER.x, BUNKER.y - 4, 96, 30, 1.35);
+  // The sandbag ring blown apart: slumped, burnt bags with glowing seams over the painted ring.
+  {
+    const rb = ruinBatch, body = rb.path('#2A1E16', 1), top = rb.path('#4E3C2A', 1), seamP = rb.path('#FF7A22', 0.85, 'lighter', 1.2);
+    for (let i = 0; i < 13; i++) {
+      const th = Math.PI * (0.04 + 0.92 * (i / 12)) + (hash01(i * 3.7) - 0.5) * 0.12;
+      if (i === 4 || i === 9) continue; // blown gaps
+      const bx = BUNKER.x + 6 + Math.cos(th) * 80, by = BUNKER.y + 6 + Math.sin(th) * 15 - (hash01(i * 2.3) - 0.3) * 6;
+      const rot = (hash01(i * 5.1) - 0.5) * 0.9, bw = 15 + hash01(i * 1.9) * 6, bh = 7 + hash01(i * 7.3) * 2.5;
+      bag(body, bx, by, bw, bh, rot);
+      bag(top, bx - Math.sin(rot) * bh * 0.22, by - bh * 0.24, bw * 0.78, bh * 0.36, rot);
+      if (i % 3 === 0) { seamP.moveTo(bx - bw * 0.3, by + 0.5); seamP.lineTo(bx + bw * 0.25, by - 0.5 + Math.sin(clock * 6 + i)); }
+    }
+    ctx.lineCap = 'round';
+    rb.flush(ctx);
+    ctx.lineCap = 'butt';
+  }
+  // Cracked mount with the gun cradle knocked onto its side and one barrel bent over the bags
+  ctx.save();
+  ctx.fillStyle = '#1E2124'; ctx.strokeStyle = '#0C0A08'; ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(PIVOT.x - 10, PIVOT.y + 18); ctx.lineTo(PIVOT.x - 8, PIVOT.y + 7);
+  ctx.lineTo(PIVOT.x - 1, PIVOT.y + 10); ctx.lineTo(PIVOT.x + 6, PIVOT.y + 4);
+  ctx.lineTo(PIVOT.x + 11, PIVOT.y + 18); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.save(); ctx.translate(PIVOT.x + 4, PIVOT.y + 7); ctx.rotate(1.05);
+  ctx.fillStyle = '#2A3034';
+  ctx.beginPath(); ctx.roundRect(-9, -7, 17, 14, 4); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#4A1E10'; ctx.fillRect(-7, -5, 4, 10);
+  ctx.restore();
+  bentBarrel(ctx, [[PIVOT.x + 4, PIVOT.y + 6], [PIVOT.x + 18, PIVOT.y + 12], [PIVOT.x + 29, PIVOT.y + 24]], 3.4);
+  ctx.restore();
+  // Gun parts and crew thrown by the sim (Game.ruin, when present), else a scripted barrel and crew.
+  const ruin = (g as unknown as { ruin?: RuinPieceLike[] }).ruin ?? [];
+  const simRuin = ruin.length > 0;
+  // Toppled mortar tube (unless the sim threw it clear)
+  if (!ruin.some(r => r.kind === 'tube')) drawRuinPart(ctx, { kind: 'tube', x: mx - 5, y: my + 13, angle: -0.42, len: 22, grounded: true, age: 9 });
+  if (simRuin) {
+    for (const r of ruin) if (r.kind === 'barrel' || r.kind === 'tube') drawRuinPart(ctx, r);
+  } else {
+    // The other barrel torn loose: tumbling through the air, then lying bent and glowing on the slope.
+    const b = flight(BARREL, t);
+    if (!b.landed && t < 3) {
+      for (let i = 1; i <= 4; i++) {
+        const p = flight(BARREL, t - i * 0.07);
+        smokePuff(ctx, 'pit', SMOKE.dark, i, p.x, p.y, 4 + i * 2.2, 0.5 - i * 0.09);
+      }
+    }
+    drawRuinPart(ctx, { kind: 'barrel', x: b.x, y: b.y, angle: b.landed ? Math.atan2(groundAt(b.x + 6) - groundAt(b.x - 6), 12) + 0.08 : b.rot, len: 34, grounded: b.landed, age: t });
+  }
+  // Thrown sandbags: tumbling arcs from each secondary blast, then lying split on the slope.
+  const rb = ruinBatch;
+  const flyBody = rb.path('#7A6046', 1), restBody = rb.path('#5E4A36', 1), seam = rb.path('#A88A62', 1), spill = rb.path('#C8A272', 1);
+  const rim = rb.path('#1E150E', 1, 'source-over', 1.2), sand = rb.path('rgb(200,164,112)', 0.55, 'source-over', 2.4);
+  for (let i = 0; i < BAGS.length; i++) {
+    const o = BAGS[i]!;
+    if (t < o.t0) continue;
+    const f = flight(o, t);
+    const rot = f.landed ? Math.atan2(groundAt(f.x + 5) - groundAt(f.x - 5), 10) + (hash01(i * 4.4) - 0.5) * 0.5 : f.rot;
+    const bw = 11 + hash01(i * 6.6) * 5, bh = 5.4 + hash01(i * 8.8) * 2;
+    bag(f.landed ? restBody : flyBody, f.x, f.y, bw, bh, rot);
+    bag(rim, f.x, f.y, bw, bh, rot);
+    bag(seam, f.x - Math.sin(rot) * bh * 0.2, f.y - Math.cos(rot) * bh * 0.2, bw * 0.7, bh * 0.26, rot);
+    if (!f.landed && f.tt > 0.04) {
+      bag(spill, f.x + Math.cos(rot) * bw * 0.55, f.y + Math.sin(rot) * bw * 0.55, 3.5, bh * 0.4, rot);
+      const p = flight(o, t - 0.06);
+      sand.moveTo(f.x, f.y); sand.lineTo(p.x, p.y);
+    }
+  }
+  // Crew thrown clear by the magazine going up (ragdoll silhouettes; lying on the slope once down).
+  const limbs = rb.path('#120D0A', 1, 'source-over', 3.4), fig = rb.path('#1A1410', 1), scarf = rb.path(COLORS.friendly, 1);
+  for (const r of ruin) {
+    if (r.kind !== 'crew') continue;
+    const sc = r.len / 14;
+    thrownCrew(limbs, fig, scarf, r.x, r.y - (r.grounded ? 3 : 0), r.angle, r.grounded ? 0.2 : Math.sin(r.age * 14 + r.x), sc);
+  }
+  for (let i = 0; i < CREW.length && !simRuin; i++) {
+    if (t < CREW[i]!.t0) continue;
+    const f = flight(CREW[i]!, t);
+    const sl = Math.atan2(groundAt(f.x + 6) - groundAt(f.x - 6), 12);
+    thrownCrew(limbs, fig, scarf, f.x, f.landed ? f.y - 3 : f.y, f.landed ? sl + (i ? -1.45 : 1.5) : f.rot, f.landed ? 0.2 : Math.sin(t * 14 + i));
+  }
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  rb.flush(ctx);
+  ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
+}
+const ruinBatch = new FillBatch();
+/** Bevelled rotated sandbag outline appended to a path. */
+function bag(p: Path2D, x: number, y: number, w: number, h: number, rot: number) {
+  const c = Math.cos(rot), s = Math.sin(rot), hw = w / 2, hh = h / 2, bv = Math.min(hw, hh) * 0.55;
+  const pts: ReadonlyArray<readonly [number, number]> = [[-hw + bv, -hh], [hw - bv, -hh], [hw, -hh + bv], [hw, hh - bv], [hw - bv, hh], [-hw + bv, hh], [-hw, hh - bv], [-hw, -hh + bv]];
+  for (let i = 0; i < pts.length; i++) { const [u, v] = pts[i]!, px = x + u * c - v * s, py = y + u * s + v * c; if (i) p.lineTo(px, py); else p.moveTo(px, py); }
+  p.closePath();
+}
+/** Ragdoll silhouette of a thrown crewman (defeat): dark figure, limbs flung, cyan scarf glint. */
+function thrownCrew(limbs: Path2D, fig: Path2D, scarf: Path2D, x: number, y: number, rot: number, flail: number, scale = 1) {
+  const c = Math.cos(rot) * scale, s = Math.sin(rot) * scale;
+  const P = (u: number, v: number): [number, number] => [x + u * c - v * s, y + u * s + v * c];
+  const seg = (u0: number, v0: number, u1: number, v1: number) => { limbs.moveTo(...P(u0, v0)); limbs.lineTo(...P(u1, v1)); };
+  seg(-1, 6, -5 - flail * 2, 13); seg(1, 6, 5 + flail, 12); seg(0, -3, -7, -6 - flail * 3); seg(0, -3, 7, -1 + flail * 3);
+  const quadP = (p: Path2D, u0: number, v0: number, w: number, h: number) => { p.moveTo(...P(u0, v0)); p.lineTo(...P(u0 + w, v0)); p.lineTo(...P(u0 + w, v0 + h)); p.lineTo(...P(u0, v0 + h)); p.closePath(); };
+  quadP(fig, -4, -5, 8, 12);
+  const [hx, hy] = P(0, -8); fig.moveTo(hx + 3.8 * scale, hy); fig.arc(hx, hy, 3.8 * scale, 0, TAU);
+  const [kx, ky] = P(0, -10); fig.moveTo(kx + 5 * scale, ky); fig.ellipse(kx, ky, 5 * scale, 3.2 * scale, rot, Math.PI, TAU); fig.closePath();
+  quadP(scarf, -2.6, -4.6, 5, 1.5);
+}
+
+/** A piece of the gun thrown by the blast (sim Game.ruin piece or the scripted fallback). */
+interface RuinPieceLike { kind: string; x: number; y: number; angle: number; len: number; grounded: boolean; age: number; }
+function drawRuinPart(ctx: CanvasRenderingContext2D, r: RuinPieceLike) {
+  const L = r.len / 2, hot = Math.max(0, 1 - r.age / 7);
+  ctx.save(); ctx.translate(r.x, r.y); ctx.rotate(r.angle);
+  if (r.kind === 'tube') {
+    // Mortar tube: squat charred cylinder with a muzzle ring and a dented base plate.
+    ctx.fillStyle = '#2E2A36'; ctx.strokeStyle = '#0C0A08'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.roundRect(-L, -4, L * 2, 8, 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#1C1A22'; ctx.fillRect(L - 3, -5, 3, 10); ctx.fillRect(-L - 2, -6, 3, 12);
+    ctx.fillStyle = COLORS.mortar; ctx.globalAlpha = 0.55; ctx.fillRect(-L * 0.3, -4, 2, 8); ctx.globalAlpha = 1;
+  } else {
+    // Barrel: bent and charred, glowing where it tore off the cradle.
+    bentBarrel(ctx, [[-L, 2], [-L * 0.1, 0], [L * 0.5, -3], [L, -8]], 3.2);
+  }
+  if (hot > 0.02) {
+    ctx.globalCompositeOperation = 'lighter';
+    drawGlow(ctx, 'ember', r.kind === 'tube' ? -L : L, r.kind === 'tube' ? 0 : -8, 7, hot * (0.75 + 0.25 * Math.sin(clock * 7 + r.x)));
+    if (r.kind !== 'tube') drawGlow(ctx, 'ember', -L, 2, 6, hot * 0.6);
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  ctx.restore();
+}
+
+function bentBarrel(ctx: CanvasRenderingContext2D, pts: ReadonlyArray<readonly [number, number]>, w: number) {
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#0C0A08'; ctx.lineWidth = w + 2.2;
+  ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke();
+  ctx.strokeStyle = '#3A4044'; ctx.lineWidth = w;
+  ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke();
+  ctx.strokeStyle = 'rgba(170,176,170,0.55)'; ctx.lineWidth = Math.max(0.8, w * 0.3);
+  ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y - w * 0.28) : ctx.moveTo(x, y - w * 0.28))); ctx.stroke();
+  ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
+}
+
+/** Stacked secondary blasts in the pit (ammo cooking off): fireballs rising and charring, newest brightest. */
+function drawRuinBlasts(ctx: CanvasRenderingContext2D, t: number) {
+  for (let w = 0; w < RUIN_WAVES.length; w++) {
+    const age = t - RUIN_WAVES[w]!;
+    if (age < 0 || age > 1.1) continue;
+    const k = age / 1.1, size = w === 0 ? 1.35 : 1 - w * 0.08;
+    const x = BUNKER.x + (hash01(w * 5.5) - 0.5) * 60, y = BUNKER.y - 10;
+    const F = 34 * size * (0.55 + 0.6 * smoothstep(0, 0.35, k));
+    const cy = y - F * (0.4 + 1.6 * k);
+    ctx.globalCompositeOperation = 'lighter';
+    drawGlow(ctx, 'warm', x, cy, F * 2, (1 - k) * 0.45);
+    if (k < 0.16) drawGlow(ctx, 'hot', x, cy, F * 1.5, (1 - k / 0.16) * (reducedMotion?.matches ? 0.35 : 0.8));
+    ctx.globalCompositeOperation = 'source-over';
+    drawFireball(ctx, x, cy, F, k * 3.2, w * 3 + 1, 1 - smoothstep(0.75, 1, k));
+    if (k > 0.3) drawFireball(ctx, x + F * 0.8, cy + F * 0.2, F * 0.5, k * 3.2 + 0.4, w * 3 + 2, (1 - smoothstep(0.7, 1, k)) * smoothstep(0.3, 0.45, k));
+  }
 }
 
 export function drawBunker(ctx: CanvasRenderingContext2D, g: Game, dusk: number) {
@@ -186,69 +423,18 @@ export function drawBunker(ctx: CanvasRenderingContext2D, g: Game, dusk: number)
       ctx.globalAlpha = 1;
     }
   }
-  // Chunky, shaded military gunner silhouette sliding between AA mount and mortar.
+  // Crew: the gunner slides between AA mount and mortar; a spotter glasses the field from the
+  // left of the pit. Both are drawn at enemy-infantry scale with crisp outlines and cyan accents.
   if (!lost) {
-    const gx = lerp(PIVOT.x - 14, mx - 12, sw), gy = PIVOT.y + 4 - Math.sin(sw * Math.PI) * 3;
-    const outline = '#181410';
-    ctx.save(); ctx.translate(gx, gy);
-    ctx.fillStyle = '#4B4432'; ctx.strokeStyle = outline; ctx.lineWidth = 1.2;
-    ctx.beginPath(); ctx.roundRect(-7.5, -2.5, 4.2, 8.5, 1.5); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#355240';
-    ctx.beginPath(); ctx.roundRect(-4.2, -3.5, 8.6, 12, 2.6); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#24382B';
-    ctx.fillRect(-3.5, -2.6, 3.2, 10.2);
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = outline; ctx.lineWidth = 4.2;
-    ctx.beginPath(); ctx.moveTo(0.8, -0.8); ctx.lineTo(9.2, sw > 0.5 ? 2.2 : -3.2); ctx.stroke();
-    ctx.strokeStyle = '#3B5C47'; ctx.lineWidth = 2.4;
-    ctx.beginPath(); ctx.moveTo(0.8, -0.8); ctx.lineTo(9.2, sw > 0.5 ? 2.2 : -3.2); ctx.stroke();
-    ctx.fillStyle = '#E2B08C'; ctx.strokeStyle = outline; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.arc(0.8, -5.6, 3.1, 0, TAU); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#1C2228'; ctx.fillRect(0.2, -7.2, 4.2, 2.1);
-    ctx.fillStyle = '#E6D2A2'; ctx.fillRect(1.2, -6.8, 2.4, 1.2);
-    ctx.fillStyle = '#3F5D46'; ctx.strokeStyle = outline; ctx.lineWidth = 1.2;
-    ctx.beginPath(); ctx.arc(0.2, -7.2, 4.8, Math.PI * 0.96, Math.PI * 0.04); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#3F5D46'; ctx.fillRect(-5.2, -7.8, 11, 1.7);
-    ctx.strokeStyle = dusk > 0.45 ? 'rgba(255,198,132,0.72)' : 'rgba(240,245,220,0.62)';
-    ctx.lineWidth = 1.2;
-    ctx.beginPath(); ctx.arc(-0.2, -7.5, 3.4, Math.PI * 1.15, Math.PI * 1.75); ctx.stroke();
-    ctx.lineCap = 'butt';
+    const sc = 0.86;
+    // Spotter (crouches while the mortar is laid, glasses the field otherwise)
+    const sx = BUNKER.x - 42, sy = BUNKER.y + 3 + sw * 3 + Math.sin(clock * 1.7) * 0.4;
+    ctx.save(); ctx.translate(sx, sy); ctx.scale(sc, sc);
+    drawCrewman(ctx, sw > 0.5 ? 2 : 1, dusk);
     ctx.restore();
-  }
-  // Position lost: toppled, twisted gun on a cracked mount (charred, tips still glowing).
-  if (lost) {
-    ctx.save();
-    ctx.fillStyle = '#1E2124'; ctx.strokeStyle = '#0C0A08'; ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.moveTo(PIVOT.x - 10, PIVOT.y + 18); ctx.lineTo(PIVOT.x - 8, PIVOT.y + 7);
-    ctx.lineTo(PIVOT.x - 1, PIVOT.y + 10); ctx.lineTo(PIVOT.x + 6, PIVOT.y + 4);
-    ctx.lineTo(PIVOT.x + 11, PIVOT.y + 18); ctx.closePath(); ctx.fill(); ctx.stroke();
-    // Gun cradle knocked over onto its side
-    ctx.save(); ctx.translate(PIVOT.x + 4, PIVOT.y + 5); ctx.rotate(0.95);
-    ctx.fillStyle = '#2A3034'; ctx.strokeStyle = '#0C0A08';
-    ctx.beginPath(); ctx.roundRect(-9, -7, 17, 14, 4); ctx.fill(); ctx.stroke();
-    ctx.restore();
-    // Two barrels: one bent down over the sandbags, one snapped and splayed upward.
-    const barrel = (pts: ReadonlyArray<readonly [number, number]>, w: number) => {
-      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      ctx.strokeStyle = '#0C0A08'; ctx.lineWidth = w + 2;
-      ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke();
-      ctx.strokeStyle = '#353B3F'; ctx.lineWidth = w;
-      ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke();
-      ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
-    };
-    barrel([[PIVOT.x + 4, PIVOT.y + 4], [PIVOT.x + 20, PIVOT.y + 10], [PIVOT.x + 33, PIVOT.y + 22]], 3.4);
-    barrel([[PIVOT.x + 2, PIVOT.y + 1], [PIVOT.x + 14, PIVOT.y - 9], [PIVOT.x + 21, PIVOT.y - 22]], 3);
-    ctx.globalCompositeOperation = 'lighter';
-    const tipPulse = 0.7 + 0.3 * Math.sin(clock * 6);
-    drawGlow(ctx, 'ember', PIVOT.x + 33, PIVOT.y + 22, 8, tipPulse);
-    drawGlow(ctx, 'ember', PIVOT.x + 21, PIVOT.y - 22, 7, tipPulse);
-    ctx.globalCompositeOperation = 'source-over';
-    // Toppled mortar tube
-    ctx.save(); ctx.translate(mx - 4, my + 12); ctx.rotate(-0.32);
-    ctx.fillStyle = '#2E2A36'; ctx.strokeStyle = '#0C0A08'; ctx.lineWidth = 1.1;
-    ctx.beginPath(); ctx.roundRect(-10, -4, 22, 8, 2); ctx.fill(); ctx.stroke();
-    ctx.restore();
+    const gx = lerp(PIVOT.x - 15, mx - 13, sw), gy = PIVOT.y + 17 - Math.sin(sw * Math.PI) * 3 + g.aaRecoil * 0.8;
+    ctx.save(); ctx.translate(gx, gy); ctx.scale(sc, sc);
+    drawCrewman(ctx, sw > 0.5 ? 2 : 0, dusk, sw > 0.5 ? 0 : Math.sin(g.aimAngle) * 6);
     ctx.restore();
   }
   // Re-draw the front sandbags over the gun bases so the pit has depth.
@@ -273,38 +459,24 @@ export function drawBunker(ctx: CanvasRenderingContext2D, g: Game, dusk: number)
   }
 
   if (lost) {
-    // Burning ruin: charred ring, tumbled bags, a wall of fire, black smoke column, embers.
+    // Burning ruin: stacked secondary blasts, the torn-loose barrel, thrown sandbags and crew,
+    // real flames over a fire-lit smoke column, and the fire lighting the sandbags and slope.
+    const t = g.statusTimer;
+    drawRuin(ctx, g, mx, my);
     ctx.save();
-    sootHalo(ctx, BUNKER.x, BUNKER.y - 4, 92, 28, 1.3);
-    ctx.globalAlpha = 1;
-    const bags: ReadonlyArray<[number, number, number, number, number]> = [
-      [BUNKER.x - 46, BUNKER.y + 8, 15, 7, -0.22],
-      [BUNKER.x - 20, BUNKER.y + 12, 16, 7.5, 0.18],
-      [BUNKER.x + 14, BUNKER.y + 10, 15, 7, -0.14],
-      [BUNKER.x + 40, BUNKER.y + 7, 14, 6.5, 0.28],
-      [BUNKER.x + 62, BUNKER.y + 16, 13, 6, 0.6],
-    ];
-    for (const [bx, by, bw, bh, rot] of bags) {
-      ctx.save(); ctx.translate(bx, by); ctx.rotate(rot);
-      ctx.fillStyle = '#5E4A36'; ctx.strokeStyle = '#1E150E'; ctx.lineWidth = 1.2;
-      ctx.beginPath(); ctx.roundRect(-bw / 2, -bh / 2, bw, bh, 3); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#8A7052'; ctx.fillRect(-bw * 0.35, -bh * 0.3, bw * 0.7, bh * 0.28);
-      ctx.restore();
-    }
+    ctx.beginPath(); ctx.rect(-20, 0, W + 40, BEDROCK_Y); ctx.clip();
     ctx.globalCompositeOperation = 'lighter';
-    const emberPulse = 0.72 + 0.28 * Math.sin(clock * 7.5) * Math.sin(clock * 3.1 + 1);
-    drawGlow(ctx, 'ember', BUNKER.x, BUNKER.y + 2, 80, 0.75 * emberPulse, 0.32);
-    drawGlow(ctx, 'warm', BUNKER.x, BUNKER.y - 22, 78, 0.55 * emberPulse);
+    const emberPulse = 0.78 + 0.22 * Math.sin(clock * 7.5) * Math.sin(clock * 3.1 + 1);
+    drawLightPool(ctx, BUNKER.x + 14, BUNKER.y + 14, 170, (0.42 + 0.3 * dusk) * emberPulse, 0.3);
     ctx.globalCompositeOperation = 'source-over';
     ctx.restore();
-    drawSmokeColumn(ctx, BUNKER.x + 8, BUNKER.y - 22, 0.71, { height: 300, width: 30, count: 8, color: SMOKE.black, topColor: SMOKE.dark, alpha: 0.95, speed: 0.2, drift: 0.45 }, 'pit');
-    drawSmokeColumn(ctx, BUNKER.x - 34, BUNKER.y - 12, 0.29, { height: 180, width: 18, count: 5, color: SMOKE.black, topColor: SMOKE.dark, alpha: 0.85, speed: 0.26, drift: 0.4 }, 'pit');
-    const flames: ReadonlyArray<readonly [number, number, number, number]> = [
-      [-60, 6, 18, 30], [-36, 0, 28, 52], [-8, -4, 32, 68], [20, -2, 28, 58], [46, 4, 20, 38], [-22, 10, 16, 24], [34, 12, 16, 22]
-    ];
-    flames.forEach(([dx, dy, w, h], i) => drawFlame(ctx, BUNKER.x + dx, BUNKER.y + dy, w, h * (0.85 + 0.15 * Math.sin(clock * 2 + i)), 3.1 + i * 1.37));
+    drawSmokeColumn(ctx, BUNKER.x + 8, BUNKER.y - 30, 0.71, { height: 300, width: 30, count: 8, color: SMOKE.black, topColor: SMOKE.dark, alpha: 0.95, speed: 0.2, drift: 0.45, fireLit: true }, 'pit');
+    drawSmokeColumn(ctx, BUNKER.x - 38, BUNKER.y - 16, 0.29, { height: 170, width: 16, count: 5, color: SMOKE.black, topColor: SMOKE.dark, alpha: 0.8, speed: 0.26, drift: 0.4 }, 'pit');
+    const flames: ReadonlyArray<readonly [number, number, number, number]> = [[-46, 4, 26, 44], [-12, -2, 34, 72], [22, 0, 30, 60], [50, 6, 22, 40]];
+    flames.forEach(([dx, dy, w, h], i) => drawFlame(ctx, BUNKER.x + dx, BUNKER.y + dy, w, h * (0.88 + 0.12 * Math.sin(clock * 2 + i)), 3.1 + i * 1.37));
     ctx.globalAlpha = 1;
-    drawEmbers(ctx, BUNKER.x, BUNKER.y - 10, 110, 150, 18, 5.5, 1);
+    drawRuinBlasts(ctx, t);
+    drawEmbers(ctx, BUNKER.x, BUNKER.y - 10, 120, 170, 22, 5.5, 1);
   } else {
     // Damage states. integrity 2: torn, smoking sandbags. integrity 1: the ring is on fire.
     if (g.integrity <= 2) {

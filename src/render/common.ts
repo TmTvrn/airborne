@@ -20,7 +20,7 @@ export const PUFF_SIZE = 64;
 
 export const puffCache = new Map<string, HTMLCanvasElement>();
 
-export function resetRenderCaches() { puffCache.clear(); }
+export function resetRenderCaches() { puffCache.clear(); prewarmed = false; }
 
 export function clearColor(c: string) {
   if (c.startsWith('rgba(')) return c.replace(/,\s*[\d.]+\)$/, ',0)');
@@ -193,66 +193,466 @@ export function parseColor(col: string): ParsedColor {
 }
 const rgbStr = (r: number, g: number, b: number, a = 1) => `rgba(${Math.round(clamp(r, 0, 255))},${Math.round(clamp(g, 0, 255))},${Math.round(clamp(b, 0, 255))},${a})`;
 
-export const SMOKE_SIZE = 80;
-export const SMOKE_VARIANTS = 3;
+
+// ---------------------------------------------------------------------------
+// Sprite bakes. Every baked canvas lives in puffCache (rebuilt after a context loss), and
+// prewarmFx() bakes the whole set on the first frame so no bake ever lands mid-benchmark.
+
+/** Deterministic random stream for sprite bakes. */
+function rng(seed: number) { let s = 0; return () => { s += 1; return hash01(seed * 0.618 + s * 1.733); }; }
+
+export const SMOKE_SIZE = 96;
+/** Smoke puff silhouettes: 4 shapes x 2 mirrors. */
+export const SMOKE_VARIANTS = 8;
 /** Smoke tones used by explosions, wrecks and the burning pit (feed to getSmokeSprite). */
 export const SMOKE = { black: 'rgb(34,30,29)', dark: 'rgb(64,60,60)', grey: 'rgb(118,112,108)', dust: 'rgb(204,166,116)', light: 'rgb(216,210,204)' } as const;
 
+// Any sim smoke colour snaps to one of these tone families, which bounds the sprite cache and
+// lets prewarmFx() bake every puff up front.
+const TONES: ReadonlyArray<readonly [number, number, number]> = [
+  [30, 26, 24], [50, 43, 38], [74, 64, 56], [102, 90, 78], [130, 122, 114], [176, 150, 118], [212, 176, 128], [226, 200, 160], [222, 216, 208], [244, 245, 250]
+];
+const toneIdx = new Map<string, number>();
+function toneOf(col: string): number {
+  let t = toneIdx.get(col);
+  if (t !== undefined) return t;
+  const p = parseColor(col);
+  let best = 0, bd = Infinity;
+  for (let i = 0; i < TONES.length; i++) {
+    const [r, g, b] = TONES[i]!, d = (r - p.r) ** 2 * 0.8 + (g - p.g) ** 2 + (b - p.b) ** 2 * 0.6;
+    if (d < bd) { bd = d; best = i; }
+  }
+  if (toneIdx.size < 512) toneIdx.set(col, best);
+  return best;
+}
+/** Luminance of the tone family a colour snaps to. */
+export function toneLum(col: string) { const [r, g, b] = TONES[toneOf(col)]!; return r * 0.3 + g * 0.59 + b * 0.11; }
+
 /**
- * Volumetric smoke puff: a lumpy cluster of soft lobes, each lit from the upper right with a
- * darker underside and core, so overlapping puffs read as billowing smoke instead of flat discs.
- * The sprite is opaque at the core; callers set globalAlpha.
+ * Soft, noisy smoke puff: a cluster of feathered lobes lit from the upper right (or from a fire
+ * below), with a darker core, mottled interior and a ragged edge eaten away by soft noise. No
+ * outline: the alpha falls to zero well inside the canvas, so puffs merge into billows.
  */
-export function getSmokeSprite(color: string, variant: number): HTMLCanvasElement {
-  const pc = parseColor(color);
-  const v = ((variant % SMOKE_VARIANTS) + SMOKE_VARIANTS) % SMOKE_VARIANTS;
-  const key = `smk:${pc.key}:${v}`;
+function bakeSmoke(tone: number, variant: number, fireLit: boolean): HTMLCanvasElement {
+  const v = ((Math.floor(variant) % SMOKE_VARIANTS) + SMOKE_VARIANTS) % SMOKE_VARIANTS;
+  const key = `smk2:${tone}:${v}:${fireLit ? 1 : 0}`;
   let c = puffCache.get(key);
   if (c) return c;
   const S = SMOKE_SIZE, made = makeCanvas(S, S); c = made.c;
   const x = made.x;
   if (x) {
-    const lum = pc.r * 0.3 + pc.g * 0.59 + pc.b * 0.11;
-    const darkK = lum < 120 ? 0.7 : 0.78;            // shadow multiplier
-    const litK = lum < 90 ? 0.2 : lum < 150 ? 0.32 : 0.42; // lift toward warm white
-    const sh = [pc.r * darkK, pc.g * darkK * 0.97, pc.b * darkK * 0.95] as const;
-    const lit = [lerp(pc.r, 255, litK), lerp(pc.g, 238, litK), lerp(pc.b, 214, litK)] as const;
-    let s = 977 + v * 131 + pc.r * 7 + pc.g * 3 + pc.b;
-    const rnd = () => { s += 1; return hash01(s); };
+    const [r, g, b] = TONES[tone]!;
+    const lum = r * 0.3 + g * 0.59 + b * 0.11, dark = lum < 110;
+    const shK = dark ? 0.56 : lum < 170 ? 0.64 : 0.74;
+    const sh = [r * shK, g * shK, b * shK * 0.97] as const;
+    const litC = fireLit ? [255, 142, 58] : [255, 238, 212];
+    const litK = fireLit ? (dark ? 0.5 : 0.46) : dark ? 0.36 : lum < 170 ? 0.38 : 0.42;
+    const lit = [lerp(r, litC[0]!, litK), lerp(g, litC[1]!, litK), lerp(b, litC[2]!, litK)] as const;
+    const shape = v % 4, mirror = v >= 4;
+    const rnd = rng(311 + shape * 97);
+    const cx = S / 2, cy = S / 2 + S * 0.02;
     const lobes: Array<{ x: number; y: number; r: number }> = [];
-    const n = 5 + v;
+    const n = 6 + shape;
     for (let i = 0; i < n; i++) {
-      const a = (i / n) * TAU + rnd() * 0.7;
-      const d = S * (0.12 + rnd() * 0.1);
-      lobes.push({ x: S / 2 + Math.cos(a) * d * 1.08, y: S / 2 + Math.sin(a) * d * 0.8 + 1, r: S * (0.19 + rnd() * 0.08) });
+      const a = (i / n) * TAU + rnd() * 0.9, d = S * (0.1 + rnd() * 0.12);
+      lobes.push({ x: cx + Math.cos(a) * d * 1.2, y: cy + Math.sin(a) * d * 0.82, r: S * (0.1 + rnd() * 0.09) });
     }
-    lobes.push({ x: S / 2 - S * 0.02, y: S / 2 + S * 0.03, r: S * 0.26 });
-    lobes.push({ x: S / 2 + S * 0.05, y: S / 2 - S * 0.09, r: S * 0.2 });
-    lobes.sort((p, q) => q.y - p.y); // lower lobes first, upper lobes overlap them
+    for (let i = 0; i < 4; i++) {
+      const a = rnd() * TAU, d = S * (0.23 + rnd() * 0.06);
+      lobes.push({ x: cx + Math.cos(a) * d * 1.1, y: cy + Math.sin(a) * d * 0.72, r: S * (0.045 + rnd() * 0.035) });
+    }
+    lobes.push({ x: cx - S * 0.03, y: cy + S * 0.03, r: S * 0.2 });
+    lobes.push({ x: cx + S * 0.06, y: cy - S * 0.1, r: S * 0.15 });
+    if (mirror) for (const l of lobes) l.x = S - l.x;
+    lobes.sort((p, q) => q.y - p.y); // lower lobes first, upper lobes billow over them
     for (const l of lobes) {
-      const gr = x.createRadialGradient(l.x + l.r * 0.32, l.y - l.r * 0.38, l.r * 0.05, l.x, l.y, l.r);
+      const gr = x.createRadialGradient(l.x + l.r * 0.38, l.y - l.r * 0.42, l.r * 0.04, l.x, l.y, l.r);
       gr.addColorStop(0, rgbStr(lit[0], lit[1], lit[2]));
-      gr.addColorStop(0.45, rgbStr(pc.r, pc.g, pc.b));
-      gr.addColorStop(0.78, rgbStr(sh[0], sh[1], sh[2], 0.85));
+      gr.addColorStop(0.4, rgbStr(r, g, b));
+      gr.addColorStop(0.74, rgbStr(sh[0], sh[1], sh[2], 0.92));
       gr.addColorStop(1, rgbStr(sh[0], sh[1], sh[2], 0));
       x.fillStyle = gr; x.beginPath(); x.arc(l.x, l.y, l.r, 0, TAU); x.fill();
     }
-    // Darker core low in the puff so dense smoke has weight.
     x.globalCompositeOperation = 'source-atop';
-    const core = x.createRadialGradient(S * 0.46, S * 0.6, 0, S * 0.46, S * 0.6, S * 0.3);
-    core.addColorStop(0, rgbStr(sh[0] * 0.8, sh[1] * 0.8, sh[2] * 0.8, 0.45));
-    core.addColorStop(1, rgbStr(sh[0], sh[1], sh[2], 0));
+    // Dense dark core low in the puff, and mottling so no two areas read flat.
+    const cxo = mirror ? S * 0.56 : S * 0.44;
+    const core = x.createRadialGradient(cxo, S * 0.62, 0, cxo, S * 0.62, S * 0.32);
+    core.addColorStop(0, rgbStr(sh[0] * 0.72, sh[1] * 0.72, sh[2] * 0.72, 0.6)); core.addColorStop(1, rgbStr(sh[0], sh[1], sh[2], 0));
     x.fillStyle = core; x.fillRect(0, 0, S, S);
+    if (fireLit) {
+      const ul = x.createRadialGradient(S * 0.5, S * 0.9, 0, S * 0.5, S * 0.9, S * 0.46);
+      ul.addColorStop(0, 'rgba(255,128,44,0.6)'); ul.addColorStop(1, 'rgba(255,96,30,0)');
+      x.fillStyle = ul; x.fillRect(0, 0, S, S);
+    }
+    for (let i = 0; i < 8; i++) {
+      const a = rnd() * TAU, d = S * rnd() * 0.26, rr = S * (0.05 + rnd() * 0.07);
+      const px = cx + Math.cos(a) * d, py = cy + Math.sin(a) * d * 0.8, up = py < cy;
+      const m = x.createRadialGradient(px, py, 0, px, py, rr);
+      const col = up ? lit : sh;
+      m.addColorStop(0, rgbStr(col[0], col[1], col[2], up ? 0.3 : 0.34)); m.addColorStop(1, rgbStr(col[0], col[1], col[2], 0));
+      x.fillStyle = m; x.fillRect(px - rr, py - rr, rr * 2, rr * 2);
+    }
+    // Ragged edge: soft noise eats into the rim so silhouettes are wispy, not circular.
+    x.globalCompositeOperation = 'destination-out';
+    for (let i = 0; i < 44; i++) {
+      const a = rnd() * TAU, d = S * (0.26 + rnd() * 0.2), rr = S * (0.025 + rnd() * 0.05);
+      const px = cx + Math.cos(a) * d * 1.1, py = cy + Math.sin(a) * d * 0.84;
+      const m = x.createRadialGradient(px, py, 0, px, py, rr);
+      m.addColorStop(0, `rgba(0,0,0,${(0.55 + 0.45 * rnd()).toFixed(2)})`); m.addColorStop(1, 'rgba(0,0,0,0)');
+      x.fillStyle = m; x.fillRect(px - rr, py - rr, rr * 2, rr * 2);
+    }
+    x.globalCompositeOperation = 'destination-in';
+    const fm = x.createRadialGradient(S / 2, S / 2, S * 0.3, S / 2, S / 2, S * 0.5);
+    fm.addColorStop(0, '#000'); fm.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = fm; x.fillRect(0, 0, S, S);
     x.globalCompositeOperation = 'source-over';
   }
   puffCache.set(key, c);
   return c;
 }
+/** Soft smoke puff sprite (opaque core; callers set globalAlpha). variant 0..7 picks the silhouette. */
+export function getSmokeSprite(color: string, variant: number): HTMLCanvasElement { return bakeSmoke(toneOf(color), variant, false); }
+/** Same puff underlit orange by a fire below it (fireball char, smoke right above flames). */
+export function getFireLitSmoke(color: string, variant: number): HTMLCanvasElement { return bakeSmoke(toneOf(color), variant, true); }
+/** Per-variant aspect ratio so stamped puffs never repeat exactly. */
+export const puffAspect = (variant: number) => 0.86 + 0.34 * hash01(Math.floor(variant) * 3.71 + 0.5);
 
+// ---- Fireballs -----------------------------------------------------------------------------
+export const FIREBALL_VARIANTS = 6;
+/** Lobe gradients per heat stage: hot (white core), warm, cool, charred into smoke. */
+const FIRE_STOPS: ReadonlyArray<ReadonlyArray<readonly [number, string]>> = [
+  [[0, '#FFFFF2'], [0.28, '#FFEA8C'], [0.52, '#FFB43A'], [0.76, '#F25A1C'], [0.92, 'rgba(168,34,12,0.8)'], [1, 'rgba(120,20,8,0)']],
+  [[0, '#FFE782'], [0.3, '#FFAC34'], [0.58, '#EE6220'], [0.8, '#B42E18'], [0.93, 'rgba(104,28,14,0.75)'], [1, 'rgba(80,20,10,0)']],
+  [[0, '#FFA03A'], [0.3, '#E46824'], [0.56, '#A4361C'], [0.78, '#5C281C'], [0.93, 'rgba(48,32,28,0.7)'], [1, 'rgba(40,30,26,0)']],
+  [[0, '#94461F'], [0.24, '#683420'], [0.52, '#40302A'], [0.78, '#2E2724'], [0.93, 'rgba(34,29,27,0.7)'], [1, 'rgba(30,26,24,0)']]
+];
+/** Multi-lobed fireball with an internal gradient per lobe (white-yellow core, orange, deep red rim). */
+export function getFireball(variant: number, stage: number): HTMLCanvasElement {
+  const v = ((Math.floor(variant) % FIREBALL_VARIANTS) + FIREBALL_VARIANTS) % FIREBALL_VARIANTS;
+  const st = clamp(Math.floor(stage), 0, FIRE_STOPS.length - 1);
+  const key = `fb:${v}:${st}`;
+  let c = puffCache.get(key);
+  if (c) return c;
+  const S = 96, made = makeCanvas(S, S); c = made.c;
+  const x = made.x;
+  if (x) {
+    const rnd = rng(733 + v * 61);
+    const lobes: Array<{ x: number; y: number; r: number }> = [];
+    const n = 5 + (v % 3);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * TAU + rnd() * 0.8, d = S * (0.12 + rnd() * 0.1);
+      lobes.push({ x: S / 2 + Math.cos(a) * d * 1.1, y: S / 2 + Math.sin(a) * d * 0.9, r: S * (0.14 + rnd() * 0.09) });
+    }
+    lobes.push({ x: S / 2, y: S / 2, r: S * 0.24 });
+    lobes.sort((p, q) => q.r - p.r); // big lobes first, small hot knots on top
+    for (const l of lobes) {
+      const gr = x.createRadialGradient(l.x, l.y - l.r * 0.12, 0, l.x, l.y, l.r);
+      for (const [o, col] of FIRE_STOPS[st]!) gr.addColorStop(o, col);
+      x.fillStyle = gr; x.beginPath(); x.arc(l.x, l.y, l.r, 0, TAU); x.fill();
+    }
+    x.globalCompositeOperation = 'destination-out';
+    for (let i = 0; i < 26; i++) {
+      const a = rnd() * TAU, d = S * (0.3 + rnd() * 0.16), rr = S * (0.03 + rnd() * 0.04);
+      const px = S / 2 + Math.cos(a) * d, py = S / 2 + Math.sin(a) * d * 0.92;
+      const m = x.createRadialGradient(px, py, 0, px, py, rr);
+      m.addColorStop(0, 'rgba(0,0,0,0.8)'); m.addColorStop(1, 'rgba(0,0,0,0)');
+      x.fillStyle = m; x.fillRect(px - rr, py - rr, rr * 2, rr * 2);
+    }
+    x.globalCompositeOperation = 'source-over';
+  }
+  puffCache.set(key, c);
+  return c;
+}
+const FB_FALLBACK = [['#C8341A', '#FF8E22', '#FFD444', '#FFFAE8'], ['#A42A16', '#F07020', '#FFB238', '#FFE680'], ['#5E261A', '#B23C1C', '#EC7428', '#FFA040'], ['#2A2320', '#3A2C26', '#56321F', '#74381B']] as const;
+/**
+ * Fireball at (x, y) with radius F. heat runs 0 (white hot) to 3 (charred smoke); stages
+ * crossfade. Drawn from cached lobed-gradient sprites while the 'fire' budget lasts (unless
+ * vectorOnly), else as a soft-haloed lobed vector ball with the same palette.
+ */
+export function drawFireball(ctx: CanvasRenderingContext2D, x: number, y: number, F: number, heat: number, variant: number, alpha = 1, vectorOnly = false) {
+  if (F < 0.5 || alpha <= 0.01) return;
+  const h = clamp(heat, 0, 3), i = Math.floor(h), f = h - i;
+  ctx.globalCompositeOperation = 'source-over';
+  if (!vectorOnly && F > 6 && spend('fire')) {
+    ctx.globalAlpha = Math.min(1, alpha);
+    ctx.drawImage(getFireball(variant, i), x - F * 1.1, y - F, F * 2.2, F * 2);
+    if (f > 0.08 && i < 3 && fxBudget.fire > 2 && spend('fire')) {
+      ctx.globalAlpha = Math.min(1, alpha * f);
+      ctx.drawImage(getFireball(variant + 1, i + 1), x - F * 1.1, y - F, F * 2.2, F * 2);
+    }
+    return;
+  }
+  fbBatch ??= new FillBatch();
+  fireballInto(fbBatch, x, y, F, heat, variant, alpha);
+  fbBatch.flush(ctx);
+}
+let fbBatch: FillBatch | null = null;
+
+// ---- Flames ----------------------------------------------------------------------------------
+const FLAME_W = 40, FLAME_H = 96, FLAME_FRAMES = 8;
+/** One curved, gradient-filled flame tongue (white-yellow base, orange body, red tip), soft edged. */
+export function getFlameFrame(frame: number): HTMLCanvasElement {
+  const f = ((Math.floor(frame) % FLAME_FRAMES) + FLAME_FRAMES) % FLAME_FRAMES;
+  const key = `flame:${f}`;
+  let c = puffCache.get(key);
+  if (c) return c;
+  const tmp = makeCanvas(FLAME_W, FLAME_H), out = makeCanvas(FLAME_W, FLAME_H);
+  c = out.c;
+  const x = tmp.x;
+  if (x && out.x) {
+    const ph = (f / FLAME_FRAMES) * TAU;
+    const lean = Math.sin(ph) * 5, wob = Math.cos(ph * 2) * 2.6, curl = Math.sin(ph + 1.3) * 3;
+    const W = FLAME_W, H = FLAME_H, b = H - 12;
+    const tongue = (s: number, tx: number) => {
+      // Scaled about the base centre so the inner core shares the outer tongue's base.
+      const X = (v: number) => W / 2 + (v - W / 2) * s + tx, Y = (v: number) => b - (b - v) * s;
+      x.beginPath();
+      x.moveTo(X(6), Y(b - 2));
+      x.bezierCurveTo(X(-1), Y(b - 30), X(10 + wob), Y(46), X(13 + lean * 0.6), Y(32));
+      x.bezierCurveTo(X(15 + lean), Y(20), X(17 + lean * 1.3 + curl), Y(11), X(21 + lean * 1.7 + curl), Y(2));
+      x.bezierCurveTo(X(26 + lean + curl * 0.5), Y(16), X(30 - wob), Y(30), X(28 + lean * 0.5), Y(44));
+      x.bezierCurveTo(X(39), Y(58), X(41), Y(b - 18), X(34), Y(b - 2));
+      x.quadraticCurveTo(X(20), Y(b + 6), X(6), Y(b - 2));
+      x.closePath();
+    };
+    const gr = x.createLinearGradient(0, b, 0, 0);
+    gr.addColorStop(0, '#FFEFA8'); gr.addColorStop(0.16, '#FFCB38'); gr.addColorStop(0.38, '#FF8C1E');
+    gr.addColorStop(0.62, '#EE4C16'); gr.addColorStop(0.84, '#A82210'); gr.addColorStop(1, 'rgba(110,18,8,0)');
+    // A small side lick on alternate frames breaks the symmetry.
+    x.fillStyle = gr;
+    tongue(1, 0); x.fill();
+    if (f % 2 === 0) { tongue(0.5, (f % 4 === 0 ? -1 : 1) * 9); x.fill(); }
+    const core = x.createLinearGradient(0, b, 0, H * 0.3);
+    core.addColorStop(0, 'rgba(255,252,226,1)'); core.addColorStop(0.45, 'rgba(255,232,130,0.95)'); core.addColorStop(1, 'rgba(255,200,70,0)');
+    x.fillStyle = core; tongue(0.56, lean * 0.2); x.fill();
+    // Feather the root so flames rise out of the ground instead of sitting on a flat cut.
+    x.globalCompositeOperation = 'destination-in';
+    const fe = x.createLinearGradient(0, H, 0, b - 8);
+    fe.addColorStop(0, 'rgba(0,0,0,0)'); fe.addColorStop(1, '#000');
+    x.fillStyle = fe; x.fillRect(0, 0, W, H);
+    x.globalCompositeOperation = 'source-over';
+    if (bakeFilterOK) out.x.filter = 'blur(0.8px)';
+    out.x.drawImage(tmp.c, 0, 0);
+  }
+  puffCache.set(key, c);
+  return c;
+}
+
+/**
+ * Licking fire cluster rooted at (x, by): a main tongue with two side tongues, each a curved
+ * gradient flame sprite cycling through flicker frames, over a soft warm glow. Falls back to
+ * layered vector tongues once the 'flame' budget is spent. seed decorrelates fires.
+ */
+export function drawFlame(ctx: CanvasRenderingContext2D, x: number, by: number, w: number, h: number, seed: number, alpha = 1) {
+  if (h < 1 || alpha <= 0.01) return;
+  const t = clock * 8.5 + seed * 7.3;
+  glowInto(oneBatch, 'warm', x, by - h * 0.3, Math.max(w, h) * 0.95, 0.42 * alpha);
+  oneBatch.flush(ctx);
+  let vec = false;
+  for (let k = 0; k < 3; k++) {
+    const tk = t + k * 2.17;
+    const kx = k === 2 ? x : x + (k === 0 ? -0.34 : 0.36) * w;
+    const kw = k === 2 ? w : w * (k === 0 ? 0.62 : 0.56);
+    const kh = (k === 2 ? h : h * (k === 0 ? 0.64 : 0.52)) * (0.86 + 0.1 * Math.sin(tk * 1.37) + 0.07 * Math.sin(tk * 3.3 + seed));
+    if (spend('flame')) {
+      const fr = Math.floor(clock * 12 + seed * 5.3 + k * 2.6);
+      ctx.globalAlpha = Math.min(1, alpha);
+      ctx.drawImage(getFlameFrame(fr), kx - kw * 0.62, by - kh, kw * 1.24, kh * 1.14);
+      continue;
+    }
+    // Vector fallback: nested curved tongues (red, orange, yellow, white core), batched, no outline.
+    vec = true;
+    const lean = (Math.sin(tk * 0.83) * 0.3 + Math.sin(tk * 2.1 + 1.3) * 0.14) * kw + kw * 0.1;
+    for (const [sc, col] of FLAME_VEC) {
+      const ww = kw * sc, hh = kh * (0.35 + 0.65 * sc), ln = lean * sc, p = oneBatch.path(col, alpha);
+      p.moveTo(kx - ww * 0.5, by);
+      p.bezierCurveTo(kx - ww * 0.7, by - hh * 0.4, kx - ww * 0.1 + ln * 0.3, by - hh * 0.72, kx + ln, by - hh);
+      p.bezierCurveTo(kx + ww * 0.2 + ln * 0.5, by - hh * 0.66, kx + ww * 0.62, by - hh * 0.4, kx + ww * 0.5, by);
+      p.quadraticCurveTo(kx, by + ww * 0.16, kx - ww * 0.5, by);
+      p.closePath();
+    }
+  }
+  if (vec) oneBatch.flush(ctx);
+  ctx.globalAlpha = 1;
+}
+const FLAME_VEC: ReadonlyArray<readonly [number, string]> = [[1, '#E2481A'], [0.72, '#FF9424'], [0.44, '#FFD650'], [0.22, '#FFF6D2']];
+
+// ---- Ground light pools ----------------------------------------------------------------------
+/**
+ * Warm additive light pool on the ground plane (elliptical, hot core): fire lighting the sand.
+ * Caller sets 'lighter'. Sprite while the 'pool' budget lasts, else three stacked ellipses.
+ */
+export function drawLightPool(ctx: CanvasRenderingContext2D, x: number, y: number, rx: number, alpha: number, sy = 0.24) {
+  if (alpha <= 0.01 || rx < 2) return;
+  if (spend('pool')) {
+    ctx.globalAlpha = Math.min(1, alpha);
+    ctx.drawImage(getGlow('warm'), x - rx, y - rx * sy, rx * 2, rx * 2 * sy);
+    ctx.fillStyle = 'rgb(255,214,140)'; ctx.globalAlpha = Math.min(1, alpha * 0.3);
+    ctx.beginPath(); ctx.ellipse(x, y, rx * 0.3, rx * 0.3 * sy, 0, 0, TAU); ctx.fill();
+    return;
+  }
+  ctx.fillStyle = 'rgb(255,140,52)';
+  for (const [f, a] of POOL_RINGS) {
+    ctx.globalAlpha = Math.min(1, alpha * a);
+    ctx.beginPath(); ctx.ellipse(x, y, rx * f, rx * f * sy, 0, 0, TAU); ctx.fill();
+  }
+}
+const POOL_RINGS: ReadonlyArray<readonly [number, number]> = [[0.95, 0.12], [0.64, 0.2], [0.34, 0.32]];
+/** Light pool as batched additive bands (no sprite): use for the many small pools of a busy frame. */
+export function poolInto(b: FillBatch, x: number, y: number, rx: number, alpha: number, sy = 0.24) {
+  if (alpha <= 0.02 || rx < 2) return;
+  for (const [f, a] of POOL_RINGS) b.ellipse('rgb(255,140,52)', alpha * a, x, y, rx * f, rx * f * sy, 'lighter');
+}
+
+// ---- Main-canvas sprite draws -----------------------------------------------------------------
+// Note (measured, Round 2): compositing a per-frame offscreen canvas forces Chrome to sync the
+// GPU pipeline (4-6 ms in busy headless frames, ~30 ms behind the cached title layer), so all FX
+// sprites go straight onto the main canvas under the fxBudget, with soft vector fallbacks.
+
+/**
+ * Soft smoke sprite on the main canvas (no budget check: callers spend first). The variant picks
+ * silhouette, aspect and a small tilt; tilt rotates the puff (e.g. to aim a fire-lit underside at
+ * a burst).
+ */
+export function smokeSprite(ctx: CanvasRenderingContext2D, color: string, variant: number, x: number, y: number, r: number, alpha: number, fireLit = false, tilt = 0) {
+  if (alpha <= 0.008 || r < 0.5) return;
+  const asp = puffAspect(variant), img = fireLit ? getFireLitSmoke(color, variant) : getSmokeSprite(color, variant);
+  ctx.globalAlpha = Math.min(1, alpha);
+  if (Math.abs(tilt) < 0.06) { ctx.drawImage(img, x - r * asp, y - r / asp, r * 2 * asp, (r * 2) / asp); return; }
+  ctx.save(); ctx.translate(x, y); ctx.rotate(tilt);
+  ctx.drawImage(img, -r * asp, -r / asp, r * 2 * asp, (r * 2) / asp);
+  ctx.restore();
+}
+
+// ---- Union-fill batcher ----------------------------------------------------------------------
+// Chrome's 2D recorder flushes once a frame records too many draw ops (each drawImage weighs about
+// five fills), but a fill's path size is free. So FX geometry is accumulated into one Path2D per
+// style/opacity/composite key and drawn with a single fill or stroke per key, in insertion order.
+interface VBatch { path: Path2D; style: string; alpha: number; op: GlobalCompositeOperation; lw: number; }
+export class FillBatch {
+  // op -> line width -> style -> paths by alpha level (nested maps: no per-call key strings).
+  private groups = new Map<GlobalCompositeOperation, Map<number, Map<string, Array<VBatch | undefined>>>>();
+  private order: VBatch[] = [];
+  /** Path for (style, alpha quantised to eighths, composite op, line width: 0 = fill). */
+  path(style: string, alpha: number, op: GlobalCompositeOperation = 'source-over', lw = 0): Path2D {
+    const lvl = alpha >= 1 ? 8 : alpha <= 0 ? 0 : Math.round(alpha * 8);
+    let byLw = this.groups.get(op);
+    if (!byLw) { byLw = new Map(); this.groups.set(op, byLw); }
+    let byStyle = byLw.get(lw);
+    if (!byStyle) { byStyle = new Map(); byLw.set(lw, byStyle); }
+    let grp = byStyle.get(style);
+    if (!grp) { grp = new Array<VBatch | undefined>(9); byStyle.set(style, grp); }
+    let b = grp[lvl];
+    if (!b) { b = { path: new Path2D(), style, alpha: lvl / 8, op, lw }; grp[lvl] = b; this.order.push(b); }
+    return b.path;
+  }
+  ellipse(style: string, alpha: number, x: number, y: number, rx: number, ry: number, op: GlobalCompositeOperation = 'source-over') {
+    if (alpha < 0.05 || rx < 0.2 || ry < 0.2) return;
+    const p = this.path(style, alpha, op);
+    p.moveTo(x + rx, y); p.ellipse(x, y, rx, ry, 0, 0, TAU);
+  }
+  circle(style: string, alpha: number, x: number, y: number, r: number, op: GlobalCompositeOperation = 'source-over') {
+    if (alpha < 0.05 || r < 0.2) return;
+    const p = this.path(style, alpha, op);
+    p.moveTo(x + r, y); p.arc(x, y, r, 0, TAU);
+  }
+  get size() { return this.order.length; }
+  flush(ctx: CanvasRenderingContext2D) {
+    for (const b of this.order) {
+      if (b.alpha <= 0) continue;
+      ctx.globalCompositeOperation = b.op; ctx.globalAlpha = b.alpha;
+      if (b.lw) { ctx.strokeStyle = b.style; ctx.lineWidth = b.lw; ctx.stroke(b.path); }
+      else { ctx.fillStyle = b.style; ctx.fill(b.path); }
+    }
+    for (const byLw of this.groups.values()) for (const byStyle of byLw.values()) for (const grp of byStyle.values()) grp.fill(undefined);
+    this.order.length = 0;
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  }
+}
+const GLOW_BANDS: ReadonlyArray<readonly [number, number]> = [[1, 0.07], [0.64, 0.16], [0.36, 0.45]];
+/** Additive glow as three soft bands queued into a batch (no sprite, no per-glow fill). */
+export function glowInto(b: FillBatch, kind: GlowKind, x: number, y: number, r: number, alpha: number, sy = 1) {
+  if (alpha <= 0.02 || r < 0.5) return;
+  const col = GLOW_CSS[kind];
+  for (const [f, a] of GLOW_BANDS) { if (sy === 1) b.circle(col, alpha * a, x, y, r * f, 'lighter'); else b.ellipse(col, alpha * a, x, y, r * f, r * f * sy, 'lighter'); }
+}
+
+// Lobe layouts for vector smoke (unit offsets/radii): a lumpy cauliflower cluster, varied by seed.
+const PUFF_LOBES: ReadonlyArray<ReadonlyArray<readonly [number, number, number]>> = [
+  [[-0.34, 0.12, 0.5], [0.22, 0.08, 0.56], [-0.02, -0.3, 0.46], [0.46, -0.18, 0.32]],
+  [[-0.4, 0.02, 0.42], [0.08, 0.14, 0.58], [0.3, -0.26, 0.44], [-0.18, -0.32, 0.34]],
+  [[-0.26, -0.06, 0.52], [0.3, 0.1, 0.48], [0.14, -0.34, 0.38], [-0.5, 0.2, 0.3]],
+  [[0.02, 0.06, 0.6], [-0.42, -0.1, 0.36], [0.4, -0.06, 0.4], [-0.06, -0.38, 0.34]]
+];
+/**
+ * Soft cel-shaded vector smoke puff queued into a batch: a lumpy cluster of lobes with a faint
+ * halo, a darker underside and lit caps on top (or a fire glow underneath), no outline. Puffs
+ * sharing a batch merge into one billow.
+ */
+export function puffInto(b: FillBatch, color: string, x: number, y: number, r: number, alpha: number, seed: number, fireLit = false) {
+  if (alpha <= 0.05 || r < 0.6) return;
+  const t = toneOf(color), tc = toneColors(t), al = Math.min(1, alpha), dense = t < 4 ? 1.22 : 1;
+  if (r < 6) { b.circle(tc.body, al * 0.55, x, y, r * 0.9); return; }
+  const lay = PUFF_LOBES[Math.floor(hash01(seed * 0.37) * 4)]!, flip = hash01(seed * 1.91) < 0.5 ? -1 : 1;
+  const sq = 0.86 + 0.2 * hash01(seed * 2.7), n = r >= 12 ? 4 : 3;
+  // Lumpy outer body, a denser heart, one soft shadow underneath and light on the top lobes.
+  // Dark smoke is denser, so black plumes keep their weight under the golden relief grade.
+  const outer = b.path(tc.body, al * 0.5 * dense), lit = b.path(fireLit ? tc.fire : tc.lit, al * (fireLit ? 0.55 : 0.34));
+  for (let i = 0; i < n; i++) {
+    const [ox, oy, rr] = lay[i]!, lx = x + ox * r * flip, ly = y + oy * r * sq, lr = rr * r * 1.06;
+    outer.moveTo(lx + lr, ly); outer.arc(lx, ly, lr, 0, TAU);
+    if (!fireLit && oy < -0.1) { const cx = lx + lr * 0.28, cy = ly - lr * 0.36, cr = lr * 0.38; lit.moveTo(cx + cr, cy); lit.arc(cx, cy, cr, 0, TAU); }
+  }
+  b.circle(tc.body, al * 0.42, x, y + r * 0.04, r * 0.5);
+  if (fireLit) b.ellipse(tc.fire, al * 0.55, x, y + r * 0.34, r * 0.56, r * 0.28);
+  else b.ellipse(tc.core, al * 0.26, x - r * 0.06 * flip, y + r * 0.3, r * 0.62, r * 0.32);
+}
+/**
+ * Vector fireball queued into a batch (same palette as the sprites): 3-4 lobes, each with its own
+ * deep-red rim, orange body, yellow heart and (while hot) a white core offset upward, so the ball
+ * is lumpy and mottled instead of a bullseye.
+ */
+export function fireballInto(b: FillBatch, x: number, y: number, F: number, heat: number, variant: number, alpha = 1) {
+  if (F < 0.5 || alpha <= 0.05) return;
+  const h = clamp(heat, 0, 3), i = Math.floor(h), f = h - i;
+  const cols = FB_FALLBACK[f > 0.5 && i < 3 ? i + 1 : i]!;
+  const al = Math.min(1, alpha), lay = PUFF_LOBES[Math.floor(hash01(variant * 0.53) * 4)]!, flip = hash01(variant * 1.3) < 0.5 ? -1 : 1;
+  // Hot spot sits high and off-centre; inner layers are pulled toward it, so the heat gradient
+  // runs across the ball (no per-lobe bullseye rings).
+  const hx = x + F * 0.18 * flip * (hash01(variant * 2.9) - 0.3), hy = y - F * 0.22;
+  const layers = F < 14 ? 2 : h > 2.2 ? 3 : 4;
+  for (let L = 0; L < layers; L++) {
+    const p = b.path(cols[L]!, al * (L ? 1 : 0.92)), sc = [1.12, 0.84, 0.6, 0.34][L]!, pull = [0, 0.35, 0.6, 0.85][L]!;
+    for (let j = 0; j < (L >= 2 ? 2 : 3); j++) {
+      const [ox, oy, rr] = lay[(j + L) % 4]!, lr = rr * F * sc * (L >= 2 ? 1.25 : 1);
+      const lx = lerp(x + ox * F * flip, hx, pull), ly = lerp(y + oy * F, hy, pull);
+      p.moveTo(lx + lr, ly); p.arc(lx, ly, lr, 0, TAU);
+    }
+  }
+}
+
+export interface ToneColors { body: string; core: string; lit: string; fire: string; }
+const toneColorCache: ToneColors[] = [];
+/** Fill colours for vector smoke in a tone family: body, dark core, sky-lit cap, fire-lit cap. */
+export function toneColors(t: number): ToneColors {
+  let c = toneColorCache[t];
+  if (c) return c;
+  const [r, g, b] = TONES[t]!, lum = r * 0.3 + g * 0.59 + b * 0.11, dark = lum < 110;
+  const k = dark ? 0.62 : 0.74, lk = dark ? 0.3 : lum < 170 ? 0.3 : 0.36;
+  c = {
+    body: rgbStr(r, g, b), core: rgbStr(r * k, g * k, b * k),
+    lit: rgbStr(lerp(r, 255, lk), lerp(g, 238, lk), lerp(b, 212, lk)), fire: rgbStr(lerp(r, 255, 0.5), lerp(g, 132, 0.5), lerp(b, 52, 0.5))
+  };
+  toneColorCache[t] = c;
+  return c;
+}
+
+// ---- Glow sprites, FX budget -----------------------------------------------------------------
 export type GlowKind = 'warm' | 'hot' | 'cyan' | 'red' | 'lav' | 'gold' | 'ember' | 'white';
 const GLOW_RGB: Record<GlowKind, readonly [number, number, number]> = {
   warm: [255, 140, 52], hot: [255, 236, 190], cyan: [120, 228, 245], red: [255, 64, 36], lav: [190, 176, 255], gold: [255, 204, 112], ember: [255, 104, 28], white: [255, 255, 255]
 };
+const GLOW_CSS = Object.fromEntries(Object.entries(GLOW_RGB).map(([k, [r, g, b]]) => [k, `rgb(${r},${g},${b})`])) as Record<GlowKind, string>;
 /** Soft additive glow sprite (draw with globalCompositeOperation = 'lighter'). */
 export function getGlow(kind: GlowKind): HTMLCanvasElement {
   const key = `glow:${kind}`;
@@ -271,16 +671,51 @@ export function getGlow(kind: GlowKind): HTMLCanvasElement {
 }
 /**
  * Per-frame sprite budget. Headless Chrome defers 2D raster and pays a huge flush once a frame
- * records more than ~250 drawImage calls, so every FX sprite draw spends from a category budget
- * and falls back to cheap vector fills once it is exhausted. Reset by drawBackdrop each frame.
+ * records more than ~180 image draws, so every FX sprite draw on the main canvas spends from a
+ * category budget and falls back to cheap vector fills once it is exhausted. Reset by
+ * drawBackdrop each frame.
  */
-export const fxBudget = { decal: 0, proj: 0, expl: 0, part: 0, pit: 0, glow: 0, none: 0 };
+export const fxBudget = { decal: 0, proj: 0, expl: 0, part: 0, pit: 0, glow: 0, fire: 0, flame: 0, pool: 0, none: 0 };
 export type BudgetKey = keyof typeof fxBudget;
-export function resetFxBudget() { fxBudget.decal = 20; fxBudget.proj = 6; fxBudget.expl = 10; fxBudget.part = 14; fxBudget.pit = 16; fxBudget.glow = 16; }
-export function spend(k: BudgetKey) { if (fxBudget[k] > 0) { fxBudget[k]--; return true; } return false; }
+/** Frame-wide cap on FX sprite draws across all categories (units, plates and HUD come on top). */
+let fxTotal = 0;
+let prewarmed = false;
+export function resetFxBudget(ctx?: CanvasRenderingContext2D) {
+  fxBudget.decal = 4; fxBudget.proj = 6; fxBudget.expl = 4; fxBudget.part = 10; fxBudget.pit = 5; fxBudget.glow = 4;
+  fxBudget.fire = 5; fxBudget.flame = 6; fxBudget.pool = 2;
+  fxTotal = 28;
+  if (!prewarmed) { prewarmed = true; prewarmFx(ctx); }
+}
+/** Rebalances the frame budget once the position is lost: the burning ruin is the hero of the frame. */
+export function ruinFxBudget() {
+  fxBudget.flame = 10; fxBudget.pit = 4; fxBudget.part = 4; fxBudget.decal = 2; fxBudget.glow = 3; fxBudget.fire = 4; fxBudget.expl = 2; fxBudget.pool = 1;
+  fxTotal = 30;
+}
+export function spend(k: BudgetKey) { if (fxBudget[k] > 0 && fxTotal > 0) { fxBudget[k]--; fxTotal--; return true; } return false; }
+
+/**
+ * Bakes every FX sprite up front (first frame / after a context restore) and, given the main
+ * context, touches each one with an invisible draw so its upload is paid here, not mid-battle.
+ */
+export function prewarmFx(ctx?: CanvasRenderingContext2D) {
+  if (typeof document === 'undefined') return;
+  const before = new Set(puffCache.keys());
+  for (let t = 0; t < TONES.length; t++) for (let v = 0; v < SMOKE_VARIANTS; v++) { bakeSmoke(t, v, false); if (t < 5) bakeSmoke(t, v, true); }
+  for (let v = 0; v < FIREBALL_VARIANTS; v++) for (let s = 0; s < FIRE_STOPS.length; s++) getFireball(v, s);
+  for (let f = 0; f < FLAME_FRAMES; f++) getFlameFrame(f);
+  for (let v = 0; v < COL_VARIANTS; v++) { getColumnSprite(SMOKE.black, SMOKE.dark, v); getColumnSprite(SMOKE.dark, SMOKE.grey, v); }
+  for (const k of Object.keys(GLOW_RGB) as GlowKind[]) getGlow(k);
+  if (ctx) {
+    ctx.save(); ctx.globalAlpha = 0.004; ctx.globalCompositeOperation = 'source-over';
+    for (const [k, c] of puffCache) if (!before.has(k)) ctx.drawImage(c, 0, 0, 2, 2);
+    ctx.restore();
+  }
+}
 
 const GLOW_RINGS: ReadonlyArray<readonly [number, number]> = [[1, 0.12], [0.42, 0.75]];
-/** Additive glow (caller sets 'lighter'). Small glows are three stacked discs; big ones use the sprite while the budget lasts. */
+// Big glows without a sprite: four faint bands so no hard disc edge shows.
+const GLOW_RINGS_BIG: ReadonlyArray<readonly [number, number]> = [[1, 0.04], [0.7, 0.07], [0.44, 0.14], [0.2, 0.32]];
+/** Additive glow (caller sets 'lighter'). Big ones use the sprite while the budget lasts, else soft bands; small ones are two discs. */
 export function drawGlow(ctx: CanvasRenderingContext2D, kind: GlowKind, x: number, y: number, r: number, alpha: number, sy = 1) {
   if (alpha <= 0.004 || r <= 0.5) return;
   if (r >= 30 && spend('glow')) {
@@ -290,17 +725,13 @@ export function drawGlow(ctx: CanvasRenderingContext2D, kind: GlowKind, x: numbe
   }
   const [cr, cg, cb] = GLOW_RGB[kind];
   ctx.fillStyle = `rgb(${cr},${cg},${cb})`;
-  for (const [f, a] of GLOW_RINGS) {
+  for (const [f, a] of r >= 30 ? GLOW_RINGS_BIG : GLOW_RINGS) {
     ctx.globalAlpha = Math.min(1, alpha * a);
     ctx.beginPath(); ctx.ellipse(x, y, r * f, r * f * sy, 0, 0, TAU); ctx.fill();
   }
 }
 
 const celCols = new Map<string, readonly [string, string]>();
-/**
- * Cheap cel-shaded smoke puff (two union fills: body lobes + lit caps), used when the sprite
- * budget is spent and for small puffs. Lobe layout varies with seed.
- */
 /** Body + lit-cap fill colours for a cel smoke tone (cached). */
 export function celColors(color: string): readonly [string, string] {
   const pc = parseColor(color);
@@ -313,30 +744,19 @@ export function celColors(color: string): readonly [string, string] {
   return cols;
 }
 
+const oneBatch = new FillBatch();
+/** Cheap soft puff (vector, no outline): a lumpy cel-shaded cluster drawn immediately. */
 export function celPuff(ctx: CanvasRenderingContext2D, color: string, x: number, y: number, r: number, alpha: number, seed: number) {
   if (alpha <= 0.01 || r <= 0.4) return;
-  const cols = celColors(color);
-  const a0 = seed * 2.3, ca = Math.cos(a0) * 0.12, sa = Math.sin(a0) * 0.12;
-  ctx.globalAlpha = Math.min(1, alpha);
-  ctx.fillStyle = cols[0];
-  ctx.beginPath();
-  if (r < 7) { ctx.ellipse(x, y, r * 0.8, r * 0.66, 0, 0, TAU); ctx.fill(); return; }
-  ctx.ellipse(x - r * (0.22 - ca), y + r * 0.06, r * 0.62, r * 0.5, 0, 0, TAU);
-  ctx.ellipse(x + r * (0.24 + sa), y - r * 0.12, r * 0.56, r * 0.58, 0, 0, TAU);
-  ctx.fill();
-  {
-    ctx.fillStyle = cols[1];
-    ctx.beginPath(); ctx.ellipse(x + r * (0.3 + sa), y - r * 0.32, r * 0.32, r * 0.28, 0, 0, TAU); ctx.fill();
-  }
+  puffInto(oneBatch, color, x, y, r, alpha, seed);
+  oneBatch.flush(ctx);
 }
 
-/** Volumetric smoke sprite while the category budget lasts, otherwise a cel puff. */
+/** Soft smoke sprite while the category budget lasts, otherwise a cheap soft puff. */
 export function smokePuff(ctx: CanvasRenderingContext2D, budget: BudgetKey, color: string, variant: number, x: number, y: number, r: number, alpha: number) {
   if (alpha <= 0.01 || r <= 0.4) return;
-  if (spend(budget)) {
-    ctx.globalAlpha = Math.min(1, alpha);
-    ctx.drawImage(getSmokeSprite(color, variant), x - r, y - r, r * 2, r * 2);
-  } else celPuff(ctx, color, x, y, r * 0.95, alpha, variant * 1.37);
+  if (spend(budget)) smokeSprite(ctx, color, variant, x, y, r, alpha);
+  else celPuff(ctx, color, x, y, r * 0.95, alpha, variant * 1.37);
 }
 
 /** Soft soot halo from stacked translucent ellipses (no sprite draw). */
@@ -348,67 +768,92 @@ export function sootHalo(ctx: CanvasRenderingContext2D, x: number, y: number, rx
   }
 }
 
+export interface SmokeColumnOpts { height: number; width: number; count: number; color: string; topColor?: string; alpha: number; speed?: number; drift?: number; fireLit?: boolean; }
 /**
- * Procedural licking flame cluster rooted at (x, by): a main tongue with two ragged side
- * tongues, filled layer by layer (dark-red rim, red-orange, orange, yellow, white-hot core) so
- * the cluster reads as one fire mass. Flickers with the render clock; seed decorrelates fires.
+ * Rising, billowing smoke column. Puffs are born small and dense at the source, then swell,
+ * spread, drift downwind and thin out as they rise, with mixed puff sizes and small satellite
+ * puffs so the column tapers and breaks up instead of stacking identical discs. Big puffs spend
+ * `budget` sprites; the rest are soft vector puffs.
  */
-const FLAME_LAYERS: ReadonlyArray<readonly [number, string, number]> = [
-  [1.14, 'rgba(92,20,8,0.75)', 0], [1, '#DC4016', 0], [0.76, '#FF8A1C', 0.04], [0.52, '#FFCF3C', 0.07], [0.27, '#FFF6CE', 0.08]
-];
-export function drawFlame(ctx: CanvasRenderingContext2D, x: number, by: number, w: number, h: number, seed: number, alpha = 1) {
-  if (h < 1 || alpha <= 0.01) return;
-  const t = clock * 8.5 + seed * 7.3;
-  ctx.globalAlpha = alpha;
-  for (const [sc, col, up] of FLAME_LAYERS) {
-    ctx.fillStyle = col;
-    ctx.beginPath();
-    for (let k = 0; k < 3; k++) {
-      const tk = t + k * 2.17;
-      const kx = k === 0 ? x : x + (k === 1 ? -0.34 : 0.36) * w;
-      const kw = (k === 0 ? w : w * (k === 1 ? 0.62 : 0.56)) * sc;
-      const kh0 = (k === 0 ? h : h * (k === 1 ? 0.64 : 0.52)) * (0.82 + 0.12 * Math.sin(tk * 1.37) + 0.09 * Math.sin(tk * 3.3 + seed));
-      const kh = kh0 * (0.3 + 0.7 * sc);
-      const lean = ((Math.sin(tk * 0.83) * 0.3 + Math.sin(tk * 2.1 + 1.3) * 0.14) * w + w * 0.12) * (0.4 + 0.6 * sc);
-      const b = by - h * up;
-      const flick = Math.sin(tk * 2.7) * 0.1;
-      ctx.moveTo(kx - kw * 0.5, b);
-      ctx.bezierCurveTo(kx - kw * 0.68, b - kh * 0.38, kx - kw * 0.16 + lean * 0.3, b - kh * 0.7, kx + lean, b - kh);
-      ctx.bezierCurveTo(kx + kw * 0.08 + lean * 0.5, b - kh * 0.72, kx + kw * 0.3 + lean * 0.3, b - kh * 0.56, kx + kw * 0.26 + lean * 0.3, b - kh * 0.46);
-      ctx.quadraticCurveTo(kx + kw * (0.5 + flick) + lean * 0.4, b - kh * (0.6 + flick), kx + kw * 0.5 + lean * 0.2, b - kh * 0.32);
-      ctx.quadraticCurveTo(kx + kw * 0.62, b - kh * 0.14, kx + kw * 0.5, b);
-      ctx.quadraticCurveTo(kx, b + kw * 0.2, kx - kw * 0.5, b);
+/**
+ * Cached billowing smoke column (one sprite per plume): soft noisy puffs stacked from a narrow,
+ * dense, dark root to a wide, thinning, lighter crown. Drawn skewed downwind at draw time.
+ */
+const COL_W = 96, COL_H = 288, COL_VARIANTS = 3;
+export function getColumnSprite(color: string, topColor: string, variant: number): HTMLCanvasElement {
+  const v = ((Math.floor(variant) % COL_VARIANTS) + COL_VARIANTS) % COL_VARIANTS;
+  const t0 = toneOf(color), t1 = toneOf(topColor);
+  const key = `col:${t0}:${t1}:${v}`;
+  let c = puffCache.get(key);
+  if (c) return c;
+  const made = makeCanvas(COL_W, COL_H); c = made.c;
+  const x = made.x;
+  if (x) {
+    const rnd = rng(401 + v * 53), n = 15;
+    for (let i = 0; i < n; i++) {
+      const t = i / (n - 1);
+      const r = 9 + t * 29 + (rnd() - 0.5) * 6;
+      const px = COL_W / 2 + (rnd() - 0.5) * (6 + 16 * t) + Math.sin(t * 5 + v) * 4 * t;
+      const py = COL_H - 16 - t * (COL_H - 16 - r * 0.9 - 4);
+      const al = (0.95 - 0.35 * t) * (t > 0.72 ? 1 - (t - 0.72) / 0.28 * 0.65 : 1);
+      const img = bakeSmoke(t > 0.5 + rnd() * 0.15 ? t1 : t0, i + v * 3, false);
+      const asp = puffAspect(i + v * 3);
+      x.globalAlpha = al;
+      x.drawImage(img, px - r * asp * 1.15, py - r / asp * 1.15, r * 2.3 * asp, r * 2.3 / asp);
+      if (i % 3 === 1) { // ragged side puff
+        const sr = r * 0.55, sx = px + (rnd() < 0.5 ? -1 : 1) * r * 0.8;
+        x.globalAlpha = al * 0.8;
+        x.drawImage(bakeSmoke(t > 0.55 ? t1 : t0, i + 5, false), sx - sr * 1.1, py - sr * 1.2, sr * 2.2, sr * 2.2);
+      }
     }
-    ctx.fill();
+    x.globalAlpha = 1;
   }
+  puffCache.set(key, c);
+  return c;
 }
 
-export interface SmokeColumnOpts { height: number; width: number; count: number; color: string; topColor?: string; alpha: number; speed?: number; drift?: number; }
-/**
- * Rising, billowing smoke column made of volumetric puffs. Puffs are born small at the source,
- * swell and thin out as they rise and drift downwind. Animated by the render clock.
- */
+const colBatch = new FillBatch();
 export function drawSmokeColumn(ctx: CanvasRenderingContext2D, x: number, y: number, seed: number, o: SmokeColumnOpts, budget: BudgetKey = 'decal') {
   if (o.alpha <= 0.01) return;
   const speed = o.speed ?? 0.28, drift = o.drift ?? 0.35;
-  // Few, big, overlapping puffs (each puff is a sprite draw, see fxBudget).
-  const n = Math.max(3, Math.min(o.count, Math.ceil(o.height / (o.width * 1.9))));
+  const top = o.topColor ?? o.color;
+  // 1. The plume body: one cached column sprite, skewed downwind with a slow sway.
+  const body = spend(budget);
+  if (body) {
+    const w = o.width * 4.4, h = o.height * 1.12, sway = Math.sin(clock * 0.9 + seed * 5) * 0.05;
+    ctx.save();
+    ctx.translate(x, y + h * (16 / COL_H));
+    ctx.transform(1, 0, -(drift * 0.55 + sway), 1, 0, 0);
+    ctx.globalAlpha = Math.min(1, o.alpha);
+    ctx.drawImage(getColumnSprite(o.color, top, Math.floor(seed * 7)), -w / 2, -h, w, h);
+    ctx.restore();
+    if (o.fireLit) {
+      ctx.globalCompositeOperation = 'lighter';
+      glowInto(colBatch, 'ember', x, y - o.width * 0.6, o.width * 2.2, 0.45 * o.alpha, 1.3);
+      colBatch.flush(ctx);
+    }
+  }
+  // 2. Rising puffs: carry the motion over the body (light), or are the whole plume without one.
+  const n = Math.max(5, Math.min(o.count + 4, Math.ceil(o.height / (o.width * 0.95))));
   const base = fract(clock * speed + seed * 0.137);
   const j0 = (Math.ceil((1 - base) * n) - 1 + n) % n; // index with the oldest (highest) puff
-  const si = Math.floor(seed * 13);
   for (let m = 0; m < n; m++) {
     const j = (j0 - m + n) % n;
     const t = fract(base + j / n);
+    if (body && t > 0.62) continue;
     const rise = t * o.height;
-    const hj = hash01(seed * 7 + j * 3.3);
-    const sway = (Math.sin(t * 4.6 + seed * 3 + j * 1.7) * 0.22 + (hj - 0.5) * 0.7) * o.width * (0.35 + t * 1.1);
-    const px = x + drift * rise * 0.45 + sway;
+    const hj = hash01(seed * 7 + j * 3.3), hk = hash01(seed * 3 + j * 5.9);
+    const sway = (Math.sin(t * 4.6 + seed * 3 + j * 1.7) * 0.22 + (hj - 0.5) * 0.8) * o.width * (0.3 + t * 1.2);
+    const px = x + drift * rise * (0.25 + t * 0.4) + sway;
     const py = y - rise;
-    const r = o.width * (1.15 + t * 1.7) * (0.85 + 0.3 * hash01(seed + j * 7.1));
-    const a = o.alpha * smoothstep(0, 0.08, t) * (1 - smoothstep(0.45, 1, t));
-    if (a <= 0.01) continue;
-    smokePuff(ctx, budget, o.topColor && t > 0.5 ? o.topColor : o.color, si + j, px, py, r, a);
+    const sizeMix = j % 3 === 0 ? 1.25 : j % 3 === 1 ? 0.75 : 1;
+    const r = o.width * (1.05 + t * 1.9) * sizeMix * (0.8 + 0.4 * hash01(seed + j * 7.1)) * (body ? 0.7 : 1);
+    const a = o.alpha * smoothstep(0, 0.07, t) * (1 - smoothstep(body ? 0.25 : 0.38, body ? 0.7 : 1, t)) * (1 - 0.2 * t) * (body ? 0.32 : 1);
+    if (a <= 0.03) continue;
+    const col = t > 0.45 + hk * 0.2 ? top : o.color;
+    puffInto(colBatch, col, px, py, r * 0.95, a, seed * 3 + j, !!o.fireLit && t < 0.2);
   }
+  colBatch.flush(ctx);
 }
 
 const darkCache = new Map<string, string>();
