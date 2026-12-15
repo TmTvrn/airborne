@@ -693,13 +693,17 @@ function drawGroundMarks(ctx: CanvasRenderingContext2D, g: Game) {
   ctx.globalAlpha = 1;
 }
 
+let wrecksWarm = false;
 export function drawDecals(ctx: CanvasRenderingContext2D, g: Game) {
   syncPlateRelief(ctx, g);
+  // Bake the burnt-out hulks with the rest of the FX on the first frame, never mid-fight.
+  if (!wrecksWarm && assets.sprites.tank) { wrecksWarm = true; charred('tank', 'hull'); charred('tank', 'turret'); }
   ctx.imageSmoothingQuality = 'medium'; // soft FX sprites (glows, flames, smoke) raster at half the bicubic cost
   const ds = g.decals;
   if (g.status === 'lost') ruinFxBudget();
   // A sky crowded with airframes (each several image draws) leaves fewer sprites for the smoke plumes.
   else if (g.aircraft.length > 12) extendFxBudget('decal', -6);
+  const crowded = g.status !== 'lost' && g.aircraft.length > 12;
   // 1. Ground marks (craters, scorch, soot beds under wrecks) from the cached layer + live embers.
   drawGroundMarks(ctx, g);
   let embers = 0;
@@ -748,7 +752,7 @@ export function drawDecals(ctx: CanvasRenderingContext2D, g: Game) {
       const w = kind === 'transport' ? 20 : 14;
       drawSmokeColumn(ctx, d.x + 3, wreckY(d) - 2 - (kind === 'tank' ? 20 : 12), d.seed, {
         height: 130 + 100 * dense, width: w * (0.55 + 0.45 * dense), count: 7, color: SMOKE.black, topColor: SMOKE.dark,
-        alpha: (0.35 + 0.6 * dense) * fade, speed: 0.22, drift: 0.32, fireLit: age < 20, cheap: columns++ > 0
+        alpha: (0.35 + 0.6 * dense) * fade, speed: 0.22, drift: 0.32, fireLit: age < 20, cheap: crowded || columns++ > 0
       });
     } else if (plumes < 3 && (d.kind === 'crater' || (d.kind === 'scorch' && d.r <= 30))) {
       const age = markAge(g, d), k = 1 - smoothstep(0.5, 4.5, age);
@@ -927,13 +931,13 @@ function drawFireLight(ctx: CanvasRenderingContext2D, g: Game, dusk: number) {
   let budget = relief ? 1.5 : 1.1, lights = 0;
   for (let i = g.explosions.length - 1; i >= 0; i--) {
     const e = g.explosions[i]!;
-    if (e.kind === 'flak' || e.life <= 0 || budget <= 0 || lights >= (relief ? 2 : 1)) continue;
+    if (e.kind === 'flak' || e.life <= 0 || budget <= 0 || lights >= 1) continue;
     const k = clamp(1 - e.life / e.maxLife, 0, 1);
     if (relief && (e.kind !== 'big' || k > 0.6)) continue;
     lights++;
     const a = Math.min(budget, (1 - k) ** 1.2 * gain * (e.kind === 'big' ? 1.25 : e.kind === 'air' ? 0.8 : 1) * (relief ? 1.7 : 1));
     budget -= a;
-    fireGlow(ctx, e.x, e.y - e.radius * (relief ? 0.9 : 0.3), relief ? Math.min(250, e.radius * 2.9) : Math.min(124, e.radius * 2.25), a * 1.12);
+    fireGlow(ctx, e.x, e.y - e.radius * (relief ? 0.8 : 0.3), relief ? Math.min(170, e.radius * 2.2) : Math.min(124, e.radius * 2.25), a * 1.12);
   }
   let hulks = 0;
   for (let i = g.decals.length - 1; i >= 0 && hulks < 3; i--) {

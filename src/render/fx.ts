@@ -1,7 +1,7 @@
 // Projectiles, explosions and particles.
 // Colour language: friendly fire is cyan-white (AA) and lavender (mortar); hostile fire is hot
 // red/orange with dark outlines and smoke. Explosions are multi-stage Metal Slug blasts built
-// from cached sprites and union-filled batches (no per-entity gradients, no shadowBlur).
+// from baked volumetric flipbooks and union-filled batches (no per-entity gradients, no shadowBlur).
 import { COLORS, GROUND_Y, KNOLL, KNOLL_FOOT_X, W, WEAPONS, groundAt } from '../config.js';
 import { clamp, lerp, smoothstep } from '../collision.js';
 import type { Game } from '../game.js';
@@ -266,10 +266,12 @@ function drawTracers(ctx: CanvasRenderingContext2D, g: Game, a: number) {
 //  - Heavy: a tank kill, crash, carpet bomb or pit hit: a cluster of 3-4 fireballs in one of three
 //    silhouettes (broad, leaning tower, lopsided twin), black smoke, dirt fan, double ring;
 //  - Hero: the very largest blast (the pit going up): the heavy cluster under one smoky mushroom.
-// Every fireball is an opaque gradient sprite (white-hot core -> yellow -> orange -> deep red rim)
-// for the biggest hot ones of the frame, a ragged banded vector ball for the rest; mirrored,
-// stretched and scaled per blast. Everything else is accumulated into union-fill batches (one fill
-// per style), so a carpet of blasts costs a few dozen draw ops.
+// Every fireball is a volumetric noise-textured flipbook (common.ts: white-hot flash -> turbulent
+// temperature-graded ball -> soot creeping in from the rim -> rolling smoke), picked by variant and
+// mirrored, turned, stretched, scaled and played at its own rate per blast, so no two blasts match;
+// smoke is the matching flipbook puff. The biggest of the frame get the sprites (weight-ranked
+// budgets); the rest, and everything else, are accumulated into union-fill batches (one fill per
+// style), so a carpet of blasts costs a few dozen draw ops.
 
 const SMOKE_PALE = 'rgb(150,142,136)';
 const BLAST_SMOKE = 'rgb(50,43,38)', BLAST_SMOKE_TOP = 'rgb(100,90,80)', AIR_SMOKE = 'rgb(72,63,56)', DUST_TONE = 'rgb(208,172,124)';
@@ -610,18 +612,18 @@ function blastLight(x: number, y: number, R: number, k: number, until = 0.55, ga
   const a = (1 - k / until) ** 1.3 * gain;
   if (a < 0.03) return;
   const L = pending(lightPools);
-  L.x = x; L.y = y; L.r = Math.min(165, 60 + R * 1.25); L.a = a;
+  L.x = x; L.y = y; L.r = Math.min(140, 52 + R * 1.1); L.a = a;
 }
-const LIGHTS_MAX = 2;
+let lightsMax = 2;
 function drawBlastLights(ctx: CanvasRenderingContext2D) {
   if (!lightPools.length) return;
   lightPools.sort((p, q) => q.a - p.a);
   ctx.globalCompositeOperation = 'lighter';
   const img = getFireLight();
-  for (let i = 0; i < lightPools.length && i < LIGHTS_MAX; i++) {
+  for (let i = 0; i < lightPools.length && i < lightsMax; i++) {
     const L = lightPools[i]!;
     if (!spend('glow')) break;
-    ctx.globalAlpha = Math.min(0.7, L.a);
+    ctx.globalAlpha = Math.min(0.7, L.a) * (reducedMotion?.matches ? 0.6 : 1);
     ctx.drawImage(img, L.x - L.r, L.y - L.r * 0.82, L.r * 2, L.r * 1.64);
   }
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
@@ -985,7 +987,10 @@ export function drawExplosions(ctx: CanvasRenderingContext2D, g: Game) {
   let rank = live, frank = flak; // newest has rank 1
   blastZ = 0;
   // A sky crowded with airframes (each several image draws) leaves fewer flipbook sprites for blasts.
-  if (g.aircraft.length > 12) { extendFxBudget('fire', -4); extendFxBudget('expl', -2); }
+  // (So does a carpet of a dozen blasts at once: older ones are smoke by then.)
+  const crowded = g.aircraft.length > 12 || live > 10;
+  if (crowded) { extendFxBudget('fire', -6); extendFxBudget('expl', -3); }
+  lightsMax = crowded ? 1 : 2;
   for (const e of ex) {
     if (e.life <= 0) continue;
     const seed = blastSeed(e);
@@ -1309,7 +1314,7 @@ export function drawParticles(ctx: CanvasRenderingContext2D, g: Game, a: number,
   }
   // A frame with few airframes (each costs several image draws) has headroom under the ~250-draw
   // flush threshold: its smoke gets more of the volumetric sprites.
-  if (!front) extendFxBudget('part', clamp(17 - g.aircraft.length - g.friendlies.length, 0, 14));
+  if (!front) extendFxBudget('part', clamp(14 - g.aircraft.length - g.friendlies.length, 0, 10));
   const budget = fxBudget.part;
   let cut = Infinity;
   if (budget > 0) { if (smokeW.length > budget) { smokeW.sort((x, y) => y - x); cut = smokeW[budget - 1]!; } else cut = 0; }

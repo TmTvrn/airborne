@@ -1022,8 +1022,8 @@ export function resetFxBudget(ctx?: CanvasRenderingContext2D) {
 }
 /** Rebalances the frame budget once the position is lost: the burning ruin is the hero of the frame. */
 export function ruinFxBudget() {
-  fxBudget.flame = 10; fxBudget.pit = 8; fxBudget.part = 6; fxBudget.decal = 8; fxBudget.glow = 3; fxBudget.fire = 12; fxBudget.expl = 4; fxBudget.pool = 1;
-  fxTotal = 52;
+  fxBudget.flame = 10; fxBudget.pit = 6; fxBudget.part = 4; fxBudget.decal = 5; fxBudget.glow = 2; fxBudget.fire = 9; fxBudget.expl = 3; fxBudget.pool = 1;
+  fxTotal = 40;
 }
 /** Grants a category (and the frame total) extra sprites (n > 0: the frame has headroom) or takes some back (n < 0: a crowded frame). */
 export function extendFxBudget(k: BudgetKey, n: number) { const d = Math.max(-fxBudget[k], Math.round(n)); fxBudget[k] += d; fxTotal = Math.max(0, fxTotal + d); }
@@ -1045,11 +1045,12 @@ export function prewarmFx(ctx?: CanvasRenderingContext2D) {
   for (let sh = 0; sh < SMOKE_SHAPES; sh++) for (let f = 0; f < SMOKE_FRAMES; f++) smokeField(sh, f);
   t = lap('smokeField', t);
   // Smoke: every shape and frame for the tones blasts, wrecks and the pit use; the rest on first use.
-  for (const tn of PREWARM_TONES) for (let sh = 0; sh < SMOKE_SHAPES; sh++) for (let f = 0; f < SMOKE_FRAMES; f++) { smokeFrameTone(tn, sh, f, false); if (tn < 2) smokeFrameTone(tn, sh, f, true); }
+  for (const tn of PREWARM_TONES) for (let sh = 0; sh < SMOKE_SHAPES; sh++) for (let f = 0; f < SMOKE_FRAMES; f++) { smokeFrameTone(tn, sh, f, false); if (tn < 4) smokeFrameTone(tn, sh, f, true); }
   t = lap('smokeTone', t);
   for (let v = 0; v < FIREBALL_VARIANTS; v++) for (let s = 0; s < FIREBALL_STAGES; s++) getFireball(v, s);
   for (const k of Object.keys(GLOW_RGB) as GlowKind[]) getGlow(k);
   getFlash(); getSoot('soot'); getSoot('burn'); getFireLight();
+  for (let v = 0; v < COL_VARIANTS; v++) getColumnSprite(SMOKE.black, SMOKE.dark, v);
   t = lap('misc', t);
   fxBakeMs = performance.now() - t0;
   if (ctx) {
@@ -1062,7 +1063,7 @@ export function prewarmFx(ctx?: CanvasRenderingContext2D) {
 /** Breakdown of the last prewarm (ms). */
 export const fxBakeStats = { noise: 0, fire: 0, flame: 0, smokeField: 0, smokeTone: 0, misc: 0, upload: 0 };
 /** Smoke tone families baked up front (black blast smoke .. grey, sand dust, pale gun smoke). */
-const PREWARM_TONES = [0, 1, 2, 4, 6, 8] as const;
+const PREWARM_TONES = [0, 1, 2, 3, 4, 6, 8] as const;
 /** Time the last prewarmFx() took (ms): the volumetric flipbook bake. */
 export let fxBakeMs = 0;
 
@@ -1197,7 +1198,7 @@ const colBatch = new FillBatch();
 export function drawSmokeColumn(ctx: CanvasRenderingContext2D, x: number, y: number, seed: number, o: SmokeColumnOpts, budget: BudgetKey = 'decal') {
   if (o.alpha <= 0.01) return;
   const speed = o.speed ?? 0.28, drift = o.drift ?? 0.35, top = o.topColor ?? o.color;
-  const n = clamp(Math.round(o.height / (o.width * 1.5)), 4, 7);
+  const n = clamp(Math.round(o.height / (o.width * 1.6)), 4, 6);
   const full = !o.cheap && budget !== 'none' && fxBudget[budget] >= n && fxTotal >= n;
   if (!full && o.optional && (budget === 'none' || fxBudget[budget] < 3 || fxTotal < 3)) return;
   const body = !full && spend(budget);
@@ -1222,7 +1223,7 @@ export function drawSmokeColumn(ctx: CanvasRenderingContext2D, x: number, y: num
     const hj = hash01(seed * 7 + j * 3.3), hk = hash01(seed * 3 + j * 5.9), rise = t * o.height;
     const sway = (Math.sin(t * 4.6 + seed * 3 + j * 1.7) * 0.24 + (hj - 0.5) * 0.6) * o.width * (0.3 + t * 1.1);
     const px = x + drift * rise * (0.25 + t * 0.45) + sway, py = y - rise;
-    const r = o.width * (1.75 + t * 2.4) * (0.84 + 0.32 * hk);
+    const r = o.width * (1.7 + t * 2.2) * (0.84 + 0.32 * hk);
     const a = o.alpha * smoothstep(0, 0.09, t) * (1 - smoothstep(0.55, 1, t)) * (full ? 1 : 0.8);
     if (a <= 0.03) continue;
     const col = hk < 0.62 ? o.color : top, lit = !!o.fireLit && t < 0.25;
