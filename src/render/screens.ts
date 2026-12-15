@@ -2,10 +2,10 @@
 // and the pause plate. They share the HUD console's brass-and-gunmetal language and type.
 import { COLORS, GROUND_Y, H, MISSION_SECONDS, RIBBONS, W } from '../config.js';
 import type { Game } from '../game.js';
-import { clock, drawRibbonBar, reducedMotion } from './common.js';
+import { clock, reducedMotion } from './common.js';
 import {
-  CONSOLE_H, CONSOLE_TOP, CONTROL_ROWS, LAYOUT, MIN_TEXT, UI, UI_DISPLAY, UI_FONT, UI_MONO,
-  cachedLayer, consolePanel, controlsModule, drawCtaPill, floatingCard, infoTab, keyRow, lcd, measure, rr, text
+  CONSOLE_H, CONSOLE_TOP, CONTROL_ROWS, MIN_TEXT, UI, UI_DISPLAY, UI_FONT,
+  cachedLayer, consolePanel, controlsModule, drawCtaPill, floatingCard, infoTab, keyRow, lcd, lcdDigits, lockedRibbon, measure, medalRibbon, rr, text
 } from './hud.js';
 
 const blink = (rate: number) => reducedMotion?.matches ? 1 : 0.5 + 0.5 * Math.sin(clock * rate);
@@ -35,9 +35,32 @@ function logo(ctx: CanvasRenderingContext2D, cx: number, cy: number, size: numbe
 }
 
 /** Key-art cartouche: the logo lock-up sits on its own opaque plate in a brass frame with a crisp dark
- *  keyline and a soft drop shadow, so the live demo flying behind it reads as a deliberate layer.
- *  Compact enough (bottom edge y 144) that the top helicopter lane (y 172) passes fully below it. */
-const LOGO_PLATE = { w: 492, h: 128, y: 16 } as const;
+ *  keyline, floating over the live demo. A deep feathered edge (FEATHER) darkens the sky toward the plate,
+ *  so an airframe or telegraph crossing behind it sinks into its shadow and passes under the glass
+ *  instead of being cut by a hard edge. Bottom edge y 134 (feather to 154): the attract demo's top
+ *  helicopter lane (y 186, see main.ts) passes fully below it. */
+const LOGO_PLATE = { w: 492, h: 120, y: 14 } as const;
+const FEATHER = { side: 40, bottom: 20, top: 30, alpha: 0.9 } as const;
+/** Title console: the HUD's four-plate row, re-proportioned so the ribbon rack can show all four ribbons
+ *  with legible names (the in-game HUD keeps its own LAYOUT). */
+const TITLE = {
+  mission: { x: 30, w: 200 }, arms: { x: 242, w: 258 }, ribbons: { x: 512, w: 232 }, controls: { x: 756, w: 174 }
+} as const;
+
+/** Feathered shadow around a rounded plate: stacked rounded rects whose combined opacity follows a smooth
+ *  S-curve from 0 (FEATHER px out) to FEATHER.alpha at the plate edge. Baked once into the title layer. */
+function featherEdge(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  const N = 26, F = FEATHER;
+  let prev = 0;
+  for (let i = 1; i <= N; i++) {
+    const t = i / N, target = F.alpha * t * t * (3 - 2 * t);
+    const a = 1 - (1 - target) / (1 - prev);
+    prev = target;
+    const u = 1 - t, es = F.side * u, eb = F.bottom * u, et = F.top * u;
+    ctx.fillStyle = `rgba(10,6,4,${a.toFixed(4)})`;
+    rr(ctx, x - es, y - et, w + es * 2, h + et + eb, r + Math.max(es, eb) * 0.9); ctx.fill();
+  }
+}
 function logoPlate(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
   // soft stacked shadow (no shadowBlur): the plate floats a little above the sky
   for (let i = 5; i >= 1; i--) {
@@ -69,17 +92,17 @@ export function drawTitle(ctx: CanvasRenderingContext2D, game: Game) {
   cachedLayer(ctx, 'title', unlocked.join(','), 0, 0, W, H, c => titleStatic(c, new Set(unlocked)));
   // Live bits: the blinking demo lamp and the pulsing call to action.
   ctx.fillStyle = `rgba(255,61,110,${0.35 + 0.65 * blink(4)})`; ctx.beginPath(); ctx.arc(24, 20, 3, 0, Math.PI * 2); ctx.fill();
-  const a = LAYOUT.arms;
-  drawCtaPill(ctx, 'CLICK TO MAN THE GUN', a.x + a.w / 2, CONSOLE_TOP + 31, COLORS.friendly, 0.78 + 0.22 * blink(3.2), 1, 270);
+  const a = TITLE.arms;
+  drawCtaPill(ctx, 'CLICK TO MAN THE GUN', a.x + a.w / 2, CONSOLE_TOP + 31, COLORS.friendly, 0.78 + 0.22 * blink(3.2), 1, a.w - 24, 30);
   ctx.restore();
 }
 
 function titleStatic(ctx: CanvasRenderingContext2D, unlockedIds: Set<string>) {
   ctx.textBaseline = 'middle';
   // A gentle top scrim seats the cartouche; the live demo below stays untouched.
-  const top = ctx.createLinearGradient(0, 0, 0, 190);
-  top.addColorStop(0, 'rgba(12,7,5,0.55)'); top.addColorStop(0.6, 'rgba(12,7,5,0.2)'); top.addColorStop(1, 'rgba(12,7,5,0)');
-  ctx.fillStyle = top; ctx.fillRect(0, 0, W, 190);
+  const top = ctx.createLinearGradient(0, 0, 0, 170);
+  top.addColorStop(0, 'rgba(12,7,5,0.5)'); top.addColorStop(0.6, 'rgba(12,7,5,0.16)'); top.addColorStop(1, 'rgba(12,7,5,0)');
+  ctx.fillStyle = top; ctx.fillRect(0, 0, W, 170);
   const bot = ctx.createLinearGradient(0, GROUND_Y + 9, 0, H);
   bot.addColorStop(0, 'rgba(12,6,4,0)'); bot.addColorStop(1, 'rgba(12,6,4,0.3)');
   ctx.fillStyle = bot; ctx.fillRect(0, GROUND_Y + 9, W, H - GROUND_Y - 9);
@@ -92,8 +115,9 @@ function titleStatic(ctx: CanvasRenderingContext2D, unlockedIds: Set<string>) {
   ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.beginPath(); ctx.arc(24, 20, 4, 0, Math.PI * 2); ctx.fill();
   text(ctx, 'DEMO PLAY', 32, 20.5, { size: 8, weight: 800, spacing: 1, color: UI.label });
 
-  // Logo cartouche
+  // Logo cartouche, sunk into its feathered shadow
   const L = LOGO_PLATE, lx = W / 2 - L.w / 2, ly = L.y;
+  featherEdge(ctx, lx, ly, L.w, L.h, 12);
   logoPlate(ctx, lx, ly, L.w, L.h);
   // badge tab riveted over the top edge, with flanking stencil rules
   const badge = '6-MINUTE RIDGE DEFENSE', by = ly;
@@ -105,51 +129,61 @@ function titleStatic(ctx: CanvasRenderingContext2D, unlockedIds: Set<string>) {
   ctx.fillStyle = 'rgba(255,255,255,0.28)'; ctx.fillRect(W / 2 - bw / 2 + 3, by - bh / 2 + 1, bw - 6, 1);
   text(ctx, badge, W / 2, by + 0.5, { size: 8.5, weight: 800, spacing: 2.4, color: UI.stencil, align: 'center' });
 
-  logo(ctx, W / 2, ly + 60, 66);
-  const ruleY = ly + 96;
+  logo(ctx, W / 2, ly + 55, 66);
+  const ruleY = ly + 88;
   const rule = ctx.createLinearGradient(W / 2 - 170, 0, W / 2 + 170, 0);
   rule.addColorStop(0, 'rgba(235,203,139,0)'); rule.addColorStop(0.25, 'rgba(235,203,139,0.6)');
   rule.addColorStop(0.5, 'rgba(255,247,234,0.85)'); rule.addColorStop(0.75, 'rgba(235,203,139,0.6)'); rule.addColorStop(1, 'rgba(235,203,139,0)');
   ctx.strokeStyle = rule; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(W / 2 - 170, ruleY); ctx.lineTo(W / 2 + 170, ruleY); ctx.stroke();
   const tag = 'Hold the ridge for six minutes until relief arrives.';
-  text(ctx, tag, W / 2 + 1, ly + 112.5, { size: 14, weight: 600, spacing: 0.2, color: 'rgba(6,3,2,0.8)', align: 'center' });
-  text(ctx, tag, W / 2, ly + 111, { size: 14, weight: 600, spacing: 0.2, color: '#F6EBDA', align: 'center' });
+  text(ctx, tag, W / 2 + 1, ly + 103.5, { size: 14, weight: 600, spacing: 0.2, color: 'rgba(6,3,2,0.8)', align: 'center' });
+  text(ctx, tag, W / 2, ly + 102, { size: 14, weight: 600, spacing: 0.2, color: '#F6EBDA', align: 'center' });
 
   // Bedrock console: briefing, the call to action, service ribbons and controls.
   const y = CONSOLE_TOP, h = CONSOLE_H;
-  const m = LAYOUT.mission;
+  const m = TITLE.mission, lw = 66;
   consolePanel(ctx, m.x, y, m.w, h, 'BRIEFING');
-  lcd(ctx, m.x + 8, y + 12, 84, 38);
+  lcd(ctx, m.x + 8, y + 12, lw, 38);
   text(ctx, 'HOLD FOR', m.x + 14, y + 19, { size: MIN_TEXT, weight: 800, spacing: 0.6, color: UI.lcdLabel });
-  text(ctx, `${Math.floor(MISSION_SECONDS / 60)}:00`, m.x + 50, y + 36, { size: 23, weight: 800, family: UI_MONO, color: UI.amber, align: 'center' });
-  const rx = m.x + 101, rw = m.x + m.w - 9 - rx;
+  lcdDigits(ctx, `${Math.floor(MISSION_SECONDS / 60)}:00`, m.x + 8 + lw / 2, y + 36, 22, UI.amber);
+  const rx = m.x + lw + 17, rw = m.x + m.w - 8 - rx;
   text(ctx, 'OBJECTIVE', rx, y + 16, { size: 8, weight: 800, spacing: 0.6, color: UI.label, maxW: rw });
   text(ctx, 'HOLD THE RIDGE', rx, y + 29.5, { size: 13, weight: 800, spacing: 0.3, color: UI.text, family: UI_DISPLAY, maxW: rw });
   text(ctx, '5 PHASES · RISING THREAT', rx, y + 43, { size: MIN_TEXT, weight: 800, spacing: 0.3, color: UI.label, maxW: rw });
 
-  const a = LAYOUT.arms;
+  const a = TITLE.arms;
   consolePanel(ctx, a.x, y, a.w, h, 'MAN THE GUN', 0, COLORS.friendly);
   // weapon roles on a tab: "AA GUN · AIR   MORTAR · GROUND"
-  infoTab(ctx, a.x + a.w - 9, y, [['AA GUN', COLORS.friendly], [' · AIR   ', UI.label], ['MORTAR', COLORS.mortar], [' · GROUND', UI.label]]);
+  infoTab(ctx, a.x + a.w - 9, y, [['AA GUN', COLORS.friendly], [' · AIR  ', UI.label], ['MORTAR', COLORS.mortar], [' · GROUND', UI.label]]);
 
-  const p = LAYOUT.position;
-  consolePanel(ctx, p.x, y, p.w, h, 'RIBBONS');
-  const unlocked = unlockedIds.size;
+  ribbonRack(ctx, unlockedIds, y, h);
+
+  const c = TITLE.controls;
+  controlsModule(ctx, c.x, y, c.w, h, null);
+}
+
+/** Service ribbon rack: a 2 x 2 grid of medal slots in a recessed well. Earned ribbons hang on their
+ *  brass mounts with a clasp; the rest are embossed, padlocked silhouettes. Every name stays legible. */
+function ribbonRack(ctx: CanvasRenderingContext2D, unlockedIds: Set<string>, y: number, h: number) {
+  const p = TITLE.ribbons;
+  consolePanel(ctx, p.x, y, p.w, h, 'SERVICE RIBBONS');
+  const unlocked = RIBBONS.filter(r => unlockedIds.has(r.id)).length;
   infoTab(ctx, p.x + p.w - 9, y, [[`${unlocked}/${RIBBONS.length}`, unlocked ? COLORS.relief : UI.label]]);
-  // A recessed well with one row per ribbon: a stripe swatch (dashed while locked) and its name.
-  const wx = p.x + 8, wy = y + 11, ww = p.w - 16, wh = h - 18, sw = 26;
+  const wx = p.x + 8, wy = y + 11, ww = p.w - 16, wh = h - 18;
   ctx.fillStyle = UI.well; rr(ctx, wx, wy, ww, wh, 4); ctx.fill();
   ctx.strokeStyle = 'rgba(255,236,205,0.13)'; ctx.lineWidth = 1; rr(ctx, wx + 0.5, wy + 0.5, ww - 1, wh - 1, 3.5); ctx.stroke();
+  // hairline dividers between the four slots
+  ctx.fillStyle = 'rgba(255,236,205,0.08)';
+  ctx.fillRect(wx + ww / 2 - 0.5, wy + 5, 1, wh - 10); ctx.fillRect(wx + 6, wy + wh / 2 - 0.5, ww - 12, 1);
+  const pad = 6, gap = 8, cw = (ww - pad * 2 - gap) / 2, rbW = 28, rbH = 12;
   RIBBONS.forEach((r, i) => {
-    const cy = wy + 6.5 + i * ((wh - 13) / (RIBBONS.length - 1)), bx = wx + 6;
+    const col = i % 2, row = Math.floor(i / 2);
+    const cx = wx + pad + col * (cw + gap), cy = wy + wh * (row === 0 ? 0.27 : 0.73);
     const on = unlockedIds.has(r.id);
-    if (on) drawRibbonBar(ctx, bx, cy - 3.5, sw, 7, r.stripes);
-    else { ctx.strokeStyle = 'rgba(255,236,205,0.42)'; ctx.setLineDash([3, 2]); ctx.strokeRect(bx + 0.5, cy - 3, sw - 1, 6); ctx.setLineDash([]); }
-    text(ctx, r.label, bx + sw + 7, cy + 0.5, { size: MIN_TEXT, weight: 800, spacing: 0.4, color: on ? UI.text : UI.muted, maxW: ww - sw - 19 });
+    if (on) medalRibbon(ctx, cx, cy - rbH / 2, rbW, rbH, r.stripes);
+    else lockedRibbon(ctx, cx, cy - rbH / 2, rbW, rbH);
+    text(ctx, r.label, cx + rbW + 6, cy + 0.5, { size: 8.5, weight: 800, spacing: 0.4, color: on ? UI.text : UI.muted, maxW: cw - rbW - 6 });
   });
-
-  const c = LAYOUT.controls;
-  controlsModule(ctx, c.x, y, c.w, h, null);
 }
 
 export function drawPaused(ctx: CanvasRenderingContext2D) {

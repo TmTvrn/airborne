@@ -4,8 +4,8 @@
 import { COLORS, GROUND_Y, H, MISSION_SECONDS, PHASES, RIBBONS, W, WEAPONS } from '../config.js';
 import { clamp } from '../collision.js';
 import type { Game } from '../game.js';
-import type { HeatState, WeaponMode } from '../types.js';
-import { clock, drawRibbonBar, reducedMotion } from './common.js';
+import type { HeatState, RibbonId, WeaponMode } from '../types.js';
+import { clock, reducedMotion } from './common.js';
 
 // ---- typography & palette ------------------------------------------------------------------
 // One stack everywhere in the UI. Inter / Inter Display / JetBrains Mono are what the capture
@@ -14,6 +14,10 @@ export const UI_FONT = '"Inter", "Segoe UI", "Helvetica Neue", Arial, system-ui,
 export const UI_DISPLAY = '"Inter Display", "Inter", "Segoe UI", "Helvetica Neue", Arial, system-ui, sans-serif';
 export const UI_MONO = '"JetBrains Mono", "SF Mono", ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", monospace';
 export const font = (weight: number, size: number, family = UI_FONT) => `${weight} ${size}px ${family}`;
+/** One numeral style per role: the LCD clock wells (mission clock, TIME HELD) keep the mono LCD face over
+ *  their ghost 8:88 segments; every other number (heat %, kill tally, debrief stats) uses the display face. */
+export const UI_NUM = UI_DISPLAY;
+export const UI_LCD = UI_MONO;
 
 export const UI = {
   brassHi: '#EBCB8B', brass: '#C39A56', brassLo: '#7C5B2D',
@@ -186,6 +190,15 @@ export function lcd(ctx: CanvasRenderingContext2D, x: number, y: number, w: numb
   ctx.strokeStyle = 'rgba(255,214,150,0.16)'; ctx.lineWidth = 1; rr(ctx, x + 0.5, y + 0.5, w - 1, h - 1, 3.5); ctx.stroke();
   ctx.fillStyle = 'rgba(255,255,255,0.035)'; ctx.fillRect(x + 3, y + 3, w - 6, h * 0.38);
 }
+/** Clock digits on an LCD well: the only place the mono LCD face is used, always over its unlit
+ *  8:88 ghost segments so it reads as a deliberate instrument, not a second body font. */
+export function lcdDigits(ctx: CanvasRenderingContext2D, s: string, x: number, y: number, size: number, color: string, align: CanvasTextAlign = 'center') {
+  const ghost = s.replace(/\d/g, '8');
+  const a0 = ctx.globalAlpha;
+  ctx.globalAlpha = a0 * 0.08; text(ctx, ghost, x, y, { size, weight: 800, family: UI_LCD, color, align });
+  ctx.globalAlpha = a0;
+  text(ctx, s, x, y, { size, weight: 800, family: UI_LCD, color, align });
+}
 
 function lamp(ctx: CanvasRenderingContext2D, x: number, y: number, color: string | null) {
   ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.beginPath(); ctx.arc(x, y, 4, 0, TAU); ctx.fill();
@@ -255,6 +268,86 @@ export function statIcon(ctx: CanvasRenderingContext2D, kind: StatIcon, cx: numb
   ctx.restore();
 }
 
+// ---- service ribbons ---------------------------------------------------------------------------
+/** Woven stripe layout for a ribbon bar, symmetric like a real service ribbon: [edge | pin | field
+ *  with a centre pin | pin | edge], built from each ribbon's three colours (edge, field, pin). */
+const RIBBON_BANDS: ReadonlyArray<readonly [number, number, 0 | 1 | 2]> = [
+  [0, 0.17, 0], [0.17, 0.26, 2], [0.26, 0.45, 1], [0.45, 0.55, 2], [0.55, 0.74, 1], [0.74, 0.83, 2], [0.83, 1, 0]
+];
+/** A service ribbon on its brass mounting bar: woven stripes, a satin sheen and a small metal clasp at
+ *  the centre. Used on the title rack, the victory banner and anywhere a ribbon is awarded. */
+export function medalRibbon(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, stripes: readonly [string, string, string]) {
+  ctx.save();
+  // contact shadow + brass mount, 1.5 px proud of the fabric
+  ctx.fillStyle = 'rgba(0,0,0,0.5)'; rr(ctx, x - 1, y, w + 3, h + 3, 2); ctx.fill();
+  const mount = ctx.createLinearGradient(0, y - 1.5, 0, y + h + 1.5);
+  mount.addColorStop(0, UI.brassHi); mount.addColorStop(0.5, UI.brass); mount.addColorStop(1, UI.brassLo);
+  ctx.fillStyle = mount; rr(ctx, x - 1.5, y - 1.5, w + 3, h + 3, 2); ctx.fill();
+  ctx.fillStyle = UI.edge; ctx.fillRect(x - 0.5, y - 0.5, w + 1, h + 1);
+  // fabric
+  for (const [a, b, c] of RIBBON_BANDS) {
+    const x0 = Math.round((x + w * a) * 2) / 2, x1 = Math.round((x + w * b) * 2) / 2;
+    ctx.fillStyle = stripes[c]; ctx.fillRect(x0, y, x1 - x0, h);
+  }
+  // weave: faint vertical threads, then a satin sheen on the top third and shade along the bottom
+  ctx.fillStyle = 'rgba(0,0,0,0.09)';
+  for (let tx = x + 1; tx < x + w; tx += 2) ctx.fillRect(tx, y, 0.6, h);
+  const sheen = ctx.createLinearGradient(0, y, 0, y + h);
+  sheen.addColorStop(0, 'rgba(255,255,255,0.34)'); sheen.addColorStop(0.32, 'rgba(255,255,255,0.06)');
+  sheen.addColorStop(0.62, 'rgba(0,0,0,0)'); sheen.addColorStop(1, 'rgba(0,0,0,0.28)');
+  ctx.fillStyle = sheen; ctx.fillRect(x, y, w, h);
+  // metal clasp: a small brass bar across the centre pin, standing just proud of the ribbon
+  const cw = Math.max(4, Math.round(w * 0.13)), cx = x + w / 2 - cw / 2, cy = y - 1.5, ch = h + 3;
+  ctx.fillStyle = 'rgba(0,0,0,0.55)'; rr(ctx, cx + 0.6, cy + 0.9, cw, ch, 1.2); ctx.fill();
+  const clasp = ctx.createLinearGradient(cx, 0, cx + cw, 0);
+  clasp.addColorStop(0, UI.brassLo); clasp.addColorStop(0.35, '#FFF0C8'); clasp.addColorStop(0.7, UI.brass); clasp.addColorStop(1, UI.brassLo);
+  ctx.fillStyle = clasp; rr(ctx, cx, cy, cw, ch, 1.2); ctx.fill();
+  ctx.strokeStyle = 'rgba(30,18,8,0.75)'; ctx.lineWidth = 0.8; rr(ctx, cx + 0.4, cy + 0.4, cw - 0.8, ch - 0.8, 1); ctx.stroke();
+  ctx.fillStyle = 'rgba(60,36,14,0.7)'; ctx.fillRect(cx + 1, y + h / 2 - 0.4, cw - 2, 0.8);
+  ctx.restore();
+}
+
+/** A small padlock glyph (shackle + body with a keyhole), centred on (cx, cy). */
+export function lockGlyph(ctx: CanvasRenderingContext2D, cx: number, cy: number, s: number, color: string) {
+  ctx.save();
+  const bw = 6.4 * s, bh = 4.8 * s, by = cy - bh / 2 + 1.4 * s;
+  ctx.strokeStyle = color; ctx.lineWidth = 1.3 * s; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(cx - 2 * s, by + 0.2); ctx.lineTo(cx - 2 * s, by - 1.4 * s); ctx.arc(cx, by - 1.4 * s, 2 * s, Math.PI, 0); ctx.lineTo(cx + 2 * s, by + 0.2); ctx.stroke();
+  ctx.fillStyle = color; rr(ctx, cx - bw / 2, by, bw, bh, 1 * s); ctx.fill();
+  ctx.fillStyle = 'rgba(10,6,4,0.85)';
+  ctx.beginPath(); ctx.arc(cx, by + bh * 0.42, 0.75 * s, 0, TAU); ctx.fill();
+  ctx.fillRect(cx - 0.35 * s, by + bh * 0.42, 0.7 * s, bh * 0.36);
+  ctx.restore();
+}
+
+/** A ribbon not yet earned: its outline pressed into the plate (dark upper lip, lit lower lip, the edge
+ *  bands' seams) on a faintly lit brass floor, with a padlock stamped where the clasp would sit. Reads as
+ *  an empty medal slot waiting for its ribbon, never as a missing asset. */
+export function lockedRibbon(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,0.5)'; rr(ctx, x - 1, y - 1, w + 2, h + 2, 2); ctx.fill();
+  const floor = ctx.createLinearGradient(0, y, 0, y + h);
+  floor.addColorStop(0, 'rgba(235,203,139,0.1)'); floor.addColorStop(1, 'rgba(235,203,139,0.27)');
+  ctx.fillStyle = floor; ctx.fillRect(x, y, w, h);
+  // seams where the edge bands would meet the field
+  for (const a of [0.17, 0.83]) {
+    const sx = Math.round((x + w * a) * 2) / 2;
+    ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(sx, y + 1, 0.8, h - 1.5);
+    ctx.fillStyle = 'rgba(255,232,190,0.16)'; ctx.fillRect(sx + 0.8, y + 1, 0.6, h - 1.5);
+  }
+  // embossed lips: shadow along the top and left, light along the bottom and right
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = 'rgba(0,0,0,0.8)';
+  ctx.beginPath(); ctx.moveTo(x + 0.5, y + h - 0.5); ctx.lineTo(x + 0.5, y + 0.5); ctx.lineTo(x + w - 0.5, y + 0.5); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,232,190,0.38)';
+  ctx.beginPath(); ctx.moveTo(x + 1, y + h + 0.5); ctx.lineTo(x + w + 0.5, y + h + 0.5); ctx.lineTo(x + w + 0.5, y + 1); ctx.stroke();
+  // padlock where the clasp would sit, with a crisp cast shadow
+  const s = Math.min(1.15, h / 10.5);
+  lockGlyph(ctx, x + w / 2 + 0.6, y + h / 2 + 0.8, s, 'rgba(0,0,0,0.7)');
+  lockGlyph(ctx, x + w / 2, y + h / 2, s, 'rgba(232,204,150,0.95)');
+  ctx.restore();
+}
+
 // ---- console modules -------------------------------------------------------------------------
 function phaseProgress(g: Game, i: number) {
   const s = PHASES[i]!.start, e = PHASES[i + 1]?.start ?? MISSION_SECONDS;
@@ -293,10 +386,7 @@ function missionModule(ctx: CanvasRenderingContext2D, g: Game, x: number, y: num
   if (relief) { digits = fmt(MISSION_SECONDS); col = COLORS.relief; }
   else if (lost) { digits = fmt(g.heldFor); col = COLORS.critical; }
   else if (finalPush) col = blink(7) > 0.5 ? COLORS.relief : UI.text;
-  const dy = sy + sh / 2 + 5;
-  ctx.globalAlpha = 0.07; text(ctx, '8:88', sx + sw / 2, dy, { size: 23, weight: 800, family: UI_MONO, color: col, align: 'center' });
-  ctx.globalAlpha = 1;
-  text(ctx, digits, sx + sw / 2, dy, { size: 23, weight: 800, family: UI_MONO, color: col, align: 'center' });
+  lcdDigits(ctx, digits, sx + sw / 2, sy + sh / 2 + 5, 23, col);
   text(ctx, relief || lost ? 'TIME HELD' : 'T-MINUS', sx + 6, sy + 7, { size: MIN_TEXT, weight: 800, spacing: 0.6, color: UI.lcdLabel });
 
   const rx = x + MIS.colX, rw = x + w - 9 - rx;
@@ -388,7 +478,7 @@ function weaponChip(ctx: CanvasRenderingContext2D, g: Game, which: WeaponMode, x
   heatMeter(ctx, x + 9, r2 - 3, w - 52, 6, heat, warn, color, active);
   const pct = Math.round(clamp(heat.value, 0, 1) * 100);
   const pc = heat.overheated ? COLORS.heatHot : heat.value > 0.86 ? COLORS.heatHot : heat.value > warn ? COLORS.warning : active ? UI.text : UI.muted;
-  text(ctx, `${pct}%`, x + w - 7, r2 + 0.5, { size: 9.5, weight: 800, family: UI_MONO, color: pc, align: 'right' });
+  text(ctx, `${pct}%`, x + w - 7, r2 + 0.5, { size: 10.5, weight: 800, family: UI_NUM, color: pc, align: 'right' });
 }
 
 function armsChrome(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
@@ -482,12 +572,12 @@ function killsModule(ctx: CanvasRenderingContext2D, g: Game, x: number, y: numbe
     else if (v > prev.v) tallyBump.set(t.label, { v, at: now });
     const since = now - (tallyBump.get(t.label)?.at ?? -9);
     const pop = still() || since > 0.3 ? 0 : 1 - since / 0.3;
-    const num = String(v), fs = num.length > 3 ? 11 : num.length > 2 ? 12.5 : 13.5, is = num.length > 2 ? 0.82 : 0.95;
-    const nw = measure(ctx, num, fs, 800, UI_MONO), iw = 18 * is, total = iw + 4 + nw, x0 = mid - total / 2;
+    const num = String(v), fs = num.length > 3 ? 11.5 : num.length > 2 ? 13 : 14.5, is = num.length > 2 ? 0.8 : 0.95;
+    const nw = measure(ctx, num, fs, 800, UI_NUM), iw = 18 * is, total = iw + 5 + nw, x0 = mid - total / 2;
     const zero = v === 0;
     statIcon(ctx, t.icon, x0 + iw / 2, cy, pop > 0 ? '#FFF3C4' : zero ? 'rgba(195,154,86,0.6)' : UI.brassHi, is);
-    ctx.save(); ctx.translate(x0 + iw + 4 + nw / 2, cy + 0.5); ctx.scale(1 + pop * 0.3, 1 + pop * 0.3);
-    text(ctx, num, 0, 0, { size: fs, weight: 800, family: UI_MONO, color: pop > 0 ? '#FFF3C4' : zero ? 'rgba(191,169,140,0.6)' : UI.text, align: 'center' });
+    ctx.save(); ctx.translate(x0 + iw + 5 + nw / 2, cy + 0.5); ctx.scale(1 + pop * 0.3, 1 + pop * 0.3);
+    text(ctx, num, 0, 0, { size: fs, weight: 800, family: UI_NUM, color: pop > 0 ? '#FFF3C4' : zero ? 'rgba(191,169,140,0.6)' : UI.text, align: 'center' });
     ctx.restore();
   });
 }
@@ -535,9 +625,12 @@ function reportModule(ctx: CanvasRenderingContext2D, g: Game, won: boolean, y: n
     // zero tallies sit back in brass so the real numbers pop
     const zero = none || Math.round(s.value(g)) === 0;
     const col = s.lcd ? accent : zero ? 'rgba(191,169,140,0.55)' : UI.text;
-    const nw = measure(ctx, num, 19, 800, UI_MONO), total = 18 + 7 + nw, x0 = mid - total / 2;
+    // LCD chips keep the clock face; every count uses the display numerals (3-4 digits fit with room).
+    const size = s.lcd ? 19 : num.length > 4 ? 18 : 21, fam = s.lcd ? UI_LCD : UI_NUM;
+    const nw = measure(ctx, num, size, 800, fam), total = 18 + 7 + nw, x0 = mid - total / 2;
     statIcon(ctx, s.icon, x0 + 9, cy, s.lcd ? accent : zero ? 'rgba(195,154,86,0.6)' : UI.brassHi, 1.08);
-    text(ctx, num, x0 + 25, cy + 1, { size: 19, weight: 800, family: UI_MONO, color: col });
+    if (s.lcd) lcdDigits(ctx, num, x0 + 25, cy + 1, size, col, 'left');
+    else text(ctx, num, x0 + 25, cy + 1.5, { size, weight: 800, family: fam, color: col });
   });
 }
 
@@ -643,6 +736,17 @@ const THREAT_CAPS = new Set([
   'AIR MINE!', 'TANK AIMING'
 ]);
 const RELIEF_CAPS = new Set(['RELIEF INBOUND', '30 SECONDS', '10 SECONDS']);
+/** Explanatory sublines for short event callouts, used whenever the sim says one without a subline,
+ *  so every caption plate reads as headline + what it means for the player. */
+const CAPTION_SUBS: Readonly<Record<string, string>> = {
+  'HARD LANDING': 'The fall cracked its hull. Mortar it now.',
+  'CRASH LANDING': 'It fell onto another tank and broke up.',
+  'DOMINO CUT!': 'A falling trooper cut the chute below him.',
+  'CRUSHED!': 'A falling body flattened the men below.',
+  'CHAIN BLAST!': 'The mine took everything near it down.',
+  'AIM SPOILED': "A near miss threw off the tank's shot.",
+  'OFFICER DOWN': 'His squad is stunned. Hit them now!'
+};
 let capText = '', capSub = '', capSeenAt = 0, capGoneAt = -1, capPrevSim = -1;
 
 /** Caption open / close: a fast centre-out clip-wipe on an always-opaque plate. The plate is fully
@@ -660,7 +764,7 @@ export function drawCaption(ctx: CanvasRenderingContext2D, g: Game) {
     // The same caption said again (or re-said while closing) simply stays / snaps open.
     if (g.caption !== capText || simT < capPrevSim) capSeenAt = advanced ? simT : simT - 1;
     else if (capGoneAt >= 0) capSeenAt = simT - 1;
-    capText = g.caption; capSub = g.captionSub; capGoneAt = -1;
+    capText = g.caption; capSub = g.captionSub || (CAPTION_SUBS[g.caption] ?? ''); capGoneAt = -1;
     open = ease((simT - capSeenAt) / CAP_WIPE);
   } else if (capText) {
     if (capGoneAt < 0) capGoneAt = advanced ? capPrevSim : simT - 1;
@@ -802,7 +906,7 @@ function debriefBanner(ctx: CanvasRenderingContext2D, o: Debrief) {
   const kickW = measure(ctx, o.kicker, 8.5, 800, UI_FONT, 1.4) + 26;
   const titleW = measure(ctx, o.title, o.titleSize, 900, UI_DISPLAY, 1.2), subW = measure(ctx, o.sub, 12, 600);
   const leftW = Math.max(kickW, titleW, subW);
-  const n = o.ribbons.length, rbW = n <= 2 ? 80 : 64, rbH = 10, rbGap = 12, ribbonsW = n ? n * rbW + (n - 1) * rbGap : 0;
+  const n = o.ribbons.length, rbW = n <= 2 ? 76 : n === 3 ? 62 : 56, rbH = 12, rbGap = n >= 3 ? 16 : 14, ribbonsW = n ? n * rbW + (n - 1) * rbGap : 0;
   const ctaH = 30, ctaW = Math.max(196, measure(ctx, o.cta, 11.5, 800, UI_FONT, 1.6) + 64);
   const pw = Math.round(padX * 2 + leftW + (n ? gap * 2 + ribbonsW : 0) + gap * 2 + ctaW), px = Math.round(W / 2 - pw / 2);
   ctx.globalAlpha = o.alpha;
@@ -822,23 +926,20 @@ function debriefBanner(ctx: CanvasRenderingContext2D, o: Debrief) {
     const k = clamp(o.rightAlpha, 0, 1);
     let rx = dx + gap;
     for (const r of o.ribbons) {
-      const by = cy - 12;
+      const by = cy - 13;
       if (k < 1) {
         ctx.globalAlpha = o.alpha;
         ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(rx, by, rbW, rbH);
         ctx.strokeStyle = 'rgba(235,203,139,0.35)'; ctx.lineWidth = 1; ctx.strokeRect(rx + 0.5, by + 0.5, rbW - 1, rbH - 1);
       }
       if (k > 0.01) {
-        const sc = 1 + 0.35 * (1 - k);
+        const sc = 1 + 0.2 * (1 - k);
         ctx.save(); ctx.globalAlpha = o.alpha * k;
         ctx.translate(rx + rbW / 2, by + rbH / 2); ctx.scale(sc, sc); ctx.translate(-rbW / 2, -rbH / 2);
-        ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(1, 2, rbW, rbH);
-        drawRibbonBar(ctx, 0, 0, rbW, rbH, r.stripes);
+        medalRibbon(ctx, 0, 0, rbW, rbH, r.stripes);
         ctx.restore();
-      }
-      if (k > 0.01) {
         ctx.globalAlpha = o.alpha * k;
-        text(ctx, r.label, rx + rbW / 2, cy + 8, { size: 8, weight: 800, spacing: 0.6, color: UI.brassHi, align: 'center', maxW: rbW + rbGap - 4 });
+        text(ctx, r.label, rx + rbW / 2, cy + 9, { size: 8.5, weight: 800, spacing: 0.5, color: UI.brassHi, align: 'center', maxW: rbW + rbGap - 9 });
       }
       rx += rbW + rbGap;
     }
@@ -854,6 +955,18 @@ export function drawStatus(ctx: CanvasRenderingContext2D, g: Game) {
   else if (g.status === 'lost') drawDefeat(ctx, g);
 }
 
+/** What each ribbon commends, for the victory citation line. */
+const CITATION: Readonly<Record<RibbonId, string>> = {
+  ironRidge: 'an unbroken line', domino: 'chain kills', coldSteel: 'a cool barrel', interceptor: 'sharp intercepts'
+};
+/** One short citation tied to the ribbons this run earned (falls back to the plain verdict). */
+export function commendation(earned: ReadonlyArray<RibbonId>): string {
+  const p = RIBBONS.filter(r => earned.includes(r.id)).map(r => CITATION[r.id]);
+  if (p.length === 0) return 'You held the ridge for six minutes.';
+  if (p.length === RIBBONS.length) return 'Full rack: every citation earned.';
+  return `Cited for ${p.length === 1 ? p[0] : `${p.slice(0, -1).join(', ')} and ${p[p.length - 1]}`}.`;
+}
+
 function drawVictory(ctx: CanvasRenderingContext2D, g: Game) {
   const t = g.statusTimer - g.reliefBannerAt;
   const k1 = still() ? 1 : ease(t / 0.35);           // verdict drops in with the second strike
@@ -866,7 +979,7 @@ function drawVictory(ctx: CanvasRenderingContext2D, g: Game) {
   ctx.fillStyle = v; ctx.fillRect(0, 0, W, CONSOLE_TOP - 10);
   debriefBanner(ctx, {
     kicker: 'MISSION COMPLETE', kickerFill: COLORS.relief, title: 'RELIEF ARRIVED', titleSize: 29, titleColor: COLORS.relief,
-    titleOutline: 'rgba(6,24,20,0.9)', sub: 'You held the ridge for six minutes.', accent: COLORS.relief, cta: 'CLICK TO PLAY AGAIN',
+    titleOutline: 'rgba(6,24,20,0.9)', sub: commendation(g.earnedRibbons), accent: COLORS.relief, cta: 'CLICK TO PLAY AGAIN',
     progress: g.canRestart() ? 1 : clamp(t / 1.4, 0, 0.97), ribbons: RIBBONS.filter(r => g.earnedRibbons.includes(r.id)),
     alpha: k1, rightAlpha: k2, drop: (1 - k1) * 26, slam: 1
   });

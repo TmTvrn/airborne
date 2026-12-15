@@ -71,9 +71,30 @@ function beginAttract(seed = attractSeed, from: number = ATTRACT_SEGMENTS[attrac
   for (let i = 0, n = Math.round(ATTRACT_PREROLL / FIXED_DT); i < n; i++) stepAttract(false);
   attractT = 0;
 }
+// Attract-only airspace. The logo cartouche covers the top-centre sky (to y 134, feathered to 154), so in
+// the demo the heavy transports cruise high enough (y <= 76) to pass wholly behind it, and every helicopter
+// lane sits one step lower (top lane y 186), clear of its soft edge. Jets keep their lanes (62-80): they
+// streak behind the plate. Applied once per airframe, before it enters the screen.
+const ATTRACT_TRANSPORT_ALT = 76, ATTRACT_HELI_DROP = 14;
+const attractTuned = new WeakSet<object>();
+function tuneAttractAirspace() {
+  for (const a of game.aircraft) {
+    if (attractTuned.has(a)) continue;
+    attractTuned.add(a);
+    if (a.x < W || a.state === 'dying') continue;
+    if (a.kind === 'transport') {
+      const alt = Math.min(a.alt ?? a.y, ATTRACT_TRANSPORT_ALT);
+      a.alt = alt; a.y = alt; a.py = alt;
+    } else if (a.kind === 'helicopter') {
+      a.lane += ATTRACT_HELI_DROP; a.y += ATTRACT_HELI_DROP; a.py += ATTRACT_HELI_DROP;
+    }
+  }
+}
 function stepAttract(allowRestart = true) {
+  tuneAttractAirspace();
   autopilot(game, attractInput, FIXED_DT);
   game.update(attractInput, FIXED_DT);
+  tuneAttractAirspace();
   game.consumeEvents();
   game.caption = ''; game.captionSub = ''; game.captionTimer = 0;
   attractT += FIXED_DT;
