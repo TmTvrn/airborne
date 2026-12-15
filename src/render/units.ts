@@ -3,11 +3,14 @@
 // Colour language: hostiles keep the painted desert camo but wear ONE rim language at all times:
 // a crisp ink outline, a red-orange rim and a thin pale outer hairline that strengthens at dusk
 // (separation from the magenta sky); red insignia and blinking red strobes. Friendlies wear
-// teal/cyan. Every threat to the pit speaks one telegraph language, the red/white candy stripe on
-// a dark underlay, and obeys one priority rule (Nex Machina): the next two threats to hit draw
-// their full telegraph at full contrast, the rest shrink to a small marker on the unit.
-// Everything aimed at the pit merges into ONE bracket around the pit plus a docked row of threat
-// icons, and the next hit's icon also rides beside the player's reticle. Labels draw last.
+// teal/cyan. Every threat to the pit keeps one telegraph strength (dark underlay, signal red,
+// white-hot core) but each threat class has its own shape (jet lock brackets, missile spinning
+// ring, rocket chevron ring, shell beaded arc + impact cross, mine drop line + ground ring, banzai
+// chevron arrows, commando dagger plate), drawn on every lethal round at every rank. One priority
+// rule (Nex Machina) decides only the long line or arc: the next hit draws it as the candy stripe,
+// the one after in its class pattern, the rest none. Everything aimed at the pit merges into ONE
+// bracket around the pit plus a docked row of threat icons, and a pin on the player's reticle
+// points at the next hit. Labels draw last, never in the caption strip, never in the attract demo.
 import { assets, type Sprite } from '../assets.js';
 import { BUNKER, COLORS, KNOLL_FOOT_X, PIVOT, UNITS, W, H, groundAt } from '../config.js';
 import { clamp, lerp, smoothstep } from '../collision.js';
@@ -50,7 +53,7 @@ function mixHex(a: string, b: string, k: number) {
 // and the hit flash pair: a bright outer outline ring and a tinted body that is added on top.
 // Painted sprites (heli, transport, jet, tank) and procedural airframes (gunship, relief jet,
 // tank variants) share the pipeline, so every silhouette gets the same outline and rim.
-type UnitName = 'heli' | 'gunship' | 'transport' | 'jet' | 'fjet' | 'tank' | 'tank1' | 'tank2';
+type UnitName = 'heli' | 'gunship' | 'transport' | 'jet' | `fjet${number}` | 'tank' | 'tank1' | 'tank2';
 type Livery = 'hostile' | 'friendly';
 type Layer = 'base' | 'body' | 'dusk' | 'char' | 'ring' | 'tint' | 'shadow';
 /** Any image source with its logical draw size (painted sprites or procedural canvases). */
@@ -181,15 +184,16 @@ function unitLayer(name: UnitName, s: Src, livery: Livery, layer: Layer): HTMLCa
       paintMarkings(x, name, s.w, s.h, livery);
     }
   } else if (layer === 'tint') {
-    // The body's own shading lifted toward white: added on top, darks stay darker than lights,
-    // so panel lines, windows and insignia keep reading through the flash.
+    // Hit-flash body: mostly white with a trace of the body's own shading. Added on top of the
+    // body it drives the whole silhouette to white-hot (Metal Slug), while the darkest panel lines
+    // stay a light grey and the ink outline outside the body stays dark, so the shape still reads.
     const body = unitLayer(name, s, livery, 'body');
     const [cc, x] = layerCanvas(s); c = cc;
     if (x && body) {
       x.setTransform(1, 0, 0, 1, 0, 0);
       x.drawImage(body, 0, 0);
       x.globalCompositeOperation = 'source-atop';
-      x.fillStyle = 'rgba(255,250,236,0.42)'; x.fillRect(0, 0, c.width, c.height);
+      x.fillStyle = 'rgba(255,252,244,0.74)'; x.fillRect(0, 0, c.width, c.height);
     }
   } else {
     const body = unitLayer(name, s, livery, 'body');
@@ -266,11 +270,11 @@ function drawUnit(ctx: CanvasRenderingContext2D, name: UnitName, s: Src, livery:
   if (char > 0) over('char', char);
   if (flash > 0.02) {
     // Hit flash: held at full strength for its whole (short) life so a still frame catches it.
-    // An additive tint keeps the shading (no flat fill), a white outline ring hugs the
-    // silhouette and a ring of sparks bursts out around the hull.
+    // A strong additive white drives the body to white-hot, a white outline ring hugs the ink
+    // outline (the silhouette stays crisp) and a ring of sparks bursts out around the hull.
     const prev = ctx.globalCompositeOperation;
     ctx.globalCompositeOperation = 'lighter';
-    over('tint', still() ? 0.4 : 0.72);
+    over('tint', still() ? 0.5 : 1);
     ctx.globalCompositeOperation = prev;
     over('ring', 1);
     ctx.globalAlpha = base;
@@ -415,13 +419,15 @@ function iconChip(ctx: CanvasRenderingContext2D, x: number, y: number, size: num
   ctx.restore();
 }
 
-/** Open chevron centred at (x,y) pointing along angle `ang`. */
-function chevron(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, ang: number) {
+/** Adds an open chevron centred at (x,y) pointing along angle `ang` to the current path. */
+function chevronPath(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, ang: number) {
   const c = Math.cos(ang), s = Math.sin(ang);
   const bx = x - c * size * 0.5, by = y - s * size * 0.5;
-  ctx.beginPath();
   ctx.moveTo(bx - s * size * 0.8, by + c * size * 0.8); ctx.lineTo(x + c * size * 0.5, y + s * size * 0.5); ctx.lineTo(bx + s * size * 0.8, by - c * size * 0.8);
-  ctx.stroke();
+}
+/** Starts a path holding one open chevron (stroke it with `inked`). */
+function chevron(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, ang: number) {
+  ctx.beginPath(); chevronPath(ctx, x, y, size, ang);
 }
 
 /** Four L-shaped corner brackets around (x,y), rotated by `rot` (adds to the current path). */
@@ -459,16 +465,85 @@ function candy(ctx: CanvasRenderingContext2D, width: number, speed = 90, flash =
   ctx.lineCap = cap;
 }
 
-/** Small rank-2+ marker: a ring with a hot centre, on the threat itself. */
-function threatMarker(ctx: CanvasRenderingContext2D, x: number, y: number, alpha: number) {
-  if (alpha <= 0.02) return;
-  const a0 = ctx.globalAlpha;
-  ctx.globalAlpha = a0 * alpha;
-  ctx.beginPath(); ctx.arc(x, y, 6.5, 0, TAU);
-  ctx.strokeStyle = TEL_UNDER; ctx.lineWidth = 4.2; ctx.stroke();
-  ctx.strokeStyle = TEL; ctx.lineWidth = 1.8; ctx.stroke();
-  ctx.fillStyle = blink(3, 0.5, x * 0.01) ? TEL_HOT : TEL; ctx.beginPath(); ctx.arc(x, y, 1.8, 0, TAU); ctx.fill();
-  ctx.globalAlpha = a0;
+// ---- class telegraph shapes ---------------------------------------------------------------------
+// Every lethal round and every wind-up wears its own class shape at EVERY rank (rank only scales it):
+//   jet      = lock brackets around the airframe      missile  = big spinning lock ring
+//   rocket   = small chevron ring + short dashed lead  shell    = dotted ballistic arc + impact cross
+//   mine     = vertical drop line + ground ring        banzai   = chevron arrows
+//   commando = dagger plate
+// Rank decides only the long line or arc to the pit: the next hit draws it as the candy stripe, the
+// one after in its class pattern (solid, long dash, dash, beads), later ones not at all. All of it
+// keeps one strength: a dark underlay, saturated signal red and a white-hot core.
+type LineStyle = 'candy' | 'solid' | 'longdash' | 'dash' | 'dots';
+const CLASS_LINE: Record<ThreatKind, LineStyle> = {
+  jet: 'solid', missile: 'longdash', rocket: 'dash', gunship: 'dash', shell: 'dots', tank: 'dots', mine: 'solid', banzai: 'solid', commando: 'dash'
+};
+/** The next threat to hit (rank 0) wears the candy stripe; the others their class pattern. */
+const lineOf = (kind: ThreatKind, s: number): LineStyle => s > 0.9 ? 'candy' : CLASS_LINE[kind];
+
+/** Strokes the current path in a telegraph line style (always on a dark underlay). */
+function telLine(ctx: CanvasRenderingContext2D, style: LineStyle, width: number, speed = 90, flash = false, seg = 9) {
+  if (style === 'candy') { candy(ctx, width, speed, flash, seg); return; }
+  const cap = ctx.lineCap;
+  const red = flash ? TEL_HOT : TEL, hot = flash ? TEL : TEL_HOT;
+  ctx.lineDashOffset = still() ? 0 : -clock * speed;
+  if (style === 'dots') {
+    // round beads: a dark ring, a red bead and a white-hot core (bigger and hotter than the cyan mortar dots)
+    ctx.lineCap = 'round'; ctx.setLineDash([0.01, width * 3.4 + 4]);
+    ctx.strokeStyle = TEL_UNDER; ctx.lineWidth = width + 4.6; ctx.stroke();
+    ctx.strokeStyle = red; ctx.lineWidth = width + 1.8; ctx.stroke();
+    ctx.strokeStyle = hot; ctx.lineWidth = width * 0.62; ctx.stroke();
+  } else {
+    if (style !== 'solid') { ctx.lineCap = 'butt'; ctx.setLineDash(style === 'longdash' ? [18, 8] : [7, 6]); }
+    ctx.strokeStyle = TEL_UNDER; ctx.lineWidth = width + 3.6; ctx.stroke();
+    ctx.strokeStyle = red; ctx.lineWidth = width; ctx.stroke();
+    ctx.strokeStyle = hot; ctx.lineWidth = Math.max(0.9, width * 0.36); ctx.stroke();
+  }
+  ctx.setLineDash([]); ctx.lineDashOffset = 0; ctx.lineCap = cap;
+}
+
+/** Jet: four lock brackets around the airframe, closing in (k 0..1) as the lock completes. */
+function jetBrackets(ctx: CanvasRenderingContext2D, x: number, y: number, k: number, w: number, hot: boolean) {
+  ctx.lineCap = 'square'; ctx.lineJoin = 'miter';
+  brackets(ctx, x, y, lerp(JET_HALF + 13, JET_HALF + 4, k), lerp(22, 16, k), 0, 9);
+  inked(ctx, hot ? TEL_HOT : TEL, w, 3.4);
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+}
+
+/** Missile: a big spinning lock ring (four red arcs on a dark ring, white-hot ticks pointing in). */
+function missileRing(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, w: number, phase: number, hot: boolean) {
+  const rot = still() ? 0.4 : clock * 3.4 + phase;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, TAU);
+  ctx.strokeStyle = TEL_UNDER; ctx.lineWidth = w + 3.4; ctx.stroke();
+  ctx.beginPath();
+  for (let i = 0; i < 4; i++) { const a0 = rot + i * TAU / 4 + 0.26; ctx.moveTo(x + Math.cos(a0) * r, y + Math.sin(a0) * r); ctx.arc(x, y, r, a0, a0 + TAU / 4 - 0.52); }
+  ctx.strokeStyle = hot ? TEL_HOT : TEL; ctx.lineWidth = w; ctx.stroke();
+  ctx.beginPath();
+  for (let i = 0; i < 4; i++) { const a = rot + i * TAU / 4, c = Math.cos(a), s = Math.sin(a); ctx.moveTo(x + c * (r + 4.5), y + s * (r + 4.5)); ctx.lineTo(x + c * (r - 6), y + s * (r - 6)); }
+  inked(ctx, hot ? TEL : TEL_HOT, 2.2, 2.8);
+}
+
+/** Rocket: a small ring of three chevrons pointing in at the round, turning slowly. */
+function chevronRing(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, size: number, w: number, phase: number, hot = false) {
+  const rot = still() ? 0 : clock * 2.6 + phase;
+  ctx.beginPath();
+  for (let i = 0; i < 3; i++) { const a = rot + i * TAU / 3; chevronPath(ctx, x + Math.cos(a) * r, y + Math.sin(a) * r, size, a + Math.PI); }
+  inked(ctx, hot ? TEL_HOT : TEL, w, 3);
+}
+
+/** Tank shell: an impact cross where the round comes down (white-hot in its last instant). */
+function impactCross(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, hot: boolean) {
+  if (x < -10 || x > W + 10) return;
+  ctx.beginPath();
+  ctx.moveTo(x - size, y - size * 0.62); ctx.lineTo(x + size, y + size * 0.62);
+  ctx.moveTo(x + size, y - size * 0.62); ctx.lineTo(x - size, y + size * 0.62);
+  inked(ctx, hot ? TEL_HOT : TEL, 2.6, 3.4);
+  ctx.fillStyle = hot ? TEL : TEL_HOT; ctx.beginPath(); ctx.arc(x, y, 1.7, 0, TAU); ctx.fill();
+}
+
+/** Commando: the dagger chip (the small form of the COMMANDO plate). */
+function daggerChip(ctx: CanvasRenderingContext2D, x: number, y: number, hot: boolean) {
+  iconChip(ctx, x, y, 17, 'commando', hot ? TEL_HOT : TEL);
 }
 /** Sparks + smoke wisp leaking from a damaged hull (local coordinates). */
 function damageLeak(ctx: CanvasRenderingContext2D, x: number, y: number, seed: number) {
@@ -494,10 +569,10 @@ function damageLeak(ctx: CanvasRenderingContext2D, x: number, y: number, seed: n
 // ---- threat priority --------------------------------------------------------------------------
 // Game.nextThreats() lists every live attack on the pit, soonest first. Each threat keeps a
 // displayed strength that eases toward its rank's target (1 for the next to hit, 0.8 for the one
-// after, 0 for the rest), so a rank change cross-fades instead of popping. Ranks 0 and 1 both draw
-// their full candy-stripe telegraph at full contrast (rank 1 a touch thinner, never dimmer); only
-// ranks 2+ recede to a small marker on the unit. The ranking is refreshed once per frame by
-// drawRallyMarker (the first units layer the compositor calls).
+// after, 0 for the rest), so a rank change cross-fades instead of popping. Every rank keeps its
+// class shape on the unit or round; ranks 0 and 1 add the long line or arc at full contrast (the
+// candy stripe for rank 0, the class pattern for rank 1, a touch thinner, never dimmer). The
+// ranking is refreshed once per frame by drawRallyMarker (the first units layer the compositor calls).
 interface ThreatView { id: number; rank: number; s: number; target: number; eta: number; kind: ThreatKind; x: number; y: number; seen: boolean; }
 const threatViews = new Map<number, ThreatView>();
 /** Live threats in rank order (index 0 = next to hit). Rebuilt each frame. */
@@ -536,12 +611,10 @@ function strength(id: number) { const v = threatViews.get(id); return v ? v.s : 
 const telA = (s: number) => smoothstep(0.06, 0.42, s);
 /** Stroke width of a telegraph: `w` for the next threat to hit, about 80% of it for the one after. */
 const telW = (s: number, w = 2.8) => w * (0.8 + 0.2 * smoothstep(0.82, 0.98, s));
-/** Alpha of the small rank-2+ marker on the unit. */
+/** Alpha of the rank-2+ (muted) form of a wind-up on the unit itself. */
 const markerAlpha = (s: number) => s < 0 ? 0 : 0.9 * (1 - smoothstep(0.05, 0.42, s));
 /** Alpha of rank-0/1 labels and plates. */
 const labelAlpha = (s: number) => smoothstep(0.5, 0.74, s);
-/** Alpha of next-hit-only elements (ground impact rings). */
-const leadAlpha = (s: number) => smoothstep(0.84, 0.97, s);
 
 /** Refreshes the threat ranking for this frame (every telegraph is drawn later, in drawWarnings). */
 export function drawRallyMarker(_ctx: CanvasRenderingContext2D, g: Game) {
@@ -558,7 +631,7 @@ function dyingRotation(c: Aircraft) {
 /** Flames that cling to a falling airframe, streaming up and back (world space). */
 function drawAirframeFire(ctx: CanvasRenderingContext2D, c: Aircraft, x: number, y: number, rot: number) {
   const pts: ReadonlyArray<readonly [number, number]> = c.kind === 'helicopter' ? [[heliGeo(c.variant === 'gunship').brk - 3, -1], [-4, -12]]
-    : c.kind === 'jet' ? [[34, 4], [6, 2]] : [[-34, -4], [-28, 12], [30, -2]];
+    : c.kind === 'jet' ? [[42, 3], [8, 2]] : [[-39, -5], [-32, 14], [35, -2]];
   const cs = Math.cos(rot), sn = Math.sin(rot);
   const fire = getPuff('', true), smoke = getPuff('rgba(26,20,18,0.85)');
   ctx.save();
@@ -587,9 +660,15 @@ function airDepth(c: Aircraft) {
   return (c.state === 'dying' ? 0 : 10) + rank;
 }
 const airOrder: Aircraft[] = [];
+/** Transports are drawn 1.15x their sprite size (the C-130 dwarfs a helicopter); the sim's hit radius matches. */
+const TRANSPORT_SCALE = 1.15;
+/** Jets are drawn longer and slimmer than their sprite (a fast jet, not a helicopter-sized blob). */
+const JET_STRETCH_X = 1.24, JET_STRETCH_Y = 0.86;
+/** Half length of the drawn jet airframe. */
+const JET_HALF = 51;
 /** Rough half extents of an airframe (for overlap tests). */
 function airHalf(c: Aircraft): [number, number] {
-  return c.kind === 'transport' ? [78, 30] : c.kind === 'jet' ? [38, 13] : c.variant === 'gunship' ? [44, 17] : [40, 16];
+  return c.kind === 'transport' ? [90, 35] : c.kind === 'jet' ? [JET_HALF, 12] : c.variant === 'gunship' ? [44, 17] : [40, 16];
 }
 /** True if `c` overlaps an airframe drawn before it (index < i) in this frame's draw order. */
 function overlapsBelow(i: number, a: number) {
@@ -603,28 +682,91 @@ function overlapsBelow(i: number, a: number) {
   return false;
 }
 
-/** Damage pips on a labelled plate ("ARMOR"), drawn level above a damaged heavy airframe. */
-function armorPlate(ctx: CanvasRenderingContext2D, x: number, y: number, hp: number, maxHp: number) {
-  const pw = 6, gap = 2;
-  ctx.save();
-  ctx.font = `900 8px ${FONT_DISPLAY}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-  const lw = ctx.measureText('ARMOR').width;
-  const w = 5 + lw + 5 + maxHp * (pw + gap) - gap + 5, h = 11, x0 = x - w / 2;
-  ctx.fillStyle = 'rgba(20,10,8,0.84)';
-  ctx.beginPath(); ctx.roundRect(x0, y - h / 2, w, h, 3); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,197,80,0.6)'; ctx.lineWidth = 1; ctx.stroke();
-  ctx.fillStyle = '#FFE2A8'; ctx.fillText('ARMOR', x0 + 5, y + 0.5);
+/** Captions and banners own the top strip: no in-world label, pip or plate is drawn above this y. */
+const HUD_TOP = 58;
+
+/** Compact damage pips (no word) on a small dark bar, tucked just above a damaged heavy airframe. */
+function pipBar(ctx: CanvasRenderingContext2D, x: number, y: number, hp: number, maxHp: number) {
+  const pw = 5, ph = 4, gap = 1.6;
+  const w = maxHp * pw + (maxHp - 1) * gap + 5, h = ph + 4, x0 = x - w / 2, y0 = y - h / 2;
+  ctx.fillStyle = 'rgba(18,9,7,0.9)';
+  ctx.beginPath(); ctx.roundRect(x0, y0, w, h, 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,214,150,0.6)'; ctx.lineWidth = 1; ctx.stroke();
   for (let i = 0; i < maxHp; i++) {
-    ctx.fillStyle = i < hp ? AMBER : 'rgba(255,255,255,0.14)';
-    ctx.fillRect(x0 + 10 + lw + i * (pw + gap), y - 2.5, pw, 5);
+    ctx.fillStyle = i < hp ? (hp <= 1 ? TEL : AMBER) : 'rgba(255,255,255,0.16)';
+    ctx.fillRect(x0 + 2.5 + i * (pw + gap), y0 + 2, pw, ph);
   }
+}
+
+/**
+ * Muzzle flash per helicopter this frame (strafing gunships and door gunners): a strength (1 while a
+ * round has just left the gun, softer while the burst's last rounds are still close) and the firing
+ * angle. Derived from the tracers in flight, so the flash always sits where the dashes come from.
+ */
+const gunFlash = new Map<number, { k: number; ang: number }>();
+/** Sim muzzle of a helicopter's strafing gun (matches Game.updateStrafe). */
+const gunMuzzle = (h: Aircraft & { kind: 'helicopter' }): [number, number] => h.variant === 'gunship' ? [-24, 9] : [-4, 12];
+function scanGunFire(g: Game) {
+  gunFlash.clear();
+  for (const c of g.aircraft) {
+    if (c.kind !== 'helicopter' || !c.alive || c.state === 'dying') continue;
+    // mid-burst (and still allowed to fire, as in Game.updateStrafe): the gun hammers even between two rounds
+    const gun = c.variant === 'gunship';
+    if ((c.burstLeft ?? 0) > 0 && g.status === 'active' && c.x <= W - 24 && c.x >= (gun ? 300 : 430) && !(gun && c.state === 'dropTell')) {
+      const [mx, my] = gunMuzzle(c), tx = c.burstX ?? 380;
+      gunFlash.set(c.id, { k: 1, ang: Math.atan2(groundAt(tx) - (c.y + my), tx - (c.x + mx)) });
+    }
+  }
+  for (const p of g.enemyProjectiles) {
+    if (!p.alive || !g.isTracer(p)) continue;
+    const sp = Math.hypot(p.vx, p.vy) || 1;
+    for (const c of g.aircraft) {
+      if (c.kind !== 'helicopter' || !c.alive || c.state === 'dying') continue;
+      const [lx, ly] = gunMuzzle(c), dx = p.x - (c.x + lx), dy = p.y - (c.y + ly);
+      const d = Math.hypot(dx, dy);
+      if (d > 170 || dx * p.vx + dy * p.vy < 0 || Math.abs(dx * p.vy - dy * p.vx) / sp > 16) continue;
+      const k = d < 70 ? 1 : 0.5, cur = gunFlash.get(c.id);
+      if (!cur || k > cur.k) gunFlash.set(c.id, { k, ang: Math.atan2(p.vy, p.vx) });
+    }
+  }
+}
+
+/** Star-shaped muzzle bloom along `ang` (local coordinates): ink edge, orange, yellow, white-hot core. */
+function muzzleFlash(ctx: CanvasRenderingContext2D, x: number, y: number, ang: number, k: number, seed: number) {
+  const f = still() ? 0.8 : 0.6 + 0.4 * fract(Math.sin(Math.floor(clock * 60) * 12.9898 + seed * 78.233) * 43758.5453);
+  const L = (13 + 8 * f) * (0.7 + 0.3 * k), r0 = 2.4 + 1.2 * k;
+  // an eight-point star with a long forward flare (perpendicular side spikes: it never reads as an arrowhead)
+  const Q = Math.PI / 4;
+  const spikes: ReadonlyArray<readonly [number, number]> = [[-3 * Q, 0.24], [-2 * Q, 0.52], [-Q, 0.3], [0, 1], [Q, 0.3], [2 * Q, 0.52], [3 * Q, 0.24], [4 * Q, 0.3]];
+  const star = (sc: number) => {
+    ctx.beginPath();
+    for (let i = 0; i < spikes.length; i++) {
+      const [a0, l] = spikes[i]!, [a1] = spikes[(i + 1) % spikes.length]!;
+      const mid = i === spikes.length - 1 ? (a0 + a1 + TAU) / 2 : (a0 + a1) / 2;
+      ctx.lineTo(Math.cos(a0) * L * l * sc, Math.sin(a0) * L * l * sc);
+      ctx.lineTo(Math.cos(mid) * r0 * sc, Math.sin(mid) * r0 * sc);
+    }
+    ctx.closePath();
+  };
+  ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+  const prev = ctx.globalCompositeOperation;
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = 0.85 * k;
+  ctx.drawImage(getPuff('rgba(255,160,60,0.9)'), -L * 0.55, -L * 0.75, L * 1.5, L * 1.5);
+  ctx.globalCompositeOperation = prev; ctx.globalAlpha = 1;
+  ctx.lineJoin = 'round';
+  star(1); ctx.strokeStyle = 'rgba(30,10,6,0.85)'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = '#FF7A22'; ctx.fill();
+  star(0.68); ctx.fillStyle = '#FFD860'; ctx.fill();
+  star(0.38); ctx.fillStyle = '#FFFFFF'; ctx.fill();
   ctx.restore();
 }
 
-/** True while the attract demo plays behind the title (no reticle): in-unit alert badges stay off the title panel. */
+/** True while the attract demo plays behind the title (no reticle): in-world labels, pips and badges stay off. */
 let demoView = false;
 export function drawAircraft(ctx: CanvasRenderingContext2D, g: Game, a: number, dusk: number) {
   demoView = !cursorShown(g);
+  scanGunFire(g);
   airOrder.length = 0;
   for (const c of g.aircraft) if (c.alive && !(c.kind === 'jet' && c.state === 'warning')) airOrder.push(c);
   airOrder.sort((p, q) => airDepth(p) - airDepth(q) || p.id - q.id);
@@ -637,20 +779,24 @@ export function drawAircraft(ctx: CanvasRenderingContext2D, g: Game, a: number, 
     if (!dying && i > 0 && overlapsBelow(i, a)) shadowNext = 0.38;
     ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(rot);
     if (c.kind === 'helicopter') drawHeli(ctx, c, g, dusk);
-    else if (c.kind === 'transport') drawTransport(ctx, c, dusk);
+    else if (c.kind === 'transport') { ctx.scale(TRANSPORT_SCALE, TRANSPORT_SCALE); drawTransport(ctx, c, dusk); }
     else drawJet(ctx, c, dusk);
     shadowNext = 0;
     ctx.restore();
     if (dying) drawAirframeFire(ctx, c, p.x, p.y, rot);
   }
-  // Labelled armor plates go over every airframe so a passing heli never hides one. A plate only
-  // draws while its airframe is on screen: no orphan bar is ever left at an edge.
+  // Damage pips go over every airframe so a passing heli never hides them. They draw only while the
+  // airframe is on screen (no orphan bar at an edge), never in the caption strip, never in the demo.
+  if (demoView || g.status !== 'active') return;
   for (const c of airOrder) {
     if (c.state === 'dying' || c.hp >= c.maxHp || c.maxHp < 2 || !(c.kind === 'transport' || (c.kind === 'helicopter' && c.variant === 'gunship'))) continue;
     const p = pos(c, a);
-    if (p.x < 20 || p.x > W - 20) continue;
-    const top = c.kind === 'transport' ? (assets.sprites.transport?.h ?? 74) * 0.5 + 12 : GUNSHIP_H * 0.5 + 14;
-    armorPlate(ctx, p.x, p.y - top, c.hp, c.maxHp);
+    if (p.x < 30 || p.x > W - 30) continue;
+    // transport: over the forward fuselage, below the tall fin; gunship: just above the rotor
+    const s = assets.sprites.transport;
+    const [dx, dy] = c.kind === 'transport' ? [-0.2 * (s?.w ?? 168) * TRANSPORT_SCALE, -0.3 * (s?.h ?? 74) * TRANSPORT_SCALE] : [-4, -GUNSHIP_H * 0.5 - 8];
+    if (p.y + dy - 4 < HUD_TOP) continue;
+    pipBar(ctx, p.x + dx, p.y + dy, c.hp, c.maxHp);
   }
 }
 
@@ -734,12 +880,12 @@ const FJET_W = 92, FJET_H = 34;
  * Friendly strike jet (nose left, flipped at draw time): a cranked-delta wing, canards, twin
  * canted tails and twin nozzles. Pale blue-grey with cyan friendly accents.
  */
-function paintStrikeJet(x: CanvasRenderingContext2D) {
+function paintStrikeJet(x: CanvasRenderingContext2D, stripe: string, code: string) {
   const ink = (w = 1) => { x.strokeStyle = INK; x.lineWidth = w; x.stroke(); };
   const fin = (dx: number, dy: number, fill: string) => {
     x.beginPath(); x.moveTo(17 + dx, -3 + dy); x.lineTo(28 + dx, -16 + dy); x.lineTo(34 + dx, -16 + dy); x.lineTo(34 + dx, -3 + dy); x.closePath();
     x.fillStyle = fill; x.fill(); ink();
-    x.fillStyle = '#2FD2EA'; x.beginPath(); x.moveTo(25.5 + dx, -13 + dy); x.lineTo(28 + dx, -16 + dy); x.lineTo(34 + dx, -16 + dy); x.lineTo(34 + dx, -11 + dy); x.lineTo(27 + dx, -11 + dy); x.closePath(); x.fill();
+    x.fillStyle = stripe; x.beginPath(); x.moveTo(25.5 + dx, -13 + dy); x.lineTo(28 + dx, -16 + dy); x.lineTo(34 + dx, -16 + dy); x.lineTo(34 + dx, -11 + dy); x.lineTo(27 + dx, -11 + dy); x.closePath(); x.fill();
   };
   fin(5, -1, '#7598AA');                                                   // far tail
   // fuselage
@@ -751,8 +897,8 @@ function paintStrikeJet(x: CanvasRenderingContext2D) {
   body(); x.fillStyle = '#A3C6D6'; x.fill();
   x.save(); body(); x.clip();
   x.fillStyle = '#6F98AC'; x.fillRect(-48, 1.8, 92, 6);                   // belly shade
-  x.fillStyle = '#2FD2EA'; x.fillRect(-9, -4.8, 40, 2.4);                  // cyan spine stripe
-  x.fillStyle = '#2FD2EA'; x.fillRect(-37, -4, 2.2, 9);                    // cyan nose band
+  x.fillStyle = stripe; x.fillRect(-9, -4.8, 40, 2.4);                     // friendly spine stripe
+  x.fillStyle = stripe; x.fillRect(-37, -4, 2.2, 9);                       // friendly nose band
   x.fillStyle = '#E4EEF3'; x.fillRect(-46, -4, 10, 2.2);                   // radome sheen
   x.restore();
   body(); ink(1.1);
@@ -765,20 +911,28 @@ function paintStrikeJet(x: CanvasRenderingContext2D) {
   x.beginPath(); x.moveTo(-22, 2.2); x.lineTo(-6, 5.4); x.lineTo(21, 12.4); x.lineTo(27, 12.4); x.lineTo(33, 5); x.lineTo(29, 3.2); x.closePath();
   x.fillStyle = '#BCD9E6'; x.fill(); ink(1.1);
   x.strokeStyle = 'rgba(40,60,72,0.5)'; x.lineWidth = 0.7; x.beginPath(); x.moveTo(-6, 5.4); x.lineTo(30, 4.2); x.moveTo(8, 8.6); x.lineTo(31, 5.2); x.stroke();
-  x.fillStyle = '#2FD2EA'; x.beginPath(); x.moveTo(19.4, 11.8); x.lineTo(27, 12.4); x.lineTo(28.4, 10.6); x.lineTo(21.6, 10.6); x.closePath(); x.fill();
+  x.fillStyle = stripe; x.beginPath(); x.moveTo(19.4, 11.8); x.lineTo(27, 12.4); x.lineTo(28.4, 10.6); x.lineTo(21.6, 10.6); x.closePath(); x.fill();
   // canards
   x.beginPath(); x.moveTo(-28, 1.2); x.lineTo(-18.6, -1.6); x.lineTo(-16.4, 1.6); x.lineTo(-24, 2.6); x.closePath(); x.fillStyle = '#93A9B8'; x.fill(); ink(0.9);
   // canopy
   x.beginPath(); x.moveTo(-31, -3.2); x.quadraticCurveTo(-24, -10.6, -12, -4.2); x.closePath(); x.fillStyle = '#1E4A5A'; x.fill(); ink(0.9);
   x.strokeStyle = 'rgba(170,240,252,0.85)'; x.lineWidth = 0.9; x.beginPath(); x.moveTo(-26, -6); x.quadraticCurveTo(-22, -8.2, -17.4, -6.8); x.stroke();
   fin(0, 0, '#97BCCD');                                                    // near tail
+  // tail code on the near fin, painted mirrored (the airframe is flipped to fly right)
+  x.save(); x.translate(28.6, -7.2); x.scale(-1, 1);
+  x.font = `900 5.6px ${FONT_DISPLAY}`; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillStyle = '#132A33'; x.fillText(code, 0, 0.3);
+  x.restore();
   roundel(x, 6, 0.4, 2.9, true);
   // pitot
   x.strokeStyle = INK; x.lineWidth = 0.9; x.beginPath(); x.moveTo(-46, 1.6); x.lineTo(-49, 1.6); x.stroke();
 }
 
 const gunshipSrc = () => procSrc('gunship', GUNSHIP_W, GUNSHIP_H, paintGunship);
-const strikeJetSrc = () => procSrc('fjet', FJET_W, FJET_H, paintStrikeJet);
+/** Relief-wing liveries: every jet wears its own friendly stripe colour and tail code. */
+const FJET_STRIPE = ['#2FD2EA', '#7DF0C8', '#E6F8FF', '#5DBBFF', '#3BE3C2'] as const;
+const FJET_CODE = ['01', '17', '23', '08', '42'] as const;
+const strikeJetSrc = (v: number) => procSrc(`fjet${v}`, FJET_W, FJET_H, x => paintStrikeJet(x, FJET_STRIPE[v]!, FJET_CODE[v]!));
 
 /** Rotor, tail rotor, lights and break-up geometry per helicopter model (local px, nose left). */
 interface HeliGeo { mx: number; my: number; R: number; tx: number; ty: number; tr: number; sa: [number, number]; sb: [number, number]; leak: [number, number]; brk: number; door: [number, number]; pod: [number, number]; w: number; h: number; }
@@ -884,6 +1038,17 @@ export function drawHeli(ctx: CanvasRenderingContext2D, h: Aircraft & { kind: 'h
   }
   ctx.lineCap = 'butt';
   if (!dying && h.hp < h.maxHp) damageLeak(ctx, G.leak[0], G.leak[1], h.id);
+  const gf = dying ? undefined : gunFlash.get(h.id);
+  if (gf) {
+    // strafing gun / door gun firing: a star muzzle bloom where the tracer dashes come from
+    const [mx, my] = gunMuzzle(h), la = gf.ang - h.tilt, c = Math.cos(la), s = Math.sin(la);
+    ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(mx - c * (gunship ? 3 : 6), my - s * (gunship ? 3 : 6)); ctx.lineTo(mx + c * 2.5, my + s * 2.5);
+    ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke();
+    ctx.strokeStyle = '#4A4A4F'; ctx.lineWidth = 1.3; ctx.stroke();
+    ctx.lineCap = 'butt';
+    muzzleFlash(ctx, mx + c * 3.5, my + s * 3.5, la, gf.k, h.id);
+  }
   if (h.state === 'dropTell' && live) {
     const k = pulse(28);
     if (gunship) {
@@ -943,8 +1108,16 @@ export function drawTransport(ctx: CanvasRenderingContext2D, t: Aircraft & { kin
   }
 }
 
+/** The jet sprite re-drawn longer and slimmer once (outline and rim are then built on the new shape). */
+function jetSrc(): Src | null {
+  const s = assets.sprites.jet;
+  if (!s) return null;
+  const w = s.w * JET_STRETCH_X, h = s.h * JET_STRETCH_Y;
+  return procSrc('jetlong', w, h, x => x.drawImage(s.img, -w / 2, -h / 2, w, h));
+}
+
 export function drawJet(ctx: CanvasRenderingContext2D, j: Aircraft & { kind: 'jet' }, dusk: number) {
-  const s = assets.sprites.jet, w = s?.w ?? 82, h = s?.h ?? 30;
+  const s = jetSrc(), w = s?.w ?? 82 * JET_STRETCH_X, h = s?.h ?? 30 * JET_STRETCH_Y;
   const X = (u: number) => (u - 0.5) * w, Y = (v: number) => (v - 0.5) * h;
   const dying = j.state === 'dying';
   if (!dying) {
@@ -977,35 +1150,48 @@ export function drawJet(ctx: CanvasRenderingContext2D, j: Aircraft & { kind: 'je
 
 // ---- friendlies ----------------------------------------------------------------------------
 export function drawFriendlies(ctx: CanvasRenderingContext2D, g: Game, a: number, dusk: number) {
-  const src = strikeJetSrc();
   const w = FJET_W;
   const nzx = 43.5, nzy = 0.9;                       // nozzle (local, nose-left airframe)
-  for (const f of g.friendlies) {
-    if (!f.alive) continue;
+  g.friendlies.forEach((f, i) => {
+    if (!f.alive) return;
     const p = pos(f, a);
-    const nx = p.x - nzx, ny = p.y + nzy;
-    // vapour contrail streaming behind (tapered, no blur)
-    ctx.save(); ctx.lineCap = 'round';
-    for (let i = 0; i < 7; i++) {
-      const x0 = nx - 14 - i * 26, x1 = x0 - 26, k = 1 - i / 7;
-      ctx.beginPath(); ctx.moveTo(x0, ny); ctx.lineTo(x1, ny);
-      ctx.strokeStyle = `rgba(214,250,255,${0.42 * k})`; ctx.lineWidth = 1 + 3.6 * k; ctx.stroke();
+    // Per-jet variation: livery, bank (the sim's own value when it has one), contrail length and wobble.
+    const v = i % FJET_STRIPE.length, src = strikeJetSrc(v);
+    const simBank = (f as typeof f & { bank?: unknown }).bank;
+    const bank = clamp(typeof simBank === 'number' && Number.isFinite(simBank) ? simBank : ((i * 3 + 2) % 5 - 2) * 0.1, -0.35, 0.35);
+    const sway = still() ? 0 : Math.sin(clock * 1.7 + i * 2.1) * 0.03;
+    const climb = clamp(Math.atan2(f.vy, Math.max(40, Math.abs(f.vx))), -0.3, 0.3);
+    const rot = climb + bank * 0.5 + sway, roll = 1 - Math.min(0.3, Math.abs(bank) * 0.9);
+    const size = 0.94 + ((i * 2 + 1) % 4) * 0.04;
+    const cr = Math.cos(rot), sr = Math.sin(rot);
+    const nx = p.x - (cr * nzx + sr * nzy * roll) * size, ny = p.y + (-sr * nzx + cr * nzy * roll) * size;
+    // vapour contrail streaming behind (tapered, no blur): each jet's own length and lazy wobble
+    const lenK = 0.7 + ((i * 7 + 3) % 5) * 0.14, segs = Math.round(4 + lenK * 2.5), seg = 30 * lenK;
+    ctx.save(); ctx.lineCap = 'butt';
+    let px = nx - cr * 12, py = ny - sr * 12;
+    for (let k = 0; k < segs; k++) {
+      const d = (k + 1) * seg, q = 1 - k / segs;
+      const wob = still() ? 0 : Math.sin(clock * 2.2 + i * 1.7 + k * 0.8) * k * 0.9;
+      const qx = nx - cr * (12 + d) - sr * wob, qy = ny - sr * (12 + d) + cr * wob;
+      ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(qx, qy);
+      ctx.strokeStyle = `rgba(214,250,255,${0.42 * q})`; ctx.lineWidth = 1 + 3.6 * q + k * 0.25; ctx.stroke();
+      px = qx; py = qy;
     }
     ctx.restore();
-    ctx.save(); ctx.translate(p.x, p.y);
-    ctx.scale(-1, 1);
+    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(rot);
+    ctx.scale(-size, roll * size);
     // cyan afterburner (friendly language) with hot white core
     const fl = still() ? 1 : 0.85 + 0.15 * Math.sin(clock * 70 + f.id);
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
     ctx.drawImage(getPuff('rgba(90,226,246,0.7)'), nzx - 4, nzy - 9, 26, 18);
     ctx.restore();
     flameCone(ctx, nzx - 1, nzy, 34 * fl, 5, 'rgba(70,206,236,0.9)', '#BFF7FF', '#FFFFFF');
-    if (src) drawUnit(ctx, 'fjet', src, 'friendly', 0, dusk * 0.5);
+    if (src) drawUnit(ctx, `fjet${v}`, src, 'friendly', 0, dusk * 0.5);
     else { ctx.fillStyle = '#4FA9C8'; ctx.strokeStyle = INK; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(-w / 2, 0); ctx.lineTo(30, -8); ctx.lineTo(30, 8); ctx.closePath(); ctx.fill(); ctx.stroke(); }
     strobe(ctx, 32, -16, f.id * 0.3, '#7FE3F0', 'rgba(120,236,250,0.95)');
     strobe(ctx, 24, 12, f.id * 0.3 + 0.5, '#7DF0C8', 'rgba(125,240,200,0.95)');
     ctx.restore();
-  }
+  });
   for (const r of g.rockets) {
     const p = pos(r, a);
     const ang = Math.atan2(r.vy, r.vx);
@@ -1686,9 +1872,11 @@ function queueTag(ctx: CanvasRenderingContext2D, x: number, y: number, text: str
 }
 function flushLabels(ctx: CanvasRenderingContext2D) {
   placed.length = 0;
+  // the attract demo behind the title shows the fight, never its labels
+  if (demoView) { labelQ.length = 0; return; }
   labelQ.sort((p, q) => Number(q.pin) - Number(p.pin));
   for (const L of labelQ) {
-    const fx = (x: number) => clamp(x, 6 + L.w / 2, W - 6 - L.w / 2), fy = (y: number) => clamp(y, 6 + L.h / 2, LABEL_MAX_Y - L.h / 2);
+    const fx = (x: number) => clamp(x, 6 + L.w / 2, W - 6 - L.w / 2), fy = (y: number) => clamp(y, HUD_TOP + L.h / 2, LABEL_MAX_Y - L.h / 2);
     let bx = fx(L.x), by = fy(L.y);
     if (!L.pin) {
       for (const [dx, dy] of NUDGE) {
@@ -1705,16 +1893,6 @@ function flushLabels(ctx: CanvasRenderingContext2D) {
   labelQ.length = 0;
 }
 
-// ---- small ground marks ----------------------------------------------------------------------
-/** Small candy impact ring at a real ground point (rounds that land short of the pit). */
-function groundImpact(ctx: CanvasRenderingContext2D, x: number, y: number, a: number) {
-  if (a <= 0.03 || x < 0 || x > W) return;
-  const a0 = ctx.globalAlpha; ctx.globalAlpha = a0 * a;
-  ctx.beginPath(); ctx.ellipse(x, y, 14, 4.6, 0, 0, TAU); candy(ctx, 2.2, 40, false, 6);
-  ctx.fillStyle = blink(10, 0.5) ? TEL_HOT : TEL; ctx.beginPath(); ctx.arc(x, y, 2.2, 0, TAU); ctx.fill();
-  ctx.globalAlpha = a0;
-}
-
 // ---- off-screen inbound hostiles ---------------------------------------------------------------
 /** Colour per inbound type: jet red, gunship orange, troop helicopter amber, transport sand (a commando carrier: red dagger). */
 const EDGE_COL: Record<'jet' | 'gunship' | 'heli' | 'transport', string> = { jet: TEL, gunship: '#FF8A2A', heli: AMBER, transport: '#F2DDB0' };
@@ -1722,8 +1900,7 @@ const edgeSlots: Array<[number, number]> = [];
 const edgeList: Aircraft[] = [];
 
 /** Small pointed chip on the right edge at an inbound hostile's altitude: chevron + type glyph. */
-function edgeChip(ctx: CanvasRenderingContext2D, y: number, id: IconId, col: string, a: number) {
-  const x = W - 24;
+function edgeChip(ctx: CanvasRenderingContext2D, y: number, id: IconId, col: string, a: number, x = W - 24) {
   ctx.globalAlpha = a;
   ctx.lineJoin = 'round';
   ctx.beginPath(); ctx.moveTo(x - 19, y); ctx.lineTo(x - 11, y - 9); ctx.lineTo(x + 12, y - 9); ctx.lineTo(x + 12, y + 9); ctx.lineTo(x - 11, y + 9); ctx.closePath();
@@ -1764,7 +1941,7 @@ function drawInboundEdge(ctx: CanvasRenderingContext2D, g: Game) {
     edgeSlots.push([y - 11, y + 11]);
     const commando = c.kind === 'helicopter' && c.commando && !c.commandoDone;
     const id: IconId = commando ? 'commando' : c.kind === 'transport' ? 'transport' : c.kind === 'jet' ? 'jet' : c.variant === 'gunship' ? 'gunship' : 'heli';
-    const half = c.kind === 'transport' ? 80 : c.kind === 'jet' ? 38 : 42;
+    const half = c.kind === 'transport' ? 92 : c.kind === 'jet' ? JET_HALF : 42;
     const near = 1 - clamp((c.x - half - W) / 240, 0, 1);
     edgeChip(ctx, y, id, commando ? TEL : EDGE_COL[id as keyof typeof EDGE_COL], 0.62 + 0.38 * near);
   }
@@ -1795,9 +1972,11 @@ function drawJetInbound(ctx: CanvasRenderingContext2D, j: Jet, s: number) {
       chevron(ctx, cx, y, 10, Math.PI); inked(ctx, i === 0 && on ? TEL_HOT : TEL, 3);
     }
     hazard(ctx, W - 38, y - 3, 18 + q * 3, on ? TEL : AMBER, on ? '#FFF8EE' : '#1B110A');
-    ctx.font = `900 11px ${FONT_DISPLAY}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-    ctx.lineJoin = 'round'; ctx.strokeStyle = INK; ctx.lineWidth = 3.5; ctx.strokeText('JET', W - 38, y + 16);
-    ctx.fillStyle = '#FFF3EA'; ctx.fillText('JET', W - 38, y + 16);
+    if (!demoView) {
+      ctx.font = `900 11px ${FONT_DISPLAY}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      ctx.lineJoin = 'round'; ctx.strokeStyle = INK; ctx.lineWidth = 3.5; ctx.strokeText('JET', W - 38, y + 16);
+      ctx.fillStyle = '#FFF3EA'; ctx.fillText('JET', W - 38, y + 16);
+    }
   }
   const ma = markerAlpha(s);
   if (ma > 0.02) {
@@ -1810,38 +1989,84 @@ function drawJetInbound(ctx: CanvasRenderingContext2D, j: Jet, s: number) {
 }
 
 /**
- * Jet on its attack run (seeking, then locked): the candy lock line from its nose to the pit,
- * thicker and faster once the lock starts, plus a seeker ring that closes on the jet.
+ * A line's source sits off screen or within 30 px of the right edge: an edge marker (chevron + class
+ * glyph) at the clamped point, and the point the line should start from (the marker's tip).
  */
-function drawJetLine(ctx: CanvasRenderingContext2D, j: Jet, s: number) {
+function edgeSource(ctx: CanvasRenderingContext2D, y: number, id: IconId, hot: boolean, a: number): [number, number] {
+  const cy = clamp(y, HUD_TOP + 12, 470);
+  ctx.save(); edgeChip(ctx, cy, id, hot ? TEL_HOT : TEL, a); ctx.restore();
+  return [W - 43, cy];
+}
+
+/**
+ * Jet on its attack run (seeking, then locked). Class marker at every rank: lock brackets around
+ * the airframe, closing in as the lock completes. The next two hits also draw the straight lock
+ * line from its nose to the pit (candy for the next, solid for the one after), thicker and faster
+ * once the lock starts. A seek line waits until the whole jet is in frame: while it is still
+ * crossing the edge only its inbound lane runs on ahead of it. Whenever the line's source (the
+ * nose) is within 30 px of the edge, an edge marker (chevron + jet glyph) stands in for it; while
+ * the nose is still off screen, the inbound edge chip (drawInboundEdge) already does.
+ */
+function drawJetThreat(ctx: CanvasRenderingContext2D, j: Jet, s: number) {
+  const nose = j.x - JET_HALF;
+  if (nose > W - 8) return;
   const a = telA(s);
-  if (a <= 0.03) return;
   const lock = j.lockStarted, k = lock ? 1 - clamp(j.lock / 0.38, 0, 1) : 0;
-  const sx = j.x - 26, sy = j.y + 8;
-  const [ex, ey] = pitEdge(sx, sy);
-  ctx.save(); ctx.globalAlpha = a;
-  ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey);
-  candy(ctx, telW(s, lock ? 3.4 : 3), lock ? 280 : 170, lock && k > 0.45 && blink(12, 0.5), lock ? 8 : 11);
-  if (lock) { ctx.beginPath(); ctx.arc(j.x - 6, j.y + 2, lerp(30, 20, k), 0, TAU); candy(ctx, 2, -60, false, 6); }
+  const hot = lock && k > 0.45 && blink(12, 0.5);
+  const inFrame = j.x + JET_HALF <= W - 2;
+  ctx.save();
+  ctx.globalAlpha = Math.max(a, 0.9);
+  jetBrackets(ctx, j.x - 2, j.y + 1, k, s >= 0.5 ? 2.6 : 2, hot);
+  let sx = nose + 12, sy = j.y + 6;
+  if (sx > W - 30) [sx, sy] = edgeSource(ctx, j.y, 'jet', hot, Math.max(a, 0.9));
+  if (a > 0.03 && (lock || inFrame)) {
+    const [ex, ey] = pitEdge(sx, sy);
+    ctx.globalAlpha = a;
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey);
+    telLine(ctx, lineOf('jet', s), telW(s, lock ? 3.4 : 3), lock ? 280 : 170, hot, lock ? 8 : 11);
+  } else if (a > 0.03) {
+    // still crossing the edge: no seek line yet, its inbound lane runs on ahead of the nose
+    const lx = Math.min(sx - 14, nose - 6), ly = j.y + 2;
+    ctx.globalAlpha = a;
+    ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(lx - 170, ly);
+    telLine(ctx, lineOf('jet', s), telW(s, 2.6), -150, false, 12);
+    const slide = still() ? 0 : (clock * 46) % 15;
+    ctx.beginPath();
+    for (let i = 0; i < 3; i++) chevronPath(ctx, lx - 16 - i * 15 - slide, ly, 10, Math.PI);
+    inked(ctx, TEL, 3);
+  }
   ctx.restore();
 }
 
-/** Missile or rocket in flight: candy line from the round to the pit; a missile also wears a pulsing lock ring. */
+/**
+ * Missile or rocket in flight. Class marker at every rank: a missile wears a big spinning lock ring,
+ * a rocket a small chevron ring plus a short dashed lead along its path. The next two hits also draw
+ * the long line to the pit (candy for the next, long dashes / dashes for the one after).
+ */
 function drawIncoming(ctx: CanvasRenderingContext2D, pr: EnemyProjectile, s: number) {
-  const a = telA(s);
-  if (a <= 0.03 || inPit(pr.x, pr.y)) return;
-  const missile = pr.kind === 'missile';
+  // inside the pit bracket the round is a blink from impact: the flashing bracket answers it
+  if (inPit(pr.x, pr.y)) return;
+  const a = telA(s), missile = pr.kind === 'missile';
   const [ex, ey] = pitEdge(pr.x, pr.y);
   const d = Math.hypot(ex - pr.x, ey - pr.y) || 1;
-  const r0 = missile ? 32 : 15;
-  ctx.save(); ctx.globalAlpha = a;
-  if (d > r0 + 10) {
+  const r0 = missile ? 34 : 22, hot = d < 150 && blink(12, 0.5);
+  let long = false;
+  ctx.save();
+  if (a > 0.03 && d > r0 + 10) {
+    ctx.globalAlpha = a;
     ctx.beginPath(); ctx.moveTo(pr.x + (ex - pr.x) / d * r0, pr.y + (ey - pr.y) / d * r0); ctx.lineTo(ex, ey);
-    candy(ctx, telW(s, missile ? 3.2 : 2.6), 240, d < 150 && blink(12, 0.5), 9);
+    telLine(ctx, lineOf(missile ? 'missile' : 'rocket', s), telW(s, missile ? 3.2 : 2.6), 240, hot, 9);
+    long = a > 0.5;
   }
-  if (missile) {
-    const pk = pulse(12, pr.id);
-    ctx.beginPath(); ctx.arc(pr.x, pr.y, 25 + pk * 4, 0, TAU); candy(ctx, 2.2, -70, false, 6);
+  ctx.globalAlpha = Math.max(a, 0.9);
+  if (missile) missileRing(ctx, pr.x, pr.y, (s >= 0.5 ? 27 : 23) + pulse(12, pr.id) * 3, s >= 0.5 ? 2.6 : 2.2, pr.id, hot);
+  else {
+    if (!long) {
+      // short dashed lead: where the rocket is heading
+      const sp = Math.hypot(pr.vx, pr.vy) || 1, ux = pr.vx / sp, uy = pr.vy / sp, l = Math.min(74, d);
+      if (l > 34) { ctx.beginPath(); ctx.moveTo(pr.x + ux * 22, pr.y + uy * 22); ctx.lineTo(pr.x + ux * l, pr.y + uy * l); telLine(ctx, 'dash', 2, 120); }
+    }
+    chevronRing(ctx, pr.x, pr.y, 17, 6.5, s >= 0.5 ? 2.4 : 2.1, pr.id, hot);
   }
   ctx.restore();
 }
@@ -1872,61 +2097,46 @@ function drawGunLock(ctx: CanvasRenderingContext2D, v: ThreatView) {
 
 // ---- armour ------------------------------------------------------------------------------------
 /**
- * Tank shell in flight: the predicted lob (mirrors the sim's shell gravity), traced until it
- * reaches the pit bracket, the ground or the screen edge. Only a round that really comes down on
- * open ground gets an impact ring there; one aimed at the pit is answered by the pit bracket.
+ * Tank shell in flight (shell class): its dotted ballistic arc (mirrors the sim's shell gravity),
+ * traced until it reaches the pit bracket, the ground or the screen edge, and an impact cross where
+ * it comes down. The next two hits draw the whole arc (candy for the next); later ones a short stub.
  */
 function drawShellArc(ctx: CanvasRenderingContext2D, pr: EnemyProjectile, s: number) {
-  const a = telA(s);
-  if (a <= 0.03 || inPit(pr.x, pr.y)) return;
-  let x = pr.x, y = pr.y, vy = pr.vy, ground = false;
-  const vx = pr.vx, dt = 0.03;
+  // inside the pit bracket the round is a blink from impact: the flashing bracket answers it
+  if (inPit(pr.x, pr.y)) return;
+  const a = telA(s), full = a > 0.03;
+  let x = pr.x, y = pr.y, vy = pr.vy, ground = false, n = 0;
+  const vx = pr.vx, dt = 0.03, stub = 13;   // later ranks: the next ~0.4 s of flight only
   ctx.save();
   ctx.beginPath(); ctx.moveTo(x, y);
   for (let i = 0; i < 300; i++) {
     vy += SHELL_GRAVITY * dt;
-    const nx = x + vx * dt, ny = y + vy * dt;
-    if (inPit(nx, ny)) { ctx.lineTo(nx, ny); break; }
-    const gy = groundAt(nx);
-    if (ny >= gy) { x = nx; y = gy; ctx.lineTo(x, y); ground = true; break; }
-    x = nx; y = ny; ctx.lineTo(x, y);
-    if (x < -30 || x > W + 30 || y > H) break;
+    const nx = x + vx * dt, ny = y + vy * dt, gy = groundAt(nx);
+    if (!inPit(nx, ny) && ny >= gy) { x = nx; y = gy; ground = true; } else { x = nx; y = ny; }
+    n++;
+    if (full || n <= stub) ctx.lineTo(x, y);
+    if (ground || inPit(x, y) || x < -30 || x > W + 30 || y > H) break;
   }
-  ctx.globalAlpha = a;
-  candy(ctx, telW(s, 2.8), 200, false, 8);
+  // the round's dotted ballistic arc: the full arc for the next two hits (candy for the next), a stub later
+  ctx.globalAlpha = full ? a : 0.9;
+  telLine(ctx, full ? lineOf('shell', s) : 'dots', full ? telW(s, 2.8) : 2.2, 200, false, 8);
+  // impact cross where it comes down (white-hot in its last half second)
+  ctx.globalAlpha = Math.max(a, 0.9);
+  impactCross(ctx, x, y - (ground ? 1 : 0), ground ? 8 : 6.5, n * dt < 0.5 && blink(12, 0.5));
   ctx.restore();
-  if (ground) groundImpact(ctx, x, y, leadAlpha(s));
-}
-
-/** Ranging / suppressive round (aimed at the slope, never at the pit): only a small impact cross where it lands. */
-function drawRangingMark(ctx: CanvasRenderingContext2D, pr: EnemyProjectile) {
-  let x = pr.x, y = pr.y, vy = pr.vy;
-  const vx = pr.vx;
-  const grav = pr.kind === 'tankShell' ? SHELL_GRAVITY : 0;
-  for (let i = 0; i < 90 && y < groundAt(x); i++) { vy += grav * 0.03; x += vx * 0.03; y += vy * 0.03; }
-  if (x < 0 || x > W) return;
-  y = groundAt(x) - 2;
-  const c = 4.5;
-  ctx.beginPath(); ctx.moveTo(x - c, y - c * 0.6); ctx.lineTo(x + c, y + c * 0.6); ctx.moveTo(x + c, y - c * 0.6); ctx.lineTo(x - c, y + c * 0.6);
-  ctx.globalAlpha = 0.6; inked(ctx, AMBER, 1.8, 2.6); ctx.globalAlpha = 1;
 }
 
 /**
- * Aiming tank: the shell's predicted ballistic arc as a candy stripe from the muzzle to the pit
- * bracket. The stripes run faster as the shot charges and flash in its last instant; a muzzle
- * ring marks which tank, and a chevron running the arc shows the direction of fire.
+ * Aiming tank (shell class): the shell's predicted ballistic arc from the muzzle to the pit bracket
+ * (candy stripe for the next hit, red beads for the one after), ending in an impact cross. The
+ * stripes run faster as the shot charges and flash in its last instant; a muzzle ring marks which
+ * tank, and a chevron running the arc shows the direction of fire. Later ranks keep a stub.
  */
 function drawTankAim(ctx: CanvasRenderingContext2D, t: Tank, s: number) {
   const a = telA(s);
-  if (a <= 0.03) return;
+  if (a <= 0.03) { drawTankAimStub(ctx, t); return; }
   const k = 1 - clamp(t.stateTimer / (t.aimTotal ?? UNITS.tankAimTime), 0, 1);
-  const len = TANK_BARREL[tankVariant(t)]!;
-  const bx = t.x + t.recoil * 2.5 + UNITS.tankBarrelOffset.x, by = t.y + UNITS.tankBarrelOffset.y;
-  const mx = bx + Math.cos(t.barrel) * len, my = by + Math.sin(t.barrel) * len;
-  const tx = SHELL_TARGET.x, ty = SHELL_TARGET.y;
-  const T = Math.max(0.25, Math.hypot(tx - mx, ty - my) / SHELL_SPEED);
-  const vx = (tx - mx) / T, vy = (ty - my - 0.5 * SHELL_GRAVITY * T * T) / T;
-  const at = (q: number) => ({ x: mx + vx * q, y: my + vy * q + 0.5 * SHELL_GRAVITY * q * q });
+  const { mx, my, T, at } = tankLob(t);
   const flash = k > 0.78 && blink(12, 0.5);
   ctx.save();
   ctx.globalAlpha = a;
@@ -1938,7 +2148,7 @@ function drawTankAim(ctx: CanvasRenderingContext2D, t: Tank, s: number) {
     ctx.lineTo(q.x, q.y);
     if (inPit(q.x, q.y)) { tEnd = T * i / N; break; }
   }
-  candy(ctx, telW(s, 2.4 + 1 * k), 70 + 170 * k, flash, 10);
+  telLine(ctx, lineOf('tank', s), telW(s, 2.4 + 1 * k), 70 + 170 * k, flash, 10);
   // a white-hot chevron running down the arc shows the direction of fire (a chevron, never a
   // round shape, so it cannot be mistaken for a real shell in flight)
   {
@@ -1946,23 +2156,51 @@ function drawTankAim(ctx: CanvasRenderingContext2D, t: Tank, s: number) {
     const q = at(tEnd * f), q2 = at(tEnd * f + 0.03);
     chevron(ctx, q.x, q.y, 8, Math.atan2(q2.y - q.y, q2.x - q.x)); inked(ctx, TEL_HOT, 2.4, 3.6);
   }
-  // muzzle ring: which tank is about to fire
+  // impact cross where the shell will come down, and the muzzle ring: which tank is about to fire
+  const e = at(tEnd);
+  impactCross(ctx, e.x, e.y, 6.5, flash);
   ctx.beginPath(); ctx.arc(mx, my, 8 + (1 - k) * 6, 0, TAU); inked(ctx, flash ? TEL_HOT : TEL, 2.2, 3.4);
   ctx.restore();
 }
 
-/** Gunship rocket wind-up: a candy lock line from its pods to the pit bracket. */
+/** Muzzle of an aiming tank and its predicted lob toward the pit, as a function of flight time. */
+function tankLob(t: Tank) {
+  const len = TANK_BARREL[tankVariant(t)]!;
+  const bx = t.x + t.recoil * 2.5 + UNITS.tankBarrelOffset.x, by = t.y + UNITS.tankBarrelOffset.y;
+  const mx = bx + Math.cos(t.barrel) * len, my = by + Math.sin(t.barrel) * len;
+  const T = Math.max(0.25, Math.hypot(SHELL_TARGET.x - mx, SHELL_TARGET.y - my) / SHELL_SPEED);
+  const vx = (SHELL_TARGET.x - mx) / T, vy = (SHELL_TARGET.y - my - 0.5 * SHELL_GRAVITY * T * T) / T;
+  return { mx, my, T, at: (q: number) => ({ x: mx + vx * q, y: my + vy * q + 0.5 * SHELL_GRAVITY * q * q }) };
+}
+
+/** A later-ranked aiming tank keeps its class marker: the muzzle ring and a short beaded stub of its arc. */
+function drawTankAimStub(ctx: CanvasRenderingContext2D, t: Tank) {
+  const k = 1 - clamp(t.stateTimer / (t.aimTotal ?? UNITS.tankAimTime), 0, 1);
+  const { mx, my, T, at } = tankLob(t);
+  ctx.save(); ctx.globalAlpha = 0.9;
+  ctx.beginPath(); ctx.moveTo(mx, my);
+  for (let i = 1; i <= 7; i++) { const q = at(T * 0.26 * i / 7); ctx.lineTo(q.x, q.y); }
+  telLine(ctx, 'dots', 2, 70 + 170 * k);
+  ctx.beginPath(); ctx.arc(mx, my, 8 + (1 - k) * 5, 0, TAU); inked(ctx, TEL, 1.9, 3.2);
+  ctx.restore();
+}
+
+/** Gunship rocket wind-up: a chevron ring on its pods (rocket class) and, for the next two hits, the lock line to the pit. */
 function drawGunshipLock(ctx: CanvasRenderingContext2D, h: Aircraft, s: number) {
-  const a = telA(s);
-  const sx = h.x + GUN_GEO.pod[0], sy = h.y + GUN_GEO.pod[1];
+  const a = telA(s), hot = blink(9, 0.5);
+  const px = h.x + GUN_GEO.pod[0], py = h.y + GUN_GEO.pod[1];
+  let sx = px - 8, sy = py + 2;
+  ctx.save();
+  if (sx > W - 30) [sx, sy] = edgeSource(ctx, sy, 'gunship', hot, Math.max(a, 0.9));
   if (a > 0.03) {
     const [ex, ey] = pitEdge(sx, sy);
-    ctx.save(); ctx.globalAlpha = a;
-    ctx.beginPath(); ctx.moveTo(sx - 8, sy + 2); ctx.lineTo(ex, ey);
-    candy(ctx, telW(s, 3), 160, blink(9, 0.5), 8);
-    ctx.restore();
+    ctx.globalAlpha = a;
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey);
+    telLine(ctx, lineOf('gunship', s), telW(s, 3), 160, hot, 8);
   }
-  threatMarker(ctx, sx, sy, markerAlpha(s));
+  ctx.globalAlpha = Math.max(a, 0.9);
+  chevronRing(ctx, px - 3, py, 13, 5.5, s >= 0.5 ? 2.2 : 1.9, h.id, hot && s >= 0.5);
+  ctx.restore();
 }
 
 // ---- commandos ---------------------------------------------------------------------------------
@@ -1977,14 +2215,24 @@ function drawDropZone(ctx: CanvasRenderingContext2D, x: number, a: number) {
   ctx.restore();
 }
 
-/** Bold COMMANDO plate: dagger chip + stencil label on a dark plate. */
-function commandoTag(ctx: CanvasRenderingContext2D, x: number, y: number, hot: boolean) {
+/**
+ * Bold COMMANDO plate (the commando class shape): dagger glyph + stencil label on a dark plate, with
+ * a pointer on its lower edge toward the unit it marks (`px`, `py`) when that sits below the plate.
+ */
+function commandoTag(ctx: CanvasRenderingContext2D, x: number, y: number, hot: boolean, px = x, py = -1) {
   ctx.font = `900 11px ${FONT_DISPLAY}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   const lw = ctx.measureText('COMMANDO').width, hgt = 20, w = 4 + 16 + 5 + lw + 7;
   const x0 = x - w / 2, y0 = y - hgt / 2;
+  const ptr = py > y0 + hgt + 4, tx = clamp(px, x0 + 9, x0 + w - 9);
+  const shape = () => {
+    ctx.beginPath(); ctx.roundRect(x0, y0, w, hgt, 4);
+    if (ptr) { ctx.moveTo(tx - 5, y0 + hgt); ctx.lineTo(tx, y0 + hgt + 6); ctx.lineTo(tx + 5, y0 + hgt); }
+  };
+  ctx.lineJoin = 'round';
+  shape(); ctx.strokeStyle = INK; ctx.lineWidth = 4.5; ctx.stroke();
+  ctx.fillStyle = PLATE; ctx.beginPath(); ctx.roundRect(x0, y0, w, hgt, 4); ctx.fill();
+  if (ptr) { ctx.beginPath(); ctx.moveTo(tx - 5, y0 + hgt - 0.5); ctx.lineTo(tx, y0 + hgt + 5.5); ctx.lineTo(tx + 5, y0 + hgt - 0.5); ctx.closePath(); ctx.fill(); }
   ctx.beginPath(); ctx.roundRect(x0, y0, w, hgt, 4);
-  ctx.strokeStyle = INK; ctx.lineWidth = 4.5; ctx.stroke();
-  ctx.fillStyle = PLATE; ctx.fill();
   ctx.strokeStyle = hot ? TEL_HOT : TEL; ctx.lineWidth = 2; ctx.stroke();
   ctx.save(); ctx.translate(x0 + 4 + 8, y); ctx.scale(0.78, 0.78);
   ctx.fillStyle = hot ? TEL_HOT : TEL; ctx.strokeStyle = ctx.fillStyle; ctx.lineCap = 'round';
@@ -1994,38 +2242,39 @@ function commandoTag(ctx: CanvasRenderingContext2D, x: number, y: number, hot: b
 }
 function commandoTagWidth(ctx: CanvasRenderingContext2D) { ctx.font = `900 11px ${FONT_DISPLAY}`; return 4 + 16 + 5 + ctx.measureText('COMMANDO').width + 7; }
 
-/** Commando aboard a helicopter: target brackets around the carrier, a bold plate, a drop line and the drop zone. */
+/**
+ * Commando aboard a helicopter: the COMMANDO dagger plate pointing at the carrier, a drop line and
+ * the drop zone (next two hits); later ranks (and the attract demo) keep the small dagger chip at the door.
+ */
 function drawCommandoCarrier(ctx: CanvasRenderingContext2D, h: Aircraft & { kind: 'helicopter' }, s: number) {
   const G = heliGeo(h.variant === 'gunship');
-  const a = telA(s);
+  const a = telA(s), la = labelAlpha(s);
   const dz = BUNKER.x + UNITS.commandoDropOffset;
   // still off screen: the right-edge chip (commando glyph) announces it
   if (h.x - G.w * 0.4 > W) return;
+  const hot = blink(4, 0.5);
   if (a > 0.03) {
-    const hot = blink(4, 0.5);
     ctx.save(); ctx.globalAlpha = a;
-    ctx.lineCap = 'square';
-    brackets(ctx, h.x - 2, h.y + 1, G.w * 0.6, G.h * 0.82, 0, 11); inked(ctx, hot ? TEL_HOT : TEL, 2.8, 3.6);
     ctx.lineCap = 'round';
     if (h.x < W && h.x - dz < 420 && h.x > dz - 10) {
       ctx.beginPath(); ctx.moveTo(h.x, h.y + G.h * 0.5 + 4); ctx.lineTo(dz, groundAt(dz) - 30);
-      candy(ctx, telW(s, 2.6), 90, false, 8);
+      telLine(ctx, lineOf('commando', s), telW(s, 2.6), 90, false, 8);
     }
     ctx.restore();
     if (h.x < W + 20) drawDropZone(ctx, dz, a);
-    const ty = h.y - G.h * 0.5 - 32;
-    queueLabel(h.x, ty, commandoTagWidth(ctx), 20, labelAlpha(s), (lx, ly) => commandoTag(ctx, lx, ly, hot));
+    const ty = h.y - G.h * 0.5 - 30, top = h.y - G.h * 0.5 - 4;
+    queueLabel(h.x, ty, commandoTagWidth(ctx), 26, la, (lx, ly) => commandoTag(ctx, lx, ly - 3, hot, h.x, top));
   }
-  threatMarker(ctx, h.x + G.door[0], h.y + G.door[1], markerAlpha(s));
+  if (la < 0.5 || demoView) { ctx.save(); daggerChip(ctx, h.x + G.door[0], h.y + G.door[1] - 2, hot); ctx.restore(); }
 }
 
-/** Commando planting a charge on the ridge: fuse ring burning down + SATCHEL CHARGE label beside it. */
+/** Commando planting a charge on the ridge: fuse ring burning down + SATCHEL CHARGE label beside it, and the dagger chip. */
 function drawLedgeDanger(ctx: CanvasRenderingContext2D, t: Trooper, s: number) {
   const cy = t.y + clamp(t.depth, -14, 10) - 4;
   const a = telA(s);
+  const k = 1 - clamp(t.stateTimer / UNITS.commandoLedgeTime, 0, 1);
+  const on = blink(5 + 10 * k, 0.55);
   if (a > 0.03) {
-    const k = 1 - clamp(t.stateTimer / UNITS.commandoLedgeTime, 0, 1);
-    const on = blink(5 + 10 * k, 0.55);
     ctx.save(); ctx.globalAlpha = a;
     ctx.lineCap = 'round';
     ctx.beginPath(); ctx.arc(t.x, cy, 26, 0, TAU); ctx.strokeStyle = TEL_UNDER; ctx.lineWidth = 8; ctx.stroke();
@@ -2041,7 +2290,8 @@ function drawLedgeDanger(ctx: CanvasRenderingContext2D, t: Trooper, s: number) {
     const w = ctx.measureText('SATCHEL CHARGE').width + 10;
     queueTag(ctx, t.x + 34 + w / 2, cy - 6, 'SATCHEL CHARGE', on ? TEL_HOT : TEL, labelAlpha(s), 9);
   }
-  threatMarker(ctx, t.x, cy, markerAlpha(s));
+  // the dagger chip rides above the saboteur at every rank
+  ctx.save(); daggerChip(ctx, t.x + 2, cy - 36, on && a > 0.5); ctx.restore();
 }
 
 // ---- air mines ---------------------------------------------------------------------------------
@@ -2077,9 +2327,9 @@ function drawHarmlessMine(ctx: CanvasRenderingContext2D, m: AirMine) {
 }
 
 /**
- * Armed mine drifting onto the pit, marked from the moment it drops: lock brackets on the mine, a
- * vertical candy drop line to a pulsing ring where it will land, and (only in its last second)
- * its blast radius. Even at rank 2+ the drop line stays (thinner): a mine is never unmarked.
+ * Armed mine drifting onto the pit, marked from the moment it drops (mine class): a vertical drop
+ * line to a pulsing ground ring where it will land, and (only in its last second) its blast radius.
+ * Even at rank 2+ the drop line and ring stay (thinner): a mine is never unmarked.
  */
 function drawMineThreat(ctx: CanvasRenderingContext2D, m: AirMine, s: number, ring: number) {
   const a = telA(s), top = s >= 0.5;
@@ -2097,21 +2347,14 @@ function drawMineThreat(ctx: CanvasRenderingContext2D, m: AirMine, s: number, ri
   const x0 = m.x + m.vx * 0.25, y0 = m.y + 24, y1 = ly - 8;
   if (y1 - y0 > 12) {
     ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(lx, y1);
-    candy(ctx, top ? telW(s, 2.8) : 1.8, 70, false, 9);
+    telLine(ctx, lineOf('mine', s), top ? telW(s, 2.8) : 1.9, 70, false, 9);
   }
   // pulsing landing ring on the ground (or the gun's sandbag lip) where it will come down
-  ctx.beginPath(); ctx.ellipse(lx, ly - 2, (top ? 17 : 12) + pk * 4, (top ? 5.6 : 4.2) + pk * 1.2, 0, 0, TAU);
-  candy(ctx, top ? 2.4 : 1.8, 40, top && blink(6, 0.5), 6);
-  if (a > 0.03) {
-    ctx.globalAlpha = a;
-    ctx.lineCap = 'square';
-    brackets(ctx, m.x, m.y, 21, 21, still() ? 0 : Math.sin(clock * 2 + m.id) * 0.12, 7); inked(ctx, TEL, 2.2, 3.4);
-    ctx.lineCap = 'round';
-    // label beside the lock brackets (clear of the drop line, which runs down from the mine)
-    queueTag(ctx, m.x + 58, m.y - 2, 'AIR MINE', TEL, labelAlpha(s), 9);
-  }
+  ctx.beginPath(); ctx.ellipse(lx, ly - 2, (top ? 17 : 13) + pk * 4, (top ? 5.6 : 4.4) + pk * 1.2, 0, 0, TAU);
+  telLine(ctx, lineOf('mine', s), top ? 2.4 : 1.9, 40, top && blink(6, 0.5), 6);
+  // label beside the mine (clear of the drop line, which runs down from it)
+  if (a > 0.03) queueTag(ctx, m.x + 52, m.y - 2, 'AIR MINE', TEL, labelAlpha(s), 9);
   ctx.restore();
-  threatMarker(ctx, m.x, m.y, markerAlpha(s));
 }
 
 // ---- banzai charges ----------------------------------------------------------------------------
@@ -2160,12 +2403,19 @@ function laneBanner(ctx: CanvasRenderingContext2D, x0: number, x1: number, y: nu
 const BANZAI_FONT = `900 10px ${FONT_DISPLAY}`;
 function banzaiLabel(n: number, need: number, mode: 0 | 1 | 2) { return `${mode === 0 ? 'BANZAI' : 'BANZAI!'} ${n}/${need}`; }
 function banzaiTagWidth(ctx: CanvasRenderingContext2D, label: string) { ctx.font = BANZAI_FONT; return 5 + 9 + 4 + ctx.measureText(label).width + 6; }
-function banzaiTag(ctx: CanvasRenderingContext2D, cx: number, y: number, label: string, ptrX: number, mode: 0 | 1 | 2) {
+function banzaiTag(ctx: CanvasRenderingContext2D, cx: number, y: number, label: string, ptrX: number, mode: 0 | 1 | 2, headY = -1) {
   const hot = mode > 0 && blink(mode === 1 ? 7 : 9, 0.55);
   const w = banzaiTagWidth(ctx, label), h = 16;
   const x0 = cx - w / 2, y0 = y - h / 2;
   const px = clamp(ptrX, x0 + 8, x0 + w - 8);
   ctx.lineJoin = 'round';
+  if (headY > y0 + h + 12) {
+    // the plate was lifted clear of armour: a thin leader runs from its pointer down to the lead soldier
+    ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(px, y0 + h + 3); ctx.lineTo(ptrX, headY - 3);
+    inked(ctx, mode === 0 ? AMBER : TEL, 1.5, 2.6);
+    ctx.beginPath(); ctx.arc(ptrX, headY - 3, 1.8, 0, TAU); ctx.fillStyle = mode === 0 ? AMBER : TEL; ctx.fill();
+  }
   const shape = () => {
     ctx.beginPath(); ctx.roundRect(x0, y0, w, h, 3);
     ctx.moveTo(px - 4, y0 + h); ctx.lineTo(px, y0 + h + 4.5); ctx.lineTo(px + 4, y0 + h);
@@ -2208,50 +2458,83 @@ function meterTop(g: Game, xa: number, xb: number) {
   return top;
 }
 
-/** One banzai group: raised lane banner (rank 0/1) and its squad tag; chevrons up the slope once committed. */
+/** Screen box a landed tank covers (hull, turret, commander and, while aiming, its charge meter). */
+function tankBox(t: Tank): Box { return [t.x - 38, t.y - (t.state === 'aiming' ? 44 : 31), t.x + 37, t.y + 16]; }
+const onGround = (t: Tank) => t.alive && t.state !== 'descending' && t.state !== 'hardFall';
+/** True if a ground soldier stands hidden behind a tank hull (infantry draw before armour). */
+function hiddenByTank(g: Game, s: Trooper) { return g.tanks.some(t => onGround(t) && Math.abs(t.x - s.x) < 30); }
+/** The soldier a squad tag points at: the one nearest the pit that is not hidden behind a hull. */
+function squadAnchor(g: Game, list: Trooper[]): Trooper | null {
+  let best: Trooper | null = null;
+  for (const t of list) if (!hiddenByTank(g, t) && (!best || t.x < best.x)) best = t;
+  return best;
+}
+/**
+ * Where a squad tag sits: just above its lead soldier's head, the plate mostly to his right (the lane
+ * banner runs left from it), nudged sideways and then up until it is clear of every tank hull.
+ */
+function placeSquadTag(g: Game, ax: number, headY: number, w: number): [number, number] {
+  const base = Math.min(headY, 452) - 22;
+  const fx = (x: number) => clamp(x, 6 + w / 2, W - 6 - w / 2);
+  const tanks = g.tanks.filter(onGround).map(tankBox);
+  for (const dy of [0, -10, -20, -32, -44]) {
+    for (const dx of [0.22, 0.42, -0.18]) {
+      const x = fx(ax + w * dx), y = base + dy;
+      const b: Box = [x - w / 2 - 2, y - 10, x + w / 2 + 2, y + 13];
+      if (!hits(b, tanks)) return [x, y];
+    }
+  }
+  return [fx(ax + w * 0.22), base - 44];
+}
+
+/** One banzai group: raised lane banner and its squad tag (pointing at the lead soldier); chevrons up the slope once committed. */
 function drawBanzaiGroup(ctx: CanvasRenderingContext2D, g: Game, id: number, s: number) {
   const b = g.banzai.find(o => o.id === id);
   if (!b || b.resolved) return;
-  let n = 0, cx = 0, top = Infinity, minX = Infinity, lead: Trooper | null = null;
+  squad.length = 0;
+  let minX = Infinity, lead: Trooper | null = null;
   for (const mid of b.members) {
     const t = g.troopers.find(o => o.id === mid && o.alive);
     if (!t) continue;
     if (b.committed && t.state !== 'charging' && t.state !== 'climbing') continue;
-    n++; cx += t.x; top = Math.min(top, trooperHeadY(t)); minX = Math.min(minX, t.x);
+    squad.push(t); minX = Math.min(minX, t.x);
     if (!lead || t.x < lead.x) lead = t;
   }
-  if (!n || !lead) return;
-  cx /= n;
+  if (!squad.length || !lead) return;
+  const anchor = squadAnchor(g, squad) ?? lead, headY = trooperHeadY(anchor);
   const mode = b.committed ? 2 : 1;
-  const label = banzaiLabel(n, b.members.length, mode);
+  const label = banzaiLabel(squad.length, b.members.length, mode);
   const w = banzaiTagWidth(ctx, label);
-  const tx = clamp(cx, 6 + w / 2, W - 6 - w / 2);
+  let [tx, y] = placeSquadTag(g, anchor.x, headY, w);
   const x1 = Math.max(ARROW_MIN_X, minX - (b.committed ? 200 : 180)), x0 = tx - w / 2 - 1;
-  let y = Math.min(top, 448) - 22;
   const mt = meterTop(g, x1, x0);
   if (y + 14 > mt) y = Math.min(y, mt - 16);
   // the lane banner is the charge's identity: it stays (barely softened) even when other attacks rank first
   if (lead.x > ARROW_MIN_X + 20) laneBanner(ctx, x0, x1, y, blink(b.committed ? 9 : 6, 0.5), Math.max(telA(s), 0.9));
   if (b.committed) drawChargeArrow(ctx, lead, s);
-  queueLabel(tx, y, w, 16, 1, (lx, ly) => banzaiTag(ctx, lx, ly, label, cx, mode), true);
+  const ax = anchor.x;
+  queueLabel(tx, y, w, 16, 1, (lx, ly) => banzaiTag(ctx, lx, ly, label, ax, mode, headY), true);
 }
+const squad: Trooper[] = [];
 
-/** Squad still mustering at the rally point (no charge yet): its tag only. */
+/** Squad still mustering at the rally point (no charge yet): its tag only, pointing at a soldier you can see. */
 function drawRallyTag(ctx: CanvasRenderingContext2D, g: Game) {
   // a wind-up squad carries the tag
   for (const b of g.banzai) if (!b.resolved && !b.committed && b.members.some(id => g.troopers.some(t => t.id === id && t.alive))) return;
-  let n = 0, cx = 0, top = Infinity, officer = false;
+  squad.length = 0;
+  let officer = false;
   for (const t of g.troopers) {
     if (!t.alive || t.commando || t.state !== 'rallied' || t.chargeGroup !== null) continue;
-    n++; cx += t.x; top = Math.min(top, trooperHeadY(t)); officer = officer || t.officer;
+    squad.push(t); officer = officer || t.officer;
   }
-  if (!n) return;
-  cx /= n;
+  // every mustering soldier is hidden behind armour: no tag pointing at a tank
+  const anchor = squadAnchor(g, squad);
+  if (!anchor) return;
   const need = officer ? Math.max(2, g.banzaiSize() - 1) : g.banzaiSize();
-  const label = banzaiLabel(Math.min(n, need), need, 0);
-  const w = banzaiTagWidth(ctx, label);
-  const y = Math.min(top, 448) - 22;
-  queueLabel(clamp(cx, 6 + w / 2, W - 6 - w / 2), y, w, 16, 1, (lx, ly) => banzaiTag(ctx, lx, ly, label, cx, 0), true);
+  const label = banzaiLabel(Math.min(squad.length, need), need, 0);
+  const w = banzaiTagWidth(ctx, label), headY = trooperHeadY(anchor), ax = anchor.x;
+  const [tx, y] = placeSquadTag(g, ax, headY, w);
+  queueLabel(tx, y, w, 16, 1, (lx, ly) => banzaiTag(ctx, lx, ly, label, ax, 0, headY), true);
 }
 
 // ---- the pit -----------------------------------------------------------------------------------
@@ -2303,46 +2586,48 @@ function cursorShown(g: Game) {
 }
 
 /**
- * Next-hit icon riding beside the player's reticle (where the eye is), Nex Machina style: a small
- * chip with an ETA ring that runs out as the hit approaches. The pit row keeps the full list.
+ * Directional threat cue on the player's reticle (where the eye is), Nex Machina style: a pin that
+ * rides the reticle on the side facing the next hit, its pointed tip aimed at it. The pin carries
+ * the threat's class glyph and an ETA tick (an inner ring that runs out as the hit approaches), and
+ * turns orange, then red, then flashes white as the hit nears. The pit's icon row keeps the full list.
  */
-const CURSOR_SLOTS: ReadonlyArray<readonly [number, number]> = [[27, -27], [-27, -27], [27, 27], [-27, 27]];
+const CUE_D = 37, CUE_R = 12.5;
 function drawCursorThreat(ctx: CanvasRenderingContext2D, g: Game) {
   const lead = ranked[0];
   if (!lead || lead.s < 0.5 || !cursorShown(g)) return;
   const m = g.lastInput.mouse;
-  // the eye is already on the threat itself: no echo needed
-  if (Math.hypot(m.x - lead.x, m.y - lead.y) < 70) return;
-  // first corner of the reticle that is on screen and clear of labels, airframes and hulls
-  let x = m.x + 27, y = m.y - 27, found = false;
-  for (const [dx, dy] of CURSOR_SLOTS) {
-    const cx = m.x + dx, cy = m.y + dy;
-    if (cx < 16 || cx > W - 16 || cy < 16 || cy > LABEL_MAX_Y - 14) continue;
-    const b: Box = [cx - 15, cy - 15, cx + 15, cy + 15];
-    if (hits(b, placed) || hits(b, keepOut)) continue;
-    let blocked = false;
-    for (const c of g.aircraft) {
-      if (!c.alive || c.state === 'dying' || (c.kind === 'jet' && c.state === 'warning')) continue;
-      // visual extent, rotor discs included
-      const [hw, hh] = c.kind === 'helicopter' ? [56, 22] : airHalf(c);
-      if (Math.abs(c.x - cx) < hw + 15 && Math.abs(c.y - cy) < hh + 15) { blocked = true; break; }
-    }
-    if (!blocked) for (const t of g.tanks) if (t.alive && Math.abs(t.x - cx) < 46 && Math.abs(t.y - 4 - cy) < 34) { blocked = true; break; }
-    if (blocked) continue;
-    x = cx; y = cy; found = true; break;
-  }
-  if (!found) { x = m.x + (m.x > W - 70 ? -27 : 27); y = m.y + (m.y < 70 ? 27 : -27); }
+  const dx = lead.x - m.x, dy = lead.y - m.y;
+  // the eye is already on the threat itself (the pin would land on it): no cue needed
+  if (Math.hypot(dx, dy) < 110) return;
+  const ang = Math.atan2(dy, dx);
   const left = clamp(lead.eta / 5, 0, 1);
   const urgent = lead.eta < 1.2, flash = lead.eta < 0.7 && blink(10, 0.5);
   const col = urgent ? (flash ? TEL_HOT : TEL) : lead.eta < 2.6 ? '#FF7A28' : AMBER;
+  const R = CUE_R, gx = clamp(m.x + Math.cos(ang) * CUE_D, 16, W - 16), gy = clamp(m.y + Math.sin(ang) * CUE_D, 16, H - 16);
+  const tipD = R + 10, beta = Math.acos(R / tipD);
+  const tx = gx + Math.cos(ang) * tipD, ty = gy + Math.sin(ang) * tipD;
+  const pin = () => {
+    ctx.beginPath(); ctx.moveTo(tx, ty);
+    ctx.lineTo(gx + Math.cos(ang + beta) * R, gy + Math.sin(ang + beta) * R);
+    ctx.arc(gx, gy, R, ang + beta, ang - beta + TAU);
+    ctx.closePath();
+  };
   ctx.save();
-  ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.arc(x, y, 12.5, 0, TAU); ctx.strokeStyle = TEL_UNDER; ctx.lineWidth = 4.6; ctx.stroke();
-  if (left > 0.01) {
-    ctx.beginPath(); ctx.arc(x, y, 12.5, -Math.PI / 2, -Math.PI / 2 + TAU * left);
-    ctx.strokeStyle = col; ctx.lineWidth = 2.4; ctx.stroke();
-  }
-  iconChip(ctx, x, y, 15, ICON_OF[lead.kind], col);
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  pin(); ctx.strokeStyle = TEL_UNDER; ctx.lineWidth = 4.4; ctx.stroke();
+  ctx.fillStyle = PLATE; ctx.fill();
+  ctx.strokeStyle = col; ctx.lineWidth = 1.8; ctx.stroke();
+  // the pointed tip in the urgency colour: which way the hit is coming from
+  ctx.beginPath(); ctx.moveTo(tx, ty);
+  ctx.lineTo(gx + Math.cos(ang + 0.62) * (R + 1), gy + Math.sin(ang + 0.62) * (R + 1));
+  ctx.lineTo(gx + Math.cos(ang - 0.62) * (R + 1), gy + Math.sin(ang - 0.62) * (R + 1));
+  ctx.closePath(); ctx.fillStyle = col; ctx.fill();
+  // ETA tick: the inner ring runs out as the hit approaches
+  ctx.beginPath(); ctx.arc(gx, gy, R - 3, -Math.PI / 2, -Math.PI / 2 + TAU * Math.max(0.04, left));
+  ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.stroke();
+  ctx.translate(gx, gy); ctx.scale(0.62, 0.62);
+  ctx.fillStyle = CREAM; ctx.strokeStyle = CREAM;
+  iconGlyph(ctx, ICON_OF[lead.kind]);
   ctx.restore();
 }
 
@@ -2353,16 +2638,13 @@ function drawThreat(ctx: CanvasRenderingContext2D, g: Game, v: ThreatView, ringM
     case 'jet': {
       const j = g.aircraft.find(c => c.id === v.id);
       if (!j || j.kind !== 'jet') return;
-      if (j.state === 'warning') { drawJetInbound(ctx, j, s); return; }
-      drawJetLine(ctx, j, s);
-      threatMarker(ctx, j.x - 10, j.y + 7, markerAlpha(s));
+      if (j.state === 'warning') drawJetInbound(ctx, j, s); else drawJetThreat(ctx, j, s);
       return;
     }
     case 'missile': case 'rocket': case 'shell': {
       const pr = g.enemyProjectiles.find(p => p.id === v.id && p.alive);
       if (!pr) return;
       if (v.kind === 'shell') drawShellArc(ctx, pr, s); else drawIncoming(ctx, pr, s);
-      threatMarker(ctx, pr.x, pr.y, markerAlpha(s));
       return;
     }
     case 'tank': {
@@ -2384,7 +2666,8 @@ function drawThreat(ctx: CanvasRenderingContext2D, g: Game, v: ThreatView, ringM
       else {
         const fall = Math.max(0, groundAt(t.x) - UNITS.trooperH - t.y);
         drawDropZone(ctx, clamp(t.x + t.vx * fall / 58, 170, 420), telA(s));
-        threatMarker(ctx, t.x, t.y - 4, markerAlpha(s));
+        // the dagger chip rides beside the falling commando at every rank
+        ctx.save(); daggerChip(ctx, t.x + 20, t.y - 4, false); ctx.restore();
       }
       return;
     }
@@ -2403,8 +2686,9 @@ export function drawWarnings(ctx: CanvasRenderingContext2D, g: Game) {
   if (g.status !== 'active' || !telegraphsLive) return;
   ctx.save();
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  // suppressive fire never threatens the pit: a small ground cross only
-  for (const pr of g.enemyProjectiles) if (pr.alive && g.isSuppressive(pr) && !g.isTracer(pr)) drawRangingMark(ctx, pr);
+  // (suppressive fire never threatens the pit and carries no telegraph: its dust kicks show where it lands)
+  // labels keep clear of every landed tank
+  for (const t of g.tanks) if (onGround(t)) keepOut.push(tankBox(t));
   // harmless mines get a quiet dashed landing ring (armed ones are ranked threats below)
   for (const m of g.mines) if (m.alive && !m.armed) drawHarmlessMine(ctx, m);
   drawInboundEdge(ctx, g);
