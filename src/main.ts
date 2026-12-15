@@ -1,9 +1,10 @@
-import { FIXED_DT, GAMEPLAY_SEED, H, PHASES, W } from './config.js';
+import { FIXED_DT, GAMEPLAY_SEED, H, MISSION_SECONDS, PHASES, W } from './config.js';
 import { AudioManager } from './audio.js';
 import { assets, loadAssets } from './assets.js';
 import { Game } from './game.js';
 import { render, resetRenderCaches } from './render.js';
 import { drawPaused, drawTitle } from './render/screens.js';
+import { resetHudCache } from './render/hud.js';
 import { autopilot, resetAutopilot } from './qa.js';
 import type { InputState, WeaponMode } from './types.js';
 
@@ -37,6 +38,54 @@ const input: InputState = { mouse: { x: 560, y: 220 }, fireHeld: false, focused:
 let running = true, last = performance.now(), acc = 0, started = false, assetsReady = false;
 let manualQA = urlParams.has('qa');
 
+// ---- attract mode ------------------------------------------------------------------------------
+// While the title card is up, a silent demo plays behind it: the QA autopilot fights a mid-mission
+// wave (fixed seed, fixed 60 Hz steps), so the battlefield is alive before the first click.
+// It drives its own InputState, drops every sim event (no audio) and hides captions.
+// The demo cycles through short segments of the mission (dusk climax first), cutting through a
+// quick fade so the title always has fresh action behind it.
+const ATTRACT_SEGMENTS = [312, 204, 262, 150] as const;
+const ATTRACT_SEGMENT_SECONDS = 30;
+const ATTRACT_PREROLL = 5;     // seconds simulated up front so the sky is already busy
+const attractInput: InputState = { mouse: { x: 600, y: 200 }, fireHeld: false, focused: true };
+let attractActive = false, attractSeed = GAMEPLAY_SEED, attractSegment = 0, attractT = 0, attractAcc = 0;
+
+/** Same jump the QA bridge uses: skip the schedule up to `targetSec`. */
+function jumpGameTo(targetSec: number, suppressBanner: boolean) {
+  game.spawnProtection = 0;
+  game.elapsed = targetSec;
+  game.heldFor = targetSec;
+  let idx = 0;
+  for (let i = 0; i < PHASES.length; i++) if (targetSec >= PHASES[i]!.start) idx = i;
+  game.phaseIndex = suppressBanner ? idx : Math.max(0, idx - 1);
+  for (const s of game.schedule) s.done = s.due < targetSec;
+}
+function beginAttract(seed = attractSeed, from: number = ATTRACT_SEGMENTS[attractSegment % ATTRACT_SEGMENTS.length]!) {
+  attractSeed = seed;
+  game.reset(seed);
+  game.christmas = false;
+  resetAutopilot();
+  attractInput.mouse.x = 600; attractInput.mouse.y = 200; attractInput.fireHeld = false;
+  jumpGameTo(from, true);
+  attractActive = true; attractAcc = 0;
+  for (let i = 0, n = Math.round(ATTRACT_PREROLL / FIXED_DT); i < n; i++) stepAttract(false);
+  attractT = 0;
+}
+function stepAttract(allowRestart = true) {
+  autopilot(game, attractInput, FIXED_DT);
+  game.update(attractInput, FIXED_DT);
+  game.consumeEvents();
+  game.caption = ''; game.captionSub = ''; game.captionTimer = 0;
+  attractT += FIXED_DT;
+  // Cut to the next segment before the demo can reach the relief finale (which would award
+  // ribbons) or linger on a loss.
+  if (allowRestart && (game.status !== 'active' || game.elapsed > MISSION_SECONDS - 8 || attractT > ATTRACT_SEGMENT_SECONDS)) {
+    attractSegment++;
+    beginAttract();
+  }
+}
+function endAttract() { attractActive = false; attractAcc = 0; }
+
 function syncBodyCursor() {
   document.body.classList.toggle('playing', started && input.focused);
 }
@@ -57,7 +106,7 @@ canvas.addEventListener('pointermove', updatePointer);
 canvas.addEventListener('pointerdown', ev => {
   if (ev.button !== 0) return;
   updatePointer(ev); canvas.focus(); void audio.unlock();
-  if (!started) { started = true; syncBodyCursor(); return; }
+  if (!started) { started = true; endAttract(); game.reset(); acc = 0; syncBodyCursor(); return; }
   if (game.canRestart()) { game.reset(); return; }
   input.fireHeld = true; game.queueFire(); canvas.setPointerCapture?.(ev.pointerId);
 });
@@ -82,10 +131,14 @@ document.addEventListener('visibilitychange', () => document.hidden ? suspend() 
 window.addEventListener('resize', resize);
 if (typeof ResizeObserver !== 'undefined') new ResizeObserver(resize).observe(canvas);
 // A 2D canvas can be evicted in the background; repaint and clear cached offscreen sprites on restore.
-canvas.addEventListener('contextrestored', () => { resetRenderCaches(); resize(); });
+canvas.addEventListener('contextrestored', () => { resetRenderCaches(); resetHudCache(); resize(); });
 
 function renderFrame(alpha: number, dt: number) {
   render(ctx, game, alpha, canvas.width / W, canvas.height / H, dt, started && input.focused, started);
+  if (!started && attractActive && attractT < 0.6) {
+    // fade up from black on each attract cut
+    ctx.fillStyle = `rgba(10,6,4,${(1 - attractT / 0.6) * 0.9})`; ctx.fillRect(0, 0, W, H);
+  }
   if (!started) drawTitle(ctx, game);
   if (!input.focused && started) drawPaused(ctx);
 }
@@ -98,6 +151,13 @@ function frame(now: number) {
 }
 function tick(now: number) {
   const delta = Math.min(0.25, (now - last) / 1000); last = now;
+  if (!started) {
+    if (!attractActive) beginAttract();
+    attractAcc = Math.min(attractAcc + delta, FIXED_DT * 5);
+    while (attractAcc >= FIXED_DT) { stepAttract(); attractAcc -= FIXED_DT; }
+    renderFrame(Math.min(1, attractAcc / FIXED_DT), delta);
+    return;
+  }
   if (input.focused && started) acc += delta;
   let ticks = 0;
   while (acc >= FIXED_DT && ticks < 5) { game.update(input, FIXED_DT); acc -= FIXED_DT; ticks++; }
@@ -138,6 +198,8 @@ if (qaEnabled) {
     restoreState: (seed = GAMEPLAY_SEED) => {
       manualQA = true;
       started = false;
+      endAttract();
+      attractSeed = seed; attractSegment = 0;
       input.fireHeld = false;
       input.focused = true;
       input.mouse.x = 560;
@@ -149,6 +211,8 @@ if (qaEnabled) {
       renderFrame(1, 0);
     },
     start: () => {
+      // Leaving the attract demo always starts a clean run, as the real click does.
+      if (attractActive) { endAttract(); game.reset(attractSeed); game.christmas = false; resetAutopilot(); }
       started = true;
       input.focused = true;
       syncBodyCursor();
@@ -163,17 +227,23 @@ if (qaEnabled) {
     },
     jumpToTime: (targetSec: number, suppressBanner = false) => {
       started = true;
+      endAttract();
       syncBodyCursor();
-      game.spawnProtection = 0;
-      game.elapsed = targetSec;
-      game.heldFor = targetSec;
-      let idx = 0;
-      for (let i = 0; i < PHASES.length; i++) if (targetSec >= PHASES[i]!.start) idx = i;
-      game.phaseIndex = suppressBanner ? idx : Math.max(0, idx - 1);
-      for (const s of game.schedule) s.done = s.due < targetSec;
+      jumpGameTo(targetSec, suppressBanner);
+    },
+    // Title screen with the attract demo stepped deterministically (fixed 60 Hz) for `seconds`.
+    // `from` optionally restarts the demo at another mission time (QA exploration only).
+    attract: (seconds: number, from?: number) => {
+      started = false;
+      syncBodyCursor();
+      if (!attractActive || from !== undefined) beginAttract(attractSeed, from);
+      const n = Math.max(0, Math.round(seconds / FIXED_DT));
+      for (let i = 0; i < n; i++) stepAttract();
+      renderFrame(1, seconds);
     },
     stepSim: (seconds: number) => {
       started = true;
+      endAttract();
       syncBodyCursor();
       const n = Math.max(0, Math.round(seconds / FIXED_DT));
       for (let i = 0; i < n; i++) {
@@ -185,6 +255,7 @@ if (qaEnabled) {
     // Fixed-timestep play with the QA autopilot driving aim, fire and weapon swaps.
     autoplay: (seconds: number, until?: 'lost' | 'relief2') => {
       started = true;
+      endAttract();
       syncBodyCursor();
       const n = Math.max(0, Math.round(seconds / FIXED_DT));
       for (let i = 0; i < n; i++) {
@@ -205,6 +276,7 @@ if (qaEnabled) {
     renderNow: () => renderFrame(1, 0),
     getTelemetry: () => ({
       started,
+      attract: attractActive,
       focused: input.focused,
       assetsReady,
       loadedAssets: Object.keys(assets).filter(k => Boolean(assets[k as keyof typeof assets])),
