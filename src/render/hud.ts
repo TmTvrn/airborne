@@ -870,7 +870,7 @@ export function drawCaption(ctx: CanvasRenderingContext2D, g: Game) {
 
 /** Rough on-screen half extents (sprite plus rotor / exhaust) of everything that flies, around its (x, y). */
 function airHalf(kind: string): readonly [number, number] {
-  return kind === 'transport' ? [92, 46] : kind === 'jet' ? [56, 18] : [52, 26];
+  return kind === 'transport' ? [106, 53] : kind === 'jet' ? [56, 18] : [52, 26];
 }
 /** How deeply anything airborne (enemy aircraft, relief jets, air mines) sits inside a screen rect: 0 when
  *  clear, 1 once it is well inside. Plates over the sky turn slightly translucent by this amount, so an
