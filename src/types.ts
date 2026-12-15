@@ -42,32 +42,66 @@ export interface Helicopter extends AirBase {
   hold?: number;
   /** Countdown to the next suppressive rocket a holding gunship puts into the knoll slope. */
   suppress?: number;
+  /** Rockets still to come in the current salvo (late gunships ripple 2-3 rockets) and the gap to the next. */
+  salvoLeft?: number; salvoTimer?: number;
+  /** Altitude offset (px) the helicopter is easing toward to stay clear of a falling wreck or another airframe. */
+  dodge?: number;
 }
 export interface Transport extends AirBase {
   kind: 'transport'; speed: number; releaseX: number; tell: number; cargoReleased: boolean; mineReleased: boolean; state: 'flying' | 'dropTell' | 'dying';
   /** Tanks carried and tanks already dropped; cargoReleased turns true once every tank is out. */
   cargo?: number; cargoDropped?: number;
+  /** Cruise altitude (y) it eases back to after dipping for a drop. */
+  alt?: number;
+  /** Air mines still aboard (released one after another once the tanks are out, AIR ALARM onward). */
+  mines?: number;
 }
-export interface Jet extends AirBase { kind: 'jet'; altitude: number; state: 'warning' | 'flying' | 'dying'; warning: number; lock: number; lockStarted: boolean; fired: boolean; }
+export interface Jet extends AirBase {
+  kind: 'jet'; altitude: number; state: 'warning' | 'flying' | 'dying'; warning: number; lock: number; lockStarted: boolean; fired: boolean;
+  /** Attack dive depth (px below cruise altitude) the jet is easing toward: dips on the lock, pulls up after release. */
+  dive?: number;
+}
 export type Aircraft = Helicopter | Transport | Jet;
 
 export type TrooperState = 'falling' | 'parachute' | 'hardFall' | 'stunned' | 'walking' | 'rallied' | 'windup' | 'charging' | 'climbing' | 'ledge' | 'dead';
 export interface Trooper extends Kinematic {
   kind: 'trooper'; state: TrooperState; stateTimer: number; canopy: number; fallStartY: number; drift: number;
-  chargeGroup: number | null; slot: number; depth: number; phase: number; swing: number; commando: boolean; officer: boolean; speedMult: number;
+  chargeGroup: number | null; slot: number;
+  /** Ground depth-lane offset in px, range [-12, 8] (negative = further back). Three staggered lanes plus jitter. */
+  depth: number;
+  phase: number; swing: number; commando: boolean; officer: boolean; speedMult: number;
+  /** Ground lane index (0 back, 1 middle, 2 front) that `depth` settles toward. */
+  lane: number;
+  /** Overrun target x on the knoll once the position is lost. */
+  goalX?: number;
+  /** Marching in at the double from beyond the right edge (cleared on reaching the rally point). */
+  march?: boolean;
 }
 export interface Tank extends Kinematic {
   kind: 'tank'; state: 'descending' | 'hardFall' | 'driving' | 'aiming' | 'recovery' | 'dead'; canopy: boolean; fallStartY: number;
   hp: number; maxHp?: number; stateTimer: number; slotX: number; shotCooldown: number; recoil: number; hitFlash: number; barrel: number; smokeTimer: number;
   /** Countdown to the next harmless ranging shot that falls short on the knoll slope. */
   rangeTimer?: number;
+  /** Length (s) of the current aiming wind-up: stateTimer counts down from this while state is 'aiming' (<= UNITS.tankAimTime). */
+  aimTotal?: number;
+  /** Crawl speed (px/s): varies per tank so armor never moves in lockstep. */
+  crawl?: number;
 }
-export interface AirMine extends Kinematic { kind: 'airMine'; pulse: number; }
+export interface AirMine extends Kinematic {
+  kind: 'airMine'; pulse: number;
+  /** Drifting onto the gun pit (a real attack); unarmed mines drift down harmlessly onto the slope. */
+  armed?: boolean;
+}
 export interface AAShell extends Kinematic { kind: 'aa'; life: number; angle: number; initialAngle: number; turnRate: number; radius: number; trail: Vec[]; }
 export interface MortarShell extends Kinematic { kind: 'mortar'; radius: number; whistled: boolean; trail: Vec[]; }
 export interface TankShell extends Kinematic { kind: 'tankShell'; radius: number; angle: number; trail: Vec[]; /** Ranging shot: lands short, never aimed at the pit. */ ranging?: boolean; }
 export interface Missile extends Kinematic { kind: 'missile'; radius: number; angle: number; weave: number; trail: Vec[]; }
-export interface GunshipRocket extends Kinematic { kind: 'rocket'; radius: number; angle: number; trail: Vec[]; /** Suppressive fire into the slope, never aimed at the pit. */ ranging?: boolean; }
+export interface GunshipRocket extends Kinematic {
+  kind: 'rocket'; radius: number; angle: number; trail: Vec[];
+  /** Suppressive fire into the slope, never aimed at the pit. */ ranging?: boolean;
+  /** Salvo id: rockets rippled from one gunship attack share it (one attack, one possible hit). */
+  salvo?: number;
+}
 export type EnemyProjectile = TankShell | Missile | GunshipRocket;
 export interface BanzaiGroup { id: number; members: number[]; timer: number; committed: boolean; resolved: boolean; }
 export interface Explosion { x: number; y: number; life: number; maxLife: number; radius: number; kind: 'ground' | 'air' | 'big' | 'flak'; }
@@ -79,6 +113,20 @@ export interface FriendlyJet extends Kinematic {
 /** A scripted ground or air blast queued against statusTimer (relief carpet run, defeat cascade). */
 export interface QueuedBlast { at: number; x: number; y: number; size: number; kind: 'ground' | 'air' | 'big'; particles: number; }
 export interface ReliefRocket extends Kinematic { target: number; trail: Vec[]; }
+/**
+ * Wreckage thrown out of the gun pit when the position is lost: the AA barrel torn off its mount,
+ * the mortar tube and the gunner. Tumbles ballistically (angle/spin), bounces, then rests on the knoll.
+ */
+export interface RuinPiece extends Kinematic {
+  kind: 'barrel' | 'tube' | 'crew';
+  angle: number; spin: number;
+  /** Length of the piece in px (barrel ~30, tube ~20, crew ~14). */
+  len: number;
+  /** True once it has come to rest on the ground. */
+  grounded: boolean;
+  /** Seconds since it was thrown. */
+  age: number;
+}
 export type Status = 'active' | 'relief' | 'lost';
 export type RibbonId = 'ironRidge' | 'domino' | 'coldSteel' | 'interceptor';
 /** Per-run tallies for the debrief. Reset with the mission; never used for gameplay decisions. */

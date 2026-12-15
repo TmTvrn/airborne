@@ -31,11 +31,12 @@ export const UNITS = {
   tankH: 13,            // tank (x,y) is hull centre; treads touch y+13
   lethalFall: 80,       // a cut canopy above this height is a fatal fall
   tankCrashFall: 100,
-  tankAimTime: 1.15,
+  /** Longest tank aiming wind-up. The live value is per tank (Tank.aimTotal, 1.4-2.0 s, shorter in later phases). */
+  tankAimTime: 2.0,
   tankBarrelOffset: { x: -11.5, y: -9.8 },
   tankBarrelLen: 30,
   commandoDropOffset: 115, // drops on right slope of knoll (x ~255), cleanly inside AA arc
-  commandoLedgeTime: 2.1,
+  commandoLedgeTime: 2.6,
   crushRadius: 26,
   crushStunRadius: 38,
   airMineRadius: 115,
@@ -52,7 +53,24 @@ export const KNOLL_FOOT_X = 420;
 export const CACTUS = { x: 566, y: GROUND_Y } as const;     // landmark + infantry rally point
 export const RALLY_X = 600;                                   // troops gather just right of the cactus
 // Firing positions for landed armor, spaced wider than a hull so live tanks and wrecks never stack.
-export const TANK_SLOTS = [474, 548, 622, 696, 770, 844] as const;
+// Uneven spacing (plus a small per-tank jitter) so parked armor never reads as a stamped row.
+export const TANK_SLOTS = [462, 538, 612, 694, 770, 852] as const;
+/** Closest a tank hull centre may sit to the knoll (treads stay on the flat). */
+export const TANK_MIN_X = 446;
+
+// Sky bands (centre y): every aircraft class owns an altitude band so silhouettes do not stack.
+// Jets streak high above the transports, troop helicopters below them, gunships lowest.
+export const SKY = {
+  jet: [62, 72, 80] as const,
+  transport: [100, 120] as const,
+  heli: [166, 196, 226] as const,
+  gunship: 268
+} as const;
+
+// Ground depth lanes (Trooper.depth, px; negative = further back) and the rally grid at the cactus.
+export const GROUND_LANES = [-10, -3, 5] as const;
+export const RALLY_COLS = 6;
+export const RALLY_COL_GAP = 17;
 
 export function groundAt(x: number) {
   if (x <= KNOLL[0]!.x) return KNOLL[0]!.y;
@@ -73,12 +91,13 @@ export const COLORS = {
 } as const;
 
 export const LIMITS = {
-  aaShells: 8, mortarShells: 4, enemyProjectiles: 14, helicopters: 8, transports: 3, jets: 3, infantry: 18, tanks: 5, particles: 400, decals: 32,
+  aaShells: 8, mortarShells: 4, enemyProjectiles: 14, helicopters: 7, transports: 3, jets: 3, infantry: 18, tanks: 5, particles: 400, decals: 32,
   // Sprite-particle budgets. Smoke, dust and fire puffs are drawn with drawImage, and Chrome's 2D canvas
   // force-flushes a frame that references more than ~250 images, which multiplies render cost. These caps
   // keep particle images to ~160 per frame, leaving headroom for unit sprites and wreck smoke.
   puffs: 90, fireParticles: 70,
-  wrecks: 3
+  // Burning tank wrecks kept on the field (each carries a smoke plume of sprite draws).
+  wrecks: 2
 } as const;
 
 export const WEAPONS = {
@@ -117,19 +136,22 @@ export const PHASES = [
 // Pressure director, per phase. It keeps the field from going quiet and keeps attacks readable:
 // - floor: live hostiles the director tops the field up to (on top of the authored schedule);
 // - gap: seconds between director reinforcements;
-// - threatGap: minimum seconds between attack launches on the pit (tank shot, gunship salvo,
-//   jet missile, banzai charge), so threats arrive one readable beat at a time;
-// - tankGap: minimum seconds between tank shots; banzaiGap: between banzai charges;
-// - tanks: armor the director wants on the field.
+// - threatGap: minimum seconds between attack launches on the pit (tank aim, gunship salvo,
+//   jet missile, banzai charge, armed air mine);
+// - maxAttacks: telegraphed attacks allowed in flight at once (wind-ups overlap late in the mission);
+// - impactGap: minimum seconds between the predicted *impacts* of concurrent attacks, so however many
+//   wind-ups overlap, the hits still arrive one answerable beat at a time;
+// - tankGap: per-tank reload between aimed shots; banzaiGap: between banzai charges;
+// - aim: tank aiming wind-up (s); salvo: rockets per gunship attack; tanks: armor the director wants.
 export const DIRECTOR = [
-  { floor: 2, gap: 3.0, threatGap: 6.0, tankGap: 7, banzaiGap: 9, tanks: 0 },
-  { floor: 3, gap: 2.6, threatGap: 6.0, tankGap: 6.5, banzaiGap: 8.5, tanks: 2 },
-  { floor: 4, gap: 2.2, threatGap: 6.0, tankGap: 6.2, banzaiGap: 8.5, tanks: 3 },
-  { floor: 5, gap: 1.8, threatGap: 6.0, tankGap: 6.0, banzaiGap: 8, tanks: 4 },
-  { floor: 6, gap: 1.4, threatGap: 5.8, tankGap: 5.6, banzaiGap: 7.5, tanks: 4 }
+  { floor: 3, gap: 2.4, threatGap: 2.5, maxAttacks: 1, impactGap: 3.0, tankGap: 7, banzaiGap: 4.0, aim: 2.0, salvo: 1, tanks: 0 },
+  { floor: 6, gap: 1.9, threatGap: 2.4, maxAttacks: 2, impactGap: 2.6, tankGap: 6.5, banzaiGap: 5.5, aim: 2.0, salvo: 1, tanks: 3 },
+  { floor: 10, gap: 1.5, threatGap: 2.0, maxAttacks: 2, impactGap: 2.8, tankGap: 6.0, banzaiGap: 5.0, aim: 1.85, salvo: 1, tanks: 3 },
+  { floor: 11, gap: 1.3, threatGap: 1.6, maxAttacks: 3, impactGap: 2.5, tankGap: 5.2, banzaiGap: 4.6, aim: 1.7, salvo: 2, tanks: 4 },
+  { floor: 15, gap: 1.0, threatGap: 1.3, maxAttacks: 3, impactGap: 2.2, tankGap: 4.6, banzaiGap: 4.2, aim: 1.55, salvo: 3, tanks: 4 }
 ] as const;
 /** Quiet period on new attack launches after the pit takes a hit. */
-export const MERCY_AFTER_HIT = 9;
+export const MERCY_AFTER_HIT = 6;
 
 type RawSpawn = Omit<SpawnSpec, 'phaseEnd'>;
 const h = (time: number, count: 1 | 2 | 3, drops: 1 | 2 | 3, extra: Partial<RawSpawn> = {}): RawSpawn => ({ time, kind: 'helicopter', count, drops, ...extra });
@@ -140,9 +162,10 @@ const commando = (time: number): RawSpawn => ({ time, kind: 'helicopter', count:
 
 const RAW_SCHEDULE: RawSpawn[] = [
   // Phase 0: CONTACT (0:00-0:36) - troop helicopters, chutes in the sky from the first seconds, first pair at 0:11
-  h(2, 1, 2, { exact: true, lane: 1 }), h(7, 1, 3), h(11, 2, 2, { exact: true }), h(17, 1, 3), h(22, 1, 3), commando(28), h(31, 2, 2),
-  // Phase 1: HEAVY DROP (0:36-1:25) - transports land armor early, first gunships, pairs
-  tr(37), h(41, 1, 3), h(46, 2, 2), tr(50), gs(53), h(57, 2, 3), tr(63), h(67, 1, 3), commando(70), gs(74), h(77, 2, 3), tr(81),
+  h(2, 1, 2, { exact: true, lane: 1 }), h(5, 1, 2), h(7, 1, 3), h(11, 2, 2, { exact: true }), h(14.5, 1, 2), h(17, 1, 3), h(20, 1, 2), h(22, 2, 3),
+  h(25.5, 1, 2), commando(28), h(31, 2, 2), h(34, 1, 2),
+  // Phase 1: HEAVY DROP (0:36-1:25) - a two-tank transport opens it so armor is rolling by 0:50, first gunships, pairs
+  tr(36.2, 2), h(39, 2, 3), tr(42.5), h(46, 2, 2), gs(49), h(53, 2, 3), tr(58), commando(61), h(64, 2, 3), gs(68), h(72, 2, 3), tr(76, 2), gs(79), h(82, 2, 3),
   // Phase 2: AIR ALARM (1:25-2:30) - jets, air mines, two-tank transports
   jet(86), h(89, 2, 3), tr(93), gs(98), h(101, 1, 3), jet(105), tr(108, 2), h(112, 2, 3), commando(116), jet(120), h(123, 2, 3), gs(127),
   tr(130, 2), jet(135, 2), h(138, 2, 3), commando(142), gs(145),
