@@ -5,7 +5,7 @@ import { clamp, lerp, smoothstep } from '../collision.js';
 import type { Game } from '../game.js';
 import {
   TAU, BEDROCK_Y, clock, reducedMotion, mixHeat, fract, hash01, drawGlow, drawFlame, drawSmokeColumn, sootHalo, sootStain, smokePuff, SMOKE, getFlash,
-  FillBatch, glowInto, drawLightPool, drawFireball, puffCache, getFireball, fireStage, FIREBALL_SPAN, spend, puffInto
+  FillBatch, glowInto, drawLightPool, drawFireball, puffCache, spend, puffInto, drawFireFrame, fireBallR, drawSmokeFrame
 } from './common.js';
 import { regradePlateClip, drawPlateClip } from './world.js';
 import { drawStatusUnderlay } from './hud.js';
@@ -403,14 +403,14 @@ function bentBarrel(ctx: CanvasRenderingContext2D, pts: ReadonlyArray<readonly [
   ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
 }
 
-/** Stretched fireball sprite for the hero beat (vector ball once the fire budget is spent). */
+/** Stretched volumetric flipbook fireball for the hero beat (the pit's own sprites: never a flat vector ball). */
 function heroBall(ctx: CanvasRenderingContext2D, x: number, y: number, F: number, heat: number, v: number, a: number, sx: number, sy: number) {
   if (a <= 0.02) return;
-  if (!spend('fire')) { drawFireball(ctx, x, y, F * (sx + sy) * 0.5, heat, v, a, true); return; }
-  const s = F * FIREBALL_SPAN;
-  ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = Math.min(1, a);
-  ctx.translate(x, y); ctx.scale(sx, sy); ctx.drawImage(getFireball(v, fireStage(heat)), -s, -s, s * 2, s * 2);
-  ctx.restore();
+  spend('fire');
+  const t = clamp(heat / 3, 0, 1) * 0.94;
+  ctx.globalCompositeOperation = 'source-over';
+  drawFireFrame(ctx, v, t, x, y, (F / fireBallR(t)) * 0.92, a, 0, sx, sy, v & 1 ? -1 : 1);
+  ctx.globalAlpha = 1;
 }
 const heroBatch = new FillBatch();
 const HERO = { x: BUNKER.x + 4, y: BUNKER.y - 8 } as const;
@@ -435,9 +435,13 @@ function drawHeroBeat(ctx: CanvasRenderingContext2D, t: number) {
     for (let j = 0; j < 7; j++) {
       const tt = (j + 0.5) / 7, wob = Math.sin(j * 2.1 + t * 1.3) * 7 * tt + (hash01(j * 3.3) - 0.5) * 12;
       const px = lerp(HERO.x, capX, tt) + wob, py = lerp(HERO.y - 4, capY + F * 0.55, tt);
-      puffInto(heroBatch, SMOKE.black, px, py, (17 - 7 * tt) * (0.8 + 0.4 * hash01(j * 5.1)) * (0.55 + 0.45 * grow), 0.94 * sk, j * 1.7 + 3, tt < 0.4);
+      const r = (17 - 7 * tt) * (0.8 + 0.4 * hash01(j * 5.1)) * (0.55 + 0.45 * grow);
+      // Rolling flipbook billows (the odd ones a vector puff under them, to keep the draw count down).
+      if (j % 2 === 0 && spend('pit')) drawSmokeFrame(ctx, SMOKE.black, j + 1, 0.15 + 0.4 * tt + 0.1 * t, px, py, r * 1.15, 0.94 * sk, (hash01(j * 2.7) - 0.5) * 2 + t * 0.6, tt < 0.4, j & 2 ? -1 : 1);
+      else puffInto(heroBatch, SMOKE.black, px, py, r, 0.8 * sk, j * 1.7 + 3, tt < 0.4, 1, true);
     }
     heroBatch.flush(ctx);
+    ctx.globalAlpha = 1;
   }
   // the cap: two flanking lobes and a wide crown ball, cooling from white-hot into soot-wrapped orange
   heroBall(ctx, capX - F * 0.95, capY + F * 0.2, F * 0.72, heat + 0.3, 3, fade, 1.25, 0.86);
@@ -447,9 +451,12 @@ function drawHeroBeat(ctx: CanvasRenderingContext2D, t: number) {
   if (sk > 0.03) {
     for (let j = 0; j < 4; j++) {
       const u = (j / 3 - 0.5) * 2;
-      puffInto(heroBatch, SMOKE.black, capX + u * F * 1.4, capY + F * (0.62 + 0.1 * Math.abs(u)), F * (0.34 - 0.06 * Math.abs(u)), 0.9 * sk, j * 2.9 + 1, true);
+      const px = capX + u * F * 1.4, py = capY + F * (0.62 + 0.1 * Math.abs(u)), r = F * (0.34 - 0.06 * Math.abs(u));
+      if ((j === 1 || j === 2) && spend('pit')) drawSmokeFrame(ctx, SMOKE.black, j + 5, 0.3 + 0.15 * t, px, py, r * 1.2, 0.9 * sk, 0, true, j === 1 ? -1 : 1);
+      else puffInto(heroBatch, SMOKE.black, px, py, r, 0.6 * sk, j * 2.9 + 1, false, 1, true);
     }
     heroBatch.flush(ctx);
+    ctx.globalAlpha = 1;
   }
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
@@ -710,8 +717,8 @@ export function drawBunker(ctx: CanvasRenderingContext2D, g: Game, dusk: number)
   // accents. In the relief both stand up and cheer.
   const gx = lerp(PIVOT.x - 15, mx - 13, sw) - kick * 1.2 * (1 - sw), gy0 = PIVOT.y + 17 - Math.sin(sw * Math.PI) * 3 + kick * 1.1 * (1 - sw);
   if (!lost) {
-    // (0.95: the crew reads at about the height of the enemy infantry on the same ground.)
-    const sc = 0.95;
+    // (1.2: about 36 px, so the crew reads at the size of the enemy infantry on the near lanes.)
+    const sc = 1.2;
     const cheer = g.status === 'relief';
     const hop = (ph: number) => (cheer ? -Math.abs(Math.sin(clock * 5.2 + ph)) * 3.4 : 0);
     // Spotter (crouches while the mortar is laid, glasses the field otherwise; fists up in the relief)
@@ -720,7 +727,8 @@ export function drawBunker(ctx: CanvasRenderingContext2D, g: Game, dusk: number)
     drawCrewman(ctx, cheer ? 3 : sw > 0.5 ? 2 : 1, dusk, cheer ? Math.sin(clock * 10.4 + 1.3) * 2 : 0);
     ctx.restore();
     // Gunner (in the relief he steps back off the gun, helmet off and waved overhead)
-    ctx.save(); ctx.translate(gx - (cheer ? 4 : 0), gy0 + hop(0)); ctx.scale(sc, sc);
+    // (Feet a touch lower and back, so at this scale the gunner's hands still find the gun.)
+    ctx.save(); ctx.translate(gx - (cheer ? 4 : 3), gy0 + 4 + hop(0)); ctx.scale(sc, sc);
     drawCrewman(ctx, cheer ? 4 : sw > 0.5 ? 2 : 0, dusk, cheer ? Math.sin(clock * 7.6) * 3 : sw > 0.5 ? 0 : Math.sin(g.aimAngle) * 6);
     ctx.restore();
   }
@@ -908,12 +916,13 @@ export function drawAimAids(ctx: CanvasRenderingContext2D, g: Game) {
   threatAnchors(g);
   const m = g.lastInput.mouse;
   reticleQuiet = anchorDist(m.x, m.y) < QUIET_R;
-  // Dotted arc, cut where it crosses a hostile telegraph.
+  // Dotted arc, cut where it crosses a hostile telegraph, and starting ~36 px out from the tube so
+  // the pit itself stays clear of aim aids.
   const clear = new Path2D();
   let prev: { x: number; y: number; n: boolean } | null = null;
   for (let i = 0; i <= 28; i++) {
     const t = s.t * i / 28, x = s.x0 + s.vx * t, y = s.y0 + s.vy * t + 0.5 * WEAPONS.mortar.gravity * t * t;
-    const n = anchorDist(x, y) < 15;
+    const n = anchorDist(x, y) < 15 || Math.hypot(x - s.x0, y - s.y0) < 36;
     if (prev && !prev.n && !n) { clear.moveTo(prev.x, prev.y); clear.lineTo(x, y); }
     prev = { x, y, n };
   }
@@ -922,8 +931,8 @@ export function drawAimAids(ctx: CanvasRenderingContext2D, g: Game) {
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   // Dotted arc: dark pips under cyan pips, marching toward the impact point.
   ctx.setLineDash([0.1, 8]); ctx.lineDashOffset = -clock * 22;
-  ctx.strokeStyle = 'rgba(4,18,24,0.6)'; ctx.lineWidth = 4.2; ctx.stroke(clear);
-  ctx.strokeStyle = 'rgba(127,227,240,0.9)'; ctx.lineWidth = 2.3; ctx.stroke(clear);
+  ctx.strokeStyle = 'rgba(4,18,24,0.55)'; ctx.lineWidth = 3.2; ctx.stroke(clear);
+  ctx.strokeStyle = 'rgba(127,227,240,0.9)'; ctx.lineWidth = 1.6; ctx.stroke(clear);
   ctx.setLineDash([]); ctx.lineDashOffset = 0;
   if (hideZone) {
     // Minimal landing pip only (a hostile telegraph owns this spot).
