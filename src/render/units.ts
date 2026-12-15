@@ -2875,8 +2875,12 @@ function drawTankLaser(ctx: CanvasRenderingContext2D, t: Tank, k: number, aiming
     scratch.length = 0; scratch.push(mx + c * len * from, my + sn * len * from, mx + c * len * to, my + sn * len * to);
     ctx.globalAlpha = k * fade[i]! * (aiming ? 0.95 : 0.74 + 0.2 * pk);
     yieldLine(ctx, scratch, 99, () => {
+      // A loaded-but-idle sight is a dotted amber range-finder line, so it can never be read as a
+      // round in flight; only a gun actually being laid burns as a solid red line.
+      if (!aiming) ctx.setLineDash([1.6, 4.2]);
       ctx.strokeStyle = 'rgba(16,4,4,0.5)'; ctx.lineWidth = aiming ? 3.6 : 3.1; ctx.stroke();
-      ctx.strokeStyle = TEL; ctx.lineWidth = aiming ? 1.7 : 1.4; ctx.stroke();
+      ctx.strokeStyle = aiming ? TEL : '#FFC550'; ctx.lineWidth = aiming ? 1.7 : 1.4; ctx.stroke();
+      ctx.setLineDash([]);
     });
     from = to;
   }
