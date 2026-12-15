@@ -145,7 +145,7 @@ function titleConsole(ctx: CanvasRenderingContext2D, unlockedIds: Set<string>) {
   bot.addColorStop(0, 'rgba(12,6,4,0)'); bot.addColorStop(1, 'rgba(12,6,4,0.3)');
   ctx.fillStyle = bot; ctx.fillRect(0, TITLE_BOT_Y, W, H - TITLE_BOT_Y);
 
-  // Bedrock console: briefing, the call to action, service ribbons and controls.
+  // Bedrock console: briefing, the call to action, citations and controls.
   const y = CONSOLE_TOP, h = CONSOLE_H;
   const m = TITLE.mission, lw = 66;
   consolePanel(ctx, m.x, y, m.w, h, 'BRIEFING');
@@ -191,11 +191,12 @@ function demoBadge(ctx: CanvasRenderingContext2D) {
   text(ctx, 'DEMO PLAY', DEMO.lampX + 8, h / 2 + 0.5, { size: 8, weight: 800, spacing: 1, color: UI.label });
 }
 
-/** Service ribbon rack: a 2 x 2 grid of medal slots in a recessed well. Earned ribbons hang on their
- *  brass mounts with a clasp; the rest are embossed, padlocked silhouettes. Every name stays legible. */
+/** Citations rack (the same name as the in-game panel and the victory medals): a 2 x 2 grid of medal slots
+ *  in a recessed well. Citations earned on an earlier run hang on their brass mounts with a clasp; the rest
+ *  are embossed, padlocked silhouettes. Every name stays legible. */
 function ribbonRack(ctx: CanvasRenderingContext2D, unlockedIds: Set<string>, y: number, h: number) {
   const p = TITLE.ribbons;
-  consolePanel(ctx, p.x, y, p.w, h, 'SERVICE RIBBONS');
+  consolePanel(ctx, p.x, y, p.w, h, 'CITATIONS');
   const unlocked = RIBBONS.filter(r => unlockedIds.has(r.id)).length;
   infoTab(ctx, p.x + p.w - 9, y, [[`${unlocked}/${RIBBONS.length}`, unlocked ? COLORS.relief : UI.label]]);
   const wx = p.x + 8, wy = y + 11, ww = p.w - 16, wh = h - 18;

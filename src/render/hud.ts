@@ -1,7 +1,9 @@
 // Screen-space HUD: slim brass-framed plates bolted onto the painted stone band under the desert
-// floor, short top-band captions, and the two end-of-mission documents: on victory a gilt UNIT CITATION
-// (laurelled teal-enamel cartouche with the earned medals hanging from it, and a commendation console);
-// on defeat a stamped field telegram over an ashen grade, with a typed after-action form below.
+// floor, one-line caption tabs pinned under the top of the frame, and the two end-of-mission documents:
+// on victory first a slim RELIEF ARRIVED strip while the strike sweeps the field, then the full gilt
+// citation (laurelled teal-enamel cartouche with the earned medals hanging from it) and a gilt
+// after-action report sliding up over the console; on defeat an opaque stamped field telegram over an
+// ashen grade, with a typed after-action form below.
 // The sky stays free of HUD chrome; only captions and the end-of-mission documents sit over it.
 import { COLORS, GROUND_Y, H, MISSION_SECONDS, PHASES, RIBBONS, W, WEAPONS } from '../config.js';
 import { clamp } from '../collision.js';
@@ -15,10 +17,14 @@ import { clock, reducedMotion } from './common.js';
 export const UI_FONT = '"Inter", "Segoe UI", "Helvetica Neue", Arial, system-ui, sans-serif';
 export const UI_DISPLAY = '"Inter Display", "Inter", "Segoe UI", "Helvetica Neue", Arial, system-ui, sans-serif';
 export const UI_MONO = '"JetBrains Mono", "SF Mono", ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", monospace';
+/** Typewriter face for the defeat's paper documents: a heavy mono with a plain (unslashed) zero, falling back
+ *  to the classic Courier typewriter, so typed times never read as code. */
+export const UI_TYPE = '"Liberation Mono", "Courier New", Cousine, Courier, monospace';
 export const font = (weight: number, size: number, family = UI_FONT) => `${weight} ${size}px ${family}`;
-/** One numeral style per role: the LCD clock wells (mission clock, TIME HELD) keep the mono LCD face over
- *  their ghost 8:88 segments; every other number (heat %, debrief stats) uses the display face; the defeat form is typed in mono. */
+/** One numeral style for the HUD: every number (clocks, heat %, debrief stats) uses the heavy display face;
+ *  clocks set it per fixed-width slot (see clockDigits). Only the defeat's paper documents are typed in mono. */
 export const UI_NUM = UI_DISPLAY;
+/** @deprecated clocks now use UI_NUM via clockDigits; kept for compatibility. */
 export const UI_LCD = UI_MONO;
 
 export const UI = {
@@ -262,9 +268,14 @@ function well(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h:
 interface Layer { key: string; canvas: HTMLCanvasElement; dx: number; dy: number; }
 const layers = new Map<string, Layer>();
 export function resetHudCache() { layers.clear(); stampSprites.clear(); grainSrc = undefined; grainPatterns = new WeakMap(); }
-export function cachedLayer(ctx: CanvasRenderingContext2D, id: string, key: string, x0: number, y0: number, x1: number, y1: number, paint: (c: CanvasRenderingContext2D) => void) {
+/** `offsetY` (logical px) slides the baked layer on blit (rounded to whole device pixels), so a plate can
+ *  animate in without being re-painted every frame. */
+export function cachedLayer(ctx: CanvasRenderingContext2D, id: string, key: string, x0: number, y0: number, x1: number, y1: number, paint: (c: CanvasRenderingContext2D) => void, offsetY = 0) {
   const m = ctx.getTransform();
-  if (typeof document === 'undefined' || m.b !== 0 || m.c !== 0) { paint(ctx); return; }
+  if (typeof document === 'undefined' || m.b !== 0 || m.c !== 0) {
+    if (offsetY) { ctx.save(); ctx.translate(0, offsetY); paint(ctx); ctx.restore(); } else paint(ctx);
+    return;
+  }
   const dx = Math.floor(x0 * m.a + m.e), dy = Math.floor(y0 * m.d + m.f);
   const dw = Math.max(1, Math.ceil(x1 * m.a + m.e) - dx), dh = Math.max(1, Math.ceil(y1 * m.d + m.f) - dy);
   const full = `${key}|${m.a}|${m.d}|${m.e}|${m.f}`;
@@ -280,7 +291,7 @@ export function cachedLayer(ctx: CanvasRenderingContext2D, id: string, key: stri
     layer = { key: full, canvas, dx, dy };
     layers.set(id, layer);
   }
-  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(layer.canvas, layer.dx, layer.dy); ctx.restore();
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(layer.canvas, layer.dx, layer.dy + Math.round(offsetY * m.d)); ctx.restore();
 }
 
 /** Recessed LCD well used for the clock. */
@@ -289,14 +300,57 @@ export function lcd(ctx: CanvasRenderingContext2D, x: number, y: number, w: numb
   ctx.strokeStyle = 'rgba(255,214,150,0.16)'; ctx.lineWidth = 1; rr(ctx, x + 0.5, y + 0.5, w - 1, h - 1, 3.5); ctx.stroke();
   ctx.fillStyle = 'rgba(255,255,255,0.035)'; ctx.fillRect(x + 3, y + 3, w - 6, h * 0.38);
 }
-/** Clock digits on an LCD well: the only place the mono LCD face is used, always over its unlit
- *  8:88 ghost segments so it reads as a deliberate instrument, not a second body font. */
+/** Clock numerals in the HUD's poster display face (the same heavy grotesk as every other HUD number, with
+ *  a plain zero), set one glyph per fixed-width slot so a ticking clock never shuffles sideways. The colon
+ *  is struck as two square dots centred on the digits (a text colon sits at lowercase height). */
+interface ClockMetrics { digit: number; colon: number; mid: number; }
+const clockMetricCache = new Map<number, ClockMetrics>();
+function clockMetrics(ctx: CanvasRenderingContext2D, size: number): ClockMetrics {
+  const hit = clockMetricCache.get(size);
+  if (hit) return hit;
+  ctx.save();
+  ctx.font = font(800, size, UI_NUM); ctx.letterSpacing = '0px'; ctx.textBaseline = 'middle';
+  let digit = 0;
+  for (const d of '0123456789') digit = Math.max(digit, ctx.measureText(d).width);
+  const m = ctx.measureText('0');
+  // vertical centre of the digit bodies relative to the 'middle' baseline
+  const mid = Number.isFinite(m.actualBoundingBoxAscent) ? (m.actualBoundingBoxDescent - m.actualBoundingBoxAscent) / 2 : 0;
+  ctx.restore();
+  const out = { digit: Math.ceil(digit * 10) / 10, colon: Math.round(size * 0.36 * 10) / 10, mid };
+  clockMetricCache.set(size, out);
+  return out;
+}
+function clockAdvance(ctx: CanvasRenderingContext2D, ch: string, size: number) {
+  const M = clockMetrics(ctx, size);
+  return ch === ':' ? M.colon : /\d/.test(ch) ? M.digit : measure(ctx, ch, size, 800, UI_NUM);
+}
+/** Width of a clock string set by clockDigits. */
+export function clockWidth(ctx: CanvasRenderingContext2D, s: string, size: number) {
+  let total = 0;
+  for (const ch of s) total += clockAdvance(ctx, ch, size);
+  return total;
+}
+export function clockDigits(ctx: CanvasRenderingContext2D, s: string, x: number, y: number, size: number, color: string, align: CanvasTextAlign = 'center', outline?: string) {
+  const M = clockMetrics(ctx, size);
+  const adv = (ch: string) => clockAdvance(ctx, ch, size);
+  const total = clockWidth(ctx, s, size);
+  let cx = align === 'center' ? x - total / 2 : align === 'right' || align === 'end' ? x - total : x;
+  const dot = Math.max(1.6, size * 0.13), gap = size * 0.19, dy = y + M.mid;
+  for (const ch of s) {
+    const a = adv(ch);
+    if (ch === ':') {
+      for (const oy of [-gap, gap]) {
+        if (outline) { ctx.fillStyle = outline; ctx.fillRect(cx + a / 2 - dot / 2 - 1.2, dy + oy - dot / 2 - 1.2, dot + 2.4, dot + 2.4); }
+        ctx.fillStyle = color; ctx.fillRect(cx + a / 2 - dot / 2, dy + oy - dot / 2, dot, dot);
+      }
+    } else text(ctx, ch, cx + a / 2, y, { size, weight: 800, family: UI_NUM, color, align: 'center', ...(outline ? { outline, outlineW: Math.max(2, size * 0.12) } : {}) });
+    cx += a;
+  }
+  return total;
+}
+/** Clock digits on an LCD well (the mission clock, the title's HOLD FOR): the poster clock face. */
 export function lcdDigits(ctx: CanvasRenderingContext2D, s: string, x: number, y: number, size: number, color: string, align: CanvasTextAlign = 'center') {
-  const ghost = s.replace(/\d/g, '8');
-  const a0 = ctx.globalAlpha;
-  ctx.globalAlpha = a0 * 0.08; text(ctx, ghost, x, y, { size, weight: 800, family: UI_LCD, color, align });
-  ctx.globalAlpha = a0;
-  text(ctx, s, x, y, { size, weight: 800, family: UI_LCD, color, align });
+  clockDigits(ctx, s, x, y, size, color, align);
 }
 
 function lamp(ctx: CanvasRenderingContext2D, x: number, y: number, color: string | null) {
@@ -627,7 +681,8 @@ function positionModule(ctx: CanvasRenderingContext2D, g: Game, x: number, y: nu
   panelAlert(ctx, x, y, w, h, crit ? 0.4 + 0.6 * blink(6) : hitFlash * 0.9, 'POSITION');
   ctx.textBaseline = 'middle';
   let status = 'INTACT', sc: string = COLORS.relief, fill: string | null = null;
-  if (g.status === 'lost' || g.integrity <= 0) { status = 'OVERRUN'; sc = COLORS.critical; fill = COLORS.critical; }
+  if (g.status === 'relief') status = g.integrity >= 3 ? 'INTACT' : 'HELD';
+  else if (g.status === 'lost' || g.integrity <= 0) { status = 'OVERRUN'; sc = COLORS.critical; fill = COLORS.critical; }
   else if (g.integrity === 1) { status = 'CRITICAL'; sc = COLORS.critical; fill = blink(6) > 0.5 ? COLORS.critical : null; }
   else if (g.integrity === 2) { status = 'DAMAGED'; sc = COLORS.warning; }
   infoTab(ctx, x + w - 9, y, [[status, sc]], fill);
@@ -673,7 +728,49 @@ export function citationState(g: Game, id: RibbonId): CitationState {
     case 'interceptor': return { p: (g.downedLoadedTransport ? 0.5 : 0) + (g.interceptedMissile ? 0.5 : 0), lost: false };
   }
 }
-const CITE = { rbW: 24, rbH: 10, pad: 6, gap: 8 } as const;
+/** How a citation shows on the console. Nothing is EARNED until the mission is won (Game.earnedRibbons);
+ *  during play a citation the run currently qualifies for is only ON TRACK (provisional), never earned. */
+type CiteMark = 'earned' | 'track' | 'partial' | 'open' | 'lost';
+interface CiteView { mark: CiteMark; p: number; status: string; }
+/** Steps behind each partly met citation (Game.awardRibbons): three hot-swap vents; a transport and a missile. */
+const CITE_STEPS: Readonly<Partial<Record<RibbonId, number>>> = { coldSteel: 3, interceptor: 2 };
+export function citationView(g: Game, id: RibbonId): CiteView {
+  if (g.earnedRibbons.includes(id)) return { mark: 'earned', p: 1, status: 'EARNED' };
+  const s = citationState(g, id);
+  const decided = g.status === 'lost' || (g.status === 'relief' && g.reliefPhase >= 2);
+  if (s.lost) return { mark: 'lost', p: 0, status: 'LOST' };
+  if (decided) return { mark: 'open', p: 0, status: 'MISSED' };
+  if (s.p >= 1) return { mark: 'track', p: 1, status: 'ON TRACK' };
+  if (s.p > 0) { const n = CITE_STEPS[id] ?? 2; return { mark: 'partial', p: s.p, status: `${Math.round(s.p * n)} OF ${n}` }; }
+  return { mark: 'open', p: 0, status: 'OPEN' };
+}
+/** A provisional ribbon: an empty slot with its stripes ghosted in (dimmed, up to `p` of its width) and a
+ *  dashed outline, so it reads as pencilled in, not yet pinned. */
+function provisionalRibbon(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, stripes: readonly [string, string, string], p: number, line: string) {
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,0.55)'; rr(ctx, x - 1, y - 1, w + 2, h + 2, 2); ctx.fill();
+  ctx.fillStyle = 'rgba(235,203,139,0.08)'; ctx.fillRect(x, y, w, h);
+  ctx.save();
+  ctx.beginPath(); ctx.rect(x, y, w * clamp(p, 0, 1), h); ctx.clip();
+  ctx.globalAlpha *= 0.42;
+  for (const [a, b, c] of RIBBON_BANDS) {
+    const x0 = Math.round((x + w * a) * 2) / 2, x1 = Math.round((x + w * b) * 2) / 2;
+    ctx.fillStyle = stripes[c]; ctx.fillRect(x0, y, x1 - x0, h);
+  }
+  ctx.restore();
+  ctx.strokeStyle = line; ctx.lineWidth = 1; ctx.setLineDash([2.5, 1.5]);
+  ctx.strokeRect(x - 0.5, y - 0.5, w + 1, h + 1);
+  ctx.restore();
+}
+/** Earned: a small enamel check badge pinned on the ribbon's corner. */
+function checkBadge(ctx: CanvasRenderingContext2D, cx: number, cy: number, r = 4.4) {
+  ctx.fillStyle = UI.edge; ctx.beginPath(); ctx.arc(cx, cy, r + 1.2, 0, TAU); ctx.fill();
+  ctx.fillStyle = COLORS.relief; ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.fill();
+  ctx.strokeStyle = UI.ink; ctx.lineWidth = 1.5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.moveTo(cx - r * 0.5, cy + 0.1); ctx.lineTo(cx - r * 0.12, cy + r * 0.42); ctx.lineTo(cx + r * 0.52, cy - r * 0.4); ctx.stroke();
+  ctx.lineCap = 'butt';
+}
+const CITE = { rbW: 21, rbH: 10, pad: 6, gap: 8 } as const;
 function citationsChrome(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
   consolePanel(c, x, y, w, h, 'CITATIONS');
   c.textBaseline = 'middle';
@@ -681,29 +778,29 @@ function citationsChrome(c: CanvasRenderingContext2D, x: number, y: number, w: n
   const wx = x + 8, wy = y + 11, ww = w - 16, wh = h - 18;
   well(c, wx, wy, ww, wh);
   c.fillStyle = 'rgba(255,236,205,0.08)';
-  c.fillRect(wx + ww / 2 - 0.5, wy + 5, 1, wh - 10); c.fillRect(wx + 6, wy + wh / 2 - 0.5, ww - 12, 1);
+  c.fillRect(wx + ww / 2 - 0.5, wy + 5, 1, wh - 10);
 }
+/** Each slot: the ribbon (pinned, pencilled in, padlocked or scorched), its name and its standing word. */
 function citationsModule(c: CanvasRenderingContext2D, g: Game, x: number, y: number, w: number, h: number) {
   c.textBaseline = 'middle';
   const wx = x + 8, wy = y + 11, ww = w - 16, wh = h - 18;
   const { rbW, rbH, pad, gap } = CITE, cw = (ww - pad * 2 - gap) / 2;
   RIBBONS.forEach((r, i) => {
-    const s = citationState(g, r.id), col = i % 2, row = Math.floor(i / 2);
-    const cx = wx + pad + col * (cw + gap), cy = wy + wh * (row === 0 ? 0.27 : 0.73), by = cy - rbH / 2;
-    if (s.lost) forfeitRibbon(c, cx, by, rbW, rbH);
-    else if (s.p >= 1) medalRibbon(c, cx, by, rbW, rbH, r.stripes);
-    else {
-      lockedRibbon(c, cx, by, rbW, rbH, s.p <= 0);
-      // partly earned: the ribbon is woven in from the left as each condition is met
-      if (s.p > 0) { c.save(); c.beginPath(); c.rect(cx - 2, by - 3, rbW * s.p + 2, rbH + 6); c.clip(); medalRibbon(c, cx, by, rbW, rbH, r.stripes); c.restore(); }
-    }
-    const lx = cx + rbW + 6, maxW = cw - rbW - 6;
-    const lc = s.lost ? 'rgba(255,143,168,0.62)' : s.p >= 1 ? UI.text : s.p > 0 ? UI.label : UI.muted;
-    text(c, r.label, lx, cy + 0.5, { size: 8, weight: 800, spacing: 0.3, color: lc, maxW });
-    if (s.lost) {
+    const v = citationView(g, r.id), col = i % 2, row = Math.floor(i / 2);
+    const cx = wx + pad + col * (cw + gap), cy = wy + wh * (row === 0 ? 0.255 : 0.745), by = cy - rbH / 2;
+    if (v.mark === 'lost') forfeitRibbon(c, cx, by, rbW, rbH);
+    else if (v.mark === 'earned') { medalRibbon(c, cx, by, rbW, rbH, r.stripes); checkBadge(c, cx + rbW - 3, by + 0.5, 4); }
+    else if (v.mark === 'open') lockedRibbon(c, cx, by, rbW, rbH, true);
+    else provisionalRibbon(c, cx, by, rbW, rbH, r.stripes, v.p, v.mark === 'track' ? 'rgba(125,240,200,0.85)' : 'rgba(220,202,170,0.6)');
+    const lx = cx + rbW + 7, maxW = cw - rbW - 7, ny = cy - 4.2, sy = cy + 5.2;
+    const nameCol = v.mark === 'earned' ? UI.text : v.mark === 'lost' ? 'rgba(255,143,168,0.6)' : v.mark === 'open' ? UI.muted : UI.label;
+    text(c, r.label, lx, ny, { size: 8, weight: 800, spacing: 0.3, color: nameCol, maxW });
+    if (v.mark === 'lost') {
       const lw = Math.min(maxW, measure(c, r.label, 8, 800, UI_FONT, 0.3));
-      c.fillStyle = 'rgba(255,61,110,0.8)'; c.fillRect(lx - 1, cy, lw + 2, 1.2);
+      c.fillStyle = 'rgba(255,61,110,0.85)'; c.fillRect(lx - 1, ny - 0.4, lw + 2, 1.2);
     }
+    const stCol = v.mark === 'earned' ? GILT.hi : v.mark === 'track' ? COLORS.relief : v.mark === 'lost' ? '#FF7A99' : v.mark === 'partial' ? UI.amber : 'rgba(191,169,140,0.85)';
+    text(c, v.status, lx, sy, { size: MIN_TEXT, weight: 800, spacing: 0.6, color: stCol, maxW });
   });
 }
 
@@ -731,7 +828,7 @@ const reportChipW = () => (REPORT.w - 16 - 6 * (REPORT_STATS.length - 1)) / REPO
 const GILT = { hi: '#FFE9A6', mid: '#E6B653', lo: '#9A6A1E', ink: '#3B2508' } as const;
 const ENAMEL = { top: '#124B4C', bot: '#082729' } as const;
 /** Defeat palette: aged telegram paper, typewriter ink, red stamp ink. */
-const PAPER = { top: '#EDE2C6', bot: '#D9C7A0', ink: '#2A1E15', soft: 'rgba(42,30,21,0.7)', rule: 'rgba(78,54,32,0.5)', stamp: '#B5122F' } as const;
+const PAPER = { top: '#EDE2C6', bot: '#D9C7A0', ink: '#2A1E15', soft: 'rgba(42,30,21,0.7)', head: 'rgba(42,30,21,0.86)', rule: 'rgba(78,54,32,0.5)', stamp: '#B5122F' } as const;
 
 function reportShadow(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
   c.fillStyle = 'rgba(10,5,3,0.32)'; rr(c, x - 1, y + 2, w + 2, h + 3, 7); c.fill();
@@ -744,7 +841,7 @@ function citationReportChrome(c: CanvasRenderingContext2D, y: number, h: number)
   paintedFace(c, x + 2, y + 2, w - 4, h - 4, 4.5, ENAMEL.top, ENAMEL.bot, 41, 0.26);
   c.strokeStyle = 'rgba(255,226,150,0.22)'; c.lineWidth = 1; rr(c, x + 4.5, y + 4.5, w - 9, h - 9, 3.5); c.stroke();
   rivet(c, x + 5.5, y + h - 5.5, 1.6); rivet(c, x + w - 5.5, y + 5.5, 1.6); rivet(c, x + w - 5.5, y + h - 5.5, 1.6);
-  nameplate(c, x + 9, y - TAB.lift, 'UNIT CITATION');
+  nameplate(c, x + 9, y - TAB.lift, 'AFTER-ACTION REPORT');
   c.textBaseline = 'middle';
   infoTab(c, x + w - 9, y, [['RIDGE HELD', COLORS.relief], [' · RELIEVED AT 6:00', UI.label]]);
   const cw = reportChipW();
@@ -791,7 +888,7 @@ function formReportChrome(c: CanvasRenderingContext2D, y: number, h: number) {
   nameplate(c, x + 9, y - TAB.lift, 'AFTER-ACTION REPORT');
   c.textBaseline = 'middle';
   // printed form number beside the tab
-  text(c, 'FORM 7-B · RIDGE 412 · POSITION OVERRUN', x + 150, y + 6.5, { size: 6.5, weight: 700, family: UI_MONO, spacing: 0.4, color: 'rgba(42,30,21,0.55)' });
+  text(c, 'FORM 7-B · RIDGE 412', x + 146, y + 7, { size: 8, weight: 800, family: UI_TYPE, spacing: 0.5, color: PAPER.head });
   const cw = reportChipW();
   REPORT_STATS.forEach((s, i) => {
     const cx = x + 8 + i * (cw + 6), cy = y + CHIP.y + 1;
@@ -799,7 +896,7 @@ function formReportChrome(c: CanvasRenderingContext2D, y: number, h: number) {
     c.strokeStyle = PAPER.rule; c.lineWidth = 1; c.strokeRect(cx + 0.5, cy + 0.5, cw - 1, CHIP.h - 2);
     c.fillStyle = 'rgba(78,54,32,0.12)'; c.fillRect(cx + 1, cy + 1, cw - 2, 10);
     c.fillStyle = PAPER.rule; c.fillRect(cx + 1, cy + 11, cw - 2, 0.8);
-    text(c, `${i + 1}. ${s.label}`, cx + 5, cy + 6.5, { size: 6.8, weight: 700, family: UI_MONO, spacing: 0.3, color: PAPER.soft, maxW: cw - 10 });
+    text(c, `${i + 1}. ${s.label}`, cx + 5, cy + 6.5, { size: MIN_TEXT, weight: 800, family: UI_TYPE, spacing: 0.2, color: PAPER.head, maxW: cw - 10 });
     c.fillStyle = 'rgba(78,54,32,0.42)';
     for (let dx = cx + 8; dx < cx + cw - 8; dx += 3) c.fillRect(dx, cy + CHIP.h - 7, 1.4, 0.8);
   });
@@ -807,7 +904,7 @@ function formReportChrome(c: CanvasRenderingContext2D, y: number, h: number) {
 function reportModule(ctx: CanvasRenderingContext2D, g: Game, won: boolean, y: number) {
   ctx.textBaseline = 'middle';
   // The tally counts up as the verdict lands.
-  const t = won ? g.statusTimer - g.reliefBannerAt : g.statusTimer;
+  const t = won ? victoryTime(g) - VICTORY.tally + 0.1 : g.statusTimer;
   const k = still() ? 1 : ease((t - 0.1) / 0.6);
   const cw = reportChipW();
   REPORT_STATS.forEach((s, i) => {
@@ -819,18 +916,18 @@ function reportModule(ctx: CanvasRenderingContext2D, g: Game, won: boolean, y: n
       // gilt plaque: cream numerals (TIME HELD on its teal clock face), gold glyphs
       const cy = y + CHIP.y + 26;
       const col = s.lcd ? COLORS.relief : zero ? 'rgba(191,169,140,0.55)' : UI.cta;
-      const size = s.lcd ? 19 : num.length > 4 ? 18 : 21, fam = s.lcd ? UI_LCD : UI_NUM;
-      const nw = measure(ctx, num, size, 800, fam), total = 18 + 7 + nw, x0 = mid - total / 2;
+      const size = s.lcd ? 20 : num.length > 4 ? 18 : 21;
+      const nw = s.lcd ? clockWidth(ctx, num, size) : measure(ctx, num, size, 800, UI_NUM), total = 18 + 7 + nw, x0 = mid - total / 2;
       statIcon(ctx, s.icon, x0 + 9, cy, s.lcd ? COLORS.relief : zero ? 'rgba(195,154,86,0.6)' : GILT.mid, 1.08);
-      if (s.lcd) lcdDigits(ctx, num, x0 + 25, cy + 1, size, col, 'left');
-      else text(ctx, num, x0 + 25, cy + 1.5, { size, weight: 800, family: fam, color: col, outline: 'rgba(4,14,12,0.6)', outlineW: 2.5 });
+      if (s.lcd) clockDigits(ctx, num, x0 + 25, cy + 1.5, size, col, 'left', 'rgba(4,14,12,0.6)');
+      else text(ctx, num, x0 + 25, cy + 1.5, { size, weight: 800, family: UI_NUM, color: col, outline: 'rgba(4,14,12,0.6)', outlineW: 2.5 });
     } else {
       // typewriter entry on the dotted line: ink numerals, the time held in red
       const cy = y + CHIP.y + 25.5;
       const size = num.length > 4 ? 17 : 19, col = s.lcd ? PAPER.stamp : zero ? 'rgba(42,30,21,0.45)' : PAPER.ink;
-      const nw = measure(ctx, num, size, 800, UI_MONO), total = 18 + 6 + nw, x0 = mid - total / 2;
+      const nw = measure(ctx, num, size, 800, UI_TYPE), total = 18 + 6 + nw, x0 = mid - total / 2;
       statIcon(ctx, s.icon, x0 + 9, cy, s.lcd ? PAPER.stamp : 'rgba(42,30,21,0.62)', 1.02);
-      text(ctx, num, x0 + 24, cy + 1, { size, weight: 800, family: UI_MONO, color: col });
+      text(ctx, num, x0 + 24, cy + 1, { size, weight: 800, family: UI_TYPE, color: col });
     }
   });
   if (!won) {
@@ -842,28 +939,51 @@ function reportModule(ctx: CanvasRenderingContext2D, g: Game, won: boolean, y: n
 
 // ---- public layers (called by src/render.ts) --------------------------------------------------
 type HudMode = 'play' | 'relief' | 'won' | 'lost';
+/** Victory beats, in seconds after the banner (reliefPhase 2). The strike gets the stage first: only a slim
+ *  strip says RELIEF ARRIVED (with the restart pill) while the second wave's napalm line and the cook-offs
+ *  sweep the field and the console stays as it was. Once the field has swept, the full citation drops in,
+ *  its medals are pinned one by one, and the after-action report slides up over the console. */
+const VICTORY = { strip: 0.3, ceremony: 1.7, banner: 0.4, medals: 2.05, medalDur: 0.55, report: 1.8, reportDur: 0.45, tally: 2.15 } as const;
+/** Seconds since the victory banner (reliefPhase 2), or -1 before it. */
+export function victoryTime(g: Game) { return g.status === 'relief' && g.reliefPhase >= 2 ? g.statusTimer - g.reliefBannerAt : -1; }
+/** 0..1: how far the after-action report has slid up over the console. */
+function reportSlide(g: Game) {
+  const t = victoryTime(g);
+  if (t < 0) return 0;
+  return still() ? 1 : ease((t - VICTORY.report) / VICTORY.reportDur);
+}
 function hudMode(g: Game): HudMode {
   if (g.status === 'lost') return 'lost';
-  if (g.status === 'relief') return g.reliefPhase >= 2 ? 'won' : 'relief';
+  if (g.status === 'relief') return reportSlide(g) >= 1 ? 'won' : 'relief';
   return 'play';
 }
 
 /** Console row: mission clock, armament, position and (via drawFooter) the right slot. Once the
- *  mission is decided the whole row becomes the after-action report. */
+ *  mission is decided the whole row becomes the after-action report (on a win it slides up over the
+ *  console from drawStatus, and is drawn here once it has landed). */
 export function drawHud(ctx: CanvasRenderingContext2D, g: Game) {
   ctx.save();
   ctx.textBaseline = 'middle';
-  const y = CONSOLE_TOP, h = CONSOLE_H, mode = hudMode(g), ended = mode === 'won' || mode === 'lost';
+  const y = CONSOLE_TOP, h = CONSOLE_H, mode = hudMode(g);
   const M = LAYOUT.mission, A = LAYOUT.arms, P = LAYOUT.position;
-  cachedLayer(ctx, 'console', mode, 0, y - 8, W, H, c => {
-    if (mode === 'won') { citationReportChrome(c, y, h); return; }
-    if (mode === 'lost') { formReportChrome(c, y, h); return; }
-    missionChrome(c, M.x, y, M.w, h, mode === 'play' ? 'RELIEF ETA' : 'MISSION');
-    armsChrome(c, A.x, y, A.w, h); consolePanel(c, P.x, y, P.w, h, 'POSITION');
-  });
-  if (ended) reportModule(ctx, g, mode === 'won', y);
-  else { missionModule(ctx, g, M.x, y, M.w, h); armsModule(ctx, g, A.x, y, A.w); positionModule(ctx, g, P.x, y, P.w, h); }
+  if (mode === 'won') citationReport(ctx, g, 0);
+  else if (mode === 'lost') {
+    cachedLayer(ctx, 'console', mode, 0, y - 8, W, H, c => formReportChrome(c, y, h));
+    reportModule(ctx, g, false, y);
+  } else {
+    cachedLayer(ctx, 'console', mode, 0, y - 8, W, H, c => {
+      missionChrome(c, M.x, y, M.w, h, mode === 'play' ? 'RELIEF ETA' : 'MISSION');
+      armsChrome(c, A.x, y, A.w, h); consolePanel(c, P.x, y, P.w, h, 'POSITION');
+    });
+    missionModule(ctx, g, M.x, y, M.w, h); armsModule(ctx, g, A.x, y, A.w); positionModule(ctx, g, P.x, y, P.w, h);
+  }
   ctx.restore();
+}
+/** The victory after-action report (gilt on teal enamel), `dy` px below its seat on the console row. */
+function citationReport(ctx: CanvasRenderingContext2D, g: Game, dy: number) {
+  const y = CONSOLE_TOP, h = CONSOLE_H;
+  cachedLayer(ctx, 'report', 'won', 0, y - 8, W, H, c => citationReportChrome(c, y, h), dy);
+  reportModule(ctx, g, true, y + dy);
 }
 
 /** The controls placard is up only while it teaches: the opening of a mission until every input
@@ -931,7 +1051,7 @@ export function drawFooter(ctx: CanvasRenderingContext2D, g: Game) {
     controlsModule(ctx, x, y, w, h, { aimed: g.hintAimed, fired: g.hintFired, switched: g.hintSwitched }, false);
   } else {
     // The standing only changes a few times a mission, so the whole panel is baked per state.
-    const key = RIBBONS.map(r => { const s = citationState(g, r.id); return s.lost ? 'x' : s.p.toFixed(2); }).join(',');
+    const key = RIBBONS.map(r => { const v = citationView(g, r.id); return `${v.mark}${v.status}`; }).join(',');
     cachedLayer(ctx, 'footer', `cite|${key}`, x - 2, y - 6, x + w + 3, y + h + 6, c => { citationsChrome(c, x, y, w, h); citationsModule(c, g, x, y, w, h); });
   }
   ctx.restore();
@@ -1009,13 +1129,12 @@ export function airspaceCover(g: Game, x0: number, y0: number, x1: number, y1: n
   for (const m of g.mines) if (m.alive) test(m.x, m.y, 14, 22);
   return k;
 }
-/** Plate opacity while something flies behind it (about 85%, the glass the aircraft is seen through). */
-const COVER_FADE = 0.16;
-
-/** Caption plate: compact (ends at y 48, its short shadow by y 54) so it stays above the jet lanes, which
- *  start below y 62. */
-export const CAPTION_PLATE = { y: 8, h: 40, hNoSub: 28 } as const;
-function drawCaptionPlate(ctx: CanvasRenderingContext2D, g: Game, caption: string, sub: string, open: number) {
+/** Caption plate: ONE line (kicker, headline, a ruled break, then what it means), pinned flush to the top
+ *  edge of the frame like a tab hanging from the bezel. It ends at y 30 (its tight shadow by y 34), well
+ *  above the lanes anything flies in (aircraft stay below y 62), so nothing ever passes behind it. */
+export const CAPTION_PLATE = { y: 0, h: 30, hNoSub: 30 } as const;
+const CAP = { title: 17, sub: 11, kicker: 8, padX: 22, rule: 13, subMax: 330 } as const;
+function drawCaptionPlate(ctx: CanvasRenderingContext2D, _g: Game, caption: string, sub: string, open: number) {
   const phaseIdx = PHASES.findIndex(p => p.name === caption);
   let accent: string = COLORS.friendly, titleCol: string = UI.text;
   if (CRITICAL_CAPS.has(caption)) { accent = COLORS.critical; titleCol = '#FF7A99'; }
@@ -1025,41 +1144,46 @@ function drawCaptionPlate(ctx: CanvasRenderingContext2D, g: Game, caption: strin
   ctx.save();
   ctx.textBaseline = 'middle';
   const kicker = phaseIdx >= 0 ? `PHASE ${phaseIdx + 1}` : '';
-  const tSize = 18, sSize = 11, subMax = 460;
-  const kw = kicker ? measure(ctx, kicker, 8, 800, UI_FONT, 0.8) + 12 : 0;
-  const tw = measure(ctx, caption, tSize, 900, UI_DISPLAY, 1.2) + (kicker ? kw + 8 : 0);
-  const sw = sub ? Math.min(subMax, measure(ctx, sub, sSize, 600)) : 0;
-  const pw = Math.round(Math.max(tw, sw) + 44), ph = sub ? CAPTION_PLATE.h : CAPTION_PLATE.hNoSub;
-  const px = Math.round(W / 2 - pw / 2), py = CAPTION_PLATE.y;
-  ctx.globalAlpha = 1 - COVER_FADE * airspaceCover(g, px - 2, py - 2, px + pw + 2, py + ph + 2);
+  const kw = kicker ? measure(ctx, kicker, CAP.kicker, 800, UI_FONT, 0.8) + 12 : 0;
+  const titleW = measure(ctx, caption, CAP.title, 900, UI_DISPLAY, 1);
+  const subW = sub ? Math.min(CAP.subMax, measure(ctx, sub, CAP.sub, 600)) : 0;
+  const contentW = (kicker ? kw + 8 : 0) + titleW + (sub ? CAP.rule * 2 + subW : 0);
+  const pw = Math.round(contentW + CAP.padX * 2), ph = CAPTION_PLATE.h;
+  const px = Math.round(W / 2 - pw / 2), py = CAPTION_PLATE.y, top = py - 10;
   // Plate shadow and keyline wipe open with the plate itself.
   const half = (pw / 2 + 4) * open;
   ctx.beginPath(); ctx.rect(W / 2 - half, 0, half * 2, py + ph + 8); ctx.clip();
   // The whole plate (chrome and type) is baked once per caption; the wipe clips the cached blit.
   cachedLayer(ctx, 'caption', `${caption}|${sub}`, px - 8, 0, px + pw + 8, py + ph + 8, c => {
     c.textBaseline = 'middle';
-    floatingCard(c, px, py, pw, ph, 6, 0.45);
-    // thin worn-brass bezel around a painted enamel face
-    brassFrame(c, px, py, pw, ph, 6, UI.brass, pw);
-    paintedFace(c, px + 1.5, py + 1.5, pw - 3, ph - 3, 5, '#211812', '#140E0A', pw);
+    // the plate runs up under the bezel: only its bottom corners show
+    floatingCard(c, px, top, pw, ph - top, 7, 0.4);
+    brassFrame(c, px, top, pw, ph - top, 7, UI.brass, pw);
+    paintedFace(c, px + 1.5, top, pw - 3, ph - top - 1.5, 5.5, '#211812', '#140E0A', pw);
     // accent rails on both ends
     c.fillStyle = accent;
     rr(c, px + 7, py + 7, 3, ph - 14, 1.5); c.fill();
     rr(c, px + pw - 10, py + 7, 3, ph - 14, 1.5); c.fill();
-    let tx = W / 2 - tw / 2;
-    const ty = py + (sub ? 14 : ph / 2);
+    const cy = py + ph / 2;
+    let tx = px + CAP.padX;
     if (kicker) {
-      c.fillStyle = accent; rr(c, tx, ty - 6.5, kw, 13, 2.5); c.fill();
-      text(c, kicker, tx + kw / 2, ty + 0.5, { size: 8, weight: 800, spacing: 0.8, color: UI.ink, align: 'center' });
+      c.fillStyle = accent; rr(c, tx, cy - 6.5, kw, 13, 2.5); c.fill();
+      text(c, kicker, tx + kw / 2, cy + 0.5, { size: CAP.kicker, weight: 800, spacing: 0.8, color: UI.ink, align: 'center' });
       tx += kw + 8;
     }
-    text(c, caption, tx, ty + 0.5, { size: tSize, weight: 900, family: UI_DISPLAY, spacing: 1.2, color: titleCol, outline: 'rgba(8,4,2,0.9)', outlineW: 3 });
-    if (sub) text(c, sub, W / 2, py + 29.5, { size: sSize, weight: 600, color: '#F6EBDA', align: 'center', maxW: subMax });
+    text(c, caption, tx, cy + 0.5, { size: CAP.title, weight: 900, family: UI_DISPLAY, spacing: 1, color: titleCol, outline: 'rgba(8,4,2,0.9)', outlineW: 3 });
+    if (sub) {
+      tx += titleW + CAP.rule;
+      // a riveted brass rule between the headline and what it means
+      c.fillStyle = 'rgba(235,203,139,0.38)'; c.fillRect(Math.round(tx) - 0.5, cy - 7, 1, 14);
+      c.fillStyle = accent; c.beginPath(); c.moveTo(tx, cy - 3); c.lineTo(tx + 2.6, cy); c.lineTo(tx, cy + 3); c.lineTo(tx - 2.6, cy); c.closePath(); c.fill();
+      text(c, sub, tx + CAP.rule, cy + 0.5, { size: CAP.sub, weight: 600, color: '#F6EBDA', maxW: CAP.subMax });
+    }
   });
   if (open < 1) {
     // bright accent edges ride the wipe so a mid-wipe frame reads as motion, not a glitch
     ctx.fillStyle = accent;
-    ctx.fillRect(W / 2 - half, py - 1, 2, ph + 2); ctx.fillRect(W / 2 + half - 2, py - 1, 2, ph + 2);
+    ctx.fillRect(W / 2 - half, 0, 2, ph + 1); ctx.fillRect(W / 2 + half - 2, 0, 2, ph + 1);
   }
   ctx.restore();
 }
@@ -1108,9 +1232,10 @@ export function drawCtaPill(ctx: CanvasRenderingContext2D, label: string, cx: nu
   ctx.restore();
 }
 
-/** Both verdicts are documents pinned to the top edge, ending by y 64 (the victory medals hang to about
- *  y 74, the telegram's torn edge to about y 70): the relief strike wing (second wave leads at y 96, the
- *  victory pair at y 84) and the defeat's transports pass below. The numbers live in the report below. */
+/** Both verdicts are opaque documents at the top edge. Victory opens on a slim strip (y 0-34) and later
+ *  rolls down the full citation (y 8-64, its medals hanging to about y 74); the defeat telegram is pinned
+ *  flush under the frame with its torn edge at about y 64. The relief strike wing (second wave leads at
+ *  y 96, the victory pair at y 84) and the defeat's transports pass below. The numbers live in the report. */
 export const BANNER = { y: 8, h: 56 } as const;
 
 /** Tiny seeded generator for torn edges and ink distress (stable per seed, frame to frame). */
@@ -1280,25 +1405,69 @@ function victoryPlate(c: CanvasRenderingContext2D, L: VictoryLayout) {
     c.fillStyle = GILT.hi; c.beginPath(); c.moveTo(d + 0.5, py + ph / 2 - 3); c.lineTo(d + 3, py + ph / 2); c.lineTo(d + 0.5, py + ph / 2 + 3); c.lineTo(d - 2, py + ph / 2); c.closePath(); c.fill();
   }
   for (const m of L.medals) text(c, m.r.label, m.x, py + 13, { size: 7.5, weight: 800, spacing: 0.5, color: GILT.hi, align: 'center' });
+  // the medal group carries the same brass CITATIONS nameplate as the console panel and the title rack
+  if (L.medals.length) {
+    const first = L.medals[0]!.x, last = L.medals[L.medals.length - 1]!.x;
+    const tw = measure(c, 'CITATIONS', TAB.size, 800, UI_FONT, TAB.spacing) + 12;
+    nameplate(c, Math.round((first + last) / 2 - tw / 2), py - TAB.lift - 1, 'CITATIONS');
+  }
   scrollRibbon(c, lx, py, 'MISSION COMPLETE', COLORS.relief, '#2E9C7C');
 }
 function victoryBanner(ctx: CanvasRenderingContext2D, g: Game, alpha: number, medalsIn: number, drop: number, progress: number) {
   const L = victoryLayout(ctx, g, drop);
-  // A relief jet passing behind the cartouche shows through it.
-  const a = alpha * (1 - COVER_FADE * airspaceCover(g, L.px - 2, L.py - 2, L.px + L.pw + 2, L.py + L.ph + 2));
+  // Opaque: a relief jet passing the cartouche goes cleanly behind it (no ghosting through the enamel).
+  const a = alpha;
   ctx.globalAlpha = a;
-  cachedLayer(ctx, 'debrief', `win|${L.px}|${L.py.toFixed(2)}|${L.pw}|${L.sub}|${L.medals.map(m => m.r.id).join(',')}`, L.px - 26, L.py - 12, L.px + L.pw + 26, L.py + L.ph + 10, c => victoryPlate(c, L));
+  // Baked once at its seat; the roll-down only slides the blit.
+  const S = drop ? victoryLayout(ctx, g, 0) : L;
+  cachedLayer(ctx, 'debrief', `win|${S.px}|${S.pw}|${S.sub}|${S.medals.map(m => m.r.id).join(',')}`, S.px - 26, S.py - 12, S.px + S.pw + 26, S.py + S.ph + 10, c => victoryPlate(c, S), -drop);
   // Medals are pinned one after another as the second strike lands, each dropping onto its pin.
   L.medals.forEach((m, i) => {
-    const k = still() ? 1 : clamp(medalsIn * L.medals.length - i, 0, 1);
+    const k = still() ? 1 : ease(clamp(medalsIn * L.medals.length - i, 0, 1));
     if (k <= 0.01) return;
-    ctx.save(); ctx.globalAlpha = a * k;
-    ctx.translate(0, -6 * (1 - k));
+    ctx.save(); ctx.globalAlpha = a * Math.min(1, k * 1.6);
+    ctx.translate(0, -9 * (1 - k));
     medalPendant(ctx, m.x, L.medalTop, m.r.stripes);
     ctx.restore();
   });
   ctx.globalAlpha = a;
   drawCtaPill(ctx, 'CLICK TO PLAY AGAIN', L.ctaX, L.py + L.ph / 2 + 0.5, COLORS.relief, a, progress, L.ctaW, 30);
+  ctx.globalAlpha = 1;
+}
+
+/** The opening victory beat: the same gilt-on-teal cartouche cut down to one line and pinned under the
+ *  bezel (y 0-34), laurelled RELIEF ARRIVED and the restart pill, so the strike owns the frame. */
+const STRIP = { h: 34, title: 21, padX: 16, gap: 18, laurel: 24, ctaH: 24 } as const;
+interface StripLayout { px: number; pw: number; ph: number; lx: number; titleW: number; ctaX: number; ctaW: number; divX: number; }
+function stripLayout(ctx: CanvasRenderingContext2D): StripLayout {
+  const titleW = measure(ctx, 'RELIEF ARRIVED', STRIP.title, 900, UI_DISPLAY, 1);
+  const leftW = titleW + STRIP.laurel * 2;
+  const ctaW = Math.max(176, measure(ctx, 'CLICK TO PLAY AGAIN', 11.5, 800, UI_FONT, 1.6) + 56);
+  const pw = Math.round(STRIP.padX * 2 + leftW + STRIP.gap * 2 + ctaW);
+  const px = Math.round(W / 2 - pw / 2), lx = px + STRIP.padX + leftW / 2, divX = Math.round(px + STRIP.padX + leftW + STRIP.gap);
+  return { px, pw, ph: STRIP.h, lx, titleW, ctaX: divX + STRIP.gap + ctaW / 2, ctaW, divX };
+}
+function stripPlate(c: CanvasRenderingContext2D, L: StripLayout) {
+  const top = -10, { px, pw, ph } = L, cy = ph / 2;
+  floatingCard(c, px, top, pw, ph - top, 9, 0.4);
+  brassFrame(c, px, top, pw, ph - top, 9, UI.brass, 5);
+  paintedFace(c, px + 2.5, top, pw - 5, ph - top - 2.5, 7, ENAMEL.top, ENAMEL.bot, 5, 0.26);
+  c.strokeStyle = 'rgba(255,226,150,0.42)'; c.lineWidth = 1; rr(c, px + 5.5, top, pw - 11, ph - top - 5.5, 5); c.stroke();
+  rivet(c, px + 10, ph - 10, 1.8); rivet(c, px + pw - 10, ph - 10, 1.8);
+  c.textBaseline = 'middle';
+  const half = L.titleW / 2 + 13;
+  laurelBranch(c, L.lx - half + 1, cy + 11, L.lx - half + 4, cy - 10, -9, 5);
+  laurelBranch(c, L.lx + half - 1, cy + 11, L.lx + half - 4, cy - 10, 9, 5);
+  giltText(c, 'RELIEF ARRIVED', L.lx, cy + 0.5, STRIP.title, 1);
+  const d = L.divX;
+  c.fillStyle = 'rgba(255,226,150,0.32)'; c.fillRect(d, 8, 1, ph - 16);
+  c.fillStyle = GILT.hi; c.beginPath(); c.moveTo(d + 0.5, cy - 3); c.lineTo(d + 3, cy); c.lineTo(d + 0.5, cy + 3); c.lineTo(d - 2, cy); c.closePath(); c.fill();
+}
+function victoryStrip(ctx: CanvasRenderingContext2D, alpha: number, drop: number, progress: number) {
+  const L = stripLayout(ctx);
+  ctx.globalAlpha = alpha;
+  cachedLayer(ctx, 'strip', `${L.px}|${L.pw}`, L.px - 12, 0, L.px + L.pw + 12, L.ph + 10, c => stripPlate(c, L), -drop);
+  drawCtaPill(ctx, 'CLICK TO PLAY AGAIN', L.ctaX, L.ph / 2 + 0.5 - drop, COLORS.relief, alpha, progress, L.ctaW, STRIP.ctaH);
   ctx.globalAlpha = 1;
 }
 
@@ -1374,42 +1543,47 @@ const TEL = { padX: 18, gap: 18, stamp: 22, line: 10, ph: 60 } as const;
 function defeatLayout(ctx: CanvasRenderingContext2D, g: Game, drop: number): DefeatLayout {
   const st = overrunParts(g);
   const lines = st.by ? [`OVERRUN BY ${st.by.toUpperCase()}.`, `${st.left} SHORT OF RELIEF. STOP.`] : ['THE RIDGE HAS FALLEN.', `${st.left} SHORT OF RELIEF. STOP.`];
-  const lineW = Math.max(...lines.map(l => measure(ctx, l, TEL.line, 700, UI_MONO, 0.2)));
+  const lineW = Math.max(...lines.map(l => measure(ctx, l, TEL.line, 700, UI_TYPE, 0.2)));
   const stampW = stampSize(ctx, 'POSITION LOST', TEL.stamp).w - 4;
   const ctaW = Math.max(196, measure(ctx, 'CLICK TO TRY AGAIN', 11.5, 800, UI_FONT, 1.6) + 64);
   const pw = Math.round(TEL.padX * 2 + stampW + 14 + lineW + TEL.gap * 2 + ctaW), ph = TEL.ph;
-  const px = Math.round(W / 2 - pw / 2), py = 6 - drop;
+  const px = Math.round(W / 2 - pw / 2), py = -drop;
   const stampX = px + TEL.padX + stampW / 2, textX = px + TEL.padX + stampW + 14, divX = textX + lineW + TEL.gap;
   return {
     px, py, pw, ph, stampX, stampY: py + 38, textX, lines, ctaX: divX + TEL.gap + ctaW / 2, ctaW, divX,
     header: 'FIELD TELEGRAM · FLASH PRIORITY', headerR: `RIDGE 412 · HELD ${fmt(g.heldFor)}`
   };
 }
-/** The telegram slip (baked): aged paper with a torn lower edge, the printed header and rules, and the
- *  typed message. The stamp is struck per frame on top. */
+/** The telegram slip (baked): aged opaque paper pinned flush under the top of the frame (nothing can show
+ *  above or through it), a torn lower edge, the printed header and rules, and the typed message. The stamp
+ *  is struck per frame on top. */
 function telegramPlate(c: CanvasRenderingContext2D, L: DefeatLayout) {
-  const { px, py, pw, ph } = L, seed = 412;
+  const { px, pw, ph } = L, seed = 412, top = L.py - 12, sh = ph + 12;
   // soft cast shadow following the torn edge, then a crisp contact line
-  for (let i = 4; i >= 1; i--) { c.fillStyle = 'rgba(8,2,2,0.11)'; tornSlip(c, px - i, py, pw + i * 2, ph + i * 1.2, seed, 0, 1 + i); c.fill(); }
-  c.fillStyle = 'rgba(8,2,2,0.5)'; tornSlip(c, px, py, pw, ph, seed, 0.6, 1.6); c.fill();
-  tornSlip(c, px, py, pw, ph, seed); paperFace(c, px, py, pw, ph + 4, seed);
+  for (let i = 4; i >= 1; i--) { c.fillStyle = 'rgba(8,2,2,0.11)'; tornSlip(c, px - i, top, pw + i * 2, sh + i * 1.2, seed, 0, 1 + i); c.fill(); }
+  c.fillStyle = 'rgba(8,2,2,0.5)'; tornSlip(c, px, top, pw, sh, seed, 0.6, 1.6); c.fill();
+  tornSlip(c, px, top, pw, sh, seed); paperFace(c, px, top, pw, sh + 4, seed);
   // the torn fibres catch a little light, and a scorch line runs along the tear
-  c.strokeStyle = 'rgba(92,48,16,0.55)'; c.lineWidth = 1.2; tornSlip(c, px, py, pw, ph, seed); c.stroke();
+  c.strokeStyle = 'rgba(92,48,16,0.55)'; c.lineWidth = 1.2; tornSlip(c, px, top, pw, sh, seed); c.stroke();
+  const py = L.py;
   c.textBaseline = 'middle';
   const hx0 = px + TEL.padX, hx1 = L.divX - 4;
-  text(c, L.header, hx0, py + 9, { size: 7.5, weight: 800, family: UI_MONO, spacing: 0.8, color: PAPER.soft });
-  text(c, L.headerR, hx1, py + 9, { size: 7.5, weight: 800, family: UI_MONO, spacing: 0.8, color: PAPER.soft, align: 'right' });
-  c.fillStyle = PAPER.rule; c.fillRect(hx0, py + 14, hx1 - hx0, 1); c.fillRect(hx0, py + 16.5, hx1 - hx0, 0.6);
-  L.lines.forEach((l, i) => text(c, l, L.textX, py + 31.5 + i * 13.5, { size: TEL.line, weight: 700, family: UI_MONO, spacing: 0.2, color: PAPER.ink }));
+  text(c, L.header, hx0, py + 9.5, { size: 8.5, weight: 800, family: UI_TYPE, spacing: 0.6, color: PAPER.head, maxW: (hx1 - hx0) * 0.56 });
+  text(c, L.headerR, hx1, py + 9.5, { size: 8.5, weight: 800, family: UI_TYPE, spacing: 0.6, color: PAPER.head, align: 'right' });
+  c.fillStyle = PAPER.rule; c.fillRect(hx0, py + 15.5, hx1 - hx0, 1); c.fillRect(hx0, py + 18, hx1 - hx0, 0.6);
+  L.lines.forEach((l, i) => text(c, l, L.textX, py + 31.5 + i * 13.5, { size: TEL.line, weight: 700, family: UI_TYPE, spacing: 0.2, color: PAPER.ink }));
   // the CTA sits in its own field, ruled off like the reply slot of the form
   c.fillStyle = PAPER.rule; c.fillRect(L.divX, py + 8, 1, ph - 14);
-  text(c, 'REPLY', L.ctaX, py + 9, { size: 6.5, weight: 800, family: UI_MONO, spacing: 1.2, color: 'rgba(42,30,21,0.5)', align: 'center' });
+  text(c, 'REPLY', L.ctaX, py + 9.5, { size: 8, weight: 800, family: UI_TYPE, spacing: 1.4, color: PAPER.head, align: 'center' });
 }
 function defeatTelegram(ctx: CanvasRenderingContext2D, g: Game, alpha: number, drop: number, stampK: number, progress: number) {
   const L = defeatLayout(ctx, g, drop);
-  const a = alpha * (1 - COVER_FADE * airspaceCover(g, L.px - 2, L.py - 2, L.px + L.pw + 2, L.py + L.ph + 4));
+  // Opaque paper: anything flying past goes cleanly behind the slip and its shadow.
+  const a = alpha;
   ctx.globalAlpha = a;
-  cachedLayer(ctx, 'debrief', `lost|${L.px}|${L.py.toFixed(2)}|${L.pw}|${L.lines.join('/')}|${L.headerR}`, L.px - 8, L.py - 4, L.px + L.pw + 8, L.py + L.ph + 12, c => telegramPlate(c, L));
+  // Baked once at its seat; the drop only slides the blit.
+  const S = drop ? defeatLayout(ctx, g, 0) : L;
+  cachedLayer(ctx, 'debrief', `lost|${S.px}|${S.pw}|${S.lines.join('/')}|${S.headerR}`, S.px - 8, 0, S.px + S.pw + 8, S.py + S.ph + 12, c => telegramPlate(c, S), -drop);
   if (stampK > 0.01) inkStamp(ctx, 'POSITION LOST', L.stampX, L.stampY, TEL.stamp, -0.05, PAPER.stamp, a * Math.min(1, stampK * 1.4), 1 + 0.75 * (1 - stampK));
   ctx.globalAlpha = a;
   drawCtaPill(ctx, 'CLICK TO TRY AGAIN', L.ctaX, L.py + 37, COLORS.critical, a, progress, L.ctaW, 30);
@@ -1434,16 +1608,24 @@ export function commendation(earned: ReadonlyArray<RibbonId>): string {
 }
 
 function drawVictory(ctx: CanvasRenderingContext2D, g: Game) {
-  const t = g.statusTimer - g.reliefBannerAt;
-  const k1 = still() ? 1 : ease(t / 0.35);           // the citation drops in with the second strike
-  const k2 = still() ? 1 : ease((t - 0.45) / 0.45);  // medals are pinned once the bombs are falling
+  const t = victoryTime(g);
+  const ks = still() ? 1 : ease(t / VICTORY.strip);                               // the slim strip drops in with the banner beat
+  const kb = still() ? 1 : ease((t - VICTORY.ceremony) / VICTORY.banner);         // the full citation, once the field has swept
+  const km = still() ? 1 : clamp((t - VICTORY.medals) / VICTORY.medalDur, 0, 1);  // then its medals are pinned one by one
+  const kr = reportSlide(g);                                                      // and the report slides up over the console
+  const progress = g.canRestart() ? 1 : clamp(t / 1.4, 0, 0.97);
   ctx.save();
   ctx.textBaseline = 'middle';
-  // A light warm edge vignette only: the finale stays fully visible.
-  const v = ctx.createRadialGradient(W / 2, 250, 300, W / 2, 250, 660);
-  v.addColorStop(0, 'rgba(20,12,6,0)'); v.addColorStop(1, `rgba(20,12,6,${0.18 * k1})`);
-  ctx.fillStyle = v; ctx.fillRect(0, 0, W, CONSOLE_TOP - 10);
-  victoryBanner(ctx, g, k1, k2, (1 - k1) * 26, g.canRestart() ? 1 : clamp(t / 1.4, 0, 0.97));
+  // A light warm edge vignette only, once the ceremony starts: the strike stays fully visible.
+  if (kb > 0.01) {
+    const v = ctx.createRadialGradient(W / 2, 250, 300, W / 2, 250, 660);
+    v.addColorStop(0, 'rgba(20,12,6,0)'); v.addColorStop(1, `rgba(20,12,6,${0.18 * kb})`);
+    ctx.fillStyle = v; ctx.fillRect(0, 0, W, CONSOLE_TOP - 10);
+  }
+  // The full citation is opaque and wider than the strip: it rolls down over it from above the frame.
+  if (kb < 1) victoryStrip(ctx, ks, (1 - ks) * 22, progress);
+  if (kb > 0) victoryBanner(ctx, g, 1, km, (1 - kb) * (BANNER.y + BANNER.h + 14), progress);
+  if (kr > 0 && kr < 1) citationReport(ctx, g, (1 - kr) * (H - CONSOLE_TOP + 16));
   ctx.restore();
 }
 
@@ -1511,7 +1693,7 @@ function drawDefeat(ctx: CanvasRenderingContext2D, g: Game) {
 /**
  * Status tint for the world only, drawn by the compositor right after drawPlateGrade and BEFORE any
  * unit (inside the shake transform, hence the overscan). On defeat the painted ridge, sky and bedrock
- * take a deep red grade while tanks, infantry, fire and the HUD keep their full contrast on top.
+ * take a dark plum-ash grade while tanks, infantry, fire and the HUD keep their full contrast on top.
  */
 export function drawStatusUnderlay(ctx: CanvasRenderingContext2D, g: Game) {
   if (g.status !== 'lost') return;
@@ -1521,10 +1703,11 @@ export function drawStatusUnderlay(ctx: CanvasRenderingContext2D, g: Game) {
   const o = 24, gy = GROUND_Y + 8;
   // Multiply keeps the painted light and shadow; the tint fades out across the bedrock band so there
   // is no hard seam above the console.
-  const g1 = Math.round(255 - 112 * k), b1 = Math.round(255 - 116 * k), tint = `rgb(255,${g1},${b1})`;
+  const r1 = Math.round(255 - 32 * k), g1 = Math.round(255 - 96 * k), b1 = Math.round(255 - 84 * k), tint = `rgb(${r1},${g1},${b1})`;
   ctx.globalCompositeOperation = 'multiply';
-  // Sky and ridge: the setting sun is held out of the grade (identity at the disc, full tint by its halo)
-  // so it stays a bright, readable disc burning through the red dusk.
+  // Sky and ridge: a cool ash-rose multiply (not a red one: red-on-red would swallow the hostile rims). The
+  // setting sun is held out of the grade (identity at the disc, full tint by its halo) so it stays a bright,
+  // readable disc burning through the pall.
   const sky = ctx.createRadialGradient(SUN.x, SUN.y, SUN.r, SUN.x, SUN.y, SUN.r * 3.2);
   sky.addColorStop(0, `rgb(255,${Math.round(255 - 18 * k)},${Math.round(255 - 60 * k)})`);
   sky.addColorStop(0.35, `rgb(255,${Math.round(255 - 70 * k)},${Math.round(255 - 90 * k)})`);
@@ -1535,10 +1718,11 @@ export function drawStatusUnderlay(ctx: CanvasRenderingContext2D, g: Game) {
   ctx.fillStyle = grade; ctx.fillRect(-o, gy, W + o * 2, CONSOLE_TOP - gy);
   ctx.globalCompositeOperation = 'source-over';
   // An ashen wash, heaviest toward the edges: it drains the dusk's colour so the grade reads as a still,
-  // sombre crimson rather than a vivid magenta, and the figures in the middle ground pop forward. (One
+  // sombre plum-ash pall rather than a vivid red (hostile red rims and dark gunships must still separate
+  // from it), and the figures in the middle ground pop forward. (One
   // plain alpha fill: a 'saturation' blend pass looked similar but cost ~4 fps under software raster.)
   const v = ctx.createRadialGradient(W / 2, 300, 120, W / 2, 300, 640);
-  v.addColorStop(0, `rgba(58,36,38,${0.3 * k})`); v.addColorStop(0.55, `rgba(46,22,26,${0.4 * k})`); v.addColorStop(1, `rgba(30,6,12,${0.6 * k})`);
+  v.addColorStop(0, `rgba(66,52,60,${0.3 * k})`); v.addColorStop(0.55, `rgba(50,36,44,${0.4 * k})`); v.addColorStop(1, `rgba(28,12,20,${0.6 * k})`);
   ctx.fillStyle = v; ctx.fillRect(-o, -o, W + o * 2, H + o * 2);
   // Give the disc back the light the edge vignette took (a soft screen glow, no hard rim).
   const sun = ctx.createRadialGradient(SUN.x, SUN.y, 0, SUN.x, SUN.y, SUN.r * 2.2);
