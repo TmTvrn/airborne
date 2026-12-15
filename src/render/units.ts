@@ -2134,7 +2134,7 @@ export function drawWarnings(ctx: CanvasRenderingContext2D, g: Game) {
   ctx.save();
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   // suppressive fire never threatens the pit: a small ground cross only
-  for (const pr of g.enemyProjectiles) if (pr.alive && g.isSuppressive(pr)) drawRangingMark(ctx, pr);
+  for (const pr of g.enemyProjectiles) if (pr.alive && g.isSuppressive(pr) && !g.isTracer(pr)) drawRangingMark(ctx, pr);
   // at most one blast-radius ring: the soonest armed mine, in its last ~1.2 s
   let ringMine = -1, ringEta = MINE_RING_ETA;
   for (const v of ranked) if (v.kind === 'mine' && v.eta < ringEta) { ringEta = v.eta; ringMine = v.id; }

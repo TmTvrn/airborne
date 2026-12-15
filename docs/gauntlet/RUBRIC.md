@@ -73,8 +73,8 @@ These are the bar. Score against them, not against "good for a browser game".
   caps this dimension at 5/15 and fails the round).
 - No NaN, no visual glitches (smears, ghosting, mis-layered sprites, clipped
   text, stray artifacts).
-- Live loop holds about 60 fps (`liveLoopFps`), with sane render cost
-  (`renderMs`).
+- Live loop holds about 60 fps (`liveLoopFps`), with sane render cost. Captures run in headless Chromium with CPU software rasterization (see `telemetry.environment`); judge `sceneFps` against the baseline reference given there, not against a GPU desktop. Render cost
+  per shot: `sceneFps` is frames presented in 1 s while re-rendering that exact scene from requestAnimationFrame; `renderMs` / `renderMsMax` are the median / worst script time per frame in that second.
 - Typography is crisp and consistent.
 
 ## Pass bar

@@ -88,8 +88,24 @@ export function drawProjectiles(ctx: CanvasRenderingContext2D, g: Game, a: numbe
   // ---- Hostile fire: hot red/orange bodies, dark outlines, smoke + flame -----------------------
   // Smoke wakes and hot exhaust streaks of every round, union-batched (a dozen strokes in all),
   // then the bodies on top.
+  // Strafing tracers (small harmless door-gun / gunship rounds) draw as short hot hostile streaks,
+  // three strokes for all of them, never as rocket bodies.
+  const tr = new Path2D(); let nTr = 0;
   for (const pr of g.enemyProjectiles) {
-    if (!pr.alive) continue;
+    if (!pr.alive || !g.isTracer(pr)) continue;
+    const p = pos(pr, a), sp = Math.hypot(pr.vx, pr.vy) || 1, ux = pr.vx / sp, uy = pr.vy / sp;
+    tr.moveTo(p.x, p.y); tr.lineTo(p.x - ux * 15, p.y - uy * 15); nTr++;
+  }
+  if (nTr) {
+    ctx.save(); ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(26,8,6,0.55)'; ctx.lineWidth = 3.6; ctx.stroke(tr);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = 'rgba(255,96,40,0.95)'; ctx.lineWidth = 2.4; ctx.stroke(tr);
+    ctx.strokeStyle = 'rgba(255,236,190,0.95)'; ctx.lineWidth = 1; ctx.stroke(tr);
+    ctx.restore();
+  }
+  for (const pr of g.enemyProjectiles) {
+    if (!pr.alive || g.isTracer(pr)) continue;
     const p = pos(pr, a), tb = trailBatch;
     if (pr.kind === 'missile' || pr.kind === 'rocket') {
       const T = MISSILE_TRAIL[pr.kind === 'missile' ? 1 : 0]!;
@@ -105,7 +121,7 @@ export function drawProjectiles(ctx: CanvasRenderingContext2D, g: Game, a: numbe
   }
   if (trailBatch.size) { ctx.lineCap = 'round'; trailBatch.flush(ctx); }
   for (const pr of g.enemyProjectiles) {
-    if (!pr.alive) continue;
+    if (!pr.alive || g.isTracer(pr)) continue;
     const p = pos(pr, a);
     const heavy = pr.kind === 'missile';
     if (pr.kind === 'missile' || pr.kind === 'rocket') {

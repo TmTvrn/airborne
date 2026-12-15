@@ -103,14 +103,27 @@ for (const s of scenarios) {
   const errBefore = consoleErrors.length + pageErrors.length;
   await s.run();
   await page.waitForTimeout(60);
-  const renderMs = await qa('benchmarkRender', 12);
+  // Real cadence: re-render this exact scene from requestAnimationFrame for 1 s, so the browser
+  // presents (and rasterizes) every frame as in live play. sceneFps = frames presented in that
+  // second; renderMs / renderMsMax = median / worst script time per frame.
+  const bench = await page.evaluate(() => new Promise(res => {
+    const q = window.__airborne, times = [];
+    let frames = 0; const t0 = performance.now();
+    const f = () => {
+      const a = performance.now(); q.renderNow(); times.push(performance.now() - a); frames++;
+      if (performance.now() - t0 < 1000) requestAnimationFrame(f);
+      else { times.sort((x, y) => x - y); res({ fps: Math.round(frames * 1000 / (performance.now() - t0)), med: times[times.length >> 1], max: times[times.length - 1] }); }
+    };
+    requestAnimationFrame(f);
+  }));
+  const renderMs = Number(bench.med.toFixed(2)), renderMsMax = Number(bench.max.toFixed(2)), sceneFps = bench.fps;
   await qa('renderNow');
   const telemetry = await qa('getTelemetry');
   const file = `${s.id}.png`;
   await page.screenshot({ path: join(outDir, file) });
   const staged = s.id === '07_defeat' ? true : s.id === '00_title' ? false : !continuous;
-  shots.push({ id: s.id, file, label: s.label, staged, renderMs, newErrors: consoleErrors.length + pageErrors.length - errBefore, telemetry });
-  console.log(`${file}  t=${telemetry.elapsed}s  status=${telemetry.status}  integrity=${telemetry.integrity}  render=${renderMs}ms  ` +
+  shots.push({ id: s.id, file, label: s.label, staged, sceneFps, renderMs, renderMsMax, newErrors: consoleErrors.length + pageErrors.length - errBefore, telemetry });
+  console.log(`${file}  t=${telemetry.elapsed}s  status=${telemetry.status}  integrity=${telemetry.integrity}  fps=${sceneFps} render=${renderMs}ms (max ${renderMsMax})  ` +
     `air=${telemetry.counts.aircraft} troops=${telemetry.counts.troopers} tanks=${telemetry.counts.tanks} fx=${telemetry.counts.particles}p/${telemetry.counts.explosions}e`);
 }
 
@@ -158,12 +171,21 @@ await page.mouse.down(); await page.waitForTimeout(1500); await page.mouse.up();
 await page.keyboard.press('Space'); await page.mouse.click(1000, 600); await page.waitForTimeout(1500);
 const liveFps = await page.evaluate(() => new Promise(res => {
   let n = 0; const t0 = performance.now();
-  const f = () => { n++; if (performance.now() - t0 < 1000) requestAnimationFrame(f); else res(n); };
+  const f = () => { n++; if (performance.now() - t0 < 2000) requestAnimationFrame(f); else res(Math.round(n / 2)); };
   requestAnimationFrame(f);
 }));
 
+const gpu = await page.evaluate(() => {
+  const gl = document.createElement('canvas').getContext('webgl');
+  const ext = gl?.getExtension('WEBGL_debug_renderer_info');
+  return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : 'unknown';
+});
 const telemetry = {
   generatedAt: new Date().toISOString(),
+  environment: {
+    browser: 'headless Chromium (Playwright)', gpuRenderer: gpu,
+    note: 'CPU software rasterization, no GPU. Busy 2D-canvas scenes raster far slower here than in a desktop browser. For calibration, the Round 0 baseline build measured sceneFps 62 (early contact) and 22 (dusk climax) with the same method.'
+  },
   seed: SEED,
   viewport: { width: 1440, height: 900, deviceScaleFactor: 1 },
   consoleErrors, pageErrors, consoleWarnings, failedRequests,

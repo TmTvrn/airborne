@@ -27,7 +27,9 @@ export function autopilot(g: Game, input: InputState, dt: number) {
   if (g.status !== 'active') { input.fireHeld = false; return; }
   const air: Target[] = [], ground: Target[] = [];
   for (const p of g.enemyProjectiles) {
-    if (!p.alive) continue;
+    // Harmless suppressive fire (ranging shells, strafing tracers) never threatens the pit; a
+    // person ignores it rather than wasting rounds on it.
+    if (!p.alive || g.isSuppressive(p)) continue;
     air.push({ x: p.x, y: p.y, vx: p.vx, vy: p.vy, score: 200 - Math.hypot(p.x - PIVOT.x, p.y - PIVOT.y) * 0.2, ground: false });
   }
   for (const a of g.aircraft) {
