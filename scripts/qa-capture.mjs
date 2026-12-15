@@ -71,8 +71,13 @@ const scenarios = [
   { id: '06_relief_victory', label: 'Relief finale — friendly strike wing + victory banner', run: async () => {
     await qa('restoreState', SEED); await qa('jumpToTime', 350); await qa('autoplay', 30, 'relief2'); await qa('stepSim', 0.9);
   } },
-  { id: '07_defeat', label: 'Defeat — position overrun, burning bunker', run: async () => {
-    await qa('restoreState', SEED); await qa('jumpToTime', 300); await qa('setInput', { fireHeld: false, x: 560, y: 220 });
+  { id: '07_defeat', label: 'Defeat — a fighting gunner on the last sandbag is overrun', run: async () => {
+    // Realistic loss: the autopilot keeps fighting from 4:50 on its last sandbag until a hit lands
+    // (so the after-action report has real numbers); if it somehow holds, it stops firing.
+    await qa('restoreState', SEED); await qa('jumpToTime', 290);
+    await page.evaluate(() => { window.__airborne.game.integrity = 1; });
+    await qa('autoplay', 60, 'lost');
+    await qa('setInput', { fireHeld: false, x: 560, y: 220 });
     for (let i = 0; i < 60; i++) {
       await qa('stepSim', 2);
       const t = await qa('getTelemetry');

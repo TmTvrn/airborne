@@ -22,3 +22,6 @@ scores the screenshots + `telemetry.json` against `RUBRIC.md`.
 3. Smoke, fire and debris are crude primitives (outlined disc smoke, flat triangle flames, floating sticks).
 4. Danger does not escalate, only head-count (≤3 enemy rounds, integrity barely touched, HEAVY DROP flat).
 5. Defeat is a static tableau, not an overrun.
+
+## Harness changes
+- Round 2: the 07 defeat capture is now a *fighting* loss (autopilot on its last sandbag from 4:50 until overrun, idle fallback) instead of an idle gunner, so the after-action report shows real numbers. Gameplay frames 01–06 are unchanged fixed-time scenarios.
