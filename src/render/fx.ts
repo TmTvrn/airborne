@@ -90,18 +90,21 @@ export function drawProjectiles(ctx: CanvasRenderingContext2D, g: Game, a: numbe
   // then the bodies on top.
   // Strafing tracers (small harmless door-gun / gunship rounds) draw as short hot hostile streaks,
   // three strokes for all of them, never as rocket bodies.
-  const tr = new Path2D(); let nTr = 0;
+  // Drawn source-over in saturated hostile red-orange (additive blending washed overlapping bursts
+  // out to pale cream dashes that read like telegraph lines); a short hot-yellow front third gives
+  // direction without a "warhead" dot.
+  const tr = new Path2D(), head = new Path2D(); let nTr = 0;
   for (const pr of g.enemyProjectiles) {
     if (!pr.alive || !g.isTracer(pr)) continue;
     const p = pos(pr, a), sp = Math.hypot(pr.vx, pr.vy) || 1, ux = pr.vx / sp, uy = pr.vy / sp;
-    tr.moveTo(p.x, p.y); tr.lineTo(p.x - ux * 15, p.y - uy * 15); nTr++;
+    tr.moveTo(p.x, p.y); tr.lineTo(p.x - ux * 13, p.y - uy * 13);
+    head.moveTo(p.x, p.y); head.lineTo(p.x - ux * 4.5, p.y - uy * 4.5); nTr++;
   }
   if (nTr) {
     ctx.save(); ctx.lineCap = 'round';
-    ctx.strokeStyle = 'rgba(26,8,6,0.55)'; ctx.lineWidth = 3.6; ctx.stroke(tr);
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.strokeStyle = 'rgba(255,96,40,0.95)'; ctx.lineWidth = 2.4; ctx.stroke(tr);
-    ctx.strokeStyle = 'rgba(255,236,190,0.95)'; ctx.lineWidth = 1; ctx.stroke(tr);
+    ctx.strokeStyle = 'rgba(30,8,6,0.6)'; ctx.lineWidth = 3.4; ctx.stroke(tr);
+    ctx.strokeStyle = '#E8401C'; ctx.lineWidth = 2; ctx.stroke(tr);
+    ctx.strokeStyle = '#FFB13B'; ctx.lineWidth = 2; ctx.stroke(head);
     ctx.restore();
   }
   for (const pr of g.enemyProjectiles) {
