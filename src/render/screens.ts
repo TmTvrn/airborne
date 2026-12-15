@@ -4,8 +4,8 @@ import { COLORS, GROUND_Y, H, MISSION_SECONDS, RIBBONS, W } from '../config.js';
 import type { Game } from '../game.js';
 import { clock, drawRibbonBar, reducedMotion } from './common.js';
 import {
-  CONSOLE_H, CONSOLE_TOP, CONTROL_ROWS, LAYOUT, UI, UI_DISPLAY, UI_FONT, UI_MONO,
-  cachedLayer, consolePanel, controlsModule, drawCtaPill, infoTab, keyRow, lcd, measure, rr, text
+  CONSOLE_H, CONSOLE_TOP, CONTROL_ROWS, LAYOUT, MIN_TEXT, UI, UI_DISPLAY, UI_FONT, UI_MONO,
+  cachedLayer, consolePanel, controlsModule, drawCtaPill, floatingCard, infoTab, keyRow, lcd, measure, rr, text
 } from './hud.js';
 
 const blink = (rate: number) => reducedMotion?.matches ? 1 : 0.5 + 0.5 * Math.sin(clock * rate);
@@ -34,16 +34,18 @@ function logo(ctx: CanvasRenderingContext2D, cx: number, cy: number, size: numbe
   ctx.restore();
 }
 
-/** Key-art cartouche: the logo lock-up sits on its own smoked-glass plate in a brass frame, so the
- *  live demo can fly behind it without ever colliding with the type. */
-const LOGO_PLATE = { w: 500, h: 140, y: 16 } as const;
+/** Key-art cartouche: the logo lock-up sits on its own opaque plate in a brass frame with a crisp dark
+ *  keyline and a soft drop shadow, so the live demo flying behind it reads as a deliberate layer.
+ *  Compact enough (bottom edge y 144) that the top helicopter lane (y 172) passes fully below it. */
+const LOGO_PLATE = { w: 492, h: 128, y: 16 } as const;
 function logoPlate(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
   // soft stacked shadow (no shadowBlur): the plate floats a little above the sky
   for (let i = 5; i >= 1; i--) {
     ctx.fillStyle = 'rgba(6,3,2,0.08)'; rr(ctx, x - i * 2, y - i + 4, w + i * 4, h + i * 3, 14 + i * 2); ctx.fill();
   }
+  floatingCard(ctx, x, y, w, h, 12);
   const body = ctx.createLinearGradient(0, y, 0, y + h);
-  body.addColorStop(0, 'rgba(30,20,14,0.9)'); body.addColorStop(0.6, 'rgba(20,13,9,0.86)'); body.addColorStop(1, 'rgba(14,9,6,0.84)');
+  body.addColorStop(0, '#221812'); body.addColorStop(0.6, '#18110C'); body.addColorStop(1, '#110B08');
   ctx.fillStyle = body; rr(ctx, x, y, w, h, 12); ctx.fill();
   // warm glow behind the type
   const glow = ctx.createRadialGradient(x + w / 2, y + h * 0.44, 10, x + w / 2, y + h * 0.44, w * 0.5);
@@ -83,11 +85,12 @@ function titleStatic(ctx: CanvasRenderingContext2D, unlockedIds: Set<string>) {
   ctx.fillStyle = bot; ctx.fillRect(0, GROUND_Y + 9, W, H - GROUND_Y - 9);
 
   // Attract-mode badge
-  const dw = measure(ctx, 'DEMO PLAY', 7.5, 800, UI_FONT, 1.6) + 26;
-  ctx.fillStyle = 'rgba(20,13,9,0.82)'; rr(ctx, 14, 12, dw, 16, 8); ctx.fill();
-  ctx.strokeStyle = 'rgba(235,203,139,0.4)'; ctx.lineWidth = 1; rr(ctx, 14.5, 12.5, dw - 1, 15, 7.5); ctx.stroke();
+  const dw = measure(ctx, 'DEMO PLAY', 8, 800, UI_FONT, 1) + 26;
+  ctx.fillStyle = UI.edge; rr(ctx, 12.5, 10.5, dw + 3, 19, 9.5); ctx.fill();
+  ctx.fillStyle = '#1A120D'; rr(ctx, 14, 12, dw, 16, 8); ctx.fill();
+  ctx.strokeStyle = 'rgba(235,203,139,0.55)'; ctx.lineWidth = 1; rr(ctx, 14.5, 12.5, dw - 1, 15, 7.5); ctx.stroke();
   ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.beginPath(); ctx.arc(24, 20, 4, 0, Math.PI * 2); ctx.fill();
-  text(ctx, 'DEMO PLAY', 32, 20.5, { size: 7.5, weight: 800, spacing: 1.6, color: UI.muted });
+  text(ctx, 'DEMO PLAY', 32, 20.5, { size: 8, weight: 800, spacing: 1, color: UI.label });
 
   // Logo cartouche
   const L = LOGO_PLATE, lx = W / 2 - L.w / 2, ly = L.y;
@@ -102,44 +105,47 @@ function titleStatic(ctx: CanvasRenderingContext2D, unlockedIds: Set<string>) {
   ctx.fillStyle = 'rgba(255,255,255,0.28)'; ctx.fillRect(W / 2 - bw / 2 + 3, by - bh / 2 + 1, bw - 6, 1);
   text(ctx, badge, W / 2, by + 0.5, { size: 8.5, weight: 800, spacing: 2.4, color: UI.stencil, align: 'center' });
 
-  logo(ctx, W / 2, ly + 66, 70);
-  const ruleY = ly + 106;
+  logo(ctx, W / 2, ly + 60, 66);
+  const ruleY = ly + 96;
   const rule = ctx.createLinearGradient(W / 2 - 170, 0, W / 2 + 170, 0);
   rule.addColorStop(0, 'rgba(235,203,139,0)'); rule.addColorStop(0.25, 'rgba(235,203,139,0.6)');
   rule.addColorStop(0.5, 'rgba(255,247,234,0.85)'); rule.addColorStop(0.75, 'rgba(235,203,139,0.6)'); rule.addColorStop(1, 'rgba(235,203,139,0)');
   ctx.strokeStyle = rule; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(W / 2 - 170, ruleY); ctx.lineTo(W / 2 + 170, ruleY); ctx.stroke();
   const tag = 'Hold the ridge for six minutes until relief arrives.';
-  text(ctx, tag, W / 2 + 1, ly + 122.5, { size: 14, weight: 600, spacing: 0.2, color: 'rgba(6,3,2,0.8)', align: 'center' });
-  text(ctx, tag, W / 2, ly + 121, { size: 14, weight: 600, spacing: 0.2, color: '#F6EBDA', align: 'center' });
+  text(ctx, tag, W / 2 + 1, ly + 112.5, { size: 14, weight: 600, spacing: 0.2, color: 'rgba(6,3,2,0.8)', align: 'center' });
+  text(ctx, tag, W / 2, ly + 111, { size: 14, weight: 600, spacing: 0.2, color: '#F6EBDA', align: 'center' });
 
   // Bedrock console: briefing, the call to action, service ribbons and controls.
   const y = CONSOLE_TOP, h = CONSOLE_H;
   const m = LAYOUT.mission;
   consolePanel(ctx, m.x, y, m.w, h, 'BRIEFING');
   lcd(ctx, m.x + 8, y + 12, 84, 38);
-  text(ctx, 'HOLD FOR', m.x + 13, y + 18.5, { size: 6, weight: 800, spacing: 1.1, color: 'rgba(255,214,150,0.45)' });
+  text(ctx, 'HOLD FOR', m.x + 14, y + 19, { size: MIN_TEXT, weight: 800, spacing: 0.6, color: UI.lcdLabel });
   text(ctx, `${Math.floor(MISSION_SECONDS / 60)}:00`, m.x + 50, y + 36, { size: 23, weight: 800, family: UI_MONO, color: UI.amber, align: 'center' });
   const rx = m.x + 101, rw = m.x + m.w - 9 - rx;
-  text(ctx, 'OBJECTIVE', rx, y + 16, { size: 6.5, weight: 800, spacing: 1.2, color: UI.muted, maxW: rw });
-  text(ctx, 'HOLD THE RIDGE', rx, y + 29, { size: 12.5, weight: 800, spacing: 0.3, color: UI.text, family: UI_DISPLAY, maxW: rw });
-  text(ctx, '5 PHASES · RISING THREAT', rx, y + 43, { size: 6.5, weight: 800, spacing: 1, color: 'rgba(191,169,140,0.75)', maxW: rw });
+  text(ctx, 'OBJECTIVE', rx, y + 16, { size: 8, weight: 800, spacing: 0.6, color: UI.label, maxW: rw });
+  text(ctx, 'HOLD THE RIDGE', rx, y + 29.5, { size: 13, weight: 800, spacing: 0.3, color: UI.text, family: UI_DISPLAY, maxW: rw });
+  text(ctx, '5 PHASES · RISING THREAT', rx, y + 43, { size: MIN_TEXT, weight: 800, spacing: 0.3, color: UI.label, maxW: rw });
 
   const a = LAYOUT.arms;
   consolePanel(ctx, a.x, y, a.w, h, 'MAN THE GUN', 0, COLORS.friendly);
   // weapon roles on a tab: "AA GUN · AIR   MORTAR · GROUND"
-  infoTab(ctx, a.x + a.w - 9, y, [['AA GUN', COLORS.friendly], [' · AIR   ', UI.muted], ['MORTAR', COLORS.mortar], [' · GROUND', UI.muted]]);
+  infoTab(ctx, a.x + a.w - 9, y, [['AA GUN', COLORS.friendly], [' · AIR   ', UI.label], ['MORTAR', COLORS.mortar], [' · GROUND', UI.label]]);
 
   const p = LAYOUT.position;
   consolePanel(ctx, p.x, y, p.w, h, 'RIBBONS');
   const unlocked = unlockedIds.size;
-  infoTab(ctx, p.x + p.w - 9, y, [[`${unlocked}/${RIBBONS.length}`, unlocked ? COLORS.relief : UI.muted]]);
-  const rbw = (p.w - 16 - 6) / 2;
+  infoTab(ctx, p.x + p.w - 9, y, [[`${unlocked}/${RIBBONS.length}`, unlocked ? COLORS.relief : UI.label]]);
+  // A recessed well with one row per ribbon: a stripe swatch (dashed while locked) and its name.
+  const wx = p.x + 8, wy = y + 11, ww = p.w - 16, wh = h - 18, sw = 26;
+  ctx.fillStyle = UI.well; rr(ctx, wx, wy, ww, wh, 4); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,236,205,0.13)'; ctx.lineWidth = 1; rr(ctx, wx + 0.5, wy + 0.5, ww - 1, wh - 1, 3.5); ctx.stroke();
   RIBBONS.forEach((r, i) => {
-    const col = i % 2, row = Math.floor(i / 2), bx = p.x + 8 + col * (rbw + 6), byy = y + 12 + row * 20;
+    const cy = wy + 6.5 + i * ((wh - 13) / (RIBBONS.length - 1)), bx = wx + 6;
     const on = unlockedIds.has(r.id);
-    if (on) drawRibbonBar(ctx, bx, byy, rbw, 7, r.stripes);
-    else { ctx.strokeStyle = 'rgba(255,236,205,0.2)'; ctx.setLineDash([3, 2]); ctx.strokeRect(bx + 0.5, byy + 0.5, rbw - 1, 6); ctx.setLineDash([]); }
-    text(ctx, r.label, bx + rbw / 2, byy + 13.5, { size: 6, weight: 800, spacing: 0.7, color: on ? UI.muted : 'rgba(191,169,140,0.45)', align: 'center', maxW: rbw });
+    if (on) drawRibbonBar(ctx, bx, cy - 3.5, sw, 7, r.stripes);
+    else { ctx.strokeStyle = 'rgba(255,236,205,0.42)'; ctx.setLineDash([3, 2]); ctx.strokeRect(bx + 0.5, cy - 3, sw - 1, 6); ctx.setLineDash([]); }
+    text(ctx, r.label, bx + sw + 7, cy + 0.5, { size: MIN_TEXT, weight: 800, spacing: 0.4, color: on ? UI.text : UI.muted, maxW: ww - sw - 19 });
   });
 
   const c = LAYOUT.controls;
@@ -154,10 +160,11 @@ export function drawPaused(ctx: CanvasRenderingContext2D) {
   dim.addColorStop(0, 'rgba(14,9,6,0.55)'); dim.addColorStop(1, 'rgba(14,9,6,0)');
   ctx.fillStyle = 'rgba(14,9,6,0.55)'; ctx.fillRect(0, 0, W, GROUND_Y);
   ctx.fillStyle = dim; ctx.fillRect(0, GROUND_Y, W, CONSOLE_TOP - GROUND_Y);
-  const pw = 372, ph = 164, px = W / 2 - pw / 2, py = 150;
+  const pw = 380, ph = 166, px = W / 2 - pw / 2, py = 150;
+  floatingCard(ctx, px, py, pw, ph, 6);
   consolePanel(ctx, px, py, pw, ph, 'STANDBY');
   text(ctx, 'PAUSED', W / 2, py + 34, { size: 32, weight: 900, family: UI_DISPLAY, spacing: 2, color: UI.text, align: 'center', outline: 'rgba(10,5,3,0.85)', outlineW: 4 });
-  text(ctx, 'The battle holds while the window is away.', W / 2, py + 59, { size: 11, weight: 600, color: UI.muted, align: 'center' });
+  text(ctx, 'The battle holds while the window is away.', W / 2, py + 59, { size: 11, weight: 600, color: UI.label, align: 'center' });
   // Controls reminder: two columns of keycaps in a recessed well.
   const wx = px + 12, ww = pw - 24, wy = py + 72, wh = 44;
   ctx.fillStyle = UI.well; rr(ctx, wx, wy, ww, wh, 4); ctx.fill();
