@@ -12,6 +12,7 @@ scores the screenshots + `telemetry.json` against `RUBRIC.md`.
 | 3 | 15 | 10 | 15 | 11.5 | 11 | 11.5 | **74** | FAIL (D2 67%) |
 | 4 | 15 | 11 | 15 | 11 | 11.5 | 12.5 | **76** | FAIL (total; all dims ≥ 70%) |
 | 5 | 15 | 11 | 15 | 12 | 11 | 13 | **77** | FAIL (total; all dims ≥ 70%) |
+| 6 | 15 | 12 | 14 | 12 | 11.5 | 12.5 | **77** | FAIL (total; D3 on the floor) |
 
 ## Round 0 → 1 defects addressed
 1. Empty battlefield, no escalation → density director (avg peak hostiles 1.3–1.9 → 4.7 → 23.7 by phase).
@@ -54,6 +55,13 @@ scores the screenshots + `telemetry.json` against `RUBRIC.md`.
 3. Big explosions are flat repeated two-tone templates (mushroom wall; the cactus shows through).
 4. Lethal danger stays flat (0/1/1/3/3 rounds) and the first hit comes at 4:04; the middle of the run plateaus.
 5. Static floating UI glyphs (pit brackets, cursor pin, diamonds, pips, labels) clutter the painted world.
+
+## Round 6 → 7 top defects (from the Blind Critic)
+1. Charred wrecks are flat black cut-outs that keep the hostile red rim and steal the frame (and sink below the ground line).
+2. Explosions/fire are flat, unlit, repeated puffs; smoke columns are stacked translucent discs.
+3. The relief finale is not clearly the peak (UI weight, a dead black wreck as centrepiece, a static wing).
+4. Telegraphs pile up on the pit; suppressive and lethal fire still read alike.
+5. Infantry too small, merging into one band on one lane.
 
 ## Harness changes
 - Round 2: the 07 defeat capture is now a *fighting* loss (autopilot on its last sandbag from 4:50 until overrun, idle fallback) instead of an idle gunner, so the after-action report shows real numbers. Gameplay frames 01–06 are unchanged fixed-time scenarios.
