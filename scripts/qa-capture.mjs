@@ -85,7 +85,10 @@ const scenarios = [
   { id: '07_defeat', label: 'Defeat — a fighting gunner on the last sandbag is overrun', run: async () => {
     // Realistic loss: the autopilot keeps fighting from 4:50 on its last sandbag until a hit lands
     // (so the after-action report has real numbers); if it somehow holds, it stops firing.
-    await qa('restoreState', SEED); await qa('jumpToTime', 290);
+    // Replay the same continuous run to 4:50 (deterministic) so the debrief covers the whole run,
+    // then put the position on its last sandbag. Falls back to a jump if that run was lost earlier.
+    await qa('restoreState', SEED); await qa('start'); await qa('autoplay', 290, 'lost');
+    if ((await qa('getTelemetry')).status !== 'active') { await qa('restoreState', SEED); await qa('jumpToTime', 290); }
     await page.evaluate(() => { window.__airborne.game.integrity = 1; });
     await qa('autoplay', 60, 'lost');
     await qa('setInput', { fireHeld: false, x: 560, y: 220 });
