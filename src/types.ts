@@ -16,11 +16,38 @@ export interface Particle extends Kinematic {
   spin: number; angle: number; additive: boolean;
 }
 export interface Decal { x: number; y: number; r: number; life: number; kind: 'crater' | 'scorch' | 'wreck'; seed: number; }
-export interface SpawnEventState { time: number; due: number; kind: 'helicopter' | 'transport' | 'jet'; drops: number; phaseEnd: number; commando: boolean; lane: 0 | 1 | 2 | undefined; variant: 'troop' | 'gunship'; done: boolean; }
+export interface SpawnEventState {
+  time: number; due: number; kind: 'helicopter' | 'transport' | 'jet'; drops: number; phaseEnd: number; commando: boolean; lane: 0 | 1 | 2 | undefined;
+  variant: 'troop' | 'gunship'; done: boolean;
+  /** Formation size: helicopters fly in echelon, jets in pairs. */
+  count: number;
+  /** Tanks carried by a transport. */
+  cargo: number;
+  caption: string; captionSub: string; force: boolean;
+}
 
-interface AirBase extends Kinematic { hp: number; maxHp: number; spin: number; tilt: number; hitFlash: number; smokeTimer: number; }
-export interface Helicopter extends AirBase { kind: 'helicopter'; variant: 'troop' | 'gunship'; speed: number; lane: number; dropXs: number[]; dropsDone: number; dropTell: number; commando: boolean; commandoDone: boolean; state: 'flying' | 'dropTell' | 'dying'; }
-export interface Transport extends AirBase { kind: 'transport'; speed: number; releaseX: number; tell: number; cargoReleased: boolean; mineReleased: boolean; state: 'flying' | 'dropTell' | 'dying'; }
+interface AirBase extends Kinematic {
+  hp: number; maxHp: number; spin: number; tilt: number; hitFlash: number; smokeTimer: number;
+  /** Seconds since the aircraft was shot down (0 while flying). */
+  burn?: number;
+  /** Mid-air secondary explosions still to come while it falls, and the countdown to the next one. */
+  secondaries?: number; secondaryTimer?: number;
+}
+export interface Helicopter extends AirBase {
+  kind: 'helicopter'; variant: 'troop' | 'gunship'; speed: number; lane: number; dropXs: number[]; dropsDone: number; dropTell: number; commando: boolean; commandoDone: boolean;
+  state: 'flying' | 'dropTell' | 'dying';
+  /** Paratroopers released per drop point. */
+  stick?: number;
+  /** Seconds a gunship has hovered at its firing point waiting for a clear shot window. */
+  hold?: number;
+  /** Countdown to the next suppressive rocket a holding gunship puts into the knoll slope. */
+  suppress?: number;
+}
+export interface Transport extends AirBase {
+  kind: 'transport'; speed: number; releaseX: number; tell: number; cargoReleased: boolean; mineReleased: boolean; state: 'flying' | 'dropTell' | 'dying';
+  /** Tanks carried and tanks already dropped; cargoReleased turns true once every tank is out. */
+  cargo?: number; cargoDropped?: number;
+}
 export interface Jet extends AirBase { kind: 'jet'; altitude: number; state: 'warning' | 'flying' | 'dying'; warning: number; lock: number; lockStarted: boolean; fired: boolean; }
 export type Aircraft = Helicopter | Transport | Jet;
 
@@ -31,18 +58,26 @@ export interface Trooper extends Kinematic {
 }
 export interface Tank extends Kinematic {
   kind: 'tank'; state: 'descending' | 'hardFall' | 'driving' | 'aiming' | 'recovery' | 'dead'; canopy: boolean; fallStartY: number;
-  hp: number; stateTimer: number; slotX: number; shotCooldown: number; recoil: number; hitFlash: number; barrel: number; smokeTimer: number;
+  hp: number; maxHp?: number; stateTimer: number; slotX: number; shotCooldown: number; recoil: number; hitFlash: number; barrel: number; smokeTimer: number;
+  /** Countdown to the next harmless ranging shot that falls short on the knoll slope. */
+  rangeTimer?: number;
 }
 export interface AirMine extends Kinematic { kind: 'airMine'; pulse: number; }
 export interface AAShell extends Kinematic { kind: 'aa'; life: number; angle: number; initialAngle: number; turnRate: number; radius: number; trail: Vec[]; }
 export interface MortarShell extends Kinematic { kind: 'mortar'; radius: number; whistled: boolean; trail: Vec[]; }
-export interface TankShell extends Kinematic { kind: 'tankShell'; radius: number; angle: number; trail: Vec[]; }
+export interface TankShell extends Kinematic { kind: 'tankShell'; radius: number; angle: number; trail: Vec[]; /** Ranging shot: lands short, never aimed at the pit. */ ranging?: boolean; }
 export interface Missile extends Kinematic { kind: 'missile'; radius: number; angle: number; weave: number; trail: Vec[]; }
-export interface GunshipRocket extends Kinematic { kind: 'rocket'; radius: number; angle: number; trail: Vec[]; }
+export interface GunshipRocket extends Kinematic { kind: 'rocket'; radius: number; angle: number; trail: Vec[]; /** Suppressive fire into the slope, never aimed at the pit. */ ranging?: boolean; }
 export type EnemyProjectile = TankShell | Missile | GunshipRocket;
 export interface BanzaiGroup { id: number; members: number[]; timer: number; committed: boolean; resolved: boolean; }
 export interface Explosion { x: number; y: number; life: number; maxLife: number; radius: number; kind: 'ground' | 'air' | 'big' | 'flak'; }
-export interface FriendlyJet extends Kinematic { fired: number; }
+export interface FriendlyJet extends Kinematic {
+  fired: number;
+  /** Ground x positions this jet still has to bomb (relief carpet run), in release order. */
+  bombs?: number[];
+}
+/** A scripted ground or air blast queued against statusTimer (relief carpet run, defeat cascade). */
+export interface QueuedBlast { at: number; x: number; y: number; size: number; kind: 'ground' | 'air' | 'big'; particles: number; }
 export interface ReliefRocket extends Kinematic { target: number; trail: Vec[]; }
 export type Status = 'active' | 'relief' | 'lost';
 export type RibbonId = 'ironRidge' | 'domino' | 'coldSteel' | 'interceptor';
