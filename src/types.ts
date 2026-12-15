@@ -58,6 +58,19 @@ interface AirBase extends Kinematic {
   burn?: number;
   /** Mid-air secondary explosions still to come while it falls, and the countdown to the next one. */
   secondaries?: number; secondaryTimer?: number;
+  /**
+   * Seconds since the airframe began its climb-out (undefined while on task). Its job done (drops, salvo, cargo), a
+   * helicopter or transport climbs away off the top of the frame before it reaches the left third of the sky, so it
+   * never crosses over the gun pit (jets never set it). A climbing-out airframe is never an attack. Also set on every
+   * helicopter and transport once the position is lost: they pull up and break away.
+   */
+  egress?: number;
+  /**
+   * Coordinated strike id: airframes that attack together (a gunship pair rippling its salvos at once, a jet pair firing
+   * twin missiles) share it. The attack clock counts the strike as one attack with one impact slot, and the sandbags'
+   * post-hit grace means one strike costs at most one sandbag, however many of its rounds get through.
+   */
+  strike?: number;
 }
 export interface Helicopter extends AirBase {
   kind: 'helicopter'; variant: 'troop' | 'gunship'; speed: number; lane: number; dropXs: number[]; dropsDone: number; dropTell: number; commando: boolean; commandoDone: boolean;
@@ -118,6 +131,27 @@ export interface Tank extends Kinematic {
   crawl?: number;
   /** Seconds this tank has been held up behind another hull (it re-plans its firing position when stuck). */
   blocked?: number;
+  /**
+   * Strike id while this tank's aimed shot is timed to land with a gunship salvo (combined fire, AIR ALARM on) or with
+   * another tank's shot (a two-gun battery, HEAVY DROP on): both wind-ups are one attack on the clock, and the post-hit
+   * grace makes them cost at most one sandbag.
+   */
+  strike?: number;
+  /**
+   * Ground depth lane: 0 = far (further back: higher on screen, drawn slightly smaller and hazier), 1 = near.
+   * Armor parks staggered across the two lanes, so a group reads as a formation in depth, never a row nose to tail.
+   */
+  lane: 0 | 1;
+  /**
+   * Depth offset (px) of the tank's lane (TANK_LANES: far -10, near +6). It is ALREADY INCLUDED in `y` once the tank
+   * is on the ground (y = GROUND_Y - UNITS.tankH + depth): renderers use it for scale and haze, never add it to y.
+   */
+  depth: number;
+  /**
+   * The current aimed wind-up was started by the armor watch (HOLD THE LINE keeps a gun laid on the pit, wound up to the
+   * next free impact slot): it keeps its impact gap to every other attack but does not take one of the concurrent-attack slots.
+   */
+  watch?: boolean;
 }
 export interface AirMine extends Kinematic {
   kind: 'airMine'; pulse: number;
@@ -132,8 +166,16 @@ export interface AAShell extends Kinematic {
   prox?: boolean;
 }
 export interface MortarShell extends Kinematic { kind: 'mortar'; radius: number; whistled: boolean; trail: Vec[]; }
-export interface TankShell extends Kinematic { kind: 'tankShell'; radius: number; angle: number; trail: Vec[]; /** Ranging shot: lands short, never aimed at the pit. */ ranging?: boolean; }
-export interface Missile extends Kinematic { kind: 'missile'; radius: number; angle: number; weave: number; trail: Vec[]; }
+export interface TankShell extends Kinematic {
+  kind: 'tankShell'; radius: number; angle: number; trail: Vec[]; /** Ranging shot: lands short, never aimed at the pit. */ ranging?: boolean;
+  /** Strike id when this shot is part of a combined strike (fired to land with a gunship salvo): one attack on the clock. */
+  salvo?: number;
+}
+export interface Missile extends Kinematic {
+  kind: 'missile'; radius: number; angle: number; weave: number; trail: Vec[];
+  /** Strike id of a twin-missile jet pair (both missiles are one attack on the clock). */
+  salvo?: number;
+}
 export interface GunshipRocket extends Kinematic {
   kind: 'rocket'; radius: number; angle: number; trail: Vec[];
   /** Suppressive fire into the slope, never aimed at the pit. */ ranging?: boolean;

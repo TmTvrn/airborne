@@ -52,14 +52,21 @@ export const KNOLL: ReadonlyArray<{ x: number; y: number }> = [
 export const KNOLL_FOOT_X = 420;
 export const CACTUS = { x: 566, y: GROUND_Y } as const;     // landmark + infantry rally point
 export const RALLY_X = 600;                                   // troops gather just right of the cactus
-// Firing positions for landed armor, spaced wider than a hull so live tanks and wrecks never stack.
-// Uneven spacing (plus a small per-tank jitter) so parked armor never reads as a stamped row, and kept
-// off the rally grid at the cactus (~x 600-700) so a parked hull never hides the infantry crowd.
-export const TANK_SLOTS = [451, 531, 708, 778, 862, 932] as const;
+// Armor parks on two ground depth lanes (Tank.lane / Tank.depth, px; negative = further back): the far lane sits
+// higher on screen (drawn slightly smaller and hazier), the near lane lower. Firing positions per lane are staggered
+// (far between near), so a group reads as a formation in depth instead of hulls nose to tail, and a near hull never
+// fully hides a far one. Every slot is off the rally grid at the cactus (~x 596-716), so a parked hull never hides
+// the infantry crowd and a banzai squad forms up in the gap between the two armor groups.
+export const TANK_LANES = [-10, 6] as const;
+export const TANK_LANE_SLOTS: readonly [readonly number[], readonly number[]] = [[497, 752, 838, 922], [452, 541, 795, 880]];
+/** Every firing position (both lanes), left to right. */
+export const TANK_SLOTS = [452, 497, 541, 752, 795, 838, 880, 922] as const;
 /** Closest a tank hull centre may sit to the knoll (treads stay on the flat). */
 export const TANK_MIN_X = 446;
-/** Minimum x distance between two ground tanks' hull centres (any depth lane): hulls (barrels included) never overlap. */
+/** Minimum x distance between two ground tanks' hull centres on the same depth lane: hulls (barrels included) never overlap. */
 export const TANK_SEPARATION = 64;
+/** Minimum x distance between parked hulls on different depth lanes: the near hull covers at most ~half of the far one. */
+export const TANK_CROSS_GAP = 36;
 
 // Sky bands (centre y): every aircraft class owns an altitude band so silhouettes do not stack.
 // Jets streak high above the transports, troop helicopters below them, gunships lowest. The top strip
@@ -75,6 +82,23 @@ export const SKY = {
 } as const;
 /** Render scale of the transport airframe (track B draws it this much larger); its hit radius and cargo doors scale with it. */
 export const TRANSPORT_SCALE = 1.15;
+/**
+ * Airspace separation (px): half extents of each airframe's silhouette as drawn (rotor, fin and a small margin
+ * included). Newer airframes yield to older ones (altitude first, then speed), so hostile silhouettes overlap by
+ * at most a sliver even at 40 hostiles. Helicopters keep inside `heliBand` (top, bottom) while they manoeuvre.
+ */
+export const AIRSPACE = {
+  heli: [42, 18] as const, gunship: [46, 19] as const, transport: [96, 36] as const, jet: [52, 13] as const,
+  heliBand: [178, 322] as const, steps: [0, -17, 17, -34, 34, -51, 51] as const
+};
+/**
+ * Climb-out: once its job is done (every stick dropped, the salvo fired, the commando out, the cargo and mines away), a
+ * helicopter or transport climbs away off the top of the frame before it reaches the left third of the sky, so nothing
+ * but an attack ever crosses over the gun pit. `heliX` / `gunshipX` / `transportX`: x at (or left of) which a finished
+ * airframe starts its climb; `heliClimb` / `transportClimb`: climb rate (px/s); `heliSpeed` / `transportSpeed`: forward
+ * speed while climbing (px/s); `gone`: y above which it has left the frame.
+ */
+export const EGRESS = { heliX: 610, gunshipX: 700, transportX: 700, heliClimb: 118, transportClimb: 92, heliSpeed: 96, transportSpeed: 92, gone: -64 } as const;
 
 // Ground depth lanes (Trooper.depth, px; negative = further back) and the rally grid at the cactus.
 export const GROUND_LANES = [-10, -3, 5] as const;
@@ -141,13 +165,24 @@ export const SURGE = {
 } as const;
 
 /**
+ * Mid-mission set piece (COMBINED ARMS, 3:12-3:38): a gunship pair strike, a heavy transport drop, an armored push and a
+ * jet pair land together. For these seconds the field's ceiling and floor rise (and the air caps below replace LIMITS),
+ * so the 3:29 frame is visibly the busiest of the middle game; lethal attacks stay on the attack clock.
+ */
+export const SETPIECE = {
+  start: 192, end: 218, cap: 28, floor: 16,
+  helicopters: 9, transports: 4, jets: 3, infantry: 17, tracers: 22
+} as const;
+
+/**
  * Telegraph keeper: when no telegraphed wind-up has been on screen for `delay` s, the director starts one at once
  * (a tank lays its gun, troops at the cactus form a charge, early on a squad doubles in already formed up) and
  * stretches its wind-up up to `maxAim` / `maxWindup` s so its impact still lands in a free slot of the attack clock:
  * the climax never goes dark, and the hits themselves stay spaced. Its impact gaps use the pressure strain up to
- * `strainCap` (still wider than a healthy position's spacing).
+ * `strainCap` (still wider than a healthy position's spacing). After ~0.9 s of dark field it may stretch a wind-up by up to
+ * `stretch` s more, so a far-off pending impact never leaves the screen without a wind-up for long.
  */
-export const KEEPER = { delay: 0.05, maxAim: 5.0, maxWindup: 7.0, strainCap: 2.0 } as const;
+export const KEEPER = { delay: 0.05, maxAim: 5.0, maxWindup: 7.0, strainCap: 2.0, stretch: 4.0 } as const;
 
 export type SpawnKind = 'helicopter' | 'transport' | 'jet';
 export interface SpawnSpec {
@@ -195,23 +230,35 @@ export const PHASES = [
 //   so the gunner needs both weapons at once (chip damage for a skilled player from AIR ALARM on);
 // - idleReload: reload speed multiplier for armor while no telegraphed attack is on the field (keeps a
 //   readable wind-up going instead of dead air).
+// - floorEnd / capEnd: the floor and ceiling climb from floor / cap at the phase's start to these values at its end, so
+//   density ramps within every phase (not only from one phase to the next);
+// - salvo: rockets per gunship attack (a gunship pair strikes together: twice that many rounds, one attack).
 export const DIRECTOR = [
-  { floor: 3, cap: 6, gap: 2.4, threatGap: 2.5, maxAttacks: 2, impactGap: 3.0, tankGap: 7, banzaiGap: 2.4, aim: 2.0, salvo: 1, tanks: 0,
+  { floor: 3, floorEnd: 4, cap: 6, capEnd: 7, gap: 2.4, threatGap: 2.5, maxAttacks: 2, impactGap: 3.0, tankGap: 7, banzaiGap: 2.4, aim: 2.0, salvo: 1, tanks: 0,
     strafe: 2, strafeGap: 3.0, doorGun: 3.6, doorBurst: 4, tracers: 5, strafeClear: 4.2, assaultHold: true, suppress: 2, suppressBusy: 1, rangeGap: [2.2, 3.8], pincer: 4.2, idleReload: 1 },
-  { floor: 5, cap: 9, gap: 1.8, threatGap: 2.4, maxAttacks: 2, impactGap: 2.6, tankGap: 5.0, banzaiGap: 3.2, aim: 2.0, salvo: 1, tanks: 2,
+  { floor: 5, floorEnd: 8, cap: 8, capEnd: 12, gap: 1.8, threatGap: 2.4, maxAttacks: 2, impactGap: 2.6, tankGap: 5.0, banzaiGap: 3.2, aim: 2.0, salvo: 2, tanks: 2,
     strafe: 6, strafeGap: 2.8, doorGun: 3.6, doorBurst: 3, tracers: 8, strafeClear: 3.2, assaultHold: true, suppress: 2, suppressBusy: 1, rangeGap: [2.0, 3.4], pincer: 4.2, idleReload: 3 },
-  { floor: 9, cap: 15, gap: 1.5, threatGap: 2.0, maxAttacks: 2, impactGap: 2.8, tankGap: 6.0, banzaiGap: 5.0, aim: 1.95, salvo: 1, tanks: 3,
+  { floor: 9, floorEnd: 12, cap: 13, capEnd: 18, gap: 1.5, threatGap: 2.0, maxAttacks: 2, impactGap: 2.8, tankGap: 6.0, banzaiGap: 5.0, aim: 1.95, salvo: 2, tanks: 3,
     strafe: 7, strafeGap: 2.4, doorGun: 4.0, doorBurst: 3, tracers: 11, strafeClear: 2.4, assaultHold: true, suppress: 3, suppressBusy: 1, rangeGap: [1.8, 3.0], pincer: 2.0, idleReload: 2 },
-  { floor: 11, cap: 18, gap: 1.3, threatGap: 1.6, maxAttacks: 3, impactGap: 2.5, tankGap: 5.2, banzaiGap: 4.6, aim: 1.9, salvo: 2, tanks: 4,
+  { floor: 11, floorEnd: 15, cap: 16, capEnd: 23, gap: 1.3, threatGap: 1.6, maxAttacks: 3, impactGap: 2.5, tankGap: 5.2, banzaiGap: 4.6, aim: 1.9, salvo: 2, tanks: 4,
     strafe: 7, strafeGap: 2.2, doorGun: 4.0, doorBurst: 4, tracers: 11, strafeClear: 1.4, assaultHold: false, suppress: 3, suppressBusy: 2, rangeGap: [1.5, 2.6], pincer: 1.6, idleReload: 2 },
-  { floor: 18, cap: 27, gap: 0.9, threatGap: 1.3, maxAttacks: 3, impactGap: 2.2, tankGap: 4.6, banzaiGap: 4.2, aim: 1.85, salvo: 3, tanks: 4,
+  { floor: 18, floorEnd: 22, cap: 25, capEnd: 31, gap: 0.9, threatGap: 1.3, maxAttacks: 3, impactGap: 2.2, tankGap: 4.6, banzaiGap: 4.2, aim: 1.85, salvo: 3, tanks: 4,
     strafe: 10, strafeGap: 1.6, doorGun: 3.2, doorBurst: 4, tracers: 22, strafeClear: 0.5, assaultHold: false, suppress: 5, suppressBusy: 4, rangeGap: [1.0, 1.9], pincer: 1.4, idleReload: 2 },
   // Final crescendo (SURGE.start on): the HOLD THE LINE row with a higher ceiling, faster reinforcement and a wall of
-  // suppressive fire. The lethal side eases a touch (2-rocket salvos, wider impact gaps): the gunner has a sky full of
-  // targets to work through, and every hit still arrives one answerable beat at a time.
-  { floor: 21, cap: 36, gap: 0.7, threatGap: 1.5, maxAttacks: 3, impactGap: 2.6, tankGap: 4.6, banzaiGap: 4.2, aim: 1.85, salvo: 2, tanks: 4,
+  // suppressive fire. Impact gaps widen a touch: the gunner has a sky full of targets to work through, and every hit
+  // still arrives one answerable beat at a time.
+  { floor: 21, floorEnd: 21, cap: 36, capEnd: 36, gap: 0.7, threatGap: 1.5, maxAttacks: 3, impactGap: 2.6, tankGap: 4.6, banzaiGap: 4.2, aim: 1.85, salvo: 3, tanks: 4,
     strafe: 12, strafeGap: 1.1, doorGun: 2.2, doorBurst: 5, tracers: 32, strafeClear: 0.4, assaultHold: false, suppress: 6, suppressBusy: 5, rangeGap: [0.7, 1.4], pincer: 1.4, idleReload: 2 }
 ] as const;
+/**
+ * Armor watch (HOLD THE LINE, and the set piece's armored push): `want` tanks (`wantSurge` in the final crescendo while
+ * the position holds two sandbags) keep a gun laid on the pit, each wound up to the next free impact slot (up to `maxAim`
+ * s), so the climax shows armor that can fire. A watch wind-up keeps its impact gap to every other attack but does not
+ * take a concurrent-attack slot, and re-times itself around attacks launched after it. The watch stands down while a
+ * ground assault is on, while the sky is the threat (an armed mine, a jet on its run, on the last sandbag a rocket or
+ * missile just launched): the gunner must be free to answer those.
+ */
+export const ARMOR_WATCH = { want: 1, wantSurge: 2, maxAim: 6.5 } as const;
 /** Quiet period on new attack launches after the pit takes a hit. */
 export const MERCY_AFTER_HIT = 6;
 /**
@@ -226,7 +273,7 @@ export const MERCY_AFTER_HIT = 6;
 export const PRESSURE = {
   par: [105, 285] as const,
   ahead2: 0.65, ahead1: 0.75, even: 1.08, evenLate: 1.3, behind1: 1.55, behind2: 2.1, lastStand: 2.6,
-  ramp: 40, rampFloor: 0.65, rampPincer: 0.5,
+  ramp: 25, rampFloor: 0.65, rampPincer: 0.5,
   /** For `recover` seconds after a sandbag is lost, strain is at least `recoverStrain`. */
   recover: 30, recoverStrain: 1.5
 };
@@ -239,21 +286,28 @@ const jet = (time: number, count: 1 | 2 = 1, extra: Partial<RawSpawn> = {}): Raw
 const commando = (time: number): RawSpawn => ({ time, kind: 'helicopter', count: 1, drops: 1, commando: true });
 
 const RAW_SCHEDULE: RawSpawn[] = [
-  // Phase 0: CONTACT (0:00-0:36) - a light opening: single troop ships, a pair over the field at 0:14, a commando run at 0:22
+  // Phase 0: CONTACT (0:00-0:36) - a light opening: single troop ships, a pair over the field at 0:14, a commando run at 0:22,
+  // and a first gunship pair coming in to put a rocket each on the pit (one strike) before HEAVY DROP
   h(2, 1, 2, { exact: true, lane: 1 }), h(6.5, 1, 2), h(11.2, 2, 2, { exact: true }), h(18, 1, 2), commando(22), h(25, 1, 2),
-  h(29.5, 2, 2), h(34, 1, 2),
+  gs(26.5, 2), h(29.5, 2, 2), h(34, 1, 2),
   // Phase 1: HEAVY DROP (0:36-1:25) - transports open it so armor is rolling by 0:50, first gunships, and troop-ship
   // pairs crossing the upper sky; a mine-layer closes it so air mines are drifting down as AIR ALARM opens
   tr(36.2, 2), h(38.6, 2, 2, { exact: true, lane: 0 }), h(40, 1, 3), h(42.8, 2, 2, { exact: true, lane: 2 }), h(44, 2, 2), tr(47), gs(49),
   h(50.2, 2, 2, { exact: true, lane: 0 }), tr(51.4), h(54, 1, 3), tr(59), commando(62), h(64, 2, 2), h(66.6, 2, 2, { exact: true, lane: 2 }), gs(68),
   h(70.5, 2, 2, { exact: true, lane: 0 }), h(73, 1, 3), tr(76, 2),
   gs(79), tr(80.4, 1, { mines: 2 }), h(82, 2, 2),
-  // Phase 2: AIR ALARM (1:25-2:30) - the opening jet runs in on time (a clean lock-on read), air mines, gunships on station
-  jet(85.4, 1, { force: true }), h(89, 1, 3), tr(93), gs(98), h(101, 2, 2), jet(105), tr(108, 2), gs(111), h(113, 1, 3), commando(116), jet(120), h(123, 2, 2), gs(127),
-  tr(130, 2), jet(135, 2), h(138, 2, 2), commando(142), gs(145),
+  // Phase 2: AIR ALARM (1:25-2:30) - the opening jet runs in on time (a clean lock-on read), air mines, gunships on station;
+  // from 1:51 the first gunship pair strikes (both salvos at once) and the jets come in pairs with twin missiles
+  jet(85.4, 1, { force: true }), h(89, 1, 3), tr(93), gs(98), h(101, 2, 2), jet(105), tr(108, 2), gs(111, 2), h(113, 1, 3), commando(116), jet(120, 2), h(123, 2, 2), gs(127),
+  tr(130, 2), jet(135, 2), h(138, 2, 2), commando(142), gs(145, 2),
   // Phase 3: COMBINED ARMS (2:30-4:15) - sustained multi-threat pressure, gunship pairs and heavier transports
   h(151, 2, 3, { exact: true }), tr(153, 2), jet(158), gs(162), h(165, 2, 2), commando(169), tr(172, 2), jet(177, 2), gs(180, 2), h(183, 2, 2),
-  tr(189, 2), jet(193), h(196, 2, 3), gs(199), tr(201, 2), h(204, 3, 2, { exact: true }), jet(207), commando(212), gs(214, 2), tr(216, 2), h(219, 2, 3),
+  tr(187, 2), h(189.5, 2, 2),
+  // Set piece: COMBINED ASSAULT (3:12-3:38) - gunship pairs striking together, heavy transports bringing armor while the
+  // tanks on the field push forward, troop formations and a jet pair, all at once (SETPIECE lifts the field's ceiling)
+  gs(192, 2, { caption: 'COMBINED ASSAULT', captionSub: 'Armor, gunships and jets together. Hold!' }), tr(193.5, 2), h(195, 3, 3, { exact: true }),
+  tr(197.5, 2), h(200, 2, 2, { exact: true }), jet(203, 2, { force: true }), gs(202.5, 2), h(205.5, 2, 3, { exact: true }), commando(208), h(210.5, 2, 3),
+  gs(214, 2), tr(217, 2), h(220, 2, 3),
   jet(223, 2), gs(227), h(230, 3, 2), tr(234, 2), jet(238), gs(240, 2), h(242, 3, 2), commando(246), gs(249), tr(252),
   // Phase 4: HOLD THE LINE (4:15-6:00) - the sky fills: gunship pairs strafing, heavy transports, jet pairs, formations
   jet(256, 2), h(258, 3, 3), tr(261, 2), gs(265, 2), h(269, 3, 2), jet(273), gs(275, 2), commando(276), tr(278, 2), h(282, 3, 3), gs(286, 2), jet(290, 2),
