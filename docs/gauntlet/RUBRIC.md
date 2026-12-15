@@ -98,6 +98,7 @@ These are the bar. Score against them, not against "good for a browser game".
 | `05_hold_the_line.png` | Phase 5 HOLD THE LINE, about 5:34 (dusk climax) |
 | `06_relief_victory.png` | Relief finale + victory banner |
 | `07_defeat.png` | Position overrun |
+| `08_victory_debrief.png` | Same run 2.6 s after 06: victory ceremony and after-action report |
 
 Gameplay frames are played by a deterministic "skilled human" autopilot
 (reaction delay, finite mouse speed, aim error, burst fire) at fixed sim times.

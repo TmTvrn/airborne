@@ -82,6 +82,11 @@ const scenarios = [
     await playTo(359.9, 350); // reach the final second (or stage from 5:50 if the run was lost)
     await qa('autoplay', 40, 'relief2'); await qa('stepSim', 0.9);
   } },
+  // The same continuous run 2.6 s after the 06 climax: the victory ceremony and after-action report
+  // slide in once the strike has swept, so the climax frame itself stays mostly spectacle.
+  { id: '08_victory_debrief', label: 'Victory debrief — medals, citation and after-action report (06 + 2.6 s)', run: async () => {
+    await qa('stepSim', 2.6);
+  } },
   { id: '07_defeat', label: 'Defeat — a fighting gunner on the last sandbag is overrun', run: async () => {
     // Realistic loss: the autopilot keeps fighting from 4:50 on its last sandbag until a hit lands
     // (so the after-action report has real numbers); if it somehow holds, it stops firing.
