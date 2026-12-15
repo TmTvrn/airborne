@@ -81,3 +81,8 @@ export interface QueuedBlast { at: number; x: number; y: number; size: number; k
 export interface ReliefRocket extends Kinematic { target: number; trail: Vec[]; }
 export type Status = 'active' | 'relief' | 'lost';
 export type RibbonId = 'ironRidge' | 'domino' | 'coldSteel' | 'interceptor';
+/** Per-run tallies for the debrief. Reset with the mission; never used for gameplay decisions. */
+export interface MissionStats {
+  aircraftDowned: number; troopersKilled: number; tanksDestroyed: number; missilesIntercepted: number;
+  shotsFired: number; shotsHit: number;
+}

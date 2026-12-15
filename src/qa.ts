@@ -1,7 +1,7 @@
-// QA-only autopilot. Drives the real InputState so headless captures show the
-// game being played (tracers in flight, chutes cut, mortar blasts) instead of
-// an idle gun. Never used by normal play; main.ts only calls it from the
-// ?qa=1 bridge.
+// Deterministic "skilled human" autopilot. Drives the real InputState so the
+// title-screen attract demo, headless QA captures and sim tests show the game
+// being played (tracers in flight, chutes cut, mortar blasts) instead of an
+// idle gun.
 import { GROUND_Y, PIVOT, W, WEAPONS } from './config.js';
 import type { Game } from './game.js';
 import type { InputState } from './types.js';

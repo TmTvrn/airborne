@@ -5,7 +5,7 @@ import {
 import { clamp, dist2, lerp, norm, sweptHit, turnToward } from './collision.js';
 import { Rng } from './rng.js';
 import type {
-  AAShell, Aircraft, AirMine, BanzaiGroup, Decal, EnemyProjectile, Explosion, FriendlyJet, GameEvent, HeatState, Helicopter, InputState, Jet,
+  AAShell, MissionStats, Aircraft, AirMine, BanzaiGroup, Decal, EnemyProjectile, Explosion, FriendlyJet, GameEvent, HeatState, Helicopter, InputState, Jet,
   MortarShell, Particle, QueuedBlast, ReliefRocket, RibbonId, SpawnEventState, Status, Tank, Transport, Trooper, WeaponMode
 } from './types.js';
 
@@ -83,6 +83,7 @@ export class Game {
   downedLoadedTransport = false;
   interceptedMissile = false;
   earnedRibbons: RibbonId[] = [];
+  stats: MissionStats = Game.emptyStats();
   unlockedRibbons = new Set<RibbonId>();
   // Pressure director: reinforcement cadence and the shared "attack launch" clock that keeps
   // tank shots, gunship salvos, missiles and banzai charges arriving one readable beat at a time.
@@ -94,6 +95,8 @@ export class Game {
   blasts: QueuedBlast[] = [];
   private puffCount = 0;
   private fireCount = 0;
+
+  static emptyStats(): MissionStats { return { aircraftDowned: 0, troopersKilled: 0, tanksDestroyed: 0, missilesIntercepted: 0, shotsFired: 0, shotsHit: 0 }; }
 
   constructor(seedProvider?: () => number) {
     this.seedProvider = seedProvider;
@@ -135,7 +138,7 @@ export class Game {
     this.shake = 0; this.shakePhase = 0; this.flash = 0; this.hitStop = 0; this.damageVignette = 0; this.heldFor = 0;
     this.initialMouse = null; this.pendingDamage = []; this.reliefPhase = 0; this.reliefBannerAt = 0;
     this.didDominoOrCrush = false; this.hotSwapVents = 0; this.everOverheated = false;
-    this.downedLoadedTransport = false; this.interceptedMissile = false; this.earnedRibbons = [];
+    this.downedLoadedTransport = false; this.interceptedMissile = false; this.earnedRibbons = []; this.stats = Game.emptyStats();
     this.directorTimer = 0; this.threatReadyAt = 0; this.tankFireReadyAt = 0; this.banzaiReadyAt = 0; this.blasts = [];
     const d = new Date(); this.christmas = d.getMonth() === 11 && d.getDate() >= 24 && d.getDate() <= 26;
     this.schedule = SCHEDULE.map(s => ({

@@ -21,8 +21,9 @@ export function render(ctx: CanvasRenderingContext2D, g: Game, alpha: number, sc
   drawCactus(ctx, g, dusk);
   drawShadows(ctx, g, alpha);
   drawRallyMarker(ctx, g);
-  drawTanks(ctx, g, alpha, dusk);
+  // Infantry first so armour always reads in front of a crowd.
   drawTroopers(ctx, g, alpha, dusk);
+  drawTanks(ctx, g, alpha, dusk);
   drawMines(ctx, g, alpha);
   drawAircraft(ctx, g, alpha, dusk);
   drawFriendlies(ctx, g, alpha, dusk);
