@@ -54,7 +54,7 @@ export const CACTUS = { x: 566, y: GROUND_Y } as const;     // landmark + infant
 export const RALLY_X = 600;                                   // troops gather just right of the cactus
 // Firing positions for landed armor, spaced wider than a hull so live tanks and wrecks never stack.
 // Uneven spacing (plus a small per-tank jitter) so parked armor never reads as a stamped row.
-export const TANK_SLOTS = [462, 538, 612, 694, 770, 852] as const;
+export const TANK_SLOTS = [458, 532, 618, 690, 786, 852] as const;
 /** Closest a tank hull centre may sit to the knoll (treads stay on the flat). */
 export const TANK_MIN_X = 446;
 
@@ -62,9 +62,9 @@ export const TANK_MIN_X = 446;
 // Jets streak high above the transports, troop helicopters below them, gunships lowest.
 export const SKY = {
   jet: [62, 72, 80] as const,
-  transport: [100, 120] as const,
-  heli: [166, 196, 226] as const,
-  gunship: 268
+  transport: [98, 116] as const,
+  heli: [172, 208, 244] as const,
+  gunship: 282
 } as const;
 
 // Ground depth lanes (Trooper.depth, px; negative = further back) and the rally grid at the cactus.
@@ -146,9 +146,9 @@ export const PHASES = [
 export const DIRECTOR = [
   { floor: 3, gap: 2.4, threatGap: 2.5, maxAttacks: 1, impactGap: 3.0, tankGap: 7, banzaiGap: 4.0, aim: 2.0, salvo: 1, tanks: 0 },
   { floor: 6, gap: 1.9, threatGap: 2.4, maxAttacks: 2, impactGap: 2.6, tankGap: 6.5, banzaiGap: 5.5, aim: 2.0, salvo: 1, tanks: 3 },
-  { floor: 10, gap: 1.5, threatGap: 2.0, maxAttacks: 2, impactGap: 2.8, tankGap: 6.0, banzaiGap: 5.0, aim: 1.85, salvo: 1, tanks: 3 },
-  { floor: 11, gap: 1.3, threatGap: 1.6, maxAttacks: 3, impactGap: 2.5, tankGap: 5.2, banzaiGap: 4.6, aim: 1.7, salvo: 2, tanks: 4 },
-  { floor: 15, gap: 1.0, threatGap: 1.3, maxAttacks: 3, impactGap: 2.2, tankGap: 4.6, banzaiGap: 4.2, aim: 1.55, salvo: 3, tanks: 4 }
+  { floor: 10, gap: 1.5, threatGap: 2.0, maxAttacks: 2, impactGap: 2.8, tankGap: 6.0, banzaiGap: 5.0, aim: 1.95, salvo: 1, tanks: 3 },
+  { floor: 11, gap: 1.3, threatGap: 1.6, maxAttacks: 3, impactGap: 2.5, tankGap: 5.2, banzaiGap: 4.6, aim: 1.9, salvo: 2, tanks: 4 },
+  { floor: 15, gap: 1.0, threatGap: 1.3, maxAttacks: 3, impactGap: 2.2, tankGap: 4.6, banzaiGap: 4.2, aim: 1.85, salvo: 3, tanks: 4 }
 ] as const;
 /** Quiet period on new attack launches after the pit takes a hit. */
 export const MERCY_AFTER_HIT = 6;
@@ -165,7 +165,7 @@ const RAW_SCHEDULE: RawSpawn[] = [
   h(2, 1, 2, { exact: true, lane: 1 }), h(5, 1, 2), h(7, 1, 3), h(11, 2, 2, { exact: true }), h(14.5, 1, 2), h(17, 1, 3), h(20, 1, 2), h(22, 2, 3),
   h(25.5, 1, 2), commando(28), h(31, 2, 2), h(34, 1, 2),
   // Phase 1: HEAVY DROP (0:36-1:25) - a two-tank transport opens it so armor is rolling by 0:50, first gunships, pairs
-  tr(36.2, 2), h(39, 2, 3), tr(42.5), h(46, 2, 2), gs(49), h(53, 2, 3), tr(58), commando(61), h(64, 2, 3), gs(68), h(72, 2, 3), tr(76, 2), gs(79), h(82, 2, 3),
+  tr(36.2, 2), h(39, 2, 3), tr(41), h(44, 2, 2), tr(46, 2), gs(49), h(53, 2, 3), tr(58), commando(61), h(64, 2, 3), gs(68), h(72, 2, 3), tr(76, 2), gs(79), h(82, 2, 3),
   // Phase 2: AIR ALARM (1:25-2:30) - jets, air mines, two-tank transports
   jet(86), h(89, 2, 3), tr(93), gs(98), h(101, 1, 3), jet(105), tr(108, 2), h(112, 2, 3), commando(116), jet(120), h(123, 2, 3), gs(127),
   tr(130, 2), jet(135, 2), h(138, 2, 3), commando(142), gs(145),
