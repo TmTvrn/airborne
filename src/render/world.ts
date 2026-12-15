@@ -5,8 +5,8 @@ import { clamp, smoothstep } from '../collision.js';
 import type { Game } from '../game.js';
 import type { Decal } from '../types.js';
 import {
-  TAU, BEDROCK_Y, clock, pos, star, duskAmount, puffCache, reducedMotion, hash01, sootHalo, bakedSprite, resetFxBudget, drawGlow, drawFlame, drawSmokeColumn, SMOKE,
-  drawLightPool, ruinFxBudget, FillBatch, poolInto, glowInto, spend, getGlow
+  TAU, BEDROCK_Y, clock, pos, star, duskAmount, puffCache, reducedMotion, hash01, sootHalo, sootStain, bakedSprite, resetFxBudget, drawGlow, drawFlame, drawSmokeColumn, SMOKE,
+  drawLightPool, poolSprite, ruinFxBudget, FillBatch, glowInto, spend, getGlow
 } from './common.js';
 
 export function drawPlateWithBleed(ctx: CanvasRenderingContext2D, img: HTMLImageElement, bleed = true) {
@@ -16,8 +16,120 @@ export function drawPlateWithBleed(ctx: CanvasRenderingContext2D, img: HTMLImage
   ctx.drawImage(img, 0, 0, W, H);
 }
 
+// ---- Baked, graded plate -------------------------------------------------------------------------
+// Measured (Round 4, headless CPU raster at 1402x876): a scaled, filtered full-canvas draw costs
+// 3-8 ms (the 1920x1200 plate downscaled, twice while dusk crossfades), a 'saturation' composite
+// ~3 ms and a full-canvas gradient ~1 ms, while a 1:1 blit of a device-resolution canvas at an
+// integer offset is nearly free. So the plate and every static world grade (dusk mute + sky
+// multiply, relief wash, world vignette) are baked per quantised (dusk, relief) level into
+// device-resolution canvases (with a bleed margin for the camera shake) and blitted pixel-aligned;
+// the two neighbouring levels crossfade, so dusk still falls continuously.
+const PLATE_PAD = 16, DUSK_STEPS = 24, RELIEF_STEPS = 4;
+interface DevGeom { sx: number; sy: number; dw: number; dh: number; px: number; py: number; ox: number; oy: number; }
+/** Device geometry of the current (scale + translate) transform, or null if it is rotated/skewed. */
+function devGeom(ctx: CanvasRenderingContext2D): DevGeom | null {
+  const t = ctx.getTransform();
+  if (Math.abs(t.b) > 1e-6 || Math.abs(t.c) > 1e-6 || t.a <= 0 || t.d <= 0) return null;
+  return { sx: t.a, sy: t.d, dw: Math.round(W * t.a), dh: Math.round(H * t.d), px: Math.ceil(PLATE_PAD * t.a), py: Math.ceil(PLATE_PAD * t.d), ox: Math.round(t.e), oy: Math.round(t.f) };
+}
+interface PlateBake { key: string; c: HTMLCanvasElement; used: number; }
+let plateBakes: PlateBake[] = [];
+let bakeUse = 0;
+/** Context-loss guard: resetRenderCaches() clears puffCache, which drops this token. */
+function bakesValid() {
+  if (puffCache.has('plate:token')) return;
+  puffCache.set('plate:token', document.createElement('canvas'));
+  plateBakes = [];
+}
+function plateBake(gm: DevGeom, di: number, ri: number): HTMLCanvasElement {
+  bakesValid();
+  const key = `${gm.dw}x${gm.dh}:${di}:${ri}`;
+  const hit = plateBakes.find(p => p.key === key);
+  if (hit) { hit.used = ++bakeUse; return hit.c; }
+  let c: HTMLCanvasElement;
+  if (plateBakes.length >= 2) { plateBakes.sort((a, b) => a.used - b.used); c = plateBakes.shift()!.c; }
+  else c = document.createElement('canvas');
+  c.width = gm.dw + gm.px * 2; c.height = gm.dh + gm.py * 2; // (re)sizing also clears it
+  const x = c.getContext('2d');
+  if (x) {
+    x.setTransform(gm.sx, 0, 0, gm.sy, gm.px, gm.py);
+    x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+    paintPlate(x, di / DUSK_STEPS);
+    paintStaticGrade(x, di / DUSK_STEPS, ri / RELIEF_STEPS);
+  }
+  plateBakes.push({ key, c, used: ++bakeUse });
+  return c;
+}
+/** Plate (day/dusk crossfade) with an enlarged copy behind it filling the shake margin. */
+function paintPlate(x: CanvasRenderingContext2D, dusk: number) {
+  const P = PLATE_PAD, day = assets.plateDay, dk = assets.plateDusk;
+  const duskOnly = !!dk && dusk >= 0.97;
+  if (day && !duskOnly) { x.drawImage(day, -P, -P, W + P * 2, H + P * 2); x.drawImage(day, 0, 0, W, H); }
+  else if (!day) {
+    const gr = x.createLinearGradient(0, -P, 0, GROUND_Y); gr.addColorStop(0, '#3C74B5'); gr.addColorStop(1, '#F2D3A0');
+    x.fillStyle = gr; x.fillRect(-P, -P, W + P * 2, H + P * 2);
+    x.fillStyle = '#D9A86A'; x.fillRect(-P, GROUND_Y - 80, W + P * 2, 90);
+    x.fillStyle = '#5A3A28'; x.fillRect(-P, GROUND_Y + 8, W + P * 2, H + P);
+    drawKnollFallback(x);
+  }
+  if (dk && dusk > 0.001) {
+    x.globalAlpha = duskOnly ? 1 : dusk;
+    x.drawImage(dk, -P, -P, W + P * 2, H + P * 2); x.drawImage(dk, 0, 0, W, H);
+    x.globalAlpha = 1;
+  }
+}
+/** This frame's plate blit: level A opaque, level B crossfaded over it (alpha bF). */
+const plateNow = { a: null as HTMLCanvasElement | null, b: null as HTMLCanvasElement | null, bF: 0, ox: 0, oy: 0, relief: 0 };
+let lastRelief = 0;
+function blitPlate(ctx: CanvasRenderingContext2D, gm: DevGeom, dusk: number, relief: number) {
+  let a: HTMLCanvasElement, b: HTMLCanvasElement | null = null, f = 0;
+  if (relief > 0.001) {
+    // Victory: dusk has settled; crossfade along the relief wash instead.
+    const di = Math.round(dusk * DUSK_STEPS), rq = relief * RELIEF_STEPS, r0 = Math.min(RELIEF_STEPS, Math.floor(rq));
+    f = rq - r0;
+    a = plateBake(gm, di, r0);
+    if (f > 0.01 && r0 < RELIEF_STEPS) b = plateBake(gm, di, r0 + 1);
+  } else {
+    const dq = dusk * DUSK_STEPS, d0 = Math.min(DUSK_STEPS, Math.floor(dq));
+    f = dq - d0;
+    a = plateBake(gm, d0, 0);
+    if (f > 0.01 && d0 < DUSK_STEPS) b = plateBake(gm, d0 + 1, 0);
+  }
+  plateNow.a = a; plateNow.b = b; plateNow.bF = b ? f : 0; plateNow.ox = gm.ox - gm.px; plateNow.oy = gm.oy - gm.py; plateNow.relief = relief;
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  ctx.drawImage(a, plateNow.ox, plateNow.oy);
+  if (b) { ctx.globalAlpha = f; ctx.drawImage(b, plateNow.ox, plateNow.oy); }
+  ctx.restore();
+}
+const reliefOf = (g: Game) => (g.status === 'relief' ? smoothstep(0, 1.6, g.statusTimer) : 0);
+/**
+ * The front sandbags of the pit, redrawn over the gun bases and crew: the same baked, graded
+ * plate pixels inside `clip`, plus this frame's live world light (fire light, alarm pulse, flash).
+ * Returns false when no baked plate is available (caller falls back to its own patch).
+ */
+export function drawPlateClip(ctx: CanvasRenderingContext2D, clip: Path2D): boolean {
+  const a = plateNow.a;
+  if (!a) return false;
+  ctx.save();
+  ctx.clip(clip);
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  ctx.drawImage(a, plateNow.ox, plateNow.oy);
+  if (plateNow.b) { ctx.globalAlpha = plateNow.bF; ctx.drawImage(plateNow.b, plateNow.ox, plateNow.oy); }
+  ctx.restore();
+  if (gradeG) { fireReplay = true; applyLiveGrade(ctx, gradeG, gradeDusk); fireReplay = false; }
+  ctx.restore();
+  return true;
+}
+
 export function drawBackdrop(ctx: CanvasRenderingContext2D, dusk: number) {
   resetFxBudget(ctx); // first layer of every frame: refill the FX sprite budget
+  plateNow.a = null;
+  const gm = devGeom(ctx);
+  if (gm && (assets.plateDay || assets.plateDusk)) { blitPlate(ctx, gm, dusk, lastRelief); return; }
   // The edge bleed only matters while the camera shakes; the day plate is hidden at full dusk.
   const t = ctx.getTransform(), sx = t.a || 1, sy = t.d || 1;
   const shaking = Math.abs(t.e / sx) > 0.01 || Math.abs(t.f / sy) > 0.01;
@@ -33,6 +145,16 @@ export function drawBackdrop(ctx: CanvasRenderingContext2D, dusk: number) {
   }
   // A translucent dusk plate must not stack over its own enlarged copy: the day plate bleeds for it.
   if (assets.plateDusk && dusk > 0.001) { ctx.globalAlpha = duskOnly ? 1 : dusk; drawPlateWithBleed(ctx, assets.plateDusk, shaking && (duskOnly || !assets.plateDay)); ctx.globalAlpha = 1; }
+}
+
+/** Called first thing by drawDecals (which knows the Game): re-blits the plate if its relief level was stale. */
+function syncPlateRelief(ctx: CanvasRenderingContext2D, g: Game) {
+  const relief = reliefOf(g);
+  if (plateNow.a && Math.abs(relief - plateNow.relief) > 1e-4) {
+    const gm = devGeom(ctx);
+    if (gm) blitPlate(ctx, gm, duskAmount(g), relief);
+  }
+  lastRelief = relief;
 }
 
 export function drawKnollFallback(ctx: CanvasRenderingContext2D) {
@@ -115,6 +237,25 @@ function setMarkPalette(dusk: number) {
   markCol = { berm: mix('berm'), lit: mix('lit'), wall: mix('wall'), lip: mix('lip') };
 }
 
+/** Soft scorch burn centred at (x, y) (in the mark's local frame): brown halo, sooty heart, short streaks. */
+function scorchBurn(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, s: number, fade: number) {
+  sootStain(ctx, x, y, r * 2.3, r * 0.56, 0.7 * fade, 'burn');
+  sootStain(ctx, x + (hash01(s * 2.3) - 0.5) * r * 0.3, y - r * 0.02, r * 1.15, r * 0.3, 0.62 * fade, 'soot');
+  // A few short, irregular soot streaks thrown out along the ground (tapered, faint).
+  ctx.globalAlpha = 0.3 * fade;
+  ctx.fillStyle = 'rgb(44,28,18)';
+  ctx.beginPath();
+  const n = 5 + Math.floor(hash01(s * 7.9) * 3);
+  for (let i = 0; i < n; i++) {
+    const ang = (i / n) * TAU + (hash01(s + i * 1.7) - 0.5) * 0.7, ca = Math.cos(ang), sa = Math.sin(ang);
+    const r0 = r * 0.55, r1 = r * (1 + 0.7 * hash01(s + i * 2.9)), w = r * (0.05 + 0.05 * hash01(s + i * 3.1));
+    const ax = x + ca * r0 * 1.15, ay = y + sa * r0 * 0.27, bx = x + ca * r1 * 1.15, by = y + sa * r1 * 0.27;
+    ctx.moveTo(ax - sa * w, ay + ca * w * 0.3); ctx.quadraticCurveTo((ax + bx) / 2 + sa * w * 0.5, (ay + by) / 2, bx, by); ctx.lineTo(ax + sa * w, ay - ca * w * 0.3); ctx.closePath();
+  }
+  ctx.fill();
+  ctx.globalAlpha = fade;
+}
+
 /** Craters render in passes (0 halo, 1 berm, 2 bowl) so overlapping impacts merge into one trench. */
 function drawGroundMark(ctx: CanvasRenderingContext2D, d: Decal, pass = 2, slump = 0) {
   const fade = 1;
@@ -130,7 +271,12 @@ function drawGroundMark(ctx: CanvasRenderingContext2D, d: Decal, pass = 2, slump
     ctx.rotate(slope * 0.85 + (hash01(s * 3.3) - 0.5) * 0.14);
     const rr = r * sz, off = (hash01(s * 4.4) - 0.5) * rr * 0.36, jag = 0.12 + 0.16 * hash01(s * 5.9);
     const side = slope > 0.05 ? 1 : slope < -0.05 ? -1 : hash01(s * 6.6) < 0.5 ? -1 : 1;
-    if (pass === 0) { sootHalo(ctx, off * 0.5, 0, rr * (2.1 + 0.8 * hash01(s * 7.7)), rr * 0.66 * asp, fade); ctx.restore(); return; }
+    if (pass === 0) {
+      // Soft brown blast stain around the crater (feathered into the sand), sootier near the hole.
+      sootStain(ctx, off * 0.5, 0, rr * (2.1 + 0.8 * hash01(s * 7.7)), rr * 0.62 * asp, 0.6 * fade, 'burn');
+      sootStain(ctx, off * 0.6, 0, rr * 1.3, rr * 0.36 * asp, 0.32 * fade, 'soot');
+      ctx.restore(); return;
+    }
     ctx.globalAlpha = fade;
     if (pass === 1) {
       blob(ctx, side * rr * 0.12, -rr * 0.08, rr * (1.28 + 0.2 * hash01(s * 8.1)), rr * 0.44 * asp, s, jag, markCol.berm);
@@ -165,39 +311,23 @@ function drawGroundMark(ctx: CanvasRenderingContext2D, d: Decal, pass = 2, slump
         ctx.beginPath(); ctx.ellipse(off, -rr * 0.02, rr * bw, rr * 0.27 * asp, 0, 0.25 * Math.PI, 0.75 * Math.PI); ctx.stroke();
       }
     } else {
-      // Scorched scar: a ragged burnt star, no bowl.
-      ctx.globalAlpha = bowlA * 0.85;
-      ctx.fillStyle = 'rgba(22,14,10,0.8)';
-      ctx.beginPath();
-      for (let i = 0; i < 12; i++) {
-        const ang = (i / 12) * TAU, q = rr * (i % 2 ? 0.45 : 0.85 + hash01(s + i * 1.3) * 0.7);
-        const px = off + Math.cos(ang) * q * 1.2, py = Math.sin(ang) * q * 0.22 * asp;
-        if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py);
-      }
-      ctx.closePath(); ctx.fill();
+      // Scorched scar: a soft burn with a shallow scoop, no bowl.
+      scorchBurn(ctx, off, 0, rr * 0.8, s + 3, bowlA);
+      ctx.globalAlpha = bowlA * 0.45;
+      blob(ctx, off, -rr * 0.04, rr * 0.55, rr * 0.1 * asp, s + 4, 0.12, markCol.wall);
     }
-    ctx.globalAlpha = fade;
-    ctx.fillStyle = '#3A2618';
-    const clods = 4 + Math.floor(hash01(s * 10.3) * 7);
+    // Thrown clods: sand-dark (not black), so a run of craters reads as churned ground, not noise.
+    ctx.globalAlpha = fade * 0.75;
+    ctx.fillStyle = markCol.wall;
+    const clods = 3 + Math.floor(hash01(s * 10.3) * 5);
     for (let i = 0; i < clods; i++) {
       const ang = hash01(s + i * 1.7) * TAU, dd = rr * (1.3 + hash01(s + i * 2.3) * 1.4), cs = 1 + hash01(s + i * 4.1) * 2.4;
       ctx.fillRect(Math.cos(ang) * dd - cs / 2 + side * rr * 0.2, Math.sin(ang) * dd * 0.28 * asp - cs / 2, cs, cs * 0.75);
     }
   } else if (d.kind === 'scorch') {
-    // Flat blast-burn: soot splash with radial streaks and a charred core.
-    sootHalo(ctx, 0, 0, r * 2.6, r * 0.7, fade);
-    ctx.globalAlpha = fade * 0.9;
-    ctx.fillStyle = 'rgba(16,10,7,0.78)';
-    ctx.beginPath();
-    for (let i = 0; i < 14; i++) {
-      const ang = (i / 14) * TAU, rr = r * (i % 2 ? 0.75 : 1.25 + hash01(s + i) * 0.9);
-      const px = Math.cos(ang) * rr * 1.15, py = Math.sin(ang) * rr * 0.28;
-      if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py);
-    }
-    ctx.closePath(); ctx.fill();
-    ctx.globalAlpha = fade * 0.4;
-    ctx.strokeStyle = markCol.lip; ctx.lineWidth = 1.2;
-    ctx.beginPath(); ctx.ellipse(0, 0, r * 1.5, r * 0.36, 0, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+    // Blast burn: a soft, sooty radial stain that is brown and feathered into the sand at the edge,
+    // darker at the heart, with a few short irregular soot streaks (no black spikes).
+    scorchBurn(ctx, 0, 0, r, s, fade);
   } else {
     // Wreck bed: wide soot stain the hulk sits in.
     const w = wreckKind(r) === 'transport' ? r * 2.6 : r * 2.2;
@@ -359,7 +489,13 @@ function wreckFlames(ctx: CanvasRenderingContext2D, d: Decal, kind: WreckKind, b
 // jump (QA stepping, restart), a status change or a dusk-palette step.
 const MARKS = { x0: -40, y0: 330, w: 1040, h: 176, s: 1.5 } as const;
 const GEN_SPAN = 15, GEN_FADE = 5, GEN_MAX = 4;
-interface MarkGen { slot: number; c: HTMLCanvasElement; bucket: number; expiry: number; }
+/** One mark layer; (x0, y0)-(x1, y1) bounds what was baked into it (logical px), so its blit covers only that. */
+interface MarkGen { slot: number; c: HTMLCanvasElement; bucket: number; expiry: number; x0: number; y0: number; x1: number; y1: number; }
+function growGen(gen: MarkGen, d: Decal) {
+  const ex = d.r * 4.4 + 3, up = d.r * 1.2 + 3, dn = d.r * 0.9 + 3;
+  gen.x0 = Math.min(gen.x0, d.x - ex); gen.x1 = Math.max(gen.x1, d.x + ex);
+  gen.y0 = Math.min(gen.y0, d.y - up); gen.y1 = Math.max(gen.y1, d.y + dn);
+}
 interface MarkInfo { gen: MarkGen; born: number; expiry: number; r: number; slump: number; }
 let gens: MarkGen[] = [];
 let markInfo = new WeakMap<Decal, MarkInfo>();
@@ -369,15 +505,19 @@ const markClock = (g: Game) => g.elapsed + (g.status === 'active' ? 0 : g.status
 /** Age of a mark in seconds (tracked from first sight; falls back to the sim's default life). */
 function markAge(g: Game, d: Decal) { const m = markInfo.get(d); return m ? markClock(g) - m.born : MARK_LIFE - d.life; }
 
+/** Device scale the mark layers are baked at (so they blit pixel-aligned; see the plate bake). */
+const markScale: { sx: number; sy: number } = { sx: MARKS.s, sy: MARKS.s };
 function genCanvas(slot: number): HTMLCanvasElement {
   const key = `marks:gen${slot}`;
   let c = puffCache.get(key);
-  if (!c) { c = document.createElement('canvas'); c.width = Math.ceil(MARKS.w * MARKS.s); c.height = Math.ceil(MARKS.h * MARKS.s); puffCache.set(key, c); }
+  if (!c) { c = document.createElement('canvas'); puffCache.set(key, c); }
+  const w = Math.ceil(MARKS.w * markScale.sx), h = Math.ceil(MARKS.h * markScale.sy);
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
   return c;
 }
 function genCtx(gen: MarkGen) {
   const x = gen.c.getContext('2d');
-  x?.setTransform(MARKS.s, 0, 0, MARKS.s, -MARKS.x0 * MARKS.s, -MARKS.y0 * MARKS.s);
+  x?.setTransform(markScale.sx, 0, 0, markScale.sy, -MARKS.x0 * markScale.sx, -MARKS.y0 * markScale.sy);
   return x;
 }
 function genFor(bucket: number, expiry: number): MarkGen {
@@ -389,7 +529,7 @@ function genFor(bucket: number, expiry: number): MarkGen {
   if (!gen) {
     let slot = 0;
     while (gens.some(q => q.slot === slot)) slot++;
-    gen = { slot, c: genCanvas(slot), bucket, expiry };
+    gen = { slot, c: genCanvas(slot), bucket, expiry, x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
     const x = gen.c.getContext('2d');
     if (x) { x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, gen.c.width, gen.c.height); }
     gens.push(gen);
@@ -405,6 +545,7 @@ function appendMark(g: Game, d: Decal, now: number, born: number) {
   const slump = slumpSteps(now - born);
   markInfo.set(d, { gen, born, expiry, r: d.r, slump });
   if (!markVisible(g, d)) return;
+  growGen(gen, d);
   const x = genCtx(gen);
   if (!x) return;
   if (d.kind === 'crater') { drawGroundMark(x, d, 0); drawGroundMark(x, d, 1); }
@@ -429,13 +570,15 @@ function rebuildMarks(g: Game, now: number) {
     if (!x) continue;
     for (const d of list) if (d.kind === 'crater') drawGroundMark(x, d, 0);
     for (const d of list) if (d.kind === 'crater') drawGroundMark(x, d, 1);
-    for (const d of list) if (markVisible(g, d)) drawGroundMark(x, d, 2, markInfo.get(d)!.slump);
+    for (const d of list) if (markVisible(g, d)) { drawGroundMark(x, d, 2, markInfo.get(d)!.slump); growGen(gen, d); }
     x.globalAlpha = 1;
   }
 }
 function drawGroundMarks(ctx: CanvasRenderingContext2D, g: Game) {
   const now = markClock(g), dq = Math.round(duskAmount(g) * 4) / 4;
-  const epoch = (g.status === 'lost' ? 'L' : 'A') + dq;
+  const gm = devGeom(ctx);
+  if (gm) { markScale.sx = gm.sx; markScale.sy = gm.sy; } else { markScale.sx = markScale.sy = MARKS.s; }
+  const epoch = (g.status === 'lost' ? 'L' : 'A') + dq + ':' + markScale.sx.toFixed(4) + 'x' + markScale.sy.toFixed(4);
   const jumped = now < marksT - 0.01 || now > marksT + 2.5;
   setMarkPalette(dq);
   if (!puffCache.has('marks:token') || epoch !== marksEpoch || jumped) {
@@ -457,16 +600,30 @@ function drawGroundMarks(ctx: CanvasRenderingContext2D, g: Game) {
   }
   marksT = now;
   if (gens.some(q => q.expiry <= now)) gens = gens.filter(q => q.expiry > now);
+  // Each generation is one pixel-aligned blit of its device-resolution layer.
+  ctx.save();
+  if (gm) ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const bx = gm ? Math.round(gm.ox + MARKS.x0 * gm.sx) : 0, by = gm ? Math.round(gm.oy + MARKS.y0 * gm.sy) : 0;
   for (const gen of gens) {
     const a = clamp((gen.expiry - now) / GEN_FADE, 0, 1);
     if (a <= 0.01) continue;
     ctx.globalAlpha = a;
-    ctx.drawImage(gen.c, MARKS.x0, MARKS.y0, MARKS.w, MARKS.h);
+    if (gm) {
+      // Only the part of the layer that holds marks (a full-width strip would blend ~0.4 MP per layer).
+      if (gen.x1 <= gen.x0) continue;
+      const sx0 = clamp(Math.floor((gen.x0 - MARKS.x0) * gm.sx), 0, gen.c.width), sy0 = clamp(Math.floor((gen.y0 - MARKS.y0) * gm.sy), 0, gen.c.height);
+      const sx1 = clamp(Math.ceil((gen.x1 - MARKS.x0) * gm.sx), 0, gen.c.width), sy1 = clamp(Math.ceil((gen.y1 - MARKS.y0) * gm.sy), 0, gen.c.height);
+      if (sx1 - sx0 < 1 || sy1 - sy0 < 1) continue;
+      ctx.drawImage(gen.c, sx0, sy0, sx1 - sx0, sy1 - sy0, bx + sx0, by + sy0, sx1 - sx0, sy1 - sy0);
+    } else ctx.drawImage(gen.c, MARKS.x0, MARKS.y0, MARKS.w, MARKS.h);
   }
+  ctx.restore();
   ctx.globalAlpha = 1;
 }
 
 export function drawDecals(ctx: CanvasRenderingContext2D, g: Game) {
+  syncPlateRelief(ctx, g);
+  ctx.imageSmoothingQuality = 'medium'; // soft FX sprites (glows, flames, smoke) raster at half the bicubic cost
   const ds = g.decals;
   if (g.status === 'lost') ruinFxBudget();
   // 1. Ground marks (craters, scorch, soot beds under wrecks) from the cached layer + live embers.
@@ -515,10 +672,11 @@ export function drawDecals(ctx: CanvasRenderingContext2D, g: Game) {
     }
   }
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  ctx.imageSmoothingQuality = 'high';
 }
 
 const lightBins = new Float32Array(24);
-const lightBatch = new FillBatch();
+const lightBatch = new FillBatch(); // crater embers
 /**
  * Fire lights the terrain: a warm additive pool on the sand under every live blast, burning
  * wreck, burning crater, napalm fire and low burning aircraft (stronger at dusk). The two
@@ -529,8 +687,14 @@ function drawGroundLight(ctx: CanvasRenderingContext2D, g: Game) {
   ctx.save();
   ctx.beginPath(); ctx.rect(-20, 0, W + 40, BEDROCK_Y); ctx.clip();
   ctx.globalCompositeOperation = 'lighter';
-  let n = 0, sprites = 0;
-  for (let i = g.explosions.length - 1; i >= 0 && n < 7; i--) {
+  // Every pool is the soft sprite (no hard-edged bands), at most POOL_MAX of them, strongest sources first.
+  let n = 0, pools = 0;
+  const pool = (x: number, y: number, rx: number, a: number, sy: number, hot = false) => {
+    if (pools >= POOL_MAX || a <= 0.02) return;
+    pools++;
+    if (hot) drawLightPool(ctx, x, y, rx, a, sy); else poolSprite(ctx, x, y, rx, a, sy);
+  };
+  for (let i = g.explosions.length - 1; i >= 0 && n < 6; i--) {
     const e = g.explosions[i]!;
     if (e.life <= 0 || e.kind === 'flak') continue;
     const gy = groundAt(e.x), h = gy - e.y;
@@ -538,23 +702,22 @@ function drawGroundLight(ctx: CanvasRenderingContext2D, g: Game) {
     n++;
     const k = Math.min(1, Math.max(0, 1 - e.life / e.maxLife));
     const a = (1 - k) ** 1.1 * gain * (e.kind === 'big' ? 1.1 : 1) * (1 - h / 180);
-    if (sprites < 2 && a > 0.25) { sprites++; drawLightPool(ctx, e.x, gy + 1, e.radius * (2.3 + 1.2 * k), a, 0.22); }
-    else poolInto(lightBatch, e.x, gy + 1, e.radius * (2.3 + 1.2 * k), a, 0.22);
+    pool(e.x, gy + 1, e.radius * (2.3 + 1.2 * k), a, 0.22, n <= 2 && a > 0.25);
   }
-  let craters = 0;
-  for (let i = g.decals.length - 1; i >= 0; i--) {
+  let hulks = 0;
+  for (let i = g.decals.length - 1; i >= 0 && hulks < 4; i--) {
     const d = g.decals[i]!;
-    if (d.kind === 'wreck') {
-      const burn = 1 - smoothstep(6, 26, WRECK_LIFE - d.life);
-      if (burn <= 0.02) continue;
-      const fl = 0.82 + 0.18 * Math.sin(clock * 13 + d.seed * 3) * Math.sin(clock * 5.3 + d.seed);
-      if (sprites < 2 && burn > 0.4) { sprites++; drawLightPool(ctx, d.x, d.y + 1, 56 + d.r * 1.3, burn * gain * 0.7 * fl, 0.24); }
-      else poolInto(lightBatch, d.x, d.y + 1, 56 + d.r * 1.3, burn * gain * 0.95 * fl, 0.24);
-    } else if (craters < 6) {
-      // Fresh craters keep burning for a few seconds.
-      const ember = 1 - smoothstep(1.5, 7, markAge(g, d));
-      if (ember > 0.05 && ++craters) poolInto(lightBatch, d.x, d.y + 1, d.r * 2.6, ember * gain * 0.6 * (0.8 + 0.2 * Math.sin(clock * 9 + d.seed)), 0.24);
-    }
+    if (d.kind !== 'wreck') continue;
+    const burn = 1 - smoothstep(6, 26, WRECK_LIFE - d.life);
+    if (burn <= 0.02) continue;
+    hulks++;
+    const fl = 0.82 + 0.18 * Math.sin(clock * 13 + d.seed * 3) * Math.sin(clock * 5.3 + d.seed);
+    pool(d.x, d.y + 1, 56 + d.r * 1.3, burn * gain * 0.85 * fl, 0.24, hulks <= 1);
+  }
+  for (const c of g.aircraft) {
+    if (c.state !== 'dying') continue;
+    const gy = groundAt(c.x), h = gy - c.y;
+    if (h < 160 && h > -10) pool(c.x, gy + 1, 50 + (160 - h) * 0.3, gain * 0.6 * (1 - h / 160), 0.22);
   }
   // Napalm and ground fires: bin the fire particles hugging the ground and light each burning stretch.
   lightBins.fill(0);
@@ -564,16 +727,20 @@ function drawGroundLight(ctx: CanvasRenderingContext2D, g: Game) {
   }
   for (let i = 0; i < lightBins.length; i++) {
     const v = Math.min(1, lightBins[i]!);
-    if (v > 0.08) { const x = i * 40 + 20; poolInto(lightBatch, x, groundAt(x) + 1, 46 + 30 * v, v * gain * 0.7, 0.24); }
+    if (v > 0.12) { const x = i * 40 + 20; pool(x, groundAt(x) + 1, 46 + 30 * v, v * gain * 0.7, 0.24); }
   }
-  for (const c of g.aircraft) {
-    if (c.state !== 'dying') continue;
-    const gy = groundAt(c.x), h = gy - c.y;
-    if (h < 160 && h > -10) poolInto(lightBatch, c.x, gy + 1, 50 + (160 - h) * 0.3, gain * 0.6 * (1 - h / 160), 0.22);
+  let craters = 0;
+  for (let i = g.decals.length - 1; i >= 0 && craters < 5; i--) {
+    const d = g.decals[i]!;
+    if (d.kind === 'wreck') continue;
+    // Fresh craters keep burning for a few seconds.
+    const ember = 1 - smoothstep(1.5, 7, markAge(g, d));
+    if (ember > 0.05 && ++craters) pool(d.x, d.y + 1, d.r * 2.6, ember * gain * 0.6 * (0.8 + 0.2 * Math.sin(clock * 9 + d.seed)), 0.24);
   }
-  lightBatch.flush(ctx);
+  lightBatch.flush(ctx); // the small ember glows in fresh craters (queued by drawDecals)
   ctx.restore();
 }
+const POOL_MAX = 14;
 
 export function drawCactus(ctx: CanvasRenderingContext2D, g: Game, dusk: number) {
   const s = assets.sprites.cactus;
@@ -647,54 +814,97 @@ export function drawShadows(ctx: CanvasRenderingContext2D, g: Game, a: number) {
 /** Sun disc position on the dusk plate (low on the right horizon). */
 const SUN = { x: 872, y: 336 } as const;
 
-// Sprite-vs-band decisions of this frame's fire-light glows, so a clipped replay of the plate grade
-// (regradePlateRect) reproduces it pixel for pixel without spending the sprite budget again.
-const fireSprite: boolean[] = [];
-let fireIdx = 0, fireReplay = false;
+// True while the live grade is replayed inside a clip (drawPlateClip / regradePlateRect): the replay
+// redraws the same fire-light sprites without spending the frame's sprite budget again.
+let fireReplay = false;
 function fireGlow(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, alpha: number) {
   if (alpha <= 0.004) return;
-  let sprite: boolean;
-  if (fireReplay) sprite = fireSprite[fireIdx++] ?? false;
-  else { sprite = r >= 30 && spend('glow'); fireSprite.push(sprite); }
-  if (sprite) { ctx.globalAlpha = Math.min(1, alpha); ctx.drawImage(getGlow('warm'), x - r, y - r, r * 2, r * 2); }
-  else { glowBandsInto(fireBatch, x, y, r, alpha); fireBatch.flush(ctx); ctx.globalCompositeOperation = 'lighter'; }
-}
-const fireBatch = new FillBatch();
-const FIRE_BANDS: ReadonlyArray<readonly [number, number]> = [[1, 0.04], [0.7, 0.07], [0.44, 0.14], [0.2, 0.32]];
-function glowBandsInto(b: FillBatch, x: number, y: number, r: number, alpha: number) {
-  for (const [f, a] of FIRE_BANDS) b.circle('rgb(255,140,52)', alpha * a, x, y, r * f, 'lighter');
+  // Always the soft sprite: big banded discs would show hard edges on the sky.
+  if (!fireReplay) spend('glow');
+  ctx.globalAlpha = Math.min(1, alpha); ctx.drawImage(getGlow('warm'), x - r, y - r, r * 2, r * 2);
 }
 
-/** Warm additive fire light on the painted world: explosions, burning hulks and a burning pit light the scene behind the units (ground pools: drawGroundLight). */
+/**
+ * Warm additive fire light on the painted world: explosions, burning hulks and a burning pit light
+ * the scene behind the units (ground pools: drawGroundLight). Kept compact (raster cost is area):
+ * the three newest blasts and the burning hulks, each a ~2.5x-radius glow.
+ */
 function drawFireLight(ctx: CanvasRenderingContext2D, g: Game, dusk: number) {
-  const gain = (0.14 + 0.26 * dusk) * (g.status === 'relief' ? 0.6 : 1);
-  fireIdx = 0;
+  const gain = (0.16 + 0.28 * dusk) * (g.status === 'relief' ? 0.6 : 1);
   ctx.save();
   ctx.beginPath(); ctx.rect(0, 0, W, BEDROCK_Y); ctx.clip();
   ctx.globalCompositeOperation = 'lighter';
+  ctx.imageSmoothingQuality = 'medium';
   // Budget the summed light so a carpet of blasts warms the scene without blowing it out.
   let budget = 1.1, lights = 0;
   for (let i = g.explosions.length - 1; i >= 0; i--) {
     const e = g.explosions[i]!;
-    if (e.kind === 'flak' || e.life <= 0 || budget <= 0 || lights >= 4) continue;
+    if (e.kind === 'flak' || e.life <= 0 || budget <= 0 || lights >= 3) continue;
     lights++;
     const k = clamp(1 - e.life / e.maxLife, 0, 1);
     const a = Math.min(budget, (1 - k) ** 1.2 * gain * (e.kind === 'big' ? 1.25 : e.kind === 'air' ? 0.8 : 1));
     budget -= a;
-    fireGlow(ctx, e.x, e.y - e.radius * 0.3, e.radius * 4.4, a);
+    fireGlow(ctx, e.x, e.y - e.radius * 0.3, Math.min(150, e.radius * 2.6), a);
   }
-  for (const d of g.decals) {
+  let hulks = 0;
+  for (let i = g.decals.length - 1; i >= 0 && hulks < 3; i--) {
+    const d = g.decals[i]!;
     if (d.kind !== 'wreck') continue;
     const age = WRECK_LIFE - d.life, burn = 1 - smoothstep(6, 26, age);
     if (burn <= 0.02) continue;
+    hulks++;
     const fl = 0.8 + 0.2 * Math.sin(clock * 13 + d.seed * 3) * Math.sin(clock * 5.3 + d.seed);
-    fireGlow(ctx, d.x, d.y - 18, 62 + d.r, gain * 0.75 * burn * fl);
+    fireGlow(ctx, d.x, d.y - 18, 46 + d.r * 0.8, gain * 0.8 * burn * fl);
   }
-  const pit = g.status === 'lost' ? 0.6 : g.integrity <= 1 ? 0.55 : 0;
+  // The pit burns on its last sandbag (or once lost); in the relief it is down to embers.
+  const pit = g.status === 'lost' ? 0.6 : g.status === 'active' && g.integrity <= 1 ? 0.55 : 0;
   if (pit > 0) {
     const fl = 0.82 + 0.18 * Math.sin(clock * 11) * Math.sin(clock * 4.1 + 1);
-    fireGlow(ctx, BUNKER.x + 4, BUNKER.y - 18, 120 * (0.6 + 0.4 * pit), (0.16 + 0.26 * dusk) * pit * fl);
+    fireGlow(ctx, BUNKER.x + 4, BUNKER.y - 18, 96 * (0.6 + 0.4 * pit), (0.16 + 0.26 * dusk) * pit * fl);
   }
+  ctx.restore();
+}
+
+// ---- Device-resolution overlays ------------------------------------------------------------------
+// Full-canvas vignettes and the relief sun bloom, baked once per canvas size at device resolution
+// and blitted pixel-aligned with globalAlpha (a full-canvas radial gradient costs ~1 ms of raster
+// per frame; the blit is nearly free).
+type OverlayKind = 'vig' | 'alarm' | 'hurt' | 'bloom';
+function overlay(gm: DevGeom, kind: OverlayKind): HTMLCanvasElement {
+  const key = `ovl:${kind}:${gm.dw}x${gm.dh}`;
+  let c = puffCache.get(key);
+  if (c) return c;
+  c = document.createElement('canvas'); c.width = gm.dw + gm.px * 2; c.height = gm.dh + gm.py * 2;
+  const x = c.getContext('2d');
+  if (x) {
+    x.setTransform(gm.sx, 0, 0, gm.sy, gm.px, gm.py);
+    const P = PLATE_PAD;
+    if (kind === 'bloom') {
+      // Golden-hour sun bloom and god rays (drawn additive at the relief strength).
+      const bloom = x.createRadialGradient(SUN.x, SUN.y, 10, SUN.x, SUN.y, W * 0.7);
+      bloom.addColorStop(0, 'rgba(255,226,150,0.3)'); bloom.addColorStop(0.25, 'rgba(255,176,86,0.1)'); bloom.addColorStop(1, 'rgba(255,120,50,0)');
+      x.fillStyle = bloom; x.fillRect(-P, -P, W + P * 2, H + P * 2);
+    } else {
+      const [cx, cy0, cy1, r0, r1, col] = kind === 'vig' ? [W / 2, H * 0.45, H * 0.5, H * 0.4, H * 0.95, '25,10,20'] as const
+        : kind === 'alarm' ? [W / 2, H / 2, H / 2, H * 0.45, H * 0.9, '255,40,70'] as const : [W / 2, H / 2, H / 2, H * 0.3, H * 0.85, '255,40,70'] as const;
+      const v = x.createRadialGradient(cx, cy0, r0, cx, cy1, r1);
+      v.addColorStop(0, `rgba(${col},0)`); v.addColorStop(1, `rgba(${col},1)`);
+      x.fillStyle = v; x.fillRect(-P, -P, W + P * 2, H + P * 2);
+    }
+  }
+  puffCache.set(key, c);
+  return c;
+}
+/** Blits an overlay pixel-aligned under the current transform (falls back to nothing if skewed). */
+function blitOverlay(ctx: CanvasRenderingContext2D, kind: OverlayKind, alpha: number, op: GlobalCompositeOperation = 'source-over') {
+  if (alpha <= 0.004) return;
+  const gm = devGeom(ctx);
+  if (!gm) return;
+  const c = overlay(gm, kind);
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalCompositeOperation = op; ctx.globalAlpha = Math.min(1, alpha);
+  ctx.drawImage(c, gm.ox - gm.px, gm.oy - gm.py);
   ctx.restore();
 }
 
@@ -702,19 +912,15 @@ function drawFireLight(ctx: CanvasRenderingContext2D, g: Game, dusk: number) {
  * Final grade, drawn over everything (sprites included). Only light that adds to the frame without
  * flattening sprite contrast lives here: the relief sun bloom and god rays, a very light vignette,
  * a short top-level share of the blast flash and the bunker hit flash. Every world-wide tint and
- * wash lives in drawPlateGrade, under the units.
+ * wash lives in the baked plate / drawPlateGrade, under the units.
  */
-export function drawGrade(ctx: CanvasRenderingContext2D, g: Game, dusk: number) {
-  const relief = g.status === 'relief' ? smoothstep(0, 1.6, g.statusTimer) : 0;
+export function drawGrade(ctx: CanvasRenderingContext2D, g: Game, _dusk: number) {
+  const relief = reliefOf(g);
   if (relief > 0) {
-    // Golden-hour sun bloom and slow god rays (additive light; the warm wash itself is plate-only).
+    // Golden-hour sun bloom (baked) and slow god rays (additive light; the warm wash itself is plate-only).
+    blitOverlay(ctx, 'bloom', relief, 'lighter');
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    const bloom = ctx.createRadialGradient(SUN.x, SUN.y, 10, SUN.x, SUN.y, W * 0.7);
-    bloom.addColorStop(0, `rgba(255,226,150,${0.3 * relief})`);
-    bloom.addColorStop(0.25, `rgba(255,176,86,${0.1 * relief})`);
-    bloom.addColorStop(1, 'rgba(255,120,50,0)');
-    ctx.fillStyle = bloom; ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = `rgba(255,214,140,${0.055 * relief})`;
     ctx.beginPath();
     for (let i = 0; i < 7; i++) {
@@ -728,28 +934,24 @@ export function drawGrade(ctx: CanvasRenderingContext2D, g: Game, dusk: number) 
     ctx.fill();
     ctx.restore();
   }
-  // Very light edge vignette (the heavy one is plate-only).
-  const v = ctx.createRadialGradient(W / 2, H * 0.45, H * 0.4, W / 2, H * 0.5, H * 0.95);
-  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, `rgba(25,10,20,${(0.1 + dusk * 0.04) * (1 - relief * 0.5)})`);
-  ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+  // (No second full-canvas vignette over the units: the world vignette is baked into the plate.)
   // A short top-level kick of the blast flash (most of it lights the plate behind the units).
   const fl = g.flash * (reducedMotion?.matches ? 0.4 : 1);
   if (fl > 0.01) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = fl * 0.1; ctx.fillStyle = g.flashColor; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
-  if (g.damageVignette > 0) {
-    const r = ctx.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H * 0.85);
-    r.addColorStop(0, 'rgba(255,40,70,0)'); r.addColorStop(1, `rgba(255,40,70,${g.damageVignette * 0.5})`); ctx.fillStyle = r; ctx.fillRect(0, 0, W, H);
-  }
+  if (g.damageVignette > 0) blitOverlay(ctx, 'hurt', g.damageVignette * 0.5);
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
 }
 
 /**
  * Colour grade for the painted world only (plate, decals, cactus): called by the compositor right
  * after those layers and BEFORE any unit, so dusk, relief, fire light and alarm tints never wash
- * out hostile outlines and rims. Units, FX and telegraphs drawn afterwards keep full contrast.
+ * out hostile outlines and rims. The static part (dusk mute, sky multiply, relief wash, vignette)
+ * is baked into the plate blit; this adds the live part (fire light, last-sandbag pulse, flash).
  */
 export function drawPlateGrade(ctx: CanvasRenderingContext2D, g: Game, dusk: number) {
-  fireSprite.length = 0; fireReplay = false;
-  applyPlateGrade(ctx, g, dusk);
+  fireReplay = false;
+  if (plateNow.a) applyLiveGrade(ctx, g, dusk);
+  else applyPlateGrade(ctx, g, dusk);
   gradeG = g; gradeDusk = dusk;
 }
 let gradeG: Game | null = null, gradeDusk = 0;
@@ -767,15 +969,27 @@ export function regradePlateClip(ctx: CanvasRenderingContext2D, clip: Path2D) {
   ctx.save();
   ctx.clip(clip);
   fireReplay = true;
-  applyPlateGrade(ctx, gradeG, gradeDusk);
+  if (plateNow.a) applyLiveGrade(ctx, gradeG, gradeDusk);
+  else applyPlateGrade(ctx, gradeG, gradeDusk);
   fireReplay = false;
   ctx.restore();
 }
-function applyPlateGrade(ctx: CanvasRenderingContext2D, g: Game, dusk: number) {
-  const relief = g.status === 'relief' ? smoothstep(0, 1.6, g.statusTimer) : 0;
-  const X = -16, Y = -16, PW = W + 32, PH = H + 32; // covers the shake margin
-  // Fire light warms the sky and sand behind the units (silhouettes stay crisp in front of it).
+/** Live (per-frame) world light: fire light, last-sandbag alarm pulse, blast flash. */
+function applyLiveGrade(ctx: CanvasRenderingContext2D, g: Game, dusk: number) {
   drawFireLight(ctx, g, dusk);
+  // Last sandbag: the world pulses red at the edges (units stay readable in front of it).
+  if (g.integrity === 1 && g.status === 'active') blitOverlay(ctx, 'alarm', 0.14 + 0.1 * (0.5 + 0.5 * Math.sin(clock * 5)));
+  // Blast flash lights the world behind the units: they silhouette against it.
+  const fl = g.flash * (reducedMotion?.matches ? 0.4 : 1);
+  if (fl > 0.01) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = fl * 0.3; ctx.fillStyle = g.flashColor; ctx.fillRect(-16, -16, W + 32, H + 32);
+    ctx.restore();
+  }
+}
+/** Static world grade (baked into the plate): dusk mute + sky multiply, relief wash, world vignette. */
+function paintStaticGrade(ctx: CanvasRenderingContext2D, dusk: number, relief: number) {
+  const X = -PLATE_PAD, Y = -PLATE_PAD, PW = W + PLATE_PAD * 2, PH = H + PLATE_PAD * 2; // covers the shake margin
   ctx.save();
   if (dusk > 0.05 && relief < 1) {
     // Dusk figure-ground: mute and deepen the saturated magenta sky a touch, so red-orange hostile
@@ -804,14 +1018,18 @@ function applyPlateGrade(ctx: CanvasRenderingContext2D, g: Game, dusk: number) {
   const v = ctx.createRadialGradient(W / 2, H * 0.45, H * 0.35, W / 2, H * 0.5, H * 0.95);
   v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, `rgba(25,10,20,${(0.26 + dusk * 0.14) * (1 - relief * 0.55)})`);
   ctx.fillStyle = v; ctx.fillRect(X, Y, PW, PH);
-  // Last sandbag: the world pulses red at the edges (units stay readable in front of it).
+  ctx.restore();
+}
+/** Fallback (no baked plate: skewed transform or no plate art): the whole grade live. */
+function applyPlateGrade(ctx: CanvasRenderingContext2D, g: Game, dusk: number) {
+  const relief = reliefOf(g);
+  paintStaticGrade(ctx, dusk, relief);
+  drawFireLight(ctx, g, dusk);
   if (g.integrity === 1 && g.status === 'active') {
     const k = 0.5 + 0.5 * Math.sin(clock * 5);
     const r = ctx.createRadialGradient(W / 2, H / 2, H * 0.45, W / 2, H / 2, H * 0.9);
-    r.addColorStop(0, 'rgba(255,40,70,0)'); r.addColorStop(1, `rgba(255,40,70,${0.14 + 0.1 * k})`); ctx.fillStyle = r; ctx.fillRect(X, Y, PW, PH);
+    r.addColorStop(0, 'rgba(255,40,70,0)'); r.addColorStop(1, `rgba(255,40,70,${0.14 + 0.1 * k})`); ctx.fillStyle = r; ctx.fillRect(-16, -16, W + 32, H + 32);
   }
-  // Blast flash lights the world behind the units: they silhouette against it.
   const fl = g.flash * (reducedMotion?.matches ? 0.4 : 1);
-  if (fl > 0.01) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = fl * 0.3; ctx.fillStyle = g.flashColor; ctx.fillRect(X, Y, PW, PH); }
-  ctx.restore();
+  if (fl > 0.01) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = fl * 0.3; ctx.fillStyle = g.flashColor; ctx.fillRect(-16, -16, W + 32, H + 32); ctx.restore(); }
 }

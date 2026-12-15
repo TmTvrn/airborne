@@ -4,37 +4,62 @@ import { BUNKER, COLORS, H, MORTAR_ORIGIN, PIVOT, SANDBAG_OVERLAY, W, WEAPONS, g
 import { clamp, lerp, smoothstep } from '../collision.js';
 import type { Game } from '../game.js';
 import {
-  TAU, BEDROCK_Y, clock, reducedMotion, mixHeat, fract, hash01, drawGlow, drawFlame, drawSmokeColumn, sootHalo, smokePuff, SMOKE,
+  TAU, BEDROCK_Y, clock, reducedMotion, mixHeat, fract, hash01, drawGlow, drawFlame, drawSmokeColumn, sootHalo, sootStain, smokePuff, SMOKE, getFlash,
   FillBatch, glowInto, drawLightPool, drawFireball, puffCache
 } from './common.js';
-import { regradePlateClip } from './world.js';
+import { regradePlateClip, drawPlateClip } from './world.js';
 import { drawStatusUnderlay } from './hud.js';
 
 // Damage spots on the sandbag ring (match the sim's smoke emitters at BUNKER.x - 40 + i * 38).
 const SPOT_A = { x: BUNKER.x - 40, y: BUNKER.y + 4 } as const;
 const SPOT_B = { x: BUNKER.x + 36, y: BUNKER.y + 4 } as const;
 
-function drawTornBags(ctx: CanvasRenderingContext2D, x: number, y: number, seed: number) {
+/** Day -> dusk colour mix for pit props that sit on the painted plate (the dusk sand is a darker rose-umber). */
+function duskMix(day: readonly [number, number, number], duskC: readonly [number, number, number], dusk: number) {
+  const k = clamp(dusk, 0, 1);
+  return `rgb(${Math.round(day[0] + (duskC[0] - day[0]) * k)},${Math.round(day[1] + (duskC[1] - day[1]) * k)},${Math.round(day[2] + (duskC[2] - day[2]) * k)})`;
+}
+/**
+ * A blown section of the sandbag ring: a soft soot burn, a ragged dark breach, sand slumped out of
+ * it in a lumpy, shaded pile (matched to the plate's sand, day or dusk) and burst bags with frayed
+ * ends. Everything is shaded so it sits in the painting (no flat wedges).
+ */
+function drawTornBags(ctx: CanvasRenderingContext2D, x: number, y: number, seed: number, dusk = 0) {
   ctx.save();
-  // Soot + blast hole punched into the ring
-  sootHalo(ctx, x, y - 1, 26, 10, 1);
+  sootStain(ctx, x, y - 1, 26, 9, 0.55, 'burn');
+  sootStain(ctx, x, y - 2, 15, 6, 0.6, 'soot');
   ctx.globalAlpha = 1;
-  ctx.fillStyle = '#140D09';
+  // Breach punched into the ring
+  ctx.fillStyle = '#1A110C';
   ctx.beginPath();
-  ctx.moveTo(x - 11, y - 4); ctx.lineTo(x - 6, y - 9); ctx.lineTo(x + 1, y - 6); ctx.lineTo(x + 7, y - 10); ctx.lineTo(x + 12, y - 3);
-  ctx.lineTo(x + 9, y + 3); ctx.lineTo(x - 8, y + 4); ctx.closePath(); ctx.fill();
-  // Spilled sand fanning down the slope
-  ctx.fillStyle = '#C99A62';
-  ctx.beginPath(); ctx.moveTo(x - 7, y + 2); ctx.quadraticCurveTo(x + 2, y + 6, x + 16, y + 15); ctx.lineTo(x - 12, y + 15); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#E8C48E';
-  ctx.beginPath(); ctx.moveTo(x - 4, y + 3); ctx.quadraticCurveTo(x + 2, y + 6, x + 9, y + 13); ctx.lineTo(x - 3, y + 13); ctx.closePath(); ctx.fill();
-  // Ripped bag halves with frayed edges
-  const bags: ReadonlyArray<readonly [number, number, number]> = [[-15, -3, -0.5], [15, -4, 0.45], [2, 6, 0.15]];
+  ctx.moveTo(x - 11, y - 4); ctx.lineTo(x - 6, y - 8.5); ctx.lineTo(x + 1, y - 6); ctx.lineTo(x + 7, y - 9.5); ctx.lineTo(x + 12, y - 3);
+  ctx.lineTo(x + 9, y + 2); ctx.lineTo(x - 8, y + 3); ctx.closePath(); ctx.fill();
+  // Spilled sand: a lumpy pile slumping down the slope, shadowed underneath, lit on top, grainy.
+  const sandD = duskMix([150, 112, 72], [112, 68, 58], dusk), sandM = duskMix([186, 146, 98], [140, 92, 76], dusk), sandL = duskMix([214, 178, 128], [168, 116, 94], dusk);
+  const lumps: ReadonlyArray<readonly [number, number, number, number]> = [[-3, 4, 8, 3.4], [3, 7, 7, 3], [-6, 8, 5.5, 2.6], [7, 10.5, 5, 2.2], [0, 11, 4.5, 2]];
+  ctx.fillStyle = sandD;
+  ctx.beginPath();
+  for (const [lx, ly, rx, ry] of lumps) { ctx.moveTo(x + lx + rx, y + ly + 0.8); ctx.ellipse(x + lx, y + ly + 0.8, rx, ry, 0, 0, TAU); }
+  ctx.fill();
+  ctx.fillStyle = sandM;
+  ctx.beginPath();
+  for (const [lx, ly, rx, ry] of lumps) { ctx.moveTo(x + lx + rx * 0.86, y + ly - 0.3); ctx.ellipse(x + lx, y + ly - 0.3, rx * 0.86, ry * 0.78, 0, 0, TAU); }
+  ctx.fill();
+  ctx.fillStyle = sandL;
+  ctx.beginPath();
+  for (const [lx, ly, rx, ry] of lumps) { ctx.moveTo(x + lx + rx * 0.45 - 1, y + ly - ry * 0.45); ctx.ellipse(x + lx - 1, y + ly - ry * 0.45, rx * 0.45, ry * 0.3, 0, 0, TAU); }
+  ctx.fill();
+  ctx.fillStyle = sandD;
+  for (let i = 0; i < 7; i++) ctx.fillRect(x - 8 + hash01(seed + i * 2.1) * 18, y + 3 + hash01(seed + i * 3.7) * 9, 1.1, 1.1);
+  // Burst bags with frayed ends, dusk-matched burlap.
+  const bagC = duskMix([128, 98, 66], [98, 66, 54], dusk), bagL = duskMix([170, 136, 96], [128, 88, 70], dusk);
+  const bags: ReadonlyArray<readonly [number, number, number]> = [[-15, -3, -0.5], [15, -4, 0.45], [4, 5, 0.15]];
   bags.forEach(([bx, by, rot], i) => {
     ctx.save(); ctx.translate(x + bx, y + by); ctx.rotate(rot + (hash01(seed + i) - 0.5) * 0.2);
-    ctx.fillStyle = '#8E6E4A'; ctx.strokeStyle = '#2C1E14'; ctx.lineWidth = 1.1;
+    ctx.fillStyle = bagC; ctx.strokeStyle = '#2C1E14'; ctx.lineWidth = 1.1;
     ctx.beginPath(); ctx.moveTo(-7, -3); ctx.lineTo(4, -3.5); ctx.lineTo(6, -1.5); ctx.lineTo(4.5, 0); ctx.lineTo(6.5, 1.8); ctx.lineTo(4, 3.4); ctx.lineTo(-7, 3); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#B9966A'; ctx.fillRect(-5.5, -2.4, 8, 1.4);
+    ctx.fillStyle = bagL; ctx.fillRect(-5.5, -2.4, 8, 1.3);
+    ctx.fillStyle = 'rgba(30,20,14,0.35)'; ctx.fillRect(-6, 1.2, 9.5, 1.4);
     ctx.restore();
   });
   ctx.restore();
@@ -63,7 +88,7 @@ const INK = '#14100C', OLIVE = '#3F5A44', OLIVE_D = '#2A3D2F', SKIN = '#E2B08C';
  * outline, olive kit and the friendly cyan accent (helmet band + scarf) so the defenders read as
  * peers of the enemy infantry. pose: 0 gunner (arms on the gun), 1 spotter (binoculars), 2 loader (shell).
  */
-function drawCrewman(ctx: CanvasRenderingContext2D, pose: 0 | 1 | 2, dusk: number, armLift = 0) {
+function drawCrewman(ctx: CanvasRenderingContext2D, pose: 0 | 1 | 2 | 3, dusk: number, armLift = 0) {
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   // Silhouette underlay: one dark pass a touch larger than the figure = crisp outline.
   ctx.fillStyle = INK; ctx.strokeStyle = INK; ctx.lineWidth = 2.6;
@@ -71,7 +96,8 @@ function drawCrewman(ctx: CanvasRenderingContext2D, pose: 0 | 1 | 2, dusk: numbe
   ctx.beginPath(); ctx.arc(0.6, -26.2, 5.2, 0, TAU); ctx.fill();
   ctx.beginPath(); ctx.ellipse(0, -28.6, 7.4, 5.2, 0, Math.PI, TAU); ctx.fill();
   // Arm reach (outline)
-  const hx = pose === 0 ? 12 : pose === 1 ? 7 : 8, hy = pose === 0 ? -17 - armLift : pose === 1 ? -25 : -15;
+  // pose 3: cheering, fist punched up (armLift wobbles it).
+  const hx = pose === 0 ? 12 : pose === 1 ? 7 : pose === 3 ? 5 + armLift * 0.3 : 8, hy = pose === 0 ? -17 - armLift : pose === 1 ? -25 : pose === 3 ? -37 - armLift : -15;
   ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(1, -19); ctx.lineTo(hx, hy); ctx.stroke();
   // Legs + torso
   ctx.fillStyle = '#4B4432'; ctx.fillRect(-4.6, -11, 4, 11); ctx.fillRect(0.8, -11, 4, 11);
@@ -85,7 +111,7 @@ function drawCrewman(ctx: CanvasRenderingContext2D, pose: 0 | 1 | 2, dusk: numbe
   ctx.beginPath(); ctx.moveTo(-3, -22.4); ctx.lineTo(-6.4, -19.6 + Math.sin(clock * 9) * 0.8); ctx.lineTo(-4.2, -21.4); ctx.closePath(); ctx.fill();
   // Arm
   ctx.strokeStyle = OLIVE; ctx.lineWidth = 3.4; ctx.beginPath(); ctx.moveTo(1, -19); ctx.lineTo(hx, hy); ctx.stroke();
-  ctx.fillStyle = SKIN; ctx.beginPath(); ctx.arc(hx, hy, 1.7, 0, TAU); ctx.fill();
+  ctx.fillStyle = SKIN; ctx.beginPath(); ctx.arc(hx, hy, pose === 3 ? 2.3 : 1.7, 0, TAU); ctx.fill();
   if (pose === 1) { ctx.fillStyle = '#1C2228'; ctx.fillRect(hx - 1, hy - 2.4, 4.6, 3); ctx.fillStyle = 'rgba(160,220,255,0.8)'; ctx.fillRect(hx + 2.8, hy - 2, 1, 2); }
   if (pose === 2) { ctx.fillStyle = '#5A5868'; ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(hx - 2, hy - 6, 4, 8, 1.6); ctx.fill(); ctx.stroke(); ctx.fillStyle = COLORS.mortar; ctx.fillRect(hx - 2, hy - 2, 4, 1.2); }
   // Head + helmet with the cyan band and a rim light
@@ -458,27 +484,32 @@ export function drawBunker(ctx: CanvasRenderingContext2D, g: Game, dusk: number)
       ctx.translate(fx, fy);
       ctx.rotate(jitter);
       ctx.globalCompositeOperation = 'lighter';
-      drawGlow(ctx, 'warm', 8, 0, 30 + mf * 18, 0.95 * mf);
-      drawGlow(ctx, 'hot', 4, 0, 12 + mf * 7, mf);
+      drawGlow(ctx, 'warm', 10, 0, 38 + mf * 20, 0.95 * mf);
+      drawGlow(ctx, 'hot', 5, 0, 15 + mf * 9, mf);
       ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = 1;
       // Jagged multi-spike flash: long forward tongue, side petals, white-hot core (opaque, so it
       // stays saturated orange against a bright sky instead of washing out).
-      const L = 26 + mf * 22 + flick * 7;
+      const L = 32 + mf * 28 + flick * 8;
       ctx.fillStyle = 'rgba(120,30,8,0.55)';
       ctx.beginPath();
-      ctx.moveTo(-1, -4); ctx.lineTo(7, -14 * mf - 3); ctx.lineTo(10, -5); ctx.lineTo(L * 0.6, -7.5 * mf); ctx.lineTo(L + 2, 0);
-      ctx.lineTo(L * 0.6, 7.5 * mf); ctx.lineTo(10, 5); ctx.lineTo(7, 14 * mf + 3); ctx.lineTo(-1, 4);
+      ctx.moveTo(-1, -4.5); ctx.lineTo(8, -17 * mf - 3.5); ctx.lineTo(11, -5.5); ctx.lineTo(L * 0.6, -9 * mf); ctx.lineTo(L + 2.5, 0);
+      ctx.lineTo(L * 0.6, 9 * mf); ctx.lineTo(11, 5.5); ctx.lineTo(8, 17 * mf + 3.5); ctx.lineTo(-1, 4.5);
       ctx.closePath(); ctx.fill();
       ctx.fillStyle = `rgba(255,124,28,${0.95 * mf + 0.05})`;
       ctx.beginPath();
-      ctx.moveTo(0, -3); ctx.lineTo(7, -12 * mf - 2); ctx.lineTo(9, -4); ctx.lineTo(L * 0.6, -6 * mf); ctx.lineTo(L, 0);
-      ctx.lineTo(L * 0.6, 6 * mf); ctx.lineTo(9, 4); ctx.lineTo(7, 12 * mf + 2); ctx.lineTo(0, 3);
+      ctx.moveTo(0, -3.4); ctx.lineTo(8, -15 * mf - 2.5); ctx.lineTo(10, -4.5); ctx.lineTo(L * 0.6, -7.5 * mf); ctx.lineTo(L, 0);
+      ctx.lineTo(L * 0.6, 7.5 * mf); ctx.lineTo(10, 4.5); ctx.lineTo(8, 15 * mf + 2.5); ctx.lineTo(0, 3.4);
       ctx.closePath(); ctx.fill();
       ctx.fillStyle = `rgba(255,214,90,${mf})`;
-      ctx.beginPath(); ctx.moveTo(0, -2.2); ctx.lineTo(6, -6.5 * mf); ctx.lineTo(7, -2.4); ctx.lineTo(L * 0.72, 0); ctx.lineTo(7, 2.4); ctx.lineTo(6, 6.5 * mf); ctx.lineTo(0, 2.2); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(0, -2.6); ctx.lineTo(7, -8 * mf); ctx.lineTo(8, -2.8); ctx.lineTo(L * 0.74, 0); ctx.lineTo(8, 2.8); ctx.lineTo(7, 8 * mf); ctx.lineTo(0, 2.6); ctx.closePath(); ctx.fill();
       ctx.fillStyle = `rgba(255,255,244,${mf})`;
-      ctx.beginPath(); ctx.ellipse(4, 0, 6 + mf * 4, 2.2, 0, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(5, 0, 7 + mf * 5, 2.6, 0, 0, TAU); ctx.fill();
+      // White-hot starburst bloom at the muzzle (soft additive sprite).
+      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, mf);
+      const fr = 13 + mf * 8;
+      ctx.drawImage(getFlash(), 4 - fr, -fr, fr * 2, fr * 2);
+      ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
       ctx.restore();
       // the idle barrel keeps a faint afterglow
       ctx.globalCompositeOperation = 'lighter';
@@ -504,34 +535,37 @@ export function drawBunker(ctx: CanvasRenderingContext2D, g: Game, dusk: number)
     }
   }
   // Crew: the gunner slides between AA mount and mortar; a spotter glasses the field from the
-  // left of the pit. Both are drawn at enemy-infantry scale with crisp outlines and cyan accents.
+  // left of the pit. Drawn a touch larger than enemy infantry (~28 px above the bags: the player's
+  // own position needs presence), crisp outlines and cyan accents. In the relief both stand up and cheer.
   if (!lost) {
-    const sc = 0.86;
+    const sc = 1;
+    const cheer = g.status === 'relief';
+    const hop = (ph: number) => (cheer ? -Math.abs(Math.sin(clock * 5.2 + ph)) * 2.6 : 0);
     // Spotter (crouches while the mortar is laid, glasses the field otherwise)
-    const sx = BUNKER.x - 42, sy = BUNKER.y + 3 + sw * 3 + Math.sin(clock * 1.7) * 0.4;
+    const sx = BUNKER.x - 42, sy = BUNKER.y + 3 + (cheer ? -1 : sw * 3) + Math.sin(clock * 1.7) * 0.4 + hop(1.3);
     ctx.save(); ctx.translate(sx, sy); ctx.scale(sc, sc);
-    drawCrewman(ctx, sw > 0.5 ? 2 : 1, dusk);
+    drawCrewman(ctx, cheer ? 3 : sw > 0.5 ? 2 : 1, dusk, cheer ? Math.sin(clock * 10.4 + 1.3) * 2 : 0);
     ctx.restore();
-    const gx = lerp(PIVOT.x - 15, mx - 13, sw) - kick * 1.2 * (1 - sw), gy = PIVOT.y + 17 - Math.sin(sw * Math.PI) * 3 + kick * 1.1 * (1 - sw);
+    const gx = lerp(PIVOT.x - 15, mx - 13, sw) - kick * 1.2 * (1 - sw), gy = PIVOT.y + 17 - Math.sin(sw * Math.PI) * 3 + kick * 1.1 * (1 - sw) + hop(0);
     ctx.save(); ctx.translate(gx, gy); ctx.scale(sc, sc);
-    drawCrewman(ctx, sw > 0.5 ? 2 : 0, dusk, sw > 0.5 ? 0 : Math.sin(g.aimAngle) * 6);
+    drawCrewman(ctx, cheer ? 3 : sw > 0.5 ? 2 : 0, dusk, cheer ? Math.sin(clock * 10.4) * 2 : sw > 0.5 ? 0 : Math.sin(g.aimAngle) * 6);
     ctx.restore();
   }
-  // Re-draw the front sandbags over the gun bases so the pit has depth.
-  const src = [assets.plateDay, assets.plateDusk];
-  const { x: fx, y: fy, w: fw, h: fh } = SANDBAG_OVERLAY;
-  const duskOnly = !!assets.plateDusk && dusk >= 0.97; // same blend as drawBackdrop
-  const drawBags = (base: number) => {
+  // Re-draw the front sandbags over the gun bases so the pit has depth: the baked, graded plate's
+  // own pixels inside the bag silhouette (plus this frame's live world light), so the patch matches
+  // the world exactly; raw plate patches + a re-applied grade only without a baked plate.
+  if (!drawPlateClip(ctx, bagFrontPath())) {
+    const src = [assets.plateDay, assets.plateDusk];
+    const { x: fx, y: fy, w: fw, h: fh } = SANDBAG_OVERLAY;
+    const duskOnly = !!assets.plateDusk && dusk >= 0.97; // same blend as drawBackdrop
     for (let i = 0; i < 2; i++) {
       const img = src[i]; if (!img || (i === 0 && duskOnly)) continue;
-      const al = (i === 0 ? 1 : duskOnly ? 1 : dusk) * base; if (al <= 0.001) continue;
+      const al = i === 0 ? 1 : duskOnly ? 1 : dusk; if (al <= 0.001) continue;
       ctx.globalAlpha = al; ctx.drawImage(platePatch(img, i), fx, fy, fw, fh);
     }
-  };
-  drawBags(1);
-  ctx.globalAlpha = 1;
-  // The bags are raw plate: give them the same world grade (and status underlay) as the rest of the plate.
-  regradePlateClip(ctx, bagFrontPath());
+    ctx.globalAlpha = 1;
+    regradePlateClip(ctx, bagFrontPath());
+  }
   ctx.save(); ctx.clip(bagFrontPath()); drawStatusUnderlay(ctx, g); ctx.restore();
 
   // Warm muzzle bounce-light across sandbags and gunner while the gun is firing.
@@ -562,26 +596,40 @@ export function drawBunker(ctx: CanvasRenderingContext2D, g: Game, dusk: number)
     drawEmbers(ctx, BUNKER.x, BUNKER.y - 10, 120, 170, 22, 5.5, 1);
   } else {
     // Damage states. integrity 2: torn, smoking sandbags. integrity 1: the ring is on fire.
+    // Once the relief wing arrives the fires die down to smouldering wisps: victory must not look
+    // like the position burning.
+    const settle = g.status === 'relief' ? smoothstep(0, 2.2, g.statusTimer) : 0, burn = 1 - settle;
     if (g.integrity <= 2) {
-      drawTornBags(ctx, SPOT_A.x, SPOT_A.y, 1.3);
-      drawSmokeColumn(ctx, SPOT_A.x + 2, SPOT_A.y - 8, 0.43, {
+      drawTornBags(ctx, SPOT_A.x, SPOT_A.y, 1.3, dusk);
+      if (burn > 0.02) drawSmokeColumn(ctx, SPOT_A.x + 2, SPOT_A.y - 8, 0.43, {
         height: g.integrity <= 1 ? 150 : 95, width: g.integrity <= 1 ? 13 : 9, count: 7, color: g.integrity <= 1 ? SMOKE.black : SMOKE.dark, topColor: SMOKE.grey,
-        alpha: g.integrity <= 1 ? 0.85 : 0.7, speed: 0.3, drift: 0.4
+        alpha: (g.integrity <= 1 ? 0.85 : 0.7) * burn, speed: 0.3, drift: 0.4
       }, 'pit');
       ctx.globalAlpha = 1;
     }
     if (g.integrity <= 1) {
-      drawTornBags(ctx, SPOT_B.x, SPOT_B.y, 4.1);
-      ctx.globalCompositeOperation = 'lighter';
-      const fl = 0.8 + 0.2 * Math.sin(clock * 12) * Math.sin(clock * 4.7);
-      drawGlow(ctx, 'warm', SPOT_B.x, SPOT_B.y - 12, 46, 0.6 * fl);
-      ctx.globalCompositeOperation = 'source-over';
-      drawSmokeColumn(ctx, SPOT_B.x + 2, SPOT_B.y - 22, 0.83, { height: 210, width: 20, count: 7, color: SMOKE.black, topColor: SMOKE.dark, alpha: 0.92, speed: 0.24, drift: 0.42 }, 'pit');
-      drawFlame(ctx, SPOT_B.x - 4, SPOT_B.y + 1, 20, 30, 1.1);
-      drawFlame(ctx, SPOT_B.x + 9, SPOT_B.y + 3, 16, 22, 2.7);
-      drawFlame(ctx, SPOT_A.x + 2, SPOT_A.y + 2, 13, 18, 6.6);
+      drawTornBags(ctx, SPOT_B.x, SPOT_B.y, 4.1, dusk);
+      if (burn > 0.02) {
+        ctx.globalCompositeOperation = 'lighter';
+        const fl = 0.8 + 0.2 * Math.sin(clock * 12) * Math.sin(clock * 4.7);
+        drawGlow(ctx, 'warm', SPOT_B.x, SPOT_B.y - 12, 40, 0.55 * fl * burn);
+        ctx.globalCompositeOperation = 'source-over';
+        drawSmokeColumn(ctx, SPOT_B.x + 2, SPOT_B.y - 22, 0.83, { height: 210, width: 20, count: 7, color: SMOKE.black, topColor: SMOKE.dark, alpha: 0.92 * burn, speed: 0.24, drift: 0.42 }, 'pit');
+        drawFlame(ctx, SPOT_B.x - 4, SPOT_B.y + 1, 20, 30 * burn, 1.1, burn);
+        drawFlame(ctx, SPOT_B.x + 9, SPOT_B.y + 3, 16, 22 * burn, 2.7, burn);
+        drawFlame(ctx, SPOT_A.x + 2, SPOT_A.y + 2, 13, 18 * burn, 6.6, burn);
+        ctx.globalAlpha = 1;
+        drawEmbers(ctx, SPOT_B.x + 4, SPOT_B.y - 8, 30, 90, 8, 2.2, 0.9 * burn);
+      }
+    }
+    if (settle > 0.02 && g.integrity <= 2) {
+      // Smouldering: a thin pale wisp curling off each breach, and a few dying embers.
+      drawSmokeColumn(ctx, SPOT_A.x + 1, SPOT_A.y - 5, 0.37, { height: 70, width: 4.5, count: 4, color: SMOKE.grey, topColor: SMOKE.light, alpha: 0.5 * settle, speed: 0.32, drift: 0.55 }, 'none');
+      if (g.integrity <= 1) {
+        drawSmokeColumn(ctx, SPOT_B.x + 1, SPOT_B.y - 5, 0.61, { height: 80, width: 5, count: 4, color: SMOKE.grey, topColor: SMOKE.light, alpha: 0.5 * settle, speed: 0.3, drift: 0.6 }, 'none');
+        drawEmbers(ctx, SPOT_B.x, SPOT_B.y - 3, 14, 26, 3, 7.7, 0.55 * settle);
+      }
       ctx.globalAlpha = 1;
-      drawEmbers(ctx, SPOT_B.x + 4, SPOT_B.y - 8, 30, 90, 8, 2.2, 0.9);
     }
   }
   // Hit flash: sandbags blow out white-hot and the pit flares when a round lands.
@@ -595,36 +643,65 @@ export function drawBunker(ctx: CanvasRenderingContext2D, g: Game, dusk: number)
   }
 }
 
+/** Hostile telegraph anchors of this frame (threat positions, plus the tag/arc zone above ground threats). */
+const anchors: number[] = [];
+function threatAnchors(g: Game) {
+  anchors.length = 0;
+  for (const t of g.nextThreats()) {
+    anchors.push(t.x, t.y);
+    if (t.kind === 'tank' || t.kind === 'banzai' || t.kind === 'commando') anchors.push(t.x, t.y - 30);
+  }
+}
+/** 0 (clear) .. 1 (on top of a hostile telegraph) for a point, by distance to the nearest anchor. */
+function overlapAt(x: number, y: number, r: number) {
+  let best = 0;
+  for (let i = 0; i < anchors.length; i += 2) {
+    const d = Math.hypot(anchors[i]! - x, anchors[i + 1]! - y);
+    if (d < r) best = Math.max(best, 1 - smoothstep(r * 0.55, r, d));
+  }
+  return best;
+}
+
 /**
  * The player's own mortar preview, in the friendly cyan language: a thin dotted arc, a cyan landing
  * ellipse and corner brackets on targets in the blast. Deliberately quiet (drawn under the enemy
- * telegraphs, which come after) so it never reads as an incoming threat.
+ * telegraphs, which come after) so it never reads as an incoming threat, and it steps back (dimmer,
+ * thinner) wherever it would sit on a hostile telegraph, so the threat stays the loudest thing there.
  */
 export function drawAimAids(ctx: CanvasRenderingContext2D, g: Game) {
   if (g.status !== 'active' || g.weapon !== 'mortar') return;
   const s = g.mortarSolution(g.mortarTargetX), gy = groundAt(g.mortarTargetX), tx = g.mortarTargetX;
-  const arc = new Path2D();
+  threatAnchors(g);
+  // Split the arc into clear stretches and stretches crossing a telegraph.
+  const clear = new Path2D(), near = new Path2D();
+  let prev: { x: number; y: number; n: boolean } | null = null;
   for (let i = 0; i <= 28; i++) {
     const t = s.t * i / 28, x = s.x0 + s.vx * t, y = s.y0 + s.vy * t + 0.5 * WEAPONS.mortar.gravity * t * t;
-    if (i) arc.lineTo(x, y); else arc.moveTo(x, y);
+    const n = overlapAt(x, y, 64) > 0.3;
+    if (prev) { const p = prev.n || n ? near : clear; p.moveTo(prev.x, prev.y); p.lineTo(x, y); }
+    prev = { x, y, n };
   }
+  // The landing zone steps back as a whole when it sits on an aiming tank, a banzai lane or a commando.
+  const zoneDim = overlapAt(tx, gy - 10, 96), zk = 1 - 0.55 * zoneDim;
   ctx.save();
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   // Dotted arc: dark pips under cyan pips, marching toward the impact point.
   ctx.setLineDash([0.1, 8]); ctx.lineDashOffset = -clock * 22;
-  ctx.strokeStyle = 'rgba(4,18,24,0.6)'; ctx.lineWidth = 4.4; ctx.stroke(arc);
-  ctx.strokeStyle = 'rgba(127,227,240,0.9)'; ctx.lineWidth = 2.4; ctx.stroke(arc);
+  ctx.strokeStyle = 'rgba(4,18,24,0.6)'; ctx.lineWidth = 4.2; ctx.stroke(clear);
+  ctx.strokeStyle = 'rgba(127,227,240,0.9)'; ctx.lineWidth = 2.3; ctx.stroke(clear);
+  ctx.strokeStyle = 'rgba(4,18,24,0.3)'; ctx.lineWidth = 2.8; ctx.stroke(near);
+  ctx.strokeStyle = 'rgba(127,227,240,0.38)'; ctx.lineWidth = 1.4; ctx.stroke(near);
   ctx.setLineDash([]); ctx.lineDashOffset = 0;
   // Landing zone: cyan lethal ellipse over a dark underlay, a faint stun ring, a centre pip.
   const pulse = 0.5 + 0.5 * Math.sin(clock * 6);
   const lo = WEAPONS.mortar.lethalOuter, so = WEAPONS.mortar.stunOuter;
-  ctx.strokeStyle = 'rgba(4,18,24,0.5)'; ctx.lineWidth = 3.6;
+  ctx.strokeStyle = `rgba(4,18,24,${0.5 * zk})`; ctx.lineWidth = 3.6 - 1.4 * zoneDim;
   ctx.beginPath(); ctx.ellipse(tx, gy, lo, lo * 0.18, 0, 0, TAU); ctx.stroke();
-  ctx.strokeStyle = COLORS.friendly; ctx.globalAlpha = 0.7 + 0.25 * pulse; ctx.lineWidth = 1.7;
+  ctx.strokeStyle = COLORS.friendly; ctx.globalAlpha = (0.7 + 0.25 * pulse) * zk; ctx.lineWidth = 1.7 - 0.6 * zoneDim;
   ctx.beginPath(); ctx.ellipse(tx, gy, lo, lo * 0.18, 0, 0, TAU); ctx.stroke();
-  ctx.globalAlpha = 0.3; ctx.lineWidth = 1.2; ctx.setLineDash([5, 6]);
+  ctx.globalAlpha = 0.3 * zk; ctx.lineWidth = 1.2; ctx.setLineDash([5, 6]);
   ctx.beginPath(); ctx.ellipse(tx, gy, so, so * 0.18, 0, 0, TAU); ctx.stroke();
-  ctx.setLineDash([]); ctx.globalAlpha = 0.85;
+  ctx.setLineDash([]); ctx.globalAlpha = 0.85 * zk;
   ctx.fillStyle = 'rgba(4,18,24,0.6)'; ctx.beginPath(); ctx.ellipse(tx, gy, 4.2, 1.9, 0, 0, TAU); ctx.fill();
   ctx.fillStyle = COLORS.friendly; ctx.beginPath(); ctx.ellipse(tx, gy, 2.6, 1.1, 0, 0, TAU); ctx.fill();
   ctx.globalAlpha = 1;
@@ -651,10 +728,12 @@ export function drawAimAids(ctx: CanvasRenderingContext2D, g: Game) {
   }
   if (any) {
     const bp = 0.55 + 0.45 * Math.sin(clock * 12);
-    ctx.strokeStyle = 'rgba(4,18,24,0.6)'; ctx.lineWidth = 3; ctx.stroke(under);
-    ctx.lineWidth = 1.5;
+    ctx.globalAlpha = zk;
+    ctx.strokeStyle = 'rgba(4,18,24,0.6)'; ctx.lineWidth = 3 - zoneDim; ctx.stroke(under);
+    ctx.lineWidth = 1.5 - 0.4 * zoneDim;
     ctx.strokeStyle = `rgba(200,250,255,${0.7 + 0.3 * bp})`; ctx.stroke(lethalP);
     ctx.strokeStyle = `rgba(127,227,240,${0.4 + 0.3 * bp})`; ctx.stroke(stunP);
+    ctx.globalAlpha = 1;
   }
   ctx.restore();
 }
@@ -670,10 +749,11 @@ export function drawCursor(ctx: CanvasRenderingContext2D, g: Game) {
   ctx.save(); ctx.translate(m.x, m.y);
   ctx.lineCap = 'round';
   const aa = g.weapon === 'aa';
-  const col = aa ? COLORS.friendly : COLORS.mortar;
+  // Friendly language: both reticles are cyan (the mortar's is told apart by its shape and kept thin).
+  const col = COLORS.friendly;
   const heat = aa ? g.aaHeat : g.mortarHeat;
-  ctx.strokeStyle = 'rgba(6,10,12,0.88)'; ctx.lineWidth = 4.6; reticle(ctx, aa);
-  ctx.strokeStyle = heat.overheated ? COLORS.heatHot : col; ctx.lineWidth = 2.1; reticle(ctx, aa);
+  ctx.strokeStyle = 'rgba(6,10,12,0.88)'; ctx.lineWidth = aa ? 4.6 : 3.6; reticle(ctx, aa);
+  ctx.strokeStyle = heat.overheated ? COLORS.heatHot : col; ctx.lineWidth = aa ? 2.1 : 1.5; reticle(ctx, aa);
   // centre pip
   ctx.fillStyle = 'rgba(6,10,12,0.88)'; ctx.beginPath(); ctx.arc(0, 0, 2.3, 0, TAU); ctx.fill();
   ctx.fillStyle = heat.overheated ? COLORS.heatHot : col; ctx.beginPath(); ctx.arc(0, 0, 1.2, 0, TAU); ctx.fill();

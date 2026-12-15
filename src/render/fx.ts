@@ -7,8 +7,8 @@ import { clamp, lerp, smoothstep } from '../collision.js';
 import type { Game } from '../game.js';
 import type { Explosion, Particle } from '../types.js';
 import {
-  TAU, BEDROCK_Y, clock, pos, duskAmount, reducedMotion, hash01, parseColor, darkenColor, drawGlow, smokeSprite, drawFireball, getFireball, getGlow, toneLum,
-  fxBudget, spend, FillBatch, glowInto, puffInto, fireballInto, type GlowKind
+  TAU, BEDROCK_Y, clock, pos, reducedMotion, hash01, parseColor, darkenColor, drawGlow, smokeSprite, drawFireball, getFireball, getGlow, toneLum,
+  fxBudget, spend, FillBatch, glowInto, puffInto, fireballInto, getFlash, type GlowKind
 } from './common.js';
 
 type Pt = { x: number; y: number };
@@ -129,8 +129,9 @@ export function drawProjectiles(ctx: CanvasRenderingContext2D, g: Game, a: numbe
       ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1;
       ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(pr.angle); ctx.scale(sc, sc);
       // Flame plume
-      const fl = 12 + Math.sin(clock * 83 + pr.id * 3.1) * 3.5 + Math.sin(clock * 41 + pr.id) * 2;
-      drawGlow(ctx, 'ember', -11, 0, 13, 0.9);
+      // (No glow disc around the round: a small hot core at the nozzle, the plume does the rest.)
+      const fl = (heavy ? 15 : 12) + Math.sin(clock * 83 + pr.id * 3.1) * 3.5 + Math.sin(clock * 41 + pr.id) * 2;
+      drawGlow(ctx, 'hot', -10, 0, 5.5, 0.8);
       ctx.globalAlpha = 1;
       ctx.fillStyle = '#FF5A1E'; ctx.beginPath(); ctx.moveTo(-9, -3.6); ctx.quadraticCurveTo(-9 - fl * 0.5, -3.2, -9 - fl, 0); ctx.quadraticCurveTo(-9 - fl * 0.5, 3.2, -9, 3.6); ctx.closePath(); ctx.fill();
       ctx.fillStyle = '#FFD45A'; ctx.beginPath(); ctx.moveTo(-9, -2.2); ctx.lineTo(-9 - fl * 0.66, 0); ctx.lineTo(-9, 2.2); ctx.closePath(); ctx.fill();
@@ -148,22 +149,10 @@ export function drawProjectiles(ctx: CanvasRenderingContext2D, g: Game, a: numbe
       ctx.fillStyle = '#2A1612';
       ctx.beginPath(); ctx.moveTo(7, -3); ctx.quadraticCurveTo(12.5, -1.8, 13.5, 0); ctx.quadraticCurveTo(12.5, 1.8, 7, 3); ctx.closePath(); ctx.fill(); ctx.stroke();
       ctx.restore();
-      if (heavy) {
-        // Hostile homing ring: dark under-stroke + pulsing red so it holds over sky and fire.
-        const pulse = 0.5 + 0.5 * Math.sin(clock * (pr.weave > 0 ? 40 : 26) + pr.id);
-        const rr = 17 + pulse * 2.5;
-        ctx.globalAlpha = 1;
-        ctx.strokeStyle = 'rgba(20,6,8,0.55)'; ctx.lineWidth = 3.6;
-        ctx.beginPath(); ctx.arc(p.x, p.y, rr, 0, TAU); ctx.stroke();
-        ctx.strokeStyle = `rgba(255,61,72,${0.7 + 0.3 * pulse})`; ctx.lineWidth = 1.8;
-        ctx.setLineDash([7, 4]); ctx.lineDashOffset = -clock * 30;
-        ctx.beginPath(); ctx.arc(p.x, p.y, rr, 0, TAU); ctx.stroke();
-        ctx.setLineDash([]); ctx.lineDashOffset = 0;
-      }
     } else {
       // Tank shell: glowing red-orange slug with a dark core outline (its grey smoke wake is batched above).
       ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1;
-      drawGlow(ctx, 'red', p.x, p.y, 18, 1);
+      drawGlow(ctx, 'red', p.x, p.y, 9, 0.85);
       ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
       ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(pr.angle);
       ctx.fillStyle = '#FF5A26'; ctx.strokeStyle = '#1A0806'; ctx.lineWidth = 1.6;
@@ -226,6 +215,7 @@ function drawTracers(ctx: CanvasRenderingContext2D, g: Game, a: number) {
 // Everything is accumulated into union-fill batches (one fill per style, see FillBatch) plus a
 // few budgeted sprites for the newest blasts, so a carpet of blasts costs a few dozen draw ops.
 
+const SMOKE_PALE = 'rgb(150,142,136)';
 const BLAST_SMOKE = 'rgb(50,43,38)', BLAST_SMOKE_TOP = 'rgb(100,90,80)', AIR_SMOKE = 'rgb(72,63,56)', DUST_TONE = 'rgb(208,172,124)';
 const blastSeed = (e: Explosion) => hash01(e.x * 0.731 + e.y * 1.913 + e.maxLife * 17.3);
 const easeOut = (k: number) => 1 - (1 - Math.min(1, k / 0.4)) ** 3;
@@ -234,11 +224,11 @@ const easeOut = (k: number) => 1 - (1 - Math.min(1, k / 0.4)) ** 3;
 const bBack = new FillBatch();   // scene bloom (additive), shock rings
 const bSmoke = new FillBatch();  // soft vector smoke
 const bFire = new FillBatch();   // vector fireballs
-const bLight = new FillBatch();  // fireball glow + flash bloom (additive)
-const bFlash = new FillBatch();  // opaque white-hot flash cores (over the fireballs)
+const bLight = new FillBatch();  // fireball glow (additive)
+const bFlash = new FillBatch();  // flak flash cores (over the fireballs)
 const bFront = new FillBatch();  // flash streaks, spark streaks (additive)
-/** White-flash stage: held at full strength for FLASH_HOLD s, then gone in FLASH_FADE s. */
-const FLASH_HOLD = 0.11, FLASH_FADE = 0.06;
+/** White-flash stage: held at full strength for FLASH_HOLD s, then gone in FLASH_FADE s (about three frames). */
+const FLASH_HOLD = 0.03, FLASH_FADE = 0.035;
 interface PendingSprite { kind: 0 | 1; x: number; y: number; r: number; a: number; heat: number; v: number; col: string; lit: boolean; tilt: number; }
 const smokeSprites: PendingSprite[] = [], fireSprites: PendingSprite[] = [], backGlows: PendingSprite[] = [], lightGlows: PendingSprite[] = [];
 const spritePool: PendingSprite[] = [];
@@ -249,11 +239,14 @@ function pending(list: PendingSprite[]): PendingSprite {
 }
 function releaseSprites(list: PendingSprite[]) { for (const s of list) spritePool.push(s); list.length = 0; }
 
-/** Big glows get the smooth sprite while the 'glow' budget lasts (vector bands show their edges); small ones are batched bands. */
-function glow(b: FillBatch, list: PendingSprite[], kind: GlowKind, x: number, y: number, r: number, alpha: number) {
+/**
+ * Big glows get the smooth sprite while the 'glow' budget lasts; small ones are batched bands. A big
+ * glow without budget is skipped unless `bands` (stacked hard-edged bands read as a pale disc).
+ */
+function glow(b: FillBatch, list: PendingSprite[], kind: GlowKind, x: number, y: number, r: number, alpha: number, bands = true) {
   if (alpha <= 0.02) return;
   if (r >= 34 && spend('glow')) { const s = pending(list); s.col = kind; s.x = x; s.y = y; s.r = r; s.a = alpha; }
-  else glowInto(b, kind, x, y, r, r >= 34 ? alpha * 0.55 : alpha);
+  else if (r < 34 || bands) glowInto(b, kind, x, y, r, r >= 34 ? alpha * 0.55 : alpha);
 }
 function drawGlowSprites(ctx: CanvasRenderingContext2D, list: PendingSprite[]) {
   if (!list.length) return;
@@ -273,7 +266,7 @@ function blastPuff(sprite: boolean, col: string, variant: number, x: number, y: 
 }
 
 /** Smoke behind the fireball: rising black column + rolling dust skirt, or an air burst's flak ring. */
-function blastSmoke(e: Explosion, seed: number, detail: boolean) {
+function blastSmoke(e: Explosion, seed: number, detail: boolean, spriteOK = detail) {
   const k = clamp(1 - e.life / e.maxLife, 0, 1), age = e.maxLife - e.life, R = e.radius;
   const rnd = (i: number) => hash01(seed * 1013 + i * 7.31);
   const vb = Math.floor(seed * 97);
@@ -289,7 +282,7 @@ function blastSmoke(e: Explosion, seed: number, detail: boolean) {
       const sizeMix = j % 3 === 0 ? 1.25 : j % 3 === 1 ? 0.74 : 1;
       const r = R * (0.27 + 0.17 * hj) * (0.5 + 0.8 * k) * sizeMix;
       const low = 0.45 + 0.55 * smoothstep(12, 70, rise); // thin near the ground, thick once it has risen
-      blastPuff(detail && j % 2 === 1, hj > 0.6 ? BLAST_SMOKE_TOP : BLAST_SMOKE, vb + j, e.x + (rnd(j) - 0.5) * R * 0.6 + k * R * 0.35 * hj, e.y - rise, r,
+      blastPuff(spriteOK && j % 2 === 1, hj > 0.6 ? BLAST_SMOKE_TOP : BLAST_SMOKE, vb + j, e.x + (rnd(j) - 0.5) * R * 0.6 + k * R * 0.35 * hj, e.y - rise, r,
         smokeK * fade * (0.98 - 0.3 * hj) * low, k < 0.55 && hj < 0.5, (rnd(j + 50) - 0.5) * 0.5);
     }
     // Rolling dust skirt low along the sand: thin, so it never buries the ground band.
@@ -306,14 +299,15 @@ function blastSmoke(e: Explosion, seed: number, detail: boolean) {
     for (let j = 0; j < 6; j++) {
       const ang = (j / 6) * TAU + rnd(j + 3) * 0.9, d = R * (0.25 + 0.52 * ease) * (0.75 + 0.5 * rnd(j + 11));
       const r = R * (0.22 + 0.3 * k) * (j % 3 === 0 ? 1.25 : 0.8 + 0.3 * rnd(j + 5));
-      blastPuff(detail && j % 3 === 0, AIR_SMOKE, vb + j, e.x + Math.cos(ang) * d, e.y + Math.sin(ang) * d * 0.82 - k * R * 0.3, r, smokeK * fade * 0.9, k < 0.62, ang + Math.PI / 2);
+      blastPuff(spriteOK && j % 3 === 0, AIR_SMOKE, vb + j, e.x + Math.cos(ang) * d, e.y + Math.sin(ang) * d * 0.82 - k * R * 0.3, r, smokeK * fade * 0.9, k < 0.62, ang + Math.PI / 2);
     }
   }
 }
 
 /** Fireball geometry shared by the fire and light passes. */
 function fireballAt(e: Explosion, k: number) {
-  const fk = k / 0.92, F = e.radius * (0.36 + 0.46 * easeOut(k));
+  // Each blast gets its own size (0.8-1.2x), so a carpet never stamps a row of equal discs.
+  const fk = k / 0.92, F = e.radius * (0.36 + 0.46 * easeOut(k)) * (0.8 + 0.4 * hash01(blastSeed(e) * 3.7 + 0.2));
   const cy = e.kind !== 'air' ? e.y - F * (0.55 + 0.75 * fk) : e.y - F * 0.3 * fk;
   return { fk, F, cy };
 }
@@ -330,7 +324,7 @@ function fireball(sprite: boolean, x: number, y: number, F: number, heat: number
 }
 
 /** Lobed gradient fireball: white-hot, cools to orange and deep red, then chars into black smoke while lobes tear away. */
-function blastFire(e: Explosion, seed: number, detail: boolean, lite = false) {
+function blastFire(e: Explosion, seed: number, detail: boolean, lite = false, spriteOK = detail) {
   const k = clamp(1 - e.life / e.maxLife, 0, 1);
   if (k >= 0.92) return;
   const { fk, F, cy } = fireballAt(e, k);
@@ -347,63 +341,63 @@ function blastFire(e: Explosion, seed: number, detail: boolean, lite = false) {
       fireball(i === 0, e.x + Math.cos(ang) * d * 1.1, cy + Math.sin(ang) * d - lk * F * 0.35, F * (0.52 - 0.14 * lk), heat + 0.5, vb + i + 1, a * smoothstep(0.18, 0.3, fk));
     }
   }
-  // The oldest blasts of a carpet keep a two-layer ball (rim + body): they are mostly smoke by now.
-  if (lite && !detail && heat <= 2) { fireballInto(bFire, e.x, cy, F * (1 + 0.12 * fk), heat, vb, a, 2); return; }
-  fireball(detail, e.x, cy, F * (1 + 0.12 * fk), heat, vb, a);
+  // The oldest blasts of a carpet char faster and sooner: a smoke-wrapped, cooling three-layer ball.
+  if (lite && !detail) { fireballInto(bFire, e.x, cy, F * (1 + 0.12 * fk), Math.min(3, heat + 0.8), vb, a * (1 - smoothstep(0.5, 0.88, fk)), 3); return; }
+  fireball(spriteOK, e.x, cy, F * (1 + 0.12 * fk), heat, vb, a);
 }
 
-/** Scene bloom + shock ring (behind), fireball glow + flash (over the fireball). */
-function blastLight(e: Explosion, seed: number, dusk: number, detail: boolean, ring = true) {
+/**
+ * Shock ring (behind), fireball glow and the white flash (over the fireball). The flash is a
+ * short additive starburst no bigger than the victim (<= ~56 px across), soft-edged and gone in
+ * about three frames, so the unit stays readable while it breaks apart; big blasts add a soft
+ * warm bloom. Never an opaque or hard-edged disc.
+ */
+function blastLight(e: Explosion, seed: number, detail: boolean, ring = true) {
   const k = clamp(1 - e.life / e.maxLife, 0, 1);
   const R = e.radius;
   const grounded = e.kind !== 'air';
   const big = e.kind === 'big';
   const rnd = (i: number) => hash01(seed * 1013 + i * 7.31);
-  const sc = R / 56;
   const fy = e.y - (grounded ? R * 0.3 : 0);
-  if (detail) glow(bBack, backGlows, 'warm', e.x, e.y - (grounded ? R * 0.4 : 0), R * (2.2 + k * 0.8), (1 - k) ** 1.3 * (0.4 + 0.24 * dusk) * (big ? 1.15 : 1));
+  const age = e.maxLife - e.life;
   // Shock ring (skipped for the oldest blasts of a carpet: they are lost in the smoke anyway).
-  if (ring && k < 0.5) {
-    const kk = k / 0.5, f = 1 - kk, lw = Math.round((1 + 2.4 * f) * 2) / 2;
+  if (ring && k < (grounded ? 0.45 : 0.32)) {
+    const kk = k / (grounded ? 0.45 : 0.32), f = 1 - kk, lw = Math.round((1 + 2 * f) * 2) / 2;
     if (grounded) {
-      const rx = R * (0.5 + kk * (big ? 2.1 : 1.7)), ry = rx * 0.2;
-      let p = bBack.path('rgb(60,30,14)', 0.4 * f, 'source-over', lw + 2); p.moveTo(e.x + rx, e.y + 1); p.ellipse(e.x, e.y + 1, rx, ry, 0, 0, TAU);
-      p = bBack.path('rgb(255,244,214)', 0.9 * f, 'source-over', lw); p.moveTo(e.x + rx, e.y); p.ellipse(e.x, e.y, rx, ry, 0, 0, TAU);
-      p = bBack.path('rgb(255,236,200)', 0.4 * f, 'source-over', lw * 0.7); p.moveTo(e.x + Math.cos(Math.PI * 1.08) * rx * 0.8, e.y + Math.sin(Math.PI * 1.08) * rx * 0.62);
-      p.ellipse(e.x, e.y, rx * 0.8, rx * 0.62, 0, Math.PI * 1.08, Math.PI * 1.92);
+      // A flat dust ring racing out along the ground.
+      const rx = R * (0.5 + kk * (big ? 1.9 : 1.5)), ry = rx * 0.18;
+      let p = bBack.path('rgb(60,30,14)', 0.36 * f, 'source-over', lw + 2); p.moveTo(e.x + rx, e.y + 1); p.ellipse(e.x, e.y + 1, rx, ry, 0, 0, TAU);
+      p = bBack.path('rgb(255,236,204)', 0.8 * f, 'source-over', lw); p.moveTo(e.x + rx, e.y); p.ellipse(e.x, e.y, rx, ry, 0, 0, TAU);
     } else {
-      const rr = R * (0.45 + kk * 1.35), p = bBack.path('rgb(255,236,200)', 0.5 * f, 'source-over', Math.max(1, lw - 0.5));
-      p.moveTo(e.x + rr, e.y); p.arc(e.x, e.y, rr, 0, TAU);
+      // Air burst: a broken, warm pressure ring (three arcs), never a closed bubble outline.
+      const rr = R * (0.4 + kk * 0.85), p = bBack.path('rgb(255,214,160)', 0.55 * f, 'source-over', Math.max(1, lw - 0.5));
+      const a0 = rnd(140) * TAU;
+      for (let i = 0; i < 3; i++) {
+        const s0 = a0 + i * (TAU / 3), s1 = s0 + TAU / 3 * (0.45 + 0.25 * rnd(i + 141));
+        p.moveTo(e.x + Math.cos(s0) * rr, e.y + Math.sin(s0) * rr); p.arc(e.x, e.y, rr, s0, s1);
+      }
     }
   }
-  if (detail && k < 0.6) {
-    const { F, cy } = fireballAt(e, k), f = 1 - k / 0.6;
-    glowInto(bLight, 'ember', e.x, cy, F * 1.7, f * 0.4);
-    if (k < 0.32) glowInto(bLight, 'hot', e.x, cy - F * 0.1, F * 0.9, (1 - k / 0.32) * 0.55);
+  if (detail && k < 0.5) {
+    // Fire light around the young fireball: one soft sprite (skipped when the budget is out).
+    const { F, cy } = fireballAt(e, k), f = 1 - k / 0.5;
+    glow(bLight, lightGlows, 'ember', e.x, cy, Math.min(70, F * 1.5), f * 0.36, false);
   }
-  // Flash stage: every blast opens on a white-hot core held for FLASH_HOLD s (so stills catch it),
-  // with an additive bloom and a few thin streaks, then fades fast and hands over to the fireball.
-  const age = e.maxLife - e.life;
+  if (big && k < 0.3) glow(bLight, lightGlows, 'warm', e.x, fy, Math.min(84, R * 1.5), (1 - k / 0.3) * 0.42, false);
+  // Flash stage: a white-hot starburst for FLASH_HOLD s, gone FLASH_FADE s later.
   if (age < FLASH_HOLD + FLASH_FADE) {
     const f = (age < FLASH_HOLD ? 1 : 1 - (age - FLASH_HOLD) / FLASH_FADE) * (reducedMotion?.matches ? 0.45 : 1);
-    const grow = 0.8 + 0.35 * Math.min(1, age / FLASH_HOLD);
-    glow(bLight, lightGlows, 'hot', e.x, fy, R * (1.25 + 0.5 * grow) * (detail ? 1 : 0.8), f * (detail ? 1 : 0.7));
-    // Opaque white-hot core: a lumpy disc (three lobes) over a pale-yellow rim, so it reads as white
-    // even over the bright day sky.
-    const cr = R * 0.34 * grow, rim = bFlash.path('#FFF1B8', f * 0.95), core = bFlash.path('#FFFFFF', f);
-    for (let i = 0; i < 3; i++) {
-      const ang = rnd(i + 120) * TAU, d = cr * 0.35, lr = cr * (0.72 + 0.2 * rnd(i + 130));
-      const lx = e.x + Math.cos(ang) * d, ly = fy + Math.sin(ang) * d * 0.8;
-      rim.moveTo(lx + lr * 1.3, ly); rim.arc(lx, ly, lr * 1.3, 0, TAU);
-      core.moveTo(lx + lr, ly); core.arc(lx, ly, lr, 0, TAU);
-    }
+    const fr = Math.min(28, R * (big ? 0.62 : 0.5)) * (0.85 + 0.3 * Math.min(1, age / FLASH_HOLD)) * (detail ? 1 : 0.8);
+    const fl = pending(flashes);
+    fl.x = e.x; fl.y = fy; fl.r = fr; fl.a = f; fl.tilt = rnd(150) * TAU;
     if (detail) {
+      // A few thin streaks shooting out of the burst (short, within ~1.4x the flash).
       const p = bFront.path('#FFF6DC', f * 0.7, 'lighter');
       const n = big ? 4 : grounded ? 3 : 2;
       for (let i = 0; i < n; i++) {
         const ang = grounded ? -Math.PI * (0.06 + 0.88 * rnd(i + 60)) : rnd(i + 60) * TAU;
-        const r0 = R * 0.2, r1 = R * (0.6 + 0.6 * rnd(i + 70)) * (0.75 + 0.4 * grow);
-        const w = (0.9 + 1 * rnd(i + 80)) * Math.max(0.8, sc) * (0.6 + 0.4 * f);
+        const r0 = fr * 0.35, r1 = fr * (1.1 + 0.5 * rnd(i + 70));
+        const w = 0.8 + 0.8 * rnd(i + 80);
         const ca = Math.cos(ang), sa = Math.sin(ang);
         p.moveTo(e.x + ca * r0 - sa * w, fy + sa * r0 + ca * w);
         p.lineTo(e.x + ca * r1, fy + sa * r1);
@@ -413,16 +407,31 @@ function blastLight(e: Explosion, seed: number, dusk: number, detail: boolean, r
     }
   }
   // Air bursts: thin spark streaks flying out of the burst (after the flash, so the two never stack into a star).
-  if (!grounded && k > 0.12 && k < 0.5) {
-    const f = 1 - k / 0.5, p = bFront.path('#FFB24A', f * 0.85, 'lighter', 1.1);
+  if (!grounded && k > 0.12 && k < 0.45) {
+    const f = 1 - k / 0.45, p = bFront.path('#FFB24A', f * 0.8, 'lighter', 1.1);
     for (let i = 0; i < 6; i++) {
-      const ang = rnd(i + 80) * TAU, r0 = R * (0.45 + k * 1.6), r1 = r0 + R * (0.16 + 0.26 * rnd(i + 90)) * f;
+      const ang = rnd(i + 80) * TAU, r0 = R * (0.45 + k * 1.4), r1 = r0 + R * (0.1 + 0.16 * rnd(i + 90)) * f;
       p.moveTo(e.x + Math.cos(ang) * r0, e.y + Math.sin(ang) * r0); p.lineTo(e.x + Math.cos(ang) * r1, e.y + Math.sin(ang) * r1);
     }
   }
 }
+/** Flash starbursts of this frame (additive sprites; tiny vector cores if the canvas has no sprite). */
+const flashes: PendingSprite[] = [];
+function drawFlashes(ctx: CanvasRenderingContext2D) {
+  if (!flashes.length) return;
+  ctx.globalCompositeOperation = 'lighter';
+  const spr = getFlash();
+  for (const s of flashes) {
+    ctx.globalAlpha = Math.min(1, s.a);
+    ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.tilt);
+    ctx.drawImage(spr, -s.r, -s.r, s.r * 2, s.r * 2);
+    ctx.restore();
+  }
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  releaseSprites(flashes);
+}
 
-/** Procedural debris shards thrown by a blast (into the shared shard queue). */
+/** Procedural debris thrown by a blast (into the shared chunk queue): vehicle pieces, plus sand clods from ground blasts. */
 function blastDebris(e: Explosion, seed: number) {
   const k = clamp(1 - e.life / e.maxLife, 0, 1);
   if (k > 0.97) return;
@@ -435,7 +444,13 @@ function blastDebris(e: Explosion, seed: number) {
     const vx = Math.cos(ang) * sp, vy = Math.sin(ang) * sp + 760 * t;
     const x = e.x + vx * t, y = e.y - (grounded ? 4 : 0) + Math.sin(ang) * sp * t + 380 * t * t;
     if (grounded && y > e.y + 2) continue;
-    pushShard(x, y, vx, vy, (1.7 + 2.4 * rnd(i + 40)) * Math.max(0.75, sc) * shrink, age * (7 + 9 * rnd(i + 45)) + rnd(i + 46) * TAU, i % 3 === 0, 0);
+    // Air bursts shed blades and skin panels; ground blasts mix vehicle parts with sand clods.
+    const h = rnd(i + 50);
+    const shape = grounded ? (h < (big ? 0.18 : 0.4) ? Chunk.Clod : h < 0.52 ? Chunk.Panel : h < 0.66 ? Chunk.Track : h < 0.78 ? Chunk.Wheel : h < 0.88 ? Chunk.Blade : Chunk.Shard)
+      : h < 0.3 ? Chunk.Blade : h < 0.66 ? Chunk.Panel : Chunk.Shard;
+    const cls = shape === Chunk.Clod ? 2 : rnd(i + 55) < 0.28 ? 1 : rnd(i + 56) < 0.3 ? 3 : 0;
+    const size = (1.5 + 2.3 * rnd(i + 40)) * Math.max(0.75, sc) * shrink * (shape === Chunk.Blade ? 0.9 : shape === Chunk.Wheel ? 0.8 : 1);
+    pushShard(x, y, vx, vy, size, age * (5 + 8 * rnd(i + 45)) + rnd(i + 46) * TAU, i % 4 === 0 && shape !== Chunk.Clod, cls, shape);
   }
 }
 
@@ -493,8 +508,10 @@ function flakBurst(e: Explosion, seed: number, detail: boolean) {
 }
 
 export function drawExplosions(ctx: CanvasRenderingContext2D, g: Game) {
-  const ex = g.explosions, dusk = duskAmount(g);
+  const ex = g.explosions;
   ctx.save();
+  // FX sprites are soft and mostly upscaled: bilinear ('medium') rasters at about half the cost of bicubic.
+  ctx.imageSmoothingQuality = 'medium';
   // Keep blast light out of the bedrock strip (HUD lives there).
   ctx.beginPath(); ctx.rect(-40, -40, W + 80, BEDROCK_Y + 40); ctx.clip();
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -508,9 +525,10 @@ export function drawExplosions(ctx: CanvasRenderingContext2D, g: Game) {
     const seed = blastSeed(e);
     if (e.kind === 'flak') { flakBurst(e, seed, frank-- <= FLAK_DETAIL); continue; }
     const r = rank--, detail = r <= (live > 6 ? 2 : 3);
-    blastSmoke(e, seed, detail);
-    blastFire(e, seed, detail, r > 6);
-    blastLight(e, seed, dusk, detail, r <= 8);
+    // The five newest blasts may use soft sprites (budget permitting): a carpet keeps real fireballs.
+    blastSmoke(e, seed, detail, r <= 5);
+    blastFire(e, seed, detail, r > 6, r <= 5);
+    blastLight(e, seed, detail, r <= 8);
     if (detail) blastDebris(e, seed);
   }
   bBack.flush(ctx);
@@ -525,6 +543,7 @@ export function drawExplosions(ctx: CanvasRenderingContext2D, g: Game) {
   bLight.flush(ctx);
   drawGlowSprites(ctx, lightGlows);
   bFlash.flush(ctx);
+  drawFlashes(ctx);
   bFront.flush(ctx);
   flushShards(ctx);
   ctx.restore();
@@ -544,61 +563,132 @@ function drawFireballSprite(ctx: CanvasRenderingContext2D, x: number, y: number,
 }
 
 // ---------------------------------------------------------------------------------------------
-// Debris shards: one shared queue of tumbling rotated quads with a lit glint edge, velocity
-// streaks while fast, ember trails on hot pieces. Classes: 0 dark metal, 1 brown, 2 sand clod.
+// Debris chunks: one shared queue of tumbling vehicle pieces in muted wreck colours (charcoal,
+// rust, scorched olive) with a light edge catching the sky. Shapes: bent scrap, skin panels,
+// rotor-blade / spar slivers, linked track plates, road wheels, and sand clods. Hot pieces glow
+// along one edge and trail a short grey smoke wisp: no bright tail, no dot head, so debris never
+// reads as a falling munition (darts and capsules are reserved for real projectiles).
+const enum Chunk { Shard = 0, Panel = 1, Blade = 2, Track = 3, Wheel = 4, Clod = 5 }
 const SHARD_MAX = 160;
 const shX = new Float32Array(SHARD_MAX), shY = new Float32Array(SHARD_MAX), shVX = new Float32Array(SHARD_MAX), shVY = new Float32Array(SHARD_MAX);
-const shS = new Float32Array(SHARD_MAX), shR = new Float32Array(SHARD_MAX), shHot = new Uint8Array(SHARD_MAX), shC = new Uint8Array(SHARD_MAX);
+const shS = new Float32Array(SHARD_MAX), shR = new Float32Array(SHARD_MAX), shHot = new Uint8Array(SHARD_MAX), shC = new Uint8Array(SHARD_MAX), shK = new Uint8Array(SHARD_MAX);
 let shN = 0;
-function pushShard(x: number, y: number, vx: number, vy: number, s: number, rot: number, hot: boolean, cls: number) {
+/** cls: 0 charcoal, 1 rust, 2 sand, 3 scorched olive. shape: a Chunk. */
+function pushShard(x: number, y: number, vx: number, vy: number, s: number, rot: number, hot: boolean, cls: number, shape: Chunk = Chunk.Shard) {
   if (shN >= SHARD_MAX || s < 0.4) return;
-  shX[shN] = x; shY[shN] = y; shVX[shN] = vx; shVY[shN] = vy; shS[shN] = s; shR[shN] = rot; shHot[shN] = hot ? 1 : 0; shC[shN] = cls; shN++;
+  shX[shN] = x; shY[shN] = y; shVX[shN] = vx; shVY[shN] = vy; shS[shN] = s; shR[shN] = rot; shHot[shN] = hot ? 1 : 0;
+  shC[shN] = cls; shK[shN] = cls === 2 ? Chunk.Clod : shape; shN++;
 }
-const SHARD_PTS: ReadonlyArray<readonly [number, number]> = [[1.5, 0], [-0.75, 0.82], [-0.6, -0.72]];
-const CLOD_PTS: ReadonlyArray<readonly [number, number]> = [[0.95, 0.1], [0.2, 0.85], [-0.85, 0.45], [-0.7, -0.6], [0.5, -0.75]];
-const SHARD_BODY = ['#241C18', '#5A4232', '#B89064'] as const;
+type Poly = ReadonlyArray<readonly [number, number]>;
+// Outlines in units of the piece size; the light edge runs from point EDGE[shape][0] to [1].
+const SHAPES: ReadonlyArray<ReadonlyArray<Poly>> = [
+  [[[1.25, 0.15], [0.35, 0.72], [-0.95, 0.5], [-0.8, -0.42], [0.45, -0.78]], [[1.1, -0.3], [0.7, 0.55], [-0.6, 0.78], [-1.15, -0.05], [-0.2, -0.62]]],
+  [[[1.55, -0.62], [1.45, 0.48], [0.05, 0.72], [-1.5, 0.52], [-1.6, -0.48], [0.02, -0.28]], [[1.4, -0.4], [1.6, 0.35], [-0.2, 0.62], [-1.45, 0.66], [-1.3, -0.55], [0.1, -0.7]]],
+  [[[2.3, -0.12], [2.1, 0.22], [-2.05, 0.3], [-2.3, -0.04], [-1.95, -0.22], [1.95, -0.3]], [[2.0, 0.05], [1.7, 0.3], [-1.6, 0.18], [-2.2, 0.32], [-2.3, -0.1], [1.8, -0.24]]],
+];
+const EDGE: ReadonlyArray<readonly [number, number]> = [[4, 0], [4, 5], [4, 5]];
+const CLOD_PTS: Poly = [[0.95, 0.1], [0.2, 0.85], [-0.85, 0.45], [-0.7, -0.6], [0.5, -0.75]];
+const SHARD_BODY = ['#2E2926', '#6A3C26', '#B89064', '#4C4934'] as const;
 const shardBatch = new FillBatch();
+function polyInto(p: Path2D, pts: Poly, x: number, y: number, c: number, sn: number, sx = 1) {
+  for (let j = 0; j < pts.length; j++) {
+    const u = pts[j]![0] * sx, v = pts[j]![1], px = x + u * c - v * sn, py = y + u * sn + v * c;
+    if (j) p.lineTo(px, py); else p.moveTo(px, py);
+  }
+  p.closePath();
+}
 function flushShards(ctx: CanvasRenderingContext2D) {
   if (!shN) return;
   const b = shardBatch;
-  const streakDark = b.path('rgb(70,58,50)', 0.2), streakSand = b.path('rgb(206,172,124)', 0.26);
-  const ember = b.path('#FF7A22', 0.85, 'lighter', 1.6);
-  const bodies = [b.path(SHARD_BODY[0], 1), b.path(SHARD_BODY[1], 1), b.path(SHARD_BODY[2], 1)];
-  const edge = b.path('rgb(236,220,196)', 0.6, 'source-over', 0.8);
-  const core = b.path('#FFC24A', 1);
+  const dust = b.path('rgb(206,172,124)', 0.26);
+  const wisp = b.path('rgb(104,96,90)', 0.28, 'source-over', 2.8);
+  const bodies = [b.path(SHARD_BODY[0], 1), b.path(SHARD_BODY[1], 1), b.path(SHARD_BODY[2], 1), b.path(SHARD_BODY[3], 1)];
+  const hub = b.path('#16120F', 1);
+  const edge = b.path('rgb(228,214,192)', 0.72, 'source-over', 0.9);
+  const hotEdge = b.path('#E8582A', 0.85, 'lighter', 1.1);
   // LOD: in a debris-heavy frame (a carpet strike throws 100+ pieces) only the bigger pieces keep
-  // their motion streak and glint edge; every piece keeps its tumbling silhouette and ember trail.
-  const busy = shN > 48, streakMin = busy ? 2.4 : 1.4, edgeMin = busy ? 3.2 : 2.2, minSize = shN > 72 ? 1.3 : 0;
+  // their edge and wisp; every piece keeps its tumbling silhouette.
+  const busy = shN > 48, edgeMin = busy ? 2.6 : 1.6, minSize = shN > 72 ? 1.3 : 0;
   for (let i = 0; i < shN; i++) {
-    const x = shX[i]!, y = shY[i]!, vx = shVX[i]!, vy = shVY[i]!, s = shS[i]!, sand = shC[i] === 2;
-    if (s < minSize && !shHot[i]) continue; // a debris storm drops its tiniest specks
-    const sp = Math.hypot(vx, vy) || 1;
-    if (sp > 90 && s > streakMin) {
-      // Tapered motion streak behind the piece (a wedge, not a stick).
-      const L = Math.min(16, sp * 0.03) * Math.min(1.3, s / 2.4), st = sand ? streakSand : streakDark;
-      const ux = vx / sp, uy = vy / sp, w = s * 0.6;
-      st.moveTo(x - uy * w, y + ux * w); st.lineTo(x - ux * L * 1.5, y - uy * L * 1.5); st.lineTo(x + uy * w, y - ux * w); st.closePath();
+    const x = shX[i]!, y = shY[i]!, vx = shVX[i]!, vy = shVY[i]!, s = shS[i]!, shape = shK[i]! as Chunk;
+    const hot = shHot[i] === 1;
+    if (s < minSize && !hot) continue; // a debris storm drops its tiniest specks
+    const sp = Math.hypot(vx, vy) || 1, ux = vx / sp, uy = vy / sp;
+    const rot = shR[i]!, c = Math.cos(rot) * s, sn = Math.sin(rot) * s, body = bodies[shC[i]!]!;
+    if (shape === Chunk.Clod) {
+      if (sp > 90 && s > 1.4) {
+        // Faint dust streak behind a flying clod.
+        const L = Math.min(14, sp * 0.028), w = s * 0.55;
+        dust.moveTo(x - uy * w, y + ux * w); dust.lineTo(x - ux * L, y - uy * L); dust.lineTo(x + uy * w, y - ux * w); dust.closePath();
+      }
+      polyInto(body, CLOD_PTS, x, y, c, sn);
+      continue;
     }
-    if (shHot[i]) {
-      const L = Math.min(28, 6 + sp * 0.045);
-      ember.moveTo(x, y); ember.lineTo(x - (vx / sp) * L, y - (vy / sp) * L);
-      if (!busy || s > 1.6) { core.moveTo(x + s * 0.55, y); core.arc(x, y, s * 0.55, 0, TAU); }
+    // Hot pieces trail a short, soft smoke wisp (grey, curling up as it lags), never a fiery tail.
+    if (hot && (!busy || s > 1.8) && sp > 30) {
+      const L = Math.min(9, 3 + sp * 0.012) * Math.min(1.3, s / 2.6 + 0.5);
+      const w0 = x - ux * s * 0.7, h0 = y - uy * s * 0.7;
+      wisp.moveTo(w0, h0); wisp.quadraticCurveTo(w0 - ux * L * 0.6 + uy * L * 0.2, h0 - uy * L * 0.6 - L * 0.25, w0 - ux * L, h0 - uy * L - L * 0.55);
     }
-    const c = Math.cos(shR[i]!) * s, sn = Math.sin(shR[i]!) * s, pts = sand ? CLOD_PTS : SHARD_PTS, body = bodies[shC[i]!]!;
-    for (let j = 0; j < pts.length; j++) {
-      const [u, v] = pts[j]!, px = x + u * c - v * sn, py = y + u * sn + v * c;
-      if (j) body.lineTo(px, py); else body.moveTo(px, py);
+    const showEdge = s > edgeMin;
+    if (shape === Chunk.Wheel) {
+      // Road wheel / tyre tumbling: a disc foreshortened by its spin, dark hub, lit rim.
+      const rx = s * 1.05, ry = s * (0.35 + 0.65 * Math.abs(Math.cos(rot * 1.3)));
+      body.moveTo(x + rx, y); body.ellipse(x, y, rx, ry, rot * 0.2, 0, TAU);
+      hub.moveTo(x + rx * 0.4, y); hub.ellipse(x, y, rx * 0.4, ry * 0.4, rot * 0.2, 0, TAU);
+      if (showEdge) { edge.moveTo(x - rx * 0.8, y - ry * 0.55); edge.ellipse(x, y, rx * 0.98, ry * 0.98, rot * 0.2, Math.PI * 1.12, Math.PI * 1.88); }
+      continue;
     }
-    body.closePath();
-    if (!sand && sp > 60 && s > edgeMin) {
-      const [u0, v0] = SHARD_PTS[2]!, [u1, v1] = SHARD_PTS[0]!;
-      edge.moveTo(x + u0 * c - v0 * sn, y + u0 * sn + v0 * c); edge.lineTo(x + u1 * c - v1 * sn, y + u1 * sn + v1 * c);
+    if (shape === Chunk.Track) {
+      // Two or three linked track plates, kinked at the pins.
+      const n = s > 2.6 ? 3 : 2, kink = Math.sin(rot * 2.1) * 0.35;
+      let ax = x - (n - 1) * 0.55 * c, ay = y - (n - 1) * 0.55 * sn;
+      for (let k = 0; k < n; k++) {
+        const ka = rot + (k - (n - 1) / 2) * kink, kc = Math.cos(ka) * s, ks = Math.sin(ka) * s;
+        body.moveTo(ax - 0.5 * kc + 0.42 * ks, ay - 0.5 * ks - 0.42 * kc);
+        body.lineTo(ax + 0.5 * kc + 0.42 * ks, ay + 0.5 * ks - 0.42 * kc);
+        body.lineTo(ax + 0.5 * kc - 0.42 * ks, ay + 0.5 * ks + 0.42 * kc);
+        body.lineTo(ax - 0.5 * kc - 0.42 * ks, ay - 0.5 * ks + 0.42 * kc);
+        body.closePath();
+        if (showEdge && k !== 1) { const e = edge; e.moveTo(ax - 0.45 * kc + 0.42 * ks, ay - 0.45 * ks - 0.42 * kc); e.lineTo(ax + 0.45 * kc + 0.42 * ks, ay + 0.45 * ks - 0.42 * kc); }
+        ax += 1.1 * kc; ay += 1.1 * ks;
+      }
+      continue;
+    }
+    const variants = SHAPES[shape]!, v = (Math.floor(s * 7.3 + rot * 0.17) & 1), pts = variants[v]!;
+    // Blades and panels flip their apparent width as they tumble (foreshortening).
+    const sx = shape === Chunk.Blade ? 1 : 0.75 + 0.25 * Math.abs(Math.cos(rot * 0.7));
+    polyInto(body, pts, x, y, c, sn, sx);
+    if (showEdge || hot) {
+      const [e0, e1] = EDGE[shape]!, P0 = pts[e0]!, P1 = pts[e1]!, e = hot ? hotEdge : edge;
+      e.moveTo(x + P0[0] * sx * c - P0[1] * sn, y + P0[0] * sx * sn + P0[1] * c);
+      e.lineTo(x + P1[0] * sx * c - P1[1] * sn, y + P1[0] * sx * sn + P1[1] * c);
     }
   }
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   b.flush(ctx);
   ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
   shN = 0;
+}
+/** Chunk shape for a sim debris particle: the sim's `chunk` hint if present, else picked from its id. */
+function chunkOf(p: Particle, cls: number): Chunk {
+  if (cls === 2) return Chunk.Clod;
+  const hint = (p as { chunk?: string }).chunk;
+  if (hint === 'blade') return Chunk.Blade;
+  if (hint === 'panel') return Chunk.Panel;
+  if (hint === 'track') return Chunk.Track;
+  if (hint === 'shard') return Chunk.Shard;
+  const h = hash01(p.id * 0.731 + 0.17);
+  // Big pieces shed by a downed aircraft are blades and panels; smaller ones a mixed bag.
+  if (p.size >= 5) return h < 0.5 ? Chunk.Blade : Chunk.Panel;
+  return h < 0.34 ? Chunk.Shard : h < 0.62 ? Chunk.Panel : h < 0.78 ? Chunk.Blade : h < 0.9 ? Chunk.Track : Chunk.Wheel;
+}
+/** Wreck colour class for a sim debris colour: sand clods, rust/brown, charcoal or scorched olive. */
+function chunkClass(p: Particle): number {
+  const lum = toneLum(p.color);
+  if (lum > 120) return 2;
+  if (lum > 60) return 1;
+  return hash01(p.id * 1.37) < 0.3 ? 3 : hash01(p.id * 2.11) < 0.3 ? 1 : 0;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -640,13 +730,17 @@ const GLITTER_GLOW = { cyan: '#78E4F5', gold: '#FFCC70', ember: '#FF6A1C' } as c
 
 export function drawParticles(ctx: CanvasRenderingContext2D, g: Game, a: number, front: boolean) {
   // Once the pit is lost its fire and smoke column are drawn by the bunker layer: keep sim smoke behind it.
-  const lost = g.status === 'lost';
+  const lost = g.status === 'lost', relief = g.status === 'relief';
+  ctx.imageSmoothingQuality = 'medium'; // soft, mostly upscaled sprites (see drawExplosions)
   // Pass 1: smoke. Sprites go to the puffs with the most visual weight (area x opacity).
   smokeW.length = 0; spriteList.length = 0; sN = 0;
   for (const p of g.particles) {
     if (!p.alive || p.life <= 0 || (p.kind !== 'smoke' && p.kind !== 'dust') || isFront(p, lost) !== front || sN >= SQ_MAX) continue;
     const q = smokeParams(p, a);
-    if (!q || q.alpha < 0.07) continue;
+    if (!q) continue;
+    // Victory: the pit's damage smoke thins to a pale smoulder (the position is not burning).
+    if (relief && q.x < 240 && q.y > 250 && q.y < 420) { q.alpha *= 0.4; q.col = SMOKE_PALE; q.fireLit = false; }
+    if (q.alpha < 0.07) continue;
     sqX[sN] = q.x; sqY[sN] = q.y - q.r * 0.06; sqR[sN] = q.r; sqA[sN] = q.alpha; sqC[sN] = q.col; sqF[sN] = q.fireLit ? 1 : 0; sqV[sN] = p.spin;
     if (q.r >= 9) smokeW.push(q.r * q.r * q.alpha);
     sN++;
@@ -669,20 +763,24 @@ export function drawParticles(ctx: CanvasRenderingContext2D, g: Game, a: number,
     const x = lerp(p.px, p.x, a), y = lerp(p.py, p.y, a);
     switch (p.kind) {
       case 'brass': {
-        // Spent casings: chunky, outlined and glinting (rotated quads into the style batch).
-        const s = p.size * 1.25, al = Math.min(1, k * 3), c = Math.cos(p.angle), sn = Math.sin(p.angle);
-        rquad(fb.path('#4A300C', al), x, y, c, sn, -s * 1.35, -s * 0.62, s * 2.7, s * 1.24);
+        // Spent casings: chunky, outlined and glinting (rotated quads into the style batch), big
+        // enough to read as brass at gameplay scale.
+        const s = p.size * 1.5, al = Math.min(1, k * 3), c = Math.cos(p.angle), sn = Math.sin(p.angle);
+        rquad(fb.path('#3E2808', al), x, y, c, sn, -s * 1.35, -s * 0.62, s * 2.7, s * 1.24);
         rquad(fb.path(p.color, al), x, y, c, sn, -s * 1.1, -s * 0.42, s * 2.2, s * 0.84);
-        rquad(fb.path('#FFF4C8', al), x, y, c, sn, -s * 0.9, -s * 0.38, s * 1.6, s * 0.3);
+        rquad(fb.path('#B88A2E', al), x, y, c, sn, -s * 1.1, s * 0.1, s * 2.2, s * 0.32);
+        rquad(fb.path('#FFF6D0', al), x, y, c, sn, -s * 0.9, -s * 0.38, s * 1.6, s * 0.3);
         const glint = Math.cos(p.angle * 2);
-        if (glint > 0.55) glowInto(fb, 'gold', x, y, 5, (glint - 0.55) * 2 * k);
+        if (glint > 0.4) glowInto(fb, 'gold', x, y, 6, (glint - 0.4) * 1.7 * k);
         break;
       }
       case 'rag': drawParticle(ctx, p, a); break;
       case 'debris': {
-        const lum = toneLum(p.color), cls = lum > 120 ? 2 : lum > 60 ? 1 : 0;
+        const cls = chunkClass(p), shape = chunkOf(p, cls);
         const sp = Math.hypot(p.vx, p.vy);
-        pushShard(x, y, p.vx, p.vy, p.size * (cls === 2 ? 0.85 : 1.15) * Math.min(1, k * 3), p.angle, cls !== 2 && hash01(p.spin * 3.3) < 0.34 && k > 0.3 && sp > 40, cls);
+        // Big aircraft pieces (rotor blades, panels) always trail smoke; a third of the rest are hot.
+        const hot = cls !== 2 && k > 0.25 && sp > 40 && (p.size >= 5 || hash01(p.id * 3.3) < 0.3);
+        pushShard(x, y, p.vx, p.vy, p.size * (cls === 2 ? 0.85 : shape === Chunk.Blade ? 1.05 : 1.15) * Math.min(1, k * 3), p.angle, hot, cls, shape);
         break;
       }
       case 'fire': {
@@ -696,9 +794,10 @@ export function drawParticles(ctx: CanvasRenderingContext2D, g: Game, a: number,
         let dx = -p.vx * 0.004, dy = -1;
         const dl = Math.hypot(dx, dy); dx /= dl; dy /= dl;
         const L = r * (0.7 + 0.35 * Math.sin(clock * 23 + p.spin * 5)) * (stage === 0 ? 0.7 : stage === 1 ? 1.4 : 1.1);
-        teardrop(fb.path(cols[0], 0.9 * aa), x, y, r, dx, dy, L);
-        if (r > 3.2 && stage < 2) teardrop(fb.path(cols[1], aa), x + dx * r * 0.12, y + dy * r * 0.12, r * 0.64, dx, dy, L * 0.62);
-        if (r > 4.5 && stage === 0) fb.circle(cols[2], aa, x + dx * r * 0.15, y + dy * r * 0.15, r * 0.3);
+        // Rim over, body and core additive: licks blend into the fireball instead of sitting on it as flat drops.
+        teardrop(fb.path(cols[0], 0.72 * aa), x, y, r, dx, dy, L);
+        if (r > 3.2 && stage < 2) teardrop(fb.path(cols[1], 0.8 * aa, 'lighter'), x + dx * r * 0.12, y + dy * r * 0.12, r * 0.64, dx, dy, L * 0.62);
+        if (r > 4.5 && stage === 0) fb.circle(cols[2], 0.9 * aa, x + dx * r * 0.15, y + dy * r * 0.15, r * 0.3, 'lighter');
         break;
       }
       case 'spark': {
@@ -714,17 +813,19 @@ export function drawParticles(ctx: CanvasRenderingContext2D, g: Game, a: number,
           sp.closePath();
           break;
         }
-        const st = fb.path(p.color, k > 0.45 ? 1 : 0.45, 'lighter', p.size >= 1.9 ? 2 : 1.3);
-        st.moveTo(x, y); st.lineTo(x - p.vx * 0.032, y - p.vy * 0.032);
+        // Embers: tiny, thin glints (a few px, square-capped, no bright head), never a dart.
+        const sp = Math.hypot(p.vx, p.vy) || 1, L = Math.min(6, 1.5 + sp * 0.018);
+        const st = fb.path(p.color, k > 0.45 ? 0.95 : 0.45, 'lighter', p.size >= 1.9 ? 1.4 : 1.1);
+        st.moveTo(x, y); st.lineTo(x - (p.vx / sp) * L, y - (p.vy / sp) * L);
         break;
       }
     }
   }
-  ctx.lineCap = 'round';
-  fb.flush(ctx);
   ctx.lineCap = 'butt';
+  fb.flush(ctx);
   flushShards(ctx);
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  ctx.imageSmoothingQuality = 'high';
 }
 
 interface SmokeDraw { x: number; y: number; r: number; alpha: number; col: string; fireLit: boolean; age: number; }
@@ -775,14 +876,15 @@ export function drawParticle(ctx: CanvasRenderingContext2D, p: Particle, a: numb
     case 'spark': {
       ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = Math.min(1, k * 1.4);
-      ctx.strokeStyle = p.color; ctx.lineWidth = Math.max(1, p.size * 0.95); ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - p.vx * 0.032, y - p.vy * 0.032); ctx.stroke();
-      ctx.lineCap = 'butt'; ctx.globalCompositeOperation = 'source-over';
+      const sp = Math.hypot(p.vx, p.vy) || 1, L = Math.min(6, 1.5 + sp * 0.018);
+      ctx.strokeStyle = p.color; ctx.lineWidth = p.size >= 1.9 ? 1.4 : 1.1; ctx.lineCap = 'butt';
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - (p.vx / sp) * L, y - (p.vy / sp) * L); ctx.stroke();
+      ctx.globalCompositeOperation = 'source-over';
       break;
     }
     case 'debris': {
-      const lum = toneLum(p.color);
-      pushShard(x, y, p.vx, p.vy, p.size * (lum > 120 ? 0.85 : 1.15), p.angle, false, lum > 120 ? 2 : lum > 60 ? 1 : 0);
+      const cls = chunkClass(p);
+      pushShard(x, y, p.vx, p.vy, p.size * (cls === 2 ? 0.85 : 1.15), p.angle, false, cls, chunkOf(p, cls));
       flushShards(ctx);
       break;
     }

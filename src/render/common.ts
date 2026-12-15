@@ -330,13 +330,24 @@ const FIRE_STOPS: ReadonlyArray<ReadonlyArray<readonly [number, string]>> = [
 export function getFireball(variant: number, stage: number): HTMLCanvasElement {
   const v = ((Math.floor(variant) % FIREBALL_VARIANTS) + FIREBALL_VARIANTS) % FIREBALL_VARIANTS;
   const st = clamp(Math.floor(stage), 0, FIRE_STOPS.length - 1);
-  const key = `fb:${v}:${st}`;
+  const key = `fb2:${v}:${st}`;
   let c = puffCache.get(key);
   if (c) return c;
   const S = 96, made = makeCanvas(S, S); c = made.c;
   const x = made.x;
   if (x) {
     const rnd = rng(733 + v * 61);
+    // Smoke wrap behind the fire (all but the hottest stage): sooty lobes rolling over the top rim.
+    if (st >= 1) {
+      const n = 3 + (v % 2);
+      for (let i = 0; i < n; i++) {
+        const a = -Math.PI / 2 + (i - (n - 1) / 2) * 0.85 + (rnd() - 0.5) * 0.4, d = S * (0.25 + rnd() * 0.05), r = S * (0.13 + rnd() * 0.05);
+        const px = S / 2 + Math.cos(a) * d * 1.1, py = S / 2 + Math.sin(a) * d;
+        const gr = x.createRadialGradient(px + r * 0.2, py - r * 0.3, r * 0.1, px, py, r);
+        gr.addColorStop(0, st >= 2 ? 'rgba(92,72,62,0.95)' : 'rgba(112,64,40,0.9)'); gr.addColorStop(0.6, 'rgba(42,34,30,0.92)'); gr.addColorStop(1, 'rgba(34,28,26,0)');
+        x.fillStyle = gr; x.beginPath(); x.arc(px, py, r, 0, TAU); x.fill();
+      }
+    }
     const lobes: Array<{ x: number; y: number; r: number }> = [];
     const n = 5 + (v % 3);
     for (let i = 0; i < n; i++) {
@@ -350,6 +361,24 @@ export function getFireball(variant: number, stage: number): HTMLCanvasElement {
       for (const [o, col] of FIRE_STOPS[st]!) gr.addColorStop(o, col);
       x.fillStyle = gr; x.beginPath(); x.arc(l.x, l.y, l.r, 0, TAU); x.fill();
     }
+    x.globalCompositeOperation = 'source-atop';
+    // Internal structure: bright knots where fresh fuel burns, dark soot creases between the lobes.
+    for (let i = 0; i < 3; i++) {
+      const a = rnd() * TAU, d = S * rnd() * 0.16, r = S * (0.06 + rnd() * 0.05);
+      const px = S / 2 + Math.cos(a) * d, py = S / 2 - S * 0.04 + Math.sin(a) * d * 0.8;
+      const hot = st <= 1;
+      const m = x.createRadialGradient(px, py, 0, px, py, r);
+      m.addColorStop(0, hot ? 'rgba(255,250,214,0.75)' : 'rgba(255,150,60,0.5)'); m.addColorStop(1, hot ? 'rgba(255,240,180,0)' : 'rgba(255,120,40,0)');
+      x.fillStyle = m; x.fillRect(px - r, py - r, r * 2, r * 2);
+    }
+    for (let i = 0; i < (st >= 1 ? 3 : 1); i++) {
+      const a = rnd() * TAU, d = S * (0.12 + rnd() * 0.14), r = S * (0.05 + rnd() * 0.05);
+      const px = S / 2 + Math.cos(a) * d * 1.1, py = S / 2 + Math.sin(a) * d * 0.9;
+      const m = x.createRadialGradient(px, py, 0, px, py, r);
+      m.addColorStop(0, st >= 2 ? 'rgba(30,22,18,0.55)' : 'rgba(110,30,12,0.4)'); m.addColorStop(1, 'rgba(60,20,10,0)');
+      x.fillStyle = m; x.fillRect(px - r, py - r, r * 2, r * 2);
+    }
+    x.globalCompositeOperation = 'source-over';
     x.globalCompositeOperation = 'destination-out';
     for (let i = 0; i < 26; i++) {
       const a = rnd() * TAU, d = S * (0.3 + rnd() * 0.16), rr = S * (0.03 + rnd() * 0.04);
@@ -446,7 +475,8 @@ export function getFlameFrame(frame: number): HTMLCanvasElement {
 export function drawFlame(ctx: CanvasRenderingContext2D, x: number, by: number, w: number, h: number, seed: number, alpha = 1) {
   if (h < 1 || alpha <= 0.01) return;
   const t = clock * 8.5 + seed * 7.3;
-  glowInto(oneBatch, 'warm', x, by - h * 0.3, Math.max(w, h) * 0.95, 0.42 * alpha);
+  // Compact warm halo (raster cost is area: a tight halo reads as heat; the ground pools light the sand).
+  glowInto(oneBatch, 'warm', x, by - h * 0.32, Math.max(w, h) * 0.62, 0.5 * alpha);
   oneBatch.flush(ctx);
   let vec = false;
   for (let k = 0; k < 3; k++) {
@@ -484,18 +514,19 @@ const FLAME_VEC: ReadonlyArray<readonly [number, string]> = [[1, '#E2481A'], [0.
  */
 export function drawLightPool(ctx: CanvasRenderingContext2D, x: number, y: number, rx: number, alpha: number, sy = 0.24) {
   if (alpha <= 0.01 || rx < 2) return;
-  if (spend('pool')) {
-    ctx.globalAlpha = Math.min(1, alpha);
-    ctx.drawImage(getGlow('warm'), x - rx, y - rx * sy, rx * 2, rx * 2 * sy);
-    ctx.fillStyle = 'rgb(255,214,140)'; ctx.globalAlpha = Math.min(1, alpha * 0.3);
-    ctx.beginPath(); ctx.ellipse(x, y, rx * 0.3, rx * 0.3 * sy, 0, 0, TAU); ctx.fill();
-    return;
-  }
-  ctx.fillStyle = 'rgb(255,140,52)';
-  for (const [f, a] of POOL_RINGS) {
-    ctx.globalAlpha = Math.min(1, alpha * a);
-    ctx.beginPath(); ctx.ellipse(x, y, rx * f, rx * f * sy, 0, 0, TAU); ctx.fill();
-  }
+  // Always the soft sprite: stacked hard-edged ellipses read as pale discs on the sand.
+  spend('pool');
+  ctx.globalAlpha = Math.min(1, alpha);
+  ctx.drawImage(getGlow('warm'), x - rx, y - rx * sy, rx * 2, rx * 2 * sy);
+  // Hot core: a second, smaller soft sprite (no hard-edged ellipse).
+  ctx.globalAlpha = Math.min(1, alpha * 0.45);
+  ctx.drawImage(getGlow('hot'), x - rx * 0.4, y - rx * 0.4 * sy, rx * 0.8, rx * 0.8 * sy);
+}
+/** Soft warm light pool on the ground (sprite only, caller sets 'lighter'): for the many small pools of a frame. */
+export function poolSprite(ctx: CanvasRenderingContext2D, x: number, y: number, rx: number, alpha: number, sy = 0.24) {
+  if (alpha <= 0.02 || rx < 2) return;
+  ctx.globalAlpha = Math.min(1, alpha * 0.6);
+  ctx.drawImage(getGlow('warm'), x - rx, y - rx * sy, rx * 2, rx * 2 * sy);
 }
 const POOL_RINGS: ReadonlyArray<readonly [number, number]> = [[0.95, 0.12], [0.64, 0.2], [0.34, 0.32]];
 /** Light pool as batched additive bands (no sprite): use for the many small pools of a busy frame. */
@@ -622,25 +653,53 @@ export function puffInto(b: FillBatch, color: string, x: number, y: number, r: n
   else b.ellipse(tc.core, al * 0.26, x - r * 0.06 * flip, y + r * 0.3, r * 0.62, r * 0.32);
 }
 /**
- * Vector fireball queued into a batch (same palette as the sprites): 3-4 lobes, each with its own
- * deep-red rim, orange body, yellow heart and (while hot) a white core offset upward, so the ball
- * is lumpy and mottled instead of a bullseye.
+ * Vector fireball queued into a batch (same palette as the sprites), with internal structure:
+ * sooty smoke lobes wrapping the upper rim (more as it cools), 3-4 fire layers whose lobes are
+ * pulled toward an off-centre hot spot (deep-red rim, orange body, yellow heart, white core while
+ * hot), and dark soot creases inside a cooling ball. The lobe layout is rotated per variant, so
+ * a carpet of blasts never stamps the same disc twice.
  */
 export function fireballInto(b: FillBatch, x: number, y: number, F: number, heat: number, variant: number, alpha = 1, maxLayers = 4) {
   if (F < 0.5 || alpha <= 0.05) return;
   const h = clamp(heat, 0, 3), i = Math.floor(h), f = h - i;
+  // Charred: the ball has burnt out into a fire-lit billow of black smoke (no dark bullseye).
+  if (h > 2.4) { puffInto(b, 'rgb(50,43,38)', x, y, F * 1.05, Math.min(1, alpha) * 0.92, variant * 1.7, h < 2.8); return; }
   const cols = FB_FALLBACK[f > 0.5 && i < 3 ? i + 1 : i]!;
   const al = Math.min(1, alpha), lay = PUFF_LOBES[Math.floor(hash01(variant * 0.53) * 4)]!, flip = hash01(variant * 1.3) < 0.5 ? -1 : 1;
+  const ro = (hash01(variant * 4.1) - 0.5) * 1.1, rc = Math.cos(ro), rs = Math.sin(ro);
+  const sq = 0.84 + 0.24 * hash01(variant * 5.3); // per-ball squash: some tall, some wide
+  const lobe = (ox: number, oy: number): [number, number] => { const u = ox * flip, v = oy; return [x + (u * rc - v * rs) * F, y + (u * rs + v * rc) * F * sq]; };
+  // Smoke wrap: charcoal lobes rolling over the top rim (the fire boils out of them).
+  if (F >= 9 && maxLayers > 2) {
+    const n = h > 1.2 ? 3 : 2, sm = b.path(h > 1.6 ? 'rgb(40,33,30)' : 'rgb(66,44,32)', al * (0.5 + 0.3 * Math.min(1, h / 2)));
+    for (let j = 0; j < n; j++) {
+      const ang = -Math.PI / 2 + (j - (n - 1) / 2) * 1.05 + (hash01(variant * 3.3 + j) - 0.5) * 0.5;
+      const d = 0.6 + 0.12 * hash01(variant * 7.1 + j), lr = F * (0.34 + 0.14 * hash01(variant * 9.7 + j)) * (0.85 + 0.25 * Math.min(1, h / 2));
+      const [lx, ly] = lobe(Math.cos(ang) * d * 1.05, Math.sin(ang) * d);
+      sm.moveTo(lx + lr, ly); sm.arc(lx, ly, lr, 0, TAU);
+    }
+  }
   // Hot spot sits high and off-centre; inner layers are pulled toward it, so the heat gradient
   // runs across the ball (no per-lobe bullseye rings).
   const hx = x + F * 0.18 * flip * (hash01(variant * 2.9) - 0.3), hy = y - F * 0.22;
   const layers = Math.min(maxLayers, F < 14 ? 2 : h > 2.2 ? 3 : 4);
   for (let L = 0; L < layers; L++) {
     const p = b.path(cols[L]!, al * (L ? 1 : 0.92)), sc = [1.12, 0.84, 0.6, 0.34][L]!, pull = [0, 0.35, 0.6, 0.85][L]!;
-    for (let j = 0; j < (L >= 2 ? 2 : 3); j++) {
-      const [ox, oy, rr] = lay[(j + L) % 4]!, lr = rr * F * sc * (L >= 2 ? 1.25 : 1);
-      const lx = lerp(x + ox * F * flip, hx, pull), ly = lerp(y + oy * F, hy, pull);
+    const nl = L >= 2 ? 2 : L === 0 ? 4 : 3;
+    for (let j = 0; j < nl; j++) {
+      const [ox, oy, rr] = lay[(j + L) % 4]!, lr = rr * F * sc * (L >= 2 ? 1.25 : 1) * (0.9 + 0.2 * hash01(variant * 1.7 + j + L * 5));
+      const [bx, by] = lobe(ox, oy);
+      const lx = lerp(bx, hx, pull), ly = lerp(by, hy, pull);
       p.moveTo(lx + lr, ly); p.arc(lx, ly, lr, 0, TAU);
+    }
+  }
+  // Soot creases inside a cooling ball break up the flat body.
+  if (h > 1.1 && F >= 12 && maxLayers > 2) {
+    const cr = b.path('rgb(70,26,14)', al * 0.42 * Math.min(1, (h - 1.1) * 1.5));
+    for (let j = 0; j < 2; j++) {
+      const [cx, cy] = lobe((hash01(variant * 6.1 + j) - 0.5) * 0.9, 0.15 + 0.25 * hash01(variant * 8.3 + j));
+      const r = F * (0.16 + 0.08 * hash01(variant * 2.2 + j));
+      cr.moveTo(cx + r, cy); cr.ellipse(cx, cy, r, r * 0.6, ro, 0, TAU);
     }
   }
 }
@@ -684,6 +743,39 @@ export function getGlow(kind: GlowKind): HTMLCanvasElement {
   return c;
 }
 /**
+ * Blast flash starburst (draw additive, rotated per blast): a white-hot soft core inside a warm
+ * halo with six thin tapering rays. Everything fades to zero well inside the canvas, so a drawn
+ * flash never shows an edge; the bright core is ~40% of the drawn size.
+ */
+export function getFlash(): HTMLCanvasElement {
+  const key = 'flash:star';
+  let c = puffCache.get(key);
+  if (c) return c;
+  const S = 64, made = makeCanvas(S, S); c = made.c;
+  const x = made.x;
+  if (x) {
+    const h = S / 2;
+    // Rays first (under the core), each a thin wedge filled with a centre-out fade.
+    const rays = x.createRadialGradient(h, h, 0, h, h, h * 0.96);
+    rays.addColorStop(0, 'rgba(255,250,232,0.9)'); rays.addColorStop(0.45, 'rgba(255,222,160,0.42)'); rays.addColorStop(1, 'rgba(255,190,110,0)');
+    x.fillStyle = rays;
+    x.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * TAU + (i % 2 ? 0.18 : 0), len = h * (i % 2 ? 0.7 : 0.96), w = i % 2 ? 1.6 : 2.4;
+      const ca = Math.cos(a), sa = Math.sin(a);
+      x.moveTo(h - sa * w, h + ca * w); x.lineTo(h + ca * len, h + sa * len); x.lineTo(h + sa * w, h - ca * w); x.closePath();
+    }
+    x.fill();
+    const core = x.createRadialGradient(h, h, 0, h, h, h * 0.62);
+    core.addColorStop(0, 'rgba(255,255,255,1)'); core.addColorStop(0.22, 'rgba(255,253,240,0.95)'); core.addColorStop(0.5, 'rgba(255,226,160,0.42)');
+    core.addColorStop(0.78, 'rgba(255,170,80,0.12)'); core.addColorStop(1, 'rgba(255,150,60,0)');
+    x.fillStyle = core; x.fillRect(0, 0, S, S);
+  }
+  puffCache.set(key, c);
+  return c;
+}
+
+/**
  * Per-frame sprite budget. Headless Chrome defers 2D raster and pays a huge flush once a frame
  * records more than ~180 image draws, so every FX sprite draw on the main canvas spends from a
  * category budget and falls back to cheap vector fills once it is exhausted. Reset by
@@ -695,9 +787,9 @@ export type BudgetKey = keyof typeof fxBudget;
 let fxTotal = 0;
 let prewarmed = false;
 export function resetFxBudget(ctx?: CanvasRenderingContext2D) {
-  fxBudget.decal = 4; fxBudget.proj = 6; fxBudget.expl = 4; fxBudget.part = 8; fxBudget.pit = 5; fxBudget.glow = 4;
-  fxBudget.fire = 5; fxBudget.flame = 6; fxBudget.pool = 2;
-  fxTotal = 26;
+  fxBudget.decal = 4; fxBudget.proj = 6; fxBudget.expl = 6; fxBudget.part = 8; fxBudget.pit = 5; fxBudget.glow = 5;
+  fxBudget.fire = 8; fxBudget.flame = 6; fxBudget.pool = 2;
+  fxTotal = 32;
   if (!prewarmed) { prewarmed = true; prewarmFx(ctx); }
 }
 /** Rebalances the frame budget once the position is lost: the burning ruin is the hero of the frame. */
@@ -719,6 +811,7 @@ export function prewarmFx(ctx?: CanvasRenderingContext2D) {
   for (let f = 0; f < FLAME_FRAMES; f++) getFlameFrame(f);
   for (let v = 0; v < COL_VARIANTS; v++) { getColumnSprite(SMOKE.black, SMOKE.dark, v); getColumnSprite(SMOKE.dark, SMOKE.grey, v); }
   for (const k of Object.keys(GLOW_RGB) as GlowKind[]) getGlow(k);
+  getFlash(); getSoot('soot'); getSoot('burn');
   if (ctx) {
     ctx.save(); ctx.globalAlpha = 0.004; ctx.globalCompositeOperation = 'source-over';
     for (const [k, c] of puffCache) if (!before.has(k)) ctx.drawImage(c, 0, 0, 2, 2);
@@ -727,19 +820,19 @@ export function prewarmFx(ctx?: CanvasRenderingContext2D) {
 }
 
 const GLOW_RINGS: ReadonlyArray<readonly [number, number]> = [[1, 0.12], [0.42, 0.75]];
-// Big glows without a sprite: four faint bands so no hard disc edge shows.
-const GLOW_RINGS_BIG: ReadonlyArray<readonly [number, number]> = [[1, 0.04], [0.7, 0.07], [0.44, 0.14], [0.2, 0.32]];
 /** Additive glow (caller sets 'lighter'). Big ones use the sprite while the budget lasts, else soft bands; small ones are two discs. */
 export function drawGlow(ctx: CanvasRenderingContext2D, kind: GlowKind, x: number, y: number, r: number, alpha: number, sy = 1) {
   if (alpha <= 0.004 || r <= 0.5) return;
-  if (r >= 30 && spend('glow')) {
+  if (r >= 30) {
+    // Big glows are always the soft sprite (a handful per frame): banded discs show hard edges.
+    spend('glow');
     ctx.globalAlpha = Math.min(1, alpha);
     ctx.drawImage(getGlow(kind), x - r, y - r * sy, r * 2, r * 2 * sy);
     return;
   }
   const [cr, cg, cb] = GLOW_RGB[kind];
   ctx.fillStyle = `rgb(${cr},${cg},${cb})`;
-  for (const [f, a] of r >= 30 ? GLOW_RINGS_BIG : GLOW_RINGS) {
+  for (const [f, a] of GLOW_RINGS) {
     ctx.globalAlpha = Math.min(1, alpha * a);
     ctx.beginPath(); ctx.ellipse(x, y, r * f, r * f * sy, 0, 0, TAU); ctx.fill();
   }
@@ -773,13 +866,38 @@ export function smokePuff(ctx: CanvasRenderingContext2D, budget: BudgetKey, colo
   else celPuff(ctx, color, x, y, r * 0.95, alpha, variant * 1.37);
 }
 
-/** Soft soot halo from stacked translucent ellipses (no sprite draw). */
-export function sootHalo(ctx: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number, alpha: number) {
-  ctx.fillStyle = '#1A100B';
-  for (const [f, a] of [[1, 0.16], [0.74, 0.2], [0.48, 0.28]] as const) {
-    ctx.globalAlpha = alpha * a;
-    ctx.beginPath(); ctx.ellipse(x, y, rx * f, ry * f, 0, 0, TAU); ctx.fill();
+/**
+ * Soft soot stain sprite: 'soot' is a brown-black burn, 'burn' a warm scorched brown. Radial,
+ * densest in the middle and feathered to nothing at the rim, so marks blend into the sand.
+ */
+export function getSoot(tone: 'soot' | 'burn'): HTMLCanvasElement {
+  const key = `soot:${tone}`;
+  let c = puffCache.get(key);
+  if (c) return c;
+  const S = 64, made = makeCanvas(S, S); c = made.c;
+  if (made.x) {
+    const gr = made.x.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+    if (tone === 'soot') {
+      gr.addColorStop(0, 'rgba(30,19,12,0.9)'); gr.addColorStop(0.35, 'rgba(38,25,16,0.66)'); gr.addColorStop(0.7, 'rgba(56,37,24,0.24)'); gr.addColorStop(1, 'rgba(70,46,30,0)');
+    } else {
+      gr.addColorStop(0, 'rgba(72,44,26,0.75)'); gr.addColorStop(0.45, 'rgba(96,62,38,0.42)'); gr.addColorStop(0.8, 'rgba(120,82,52,0.12)'); gr.addColorStop(1, 'rgba(130,90,58,0)');
+    }
+    made.x.fillStyle = gr; made.x.fillRect(0, 0, S, S);
   }
+  puffCache.set(key, c);
+  return c;
+}
+/** Soft soot stain (one feathered sprite: no hard-edged rings). */
+export function sootStain(ctx: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number, alpha: number, tone: 'soot' | 'burn' = 'soot') {
+  if (alpha <= 0.01 || rx < 0.5 || ry < 0.3) return;
+  const a = ctx.globalAlpha;
+  ctx.globalAlpha = Math.min(1, alpha);
+  ctx.drawImage(getSoot(tone), x - rx, y - ry, rx * 2, ry * 2);
+  ctx.globalAlpha = a;
+}
+/** Soft soot halo (a feathered sprite stain; kept for callers of the old stacked-ellipse halo). */
+export function sootHalo(ctx: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number, alpha: number) {
+  sootStain(ctx, x, y, rx, ry, alpha * 0.62, 'soot');
 }
 
 export interface SmokeColumnOpts { height: number; width: number; count: number; color: string; topColor?: string; alpha: number; speed?: number; drift?: number; fireLit?: boolean; }
