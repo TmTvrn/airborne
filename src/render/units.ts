@@ -1157,12 +1157,15 @@ export function drawFriendlies(ctx: CanvasRenderingContext2D, g: Game, a: number
     const p = pos(f, a);
     // Per-jet variation: livery, bank (the sim's own value when it has one), contrail length and wobble.
     const v = i % FJET_STRIPE.length, src = strikeJetSrc(v);
-    const simBank = (f as typeof f & { bank?: unknown }).bank;
-    const bank = clamp(typeof simBank === 'number' && Number.isFinite(simBank) ? simBank : ((i * 3 + 2) % 5 - 2) * 0.1, -0.35, 0.35);
+    // The sim's bank (+ = nose up) already steers vy, so the climb angle carries it; only the
+    // index-derived fallback bank is added on top. The sim's per-jet scale wins when present.
+    const ext = f as typeof f & { bank?: unknown; scale?: unknown };
+    const simBank = typeof ext.bank === 'number' && Number.isFinite(ext.bank) ? ext.bank : null;
+    const bank = clamp(simBank ?? ((i * 3 + 2) % 5 - 2) * 0.1, -0.35, 0.35);
     const sway = still() ? 0 : Math.sin(clock * 1.7 + i * 2.1) * 0.03;
     const climb = clamp(Math.atan2(f.vy, Math.max(40, Math.abs(f.vx))), -0.3, 0.3);
-    const rot = climb + bank * 0.5 + sway, roll = 1 - Math.min(0.3, Math.abs(bank) * 0.9);
-    const size = 0.94 + ((i * 2 + 1) % 4) * 0.04;
+    const rot = climb + (simBank === null ? bank * 0.5 : 0) + sway, roll = 1 - Math.min(0.3, Math.abs(bank) * 0.9);
+    const size = typeof ext.scale === 'number' && Number.isFinite(ext.scale) ? clamp(ext.scale, 0.85, 1.25) : 0.94 + ((i * 2 + 1) % 4) * 0.04;
     const cr = Math.cos(rot), sr = Math.sin(rot);
     const nx = p.x - (cr * nzx + sr * nzy * roll) * size, ny = p.y + (-sr * nzx + cr * nzy * roll) * size;
     // vapour contrail streaming behind (tapered, no blur): each jet's own length and lazy wobble
