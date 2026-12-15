@@ -15,7 +15,14 @@ export interface Particle extends Kinematic {
   kind: 'spark' | 'smoke' | 'fire' | 'debris' | 'dust' | 'brass' | 'rag';
   spin: number; angle: number; additive: boolean;
 }
-export interface Decal { x: number; y: number; r: number; life: number; kind: 'crater' | 'scorch' | 'wreck'; seed: number; }
+export interface Decal {
+  x: number; y: number; r: number; life: number; kind: 'crater' | 'scorch' | 'wreck'; seed: number;
+  /**
+   * Seconds a settled scar (crater, scorch) stays on the field before it starts to fade. While it is held,
+   * `life` stops counting down at a settled value, so renderers keep reading it as an old, fully opaque mark.
+   */
+  hold?: number;
+}
 export interface SpawnEventState {
   time: number; due: number; kind: 'helicopter' | 'transport' | 'jet'; drops: number; phaseEnd: number; commando: boolean; lane: 0 | 1 | 2 | undefined;
   variant: 'troop' | 'gunship'; done: boolean;
@@ -46,6 +53,10 @@ export interface Helicopter extends AirBase {
   salvoLeft?: number;
   /** Altitude offset (px) the helicopter is easing toward to stay clear of a falling wreck or another airframe. */
   dodge?: number;
+  /** Countdown to the next strafing burst (gunships) or door-gun burst (troop ships). Cosmetic suppressive fire. */
+  strafe?: number;
+  /** Tracer rounds left in the current burst, and the slope x the burst is walking toward the pit. */
+  burstLeft?: number; burstX?: number;
 }
 export interface Transport extends AirBase {
   kind: 'transport'; speed: number; releaseX: number; tell: number; cargoReleased: boolean; mineReleased: boolean; state: 'flying' | 'dropTell' | 'dying';
@@ -86,13 +97,21 @@ export interface Tank extends Kinematic {
   aimTotal?: number;
   /** Crawl speed (px/s): varies per tank so armor never moves in lockstep. */
   crawl?: number;
+  /** Seconds this tank has been held up behind another hull (it re-plans its firing position when stuck). */
+  blocked?: number;
 }
 export interface AirMine extends Kinematic {
   kind: 'airMine'; pulse: number;
   /** Drifting onto the gun pit (a real attack); unarmed mines drift down harmlessly onto the slope. */
   armed?: boolean;
 }
-export interface AAShell extends Kinematic { kind: 'aa'; life: number; angle: number; initialAngle: number; turnRate: number; radius: number; trail: Vec[]; }
+export interface AAShell extends Kinematic {
+  kind: 'aa'; life: number; angle: number; initialAngle: number; turnRate: number; radius: number; trail: Vec[];
+  /** Time fuse set: the round has climbed clear of every target and airbursts as flak shortly. */
+  fused?: boolean;
+  /** Already threw a proximity flak burst beside an aircraft it narrowly missed (cosmetic, once per round). */
+  prox?: boolean;
+}
 export interface MortarShell extends Kinematic { kind: 'mortar'; radius: number; whistled: boolean; trail: Vec[]; }
 export interface TankShell extends Kinematic { kind: 'tankShell'; radius: number; angle: number; trail: Vec[]; /** Ranging shot: lands short, never aimed at the pit. */ ranging?: boolean; }
 export interface Missile extends Kinematic { kind: 'missile'; radius: number; angle: number; weave: number; trail: Vec[]; }
@@ -101,6 +120,12 @@ export interface GunshipRocket extends Kinematic {
   /** Suppressive fire into the slope, never aimed at the pit. */ ranging?: boolean;
   /** Salvo id: rockets rippled from one gunship attack share it (one attack, one possible hit). */
   salvo?: number;
+  /**
+   * Small machine-gun tracer round (always with `ranging: true`): gunship strafing runs and door-gun bursts
+   * raking the slope in front of the pit. Purely suppressive: no damage, no telegraph, cannot be shot down.
+   * Renderers should draw it as a short hot streak (radius ~2.5), not as a rocket.
+   */
+  tracer?: boolean;
 }
 export type EnemyProjectile = TankShell | Missile | GunshipRocket;
 export interface BanzaiGroup { id: number; members: number[]; timer: number; committed: boolean; resolved: boolean; }

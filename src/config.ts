@@ -55,9 +55,11 @@ export const RALLY_X = 600;                                   // troops gather j
 // Firing positions for landed armor, spaced wider than a hull so live tanks and wrecks never stack.
 // Uneven spacing (plus a small per-tank jitter) so parked armor never reads as a stamped row, and kept
 // off the rally grid at the cactus (~x 600-700) so a parked hull never hides the infantry crowd.
-export const TANK_SLOTS = [452, 524, 714, 784, 850, 912] as const;
+export const TANK_SLOTS = [451, 531, 708, 778, 862, 932] as const;
 /** Closest a tank hull centre may sit to the knoll (treads stay on the flat). */
 export const TANK_MIN_X = 446;
+/** Minimum x distance between two ground tanks' hull centres (any depth lane): hulls (barrels included) never overlap. */
+export const TANK_SEPARATION = 64;
 
 // Sky bands (centre y): every aircraft class owns an altitude band so silhouettes do not stack.
 // Jets streak high above the transports, troop helicopters below them, gunships lowest.
@@ -92,7 +94,12 @@ export const COLORS = {
 } as const;
 
 export const LIMITS = {
-  aaShells: 8, mortarShells: 4, enemyProjectiles: 14, helicopters: 7, transports: 3, jets: 3, infantry: 18, tanks: 5, particles: 400, decals: 32,
+  // enemyProjectiles caps rockets, shells and missiles; strafing tracers have their own cap (tracers) so
+  // suppressive fire can never crowd out an aimed attack. infantry caps every live soldier (chutes included),
+  // which keeps the ground crowd at ~15: late escalation comes from the sky instead.
+  aaShells: 12, mortarShells: 4, enemyProjectiles: 14, tracers: 11, helicopters: 8, transports: 3, jets: 3, infantry: 15, tanks: 5, particles: 400,
+  // Ground scars (craters, scorch) stay on the field for minutes and recycle oldest-first past this many.
+  decals: 64,
   // Sprite-particle budgets. Smoke, dust and fire puffs are drawn with drawImage, and Chrome's 2D canvas
   // force-flushes a frame that references more than ~250 images, which multiplies render cost. These caps
   // keep particle images to ~160 per frame, leaving headroom for unit sprites and wreck smoke.
@@ -105,8 +112,9 @@ export const WEAPONS = {
   stowedCoolMult: 1.6,
   hotSwapVent: 0.18,
   aa: {
-    speed: 680, radius: 5, life: 1.7, interval: 0.21, muzzle: 30, nudgeGain: 1.0, maxNudgeDeg: 30, maxNudgeStepDeg: 10,
-    heatPerShot: 0.055, coolIdle: 0.34, coolHeld: 0.10, warn: 0.72, lockMin: 0.55, resumeHeat: 0.32, turretDegPerSec: 620,
+    // Denser stream (interval 0.21 -> 0.16 s) with heat per shot scaled so heat per second is unchanged (0.262/s).
+    speed: 680, radius: 5, life: 1.7, interval: 0.16, muzzle: 30, nudgeGain: 1.0, maxNudgeDeg: 30, maxNudgeStepDeg: 10,
+    heatPerShot: 0.042, coolIdle: 0.34, coolHeld: 0.10, warn: 0.72, lockMin: 0.55, resumeHeat: 0.32, turretDegPerSec: 620,
     minDeg: -14, maxDeg: 102
   },
   mortar: {
@@ -136,6 +144,8 @@ export const PHASES = [
 
 // Pressure director, per phase. It keeps the field from going quiet and keeps attacks readable:
 // - floor: live hostiles the director tops the field up to (on top of the authored schedule);
+// - cap: on-screen hostiles above which scheduled troop formations hold back (the escalation curve is
+//   steep, not tall: each phase peaks ~25-50% higher than the last, and late growth comes from the sky);
 // - gap: seconds between director reinforcements;
 // - threatGap: minimum seconds between attack launches on the pit (tank aim, gunship salvo,
 //   jet missile, banzai charge, armed air mine);
@@ -143,13 +153,16 @@ export const PHASES = [
 // - impactGap: minimum seconds between the predicted *impacts* of concurrent attacks, so however many
 //   wind-ups overlap, the hits still arrive one answerable beat at a time;
 // - tankGap: per-tank reload between aimed shots; banzaiGap: between banzai charges;
-// - aim: tank aiming wind-up (s); salvo: rockets per gunship attack; tanks: armor the director wants.
+// - aim: tank aiming wind-up (s); salvo: rockets per gunship attack; tanks: armor the director wants;
+// - strafe / strafeGap: tracer rounds per gunship strafing burst and seconds between bursts, doorGun:
+//   seconds between troop-ship door-gun bursts, tracers: machine-gun rounds allowed in flight at once
+//   (suppressive fire raking the slope, never the pit; it climbs phase by phase up to LIMITS.tracers).
 export const DIRECTOR = [
-  { floor: 3, gap: 2.4, threatGap: 2.5, maxAttacks: 1, impactGap: 3.0, tankGap: 7, banzaiGap: 4.0, aim: 2.0, salvo: 1, tanks: 0 },
-  { floor: 6, gap: 1.9, threatGap: 2.4, maxAttacks: 2, impactGap: 2.6, tankGap: 6.5, banzaiGap: 5.5, aim: 2.0, salvo: 1, tanks: 3 },
-  { floor: 10, gap: 1.5, threatGap: 2.0, maxAttacks: 2, impactGap: 2.8, tankGap: 6.0, banzaiGap: 5.0, aim: 1.95, salvo: 1, tanks: 3 },
-  { floor: 11, gap: 1.3, threatGap: 1.6, maxAttacks: 3, impactGap: 2.5, tankGap: 5.2, banzaiGap: 4.6, aim: 1.9, salvo: 2, tanks: 4 },
-  { floor: 15, gap: 1.0, threatGap: 1.3, maxAttacks: 3, impactGap: 2.2, tankGap: 4.6, banzaiGap: 4.2, aim: 1.85, salvo: 3, tanks: 4 }
+  { floor: 3, cap: 5, gap: 2.4, threatGap: 2.5, maxAttacks: 1, impactGap: 3.0, tankGap: 7, banzaiGap: 3.6, aim: 2.0, salvo: 1, tanks: 0, strafe: 2, strafeGap: 3.0, doorGun: 6.0, tracers: 3 },
+  { floor: 4, cap: 7, gap: 2.0, threatGap: 2.4, maxAttacks: 2, impactGap: 2.6, tankGap: 6.5, banzaiGap: 5.0, aim: 2.0, salvo: 1, tanks: 2, strafe: 4, strafeGap: 3.0, doorGun: 5.0, tracers: 5 },
+  { floor: 8, cap: 13, gap: 1.6, threatGap: 2.0, maxAttacks: 2, impactGap: 2.8, tankGap: 6.0, banzaiGap: 5.0, aim: 1.95, salvo: 1, tanks: 3, strafe: 4, strafeGap: 2.8, doorGun: 5.0, tracers: 7 },
+  { floor: 11, cap: 18, gap: 1.3, threatGap: 1.6, maxAttacks: 3, impactGap: 2.5, tankGap: 5.2, banzaiGap: 4.6, aim: 1.9, salvo: 2, tanks: 4, strafe: 7, strafeGap: 2.5, doorGun: 5.0, tracers: 8 },
+  { floor: 15, cap: 26, gap: 1.0, threatGap: 1.3, maxAttacks: 3, impactGap: 2.2, tankGap: 4.6, banzaiGap: 4.2, aim: 1.85, salvo: 3, tanks: 4, strafe: 8, strafeGap: 2.2, doorGun: 4.5, tracers: 11 }
 ] as const;
 /** Quiet period on new attack launches after the pit takes a hit. */
 export const MERCY_AFTER_HIT = 6;
@@ -162,25 +175,25 @@ const jet = (time: number, count: 1 | 2 = 1, extra: Partial<RawSpawn> = {}): Raw
 const commando = (time: number): RawSpawn => ({ time, kind: 'helicopter', count: 1, drops: 1, commando: true });
 
 const RAW_SCHEDULE: RawSpawn[] = [
-  // Phase 0: CONTACT (0:00-0:36) - troop helicopters, chutes in the sky from the first seconds, first pair at 0:11
-  h(2, 1, 2, { exact: true, lane: 1 }), h(5, 1, 2), h(7, 1, 3), h(11, 2, 2, { exact: true }), h(14.5, 1, 2), h(17, 1, 3), h(20, 1, 2), h(22, 2, 3),
-  h(25.5, 1, 2), commando(28), h(31, 2, 2), h(34, 1, 2),
-  // Phase 1: HEAVY DROP (0:36-1:25) - a two-tank transport opens it so armor is rolling by 0:50, first gunships, pairs
-  tr(36.2, 2), h(39, 2, 3), tr(41), h(44, 2, 2), tr(46, 2), gs(49), h(53, 2, 3), tr(58), commando(61), h(64, 2, 3), gs(68), h(72, 2, 3), tr(76, 2), gs(79), h(82, 2, 3),
-  // Phase 2: AIR ALARM (1:25-2:30) - jets, air mines, two-tank transports
-  jet(86), h(89, 2, 3), tr(93), gs(98), h(101, 1, 3), jet(105), tr(108, 2), h(112, 2, 3), commando(116), jet(120), h(123, 2, 3), gs(127),
-  tr(130, 2), jet(135, 2), h(138, 2, 3), commando(142), gs(145),
-  // Phase 3: COMBINED ARMS (2:30-4:15) - sustained multi-threat pressure, formations of three
-  h(151, 2, 3, { exact: true }), tr(153, 2), jet(158), gs(162), h(165, 2, 3), commando(169), tr(172, 2), jet(177, 2), h(180, 3, 2), gs(185),
-  tr(189, 2), jet(193), h(196, 2, 3), gs(199), tr(201, 2), h(204, 3, 3, { exact: true }), jet(207), commando(212), tr(216, 2), h(219, 2, 3),
-  jet(223, 2), gs(227), h(230, 3, 2), tr(234, 2), jet(238), h(242, 3, 3), commando(246), gs(249), tr(252),
-  // Phase 4: HOLD THE LINE (4:15-6:00) - weaving missiles, heavy armor, non-stop formations
-  jet(256, 2), h(258, 3, 3), tr(261, 2), gs(265, 2), h(269, 3, 3), jet(273), commando(276), tr(278, 2), h(282, 3, 3), gs(286), jet(290, 2),
-  tr(293, 2), h(296, 3, 3), gs(300), jet(304), h(307, 3, 3), tr(310, 2), commando(313), gs(315.5),
+  // Phase 0: CONTACT (0:00-0:36) - a light opening: single troop ships, a pair over the field at 0:14, a commando run at 0:22
+  h(2, 1, 2, { exact: true, lane: 1 }), h(6.5, 1, 2), h(12.4, 2, 2, { exact: true }), h(18, 1, 2), commando(22), h(25, 1, 2),
+  h(29.5, 2, 2), h(34, 1, 2),
+  // Phase 1: HEAVY DROP (0:36-1:25) - transports open it so armor is rolling by 0:50, first gunships
+  tr(36.2, 2), h(40, 1, 3), h(44, 2, 2), tr(47), gs(49), h(54, 1, 3), tr(59), commando(62), h(64, 2, 2), gs(68), h(73, 1, 3), tr(76, 2), gs(79), h(82, 2, 2),
+  // Phase 2: AIR ALARM (1:25-2:30) - the opening jet runs in on time (a clean lock-on read), air mines, gunships on station
+  jet(86, 1, { force: true }), h(89, 1, 3), tr(93), gs(98), h(101, 2, 2), jet(105), tr(108, 2), gs(111), h(113, 1, 3), commando(116), jet(120), h(123, 2, 2), gs(127),
+  tr(130, 2), jet(135, 2), h(138, 2, 2), commando(142), gs(145),
+  // Phase 3: COMBINED ARMS (2:30-4:15) - sustained multi-threat pressure, gunship pairs and heavier transports
+  h(151, 2, 3, { exact: true }), tr(153, 2), jet(158), gs(162), h(165, 2, 2), commando(169), tr(172, 2), jet(177, 2), gs(180, 2), h(183, 2, 2),
+  tr(189, 2), jet(193), h(196, 2, 3), gs(199), tr(201, 2), h(204, 3, 2, { exact: true }), jet(207), commando(212), gs(214, 2), tr(216, 2), h(219, 2, 3),
+  jet(223, 2), gs(227), h(230, 3, 2), tr(234, 2), jet(238), gs(240, 2), h(242, 3, 2), commando(246), gs(249), tr(252),
+  // Phase 4: HOLD THE LINE (4:15-6:00) - the sky fills: gunship pairs strafing, heavy transports, jet pairs, formations
+  jet(256, 2), h(258, 3, 3), tr(261, 2), gs(265, 2), h(269, 3, 2), jet(273), gs(275, 2), commando(276), tr(278, 2), h(282, 3, 3), gs(286, 2), jet(290, 2),
+  tr(293, 2), h(296, 3, 2), gs(300, 2), jet(304), h(307, 3, 3), tr(310, 2), commando(313), gs(315.5, 2),
   // Set-piece: ALL-OUT ASSAULT (5:18-5:33) - formations, heavy transports, a gunship pair and a jet pair at once
   tr(318.5, 2), h(320, 3, 3, { exact: true, caption: 'ALL-OUT ASSAULT', captionSub: 'Everything they have, at once. Hold!' }), tr(322, 2), gs(324, 2),
-  h(326, 3, 3, { exact: true }), tr(329, 2), h(330.5, 2, 3, { exact: true }), jet(331.4, 2, { force: true }),
-  h(337, 3, 3), gs(340), jet(343, 2), tr(345, 2), commando(347), h(350, 3, 3), jet(353), h(355, 2, 2)
+  h(326, 3, 3, { exact: true }), tr(329, 2), h(330.5, 2, 3, { exact: true }), jet(331.4, 2, { force: true }), gs(333, 2),
+  h(337, 3, 3), gs(340, 2), jet(343, 2), tr(345, 2), commando(347), h(350, 3, 3), gs(351, 2), jet(353), h(355, 2, 2)
 ];
 
 const phaseEndFor = (t: number) => PHASES.find(p => p.start > t)?.start ?? MISSION_SECONDS;
