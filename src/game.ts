@@ -1,6 +1,6 @@
 import {
-  BUNKER, BUNKER_RADIUS, COLORS, DIRECTOR, FIXED_DT, GAMEPLAY_SEED, GROUND_LANES, GROUND_Y, KNOLL_FOOT_X, LIMITS, MERCY_AFTER_HIT, MISSION_SECONDS, MORTAR_ORIGIN,
-  PHASE_TIME, PHASES, PIVOT, PRESSURE, RALLY_COL_GAP, RALLY_COLS, RALLY_X, RIBBONS, SCHEDULE, SKY, TANK_MIN_X, TANK_SEPARATION, TANK_SLOTS, UNITS, W, WEAPONS, groundAt
+  BUNKER, BUNKER_RADIUS, COLORS, DIRECTOR, FIXED_DT, GAMEPLAY_SEED, GROUND_LANES, GROUND_Y, KEEPER, KNOLL_FOOT_X, LIMITS, MERCY_AFTER_HIT, MISSION_SECONDS, MORTAR_ORIGIN,
+  PHASE_TIME, PHASES, PIVOT, PRESSURE, RALLY_COL_GAP, RALLY_COLS, RALLY_X, RIBBONS, SCHEDULE, SKY, SURGE, TANK_MIN_X, TANK_SEPARATION, TANK_SLOTS, TRANSPORT_SCALE, UNITS, W, WEAPONS, groundAt
 } from './config.js';
 import { clamp, dist2, lerp, norm, sweptHit, turnToward } from './collision.js';
 import { Rng } from './rng.js';
@@ -33,7 +33,17 @@ const DAMAGE_GRACE = MERCY_AFTER_HIT;
  */
 const STAGING_X = 690;
 /** Armor the relief finds on the field (a reserve rolls in to make it up), and the stand-offs at the right edge. */
-const RESERVE_TANKS = 3, RESERVE_EDGE = 900, RESERVE_GAP = 100;
+const RESERVE_TANKS = 3, RESERVE_EDGE = 890, RESERVE_GAP = 98;
+/**
+ * The second strike's napalm line: it walks the staging area from x0 to x1 between `from` and `to` s after the
+ * victory banner, so by the victory frame (~0.9 s) every tank on the field is erupting, every chute is burning
+ * and the infantry in the staging area is going up.
+ */
+const NAPALM = { x0: 440, x1: 962, from: 0.26, to: 0.84, step: 46 } as const;
+/** Relief carpet bombs fall under this gravity (px/s^2), so they arc down instead of flying ruler-straight. */
+const BOMB_GRAVITY = 1050;
+/** Ruin pieces never come to rest left of this x (the HUD frame and the plate's edge vignette would clip them). */
+const RUIN_MIN_X = 46;
 /** Machine-gun tracer speed (px/s) for strafing runs and door guns. */
 const TRACER_SPEED = 720;
 /** A settled ground scar's `life` while it is held on the field (renderers read it as an old, fully opaque mark). */
@@ -135,11 +145,18 @@ export class Game {
   ruin: RuinPiece[] = [];
   /** Whether the caption currently shown is a tutorial (cleared the moment a telegraphed attack starts). */
   captionTutorial = false;
+  /** Seconds no telegraphed wind-up has been on screen (the telegraph keeper starts one past KEEPER.delay). */
+  quietFor = 0;
+  /** Relief: hulls the second wave blows up and chutes it sets alight (entity id, statusTimer), and its screen-flash beats. */
+  private reliefTargets: Array<{ id: number; at: number }> = [];
+  private reliefFlashes: number[] = [];
   private readonly impactBuf: number[] = [];
   /** Parallel to impactBuf: true when that pending attack is a ground assault answered by the mortar (banzai, commando). */
   private readonly impactGround: boolean[] = [];
   /** Pending attacks that occupy an attack slot (a commando still aboard its carrier only reserves its impact time). */
   private impactSlots = 0;
+  /** Impact times held for set-piece jets not yet launched (see pendingImpacts). */
+  private reservedImpacts = 0;
   /** Carrier whose own reservation is ignored while it checks whether it may drop its commando. */
   private checkingCarrier = -1;
   private puffCount = 0;
@@ -196,12 +213,13 @@ export class Game {
     this.didDominoOrCrush = false; this.hotSwapVents = 0; this.everOverheated = false;
     this.downedLoadedTransport = false; this.interceptedMissile = false; this.earnedRibbons = []; this.stats = Game.emptyStats();
     this.directorTimer = 0; this.squadTimer = 0; this.threatReadyAt = 0; this.mercyUntil = 0; this.tankFireReadyAt = 0; this.banzaiReadyAt = 0; this.aheadSince = -1; this.lastHitAt = -1; this.blasts = []; this.ruin = []; this.reliefSweepEnd = Infinity;
-    this.captionTutorial = false;
+    this.captionTutorial = false; this.quietFor = 0; this.reliefTargets = []; this.reliefFlashes = [];
     const d = new Date(); this.christmas = d.getMonth() === 11 && d.getDate() >= 24 && d.getDate() <= 26;
     this.schedule = SCHEDULE.map(s => ({
       time: s.time, due: s.time + (s.exact ? 0 : this.rng.range(-1.5, 1.5)), kind: s.kind, drops: s.drops ?? 1,
       phaseEnd: s.phaseEnd, commando: s.commando ?? false, lane: s.lane, variant: s.variant ?? 'troop', done: false,
-      count: s.count ?? 1, cargo: s.cargo ?? 1, caption: s.caption ?? '', captionSub: s.captionSub ?? '', force: s.force ?? false
+      count: s.count ?? 1, cargo: s.cargo ?? 1, caption: s.caption ?? '', captionSub: s.captionSub ?? '', force: s.force ?? false,
+      ...(s.mines !== undefined ? { mines: s.mines } : {})
     })).sort((a, b) => a.due - b.due);
   }
 
@@ -300,6 +318,7 @@ export class Game {
     this.resolvePendingDamage();
     this.updateCosmetics(dt);
     this.cleanup();
+    this.keepTelegraph(dt);
     this.contextCaptions();
     // A tutorial caption never sits over a live wind-up: the telegraph is the message.
     if (this.captionTutorial && this.captionTimer > 0 && this.telegraphActive()) { this.caption = ''; this.captionSub = ''; this.captionTimer = 0; this.captionTutorial = false; }
@@ -420,7 +439,11 @@ export class Game {
   // ---- spawning ---------------------------------------------------------------
   /** Phase index for a mission time (does not rely on phaseIndex, which lags a frame after a QA jump). */
   phaseAt(t = this.elapsed) { let idx = 0; for (let i = 0; i < PHASES.length; i++) if (t >= PHASES[i]!.start) idx = i; return idx; }
-  private tune() { return DIRECTOR[this.phaseAt()]!; }
+  /** The final crescendo is on (the last half-minute of HOLD THE LINE, see SURGE). */
+  surging() { return this.status === 'active' && this.elapsed >= SURGE.start; }
+  private tune() { return DIRECTOR[this.surging() ? DIRECTOR.length - 1 : this.phaseAt()]!; }
+  /** Live cap for a class of unit: LIMITS, raised during the final crescendo. */
+  private limit(kind: 'helicopters' | 'transports' | 'jets' | 'infantry' | 'tracers') { return this.surging() ? SURGE[kind] : LIMITS[kind]; }
 
   private processSchedule() {
     for (const s of this.schedule) {
@@ -434,7 +457,7 @@ export class Game {
       // Jets are the fastest threat: they only enter when their missile can land in a free impact slot.
       if (s.kind === 'jet' && !s.force && !this.canLaunch(this.jetSpawnLead())) { s.due += 0.25; if (s.due >= s.phaseEnd) s.done = true; continue; }
       if (s.kind === 'helicopter') this.spawnHeliFormation(s.count, s.drops, s.commando, s.lane, s.variant);
-      else if (s.kind === 'transport') this.spawnTransport(s.cargo);
+      else if (s.kind === 'transport') this.spawnTransport(s.cargo, s.mines);
       else this.spawnJetFlight(s.count);
       if (s.caption) this.say(s.caption, s.captionSub, 2.4);
       s.done = true;
@@ -453,7 +476,7 @@ export class Game {
     }
   }
   private atCap(kind: 'helicopter' | 'transport' | 'jet') {
-    return this.liveOf(kind) >= (kind === 'helicopter' ? LIMITS.helicopters : kind === 'transport' ? LIMITS.transports : LIMITS.jets);
+    return this.liveOf(kind) >= this.limit(kind === 'helicopter' ? 'helicopters' : kind === 'transport' ? 'transports' : 'jets');
   }
   private liveOf(kind: 'helicopter' | 'transport' | 'jet') {
     let n = 0; for (const a of this.aircraft) if (a.alive && a.kind === kind && a.state !== 'dying') n++;
@@ -474,7 +497,7 @@ export class Game {
   // The director keeps the field busy: when the live count drops under the phase floor it sends a
   // reinforcement wave chosen by what the field is missing (armor first, then air variety).
   private updateDirector(dt: number) {
-    const phase = this.phaseAt(), tune = DIRECTOR[phase]!;
+    const phase = this.phaseAt(), tune = this.tune();
     this.updateSquads(dt, phase);
     this.directorTimer -= dt;
     if (this.directorTimer > 0 || this.elapsed > MISSION_SECONDS - 3) return;
@@ -487,7 +510,7 @@ export class Game {
     this.directorTimer = tune.gap;
   }
   private reinforce(phase: number) {
-    const tune = DIRECTOR[phase]!;
+    const tune = this.tune();
     let cargoPending = 0;
     for (const a of this.aircraft) if (a.alive && a.kind === 'transport' && a.state !== 'dying') cargoPending += (a.cargo ?? 1) - (a.cargoDropped ?? 0);
     const tanks = this.tanks.filter(t => t.alive).length;
@@ -501,7 +524,7 @@ export class Game {
     const maxGunships = ([0, 1, 1, 2, 3] as const)[phase] ?? 3;
     // With the ground crowd near its cap, late reinforcements come from the sky (gunships, transports, jets),
     // so the climax grows overhead and the ground band stays readable.
-    const crowded = phase >= 2 && this.troopers.filter(t => t.alive).length >= LIMITS.infantry - 3;
+    const crowded = phase >= 2 && this.troopers.filter(t => t.alive).length >= this.limit('infantry') - 3;
     if (crowded) {
       if (gunships < maxGunships && !this.atCap('helicopter')) { this.spawnHeliFormation(1, 1, false, undefined, 'gunship'); return; }
       if (!this.atCap('transport') && !entering) { this.spawnTransport(phase >= 3 ? 2 : 1); return; }
@@ -519,10 +542,11 @@ export class Game {
   /**
    * Ground pressure: when the field has too few soldiers on the ground to form a charge (every chute shot
    * down), a squad that landed beyond the right edge marches in to the cactus. Early phases only; later
-   * the drops alone keep the rally point busy.
+   * the drops alone keep the rally point busy. The mission opens on one: a probing squad already doubling in
+   * to the cactus as the first troop ship arrives.
    */
   private updateSquads(dt: number, phase: number) {
-    if (phase > 1 || this.elapsed < 2.6) return;
+    if (phase > 1 || this.elapsed < 0.4) return;
     this.squadTimer -= dt;
     if (this.squadTimer > 0) return;
     let onGround = 0;
@@ -530,20 +554,9 @@ export class Game {
     const need = this.banzaiSize() - onGround;
     // They advance under air cover: only while helicopters hold the sky.
     let cover = 0; for (const a of this.aircraft) if (a.alive && a.state !== 'dying' && a.kind !== 'jet' && a.x < W) cover++;
-    if (need <= 0 || cover < 1 || this.banzai.some(g => !g.resolved)) { this.squadTimer = 0.5; return; }
+    if (need <= 0 || (cover < 1 && this.elapsed > 5) || this.banzai.some(g => !g.resolved)) { this.squadTimer = 0.5; return; }
     const n = phase === 0 ? 3 : Math.min(Math.max(need + 1, 2), 4);
-    const lead = Math.floor(this.rng.next() * 3);
-    const squad: Trooper[] = [];
-    for (let i = 0; i < n; i++) {
-      if (this.troopers.filter(t => t.alive).length >= LIMITS.infantry) break;
-      const x = W - 4 + i * this.rng.range(15, 21), y = GROUND_Y - UNITS.trooperH, id = this.id(), lane = (lead + i) % 3;
-      const t: Trooper = {
-        id, kind: 'trooper', x, y, px: x, py: y, vx: 0, vy: 0, alive: true, state: 'walking', stateTimer: 0, canopy: 0, fallStartY: y, drift: 0,
-        chargeGroup: null, slot: -1, depth: this.laneDepth(lane, id), lane, phase: this.rng.range(0, TAU), swing: 0, commando: false, officer: false, speedMult: this.rng.range(0.9, 1.12),
-        march: true
-      };
-      this.troopers.push(t); squad.push(t);
-    }
+    const squad = this.spawnSquad(n);
     // Early on a squad doubles in already formed up for a charge: the banzai telegraph (banner and ground
     // arrow) rides with it from the edge, and its wind-up starts once the squad reaches the cactus.
     if (squad.length >= 2 && this.status === 'active' && this.elapsed >= this.banzaiReadyAt && !this.banzai.some(g => !g.committed && !g.resolved)) {
@@ -552,6 +565,22 @@ export class Game {
       if (this.canLaunch(windup + run, false, true)) this.formBanzai(squad, windup);
     }
     this.squadTimer = phase === 0 ? this.rng.range(2.4, 3.6) : this.rng.range(3.2, 5);
+  }
+  /** A squad that landed beyond the right edge doubles in to the cactus. */
+  private spawnSquad(n: number) {
+    const lead = Math.floor(this.rng.next() * 3);
+    const squad: Trooper[] = [];
+    for (let i = 0; i < n; i++) {
+      if (this.troopers.filter(t => t.alive).length >= this.limit('infantry')) break;
+      const x = W - 4 + i * this.rng.range(15, 21), y = GROUND_Y - UNITS.trooperH, id = this.id(), lane = (lead + i) % 3;
+      const t: Trooper = {
+        id, kind: 'trooper', x, y, px: x, py: y, vx: 0, vy: 0, alive: true, state: 'walking', stateTimer: 0, canopy: 0, fallStartY: y, drift: 0,
+        chargeGroup: null, slot: -1, depth: this.laneDepth(lane, id), lane, phase: this.rng.range(0, TAU), swing: 0, commando: false, officer: false, speedMult: this.rng.range(0.9, 1.12),
+        march: true
+      };
+      this.troopers.push(t); squad.push(t);
+    }
+    return squad;
   }
 
   /** Helicopters fly in echelon: distinct lanes, staggered entry so silhouettes never stack. */
@@ -569,7 +598,9 @@ export class Game {
     const x = W + 60 + xOff;
     const phase = this.phaseAt();
     if (variant === 'gunship') {
-      const lane = SKY.gunship + this.rng.range(-8, 6), speed = this.rng.range(92, 108);
+      // Gunships on station never line up at one altitude: each takes the band step the others leave free.
+      let onStation = 0; for (const o of this.aircraft) if (o.alive && o.kind === 'helicopter' && o.variant === 'gunship' && o.state !== 'dying') onStation++;
+      const lane = SKY.gunship + ([0, -15, 13, -7] as const)[onStation % 4]! + this.rng.range(-4, 4), speed = this.rng.range(92, 108);
       const sx = this.laneEntryX(lane, x);
       const hp = phase >= 3 ? 3 : 2;
       this.aircraft.push({
@@ -592,7 +623,8 @@ export class Game {
     const first = this.rng.range(872, 930);
     for (let i = 0; i < drops; i++) xs.push(first - i * this.rng.range(96, 124));
     // Sticks of two from the first minute (after the opening single), so some troops always make the ground.
-    const stick = phase >= 3 ? 2 : this.elapsed < 6 ? 1 : this.rng.next() < ([0.25, 0.5, 0.65] as const)[phase]! ? 2 : 1;
+    // In the final crescendo every ship jumps a full stick of three: chutes everywhere.
+    const stick = this.surging() ? 3 : phase >= 3 ? 2 : this.elapsed < 6 ? 1 : this.rng.next() < ([0.25, 0.5, 0.65] as const)[phase]! ? 2 : 1;
     const sx = this.laneEntryX(lane, x);
     this.aircraft.push({
       id: this.id(), kind: 'helicopter', variant: 'troop', hp: 1, maxHp: 1, x: sx, y: lane, px: sx, py: lane, vx: -speed, vy: 0, alive: true, speed, lane,
@@ -618,13 +650,14 @@ export class Game {
     }
     return lead;
   }
-  private spawnTransport(cargo = 1) {
+  private spawnTransport(cargo = 1, mines?: number) {
     const phase = this.phaseAt();
-    let x = W + 120, y: number = this.rng.pick(SKY.transport) + this.rng.range(-4, 4);
-    // Never stack two transports: a second one enters behind the first, on the other altitude.
+    let x = W + 130, y: number = this.rng.pick(SKY.transport) + this.rng.range(-7, 7);
+    // Never stack two transports: a second one enters behind the first (a full airframe back), on the other altitude.
+    const sep = 250;
     for (const o of this.aircraft) {
-      if (o.alive && o.kind === 'transport' && o.state !== 'dying' && o.x > x - 220) {
-        x = o.x + 220; y = (o.alt ?? o.y) < (SKY.transport[0] + SKY.transport[1]) / 2 ? SKY.transport[1] + this.rng.range(-3, 3) : SKY.transport[0] + this.rng.range(-3, 3);
+      if (o.alive && o.kind === 'transport' && o.state !== 'dying' && o.x > x - sep) {
+        x = o.x + sep; y = (o.alt ?? o.y) < (SKY.transport[0] + SKY.transport[1]) / 2 ? SKY.transport[1] + this.rng.range(-2, 8) : SKY.transport[0] + this.rng.range(-8, 2);
       }
     }
     const hp = phase >= 3 ? 6 : phase >= 2 ? 5 : 4, speed = this.rng.range(92, 102);
@@ -632,7 +665,7 @@ export class Game {
     this.aircraft.push({
       id: this.id(), kind: 'transport', hp, maxHp: hp, x, y, px: x, py: y, vx: -speed, vy: 0, alive: true, speed, releaseX: this.rng.range(850, 920),
       tell: 0, cargoReleased: false, mineReleased: false, state: 'flying', spin: 0, tilt: 0, hitFlash: 0, smokeTimer: 0,
-      burn: 0, secondaries: 0, secondaryTimer: 0, cargo, cargoDropped: 0, alt: y, mines: phase >= 4 ? 2 : phase >= 2 ? 1 : 0
+      burn: 0, secondaries: 0, secondaryTimer: 0, cargo, cargoDropped: 0, alt: y, mines: mines ?? (phase >= 4 ? 2 : phase >= 2 ? 1 : 0)
     });
     this.sayOnce('transport', 'HEAVY TRANSPORT', 'Down it before the tank drops.', 2.4);
   }
@@ -732,8 +765,17 @@ export class Game {
       else if (t.state === 'stunned' && t.x < KNOLL_FOOT_X - 120) { out.push(now + t.stateTimer + UNITS.commandoLedgeTime); mark(1); }
     }
     for (const m of this.mines) if (m.alive && m.armed) out.push(now + Math.max(0, groundAt(m.x) - 10 - m.y) / Math.max(1, m.vy));
+    // A set-piece jet launches on time whatever else is in the air, so its missile's impact is reserved on the clock
+    // a few seconds before it appears: nothing else is timed to land on top of its clean lock-on read.
+    let reserved = 0;
+    if (this.status === 'active') {
+      for (const s of this.schedule) {
+        if (s.done || !s.force || s.kind !== 'jet' || s.due - now > 9) continue;
+        out.push(Math.max(now, s.due) + this.jetSpawnLead()); reserved++;
+      }
+    }
     mark(0);
-    this.impactSlots = out.length - carriers;
+    this.impactSlots = out.length - carriers - reserved; this.reservedImpacts = reserved;
     return out;
   }
   /**
@@ -755,8 +797,8 @@ export class Game {
     for (let i = 0; i < imp.length; i++) if (Math.abs(imp[i]! - at) < (groundAssault || gnd[i] ? wide : gap)) return false;
     return true;
   }
-  /** Any attack on the pit in progress (wind-up, round in flight, charge, commando, armed mine). */
-  attackInProgress() { return this.pendingImpacts().length > 0; }
+  /** Any attack on the pit in progress (wind-up, round in flight, charge, commando, armed mine); a reserved set-piece slot is not one. */
+  attackInProgress() { return this.pendingImpacts().length - this.reservedImpacts > 0; }
   /**
    * Every live attack on the pit with the entity that will deliver it and its estimated time to
    * impact (s), soonest first. Renderers use it to rank telegraphs (the next hit draws at full
@@ -855,11 +897,127 @@ export class Game {
     return Math.max(1, d >= 2 ? 1 : d === 1 ? base - 1 : this.integrity <= 1 ? 1 : d <= -1 ? base + 1 : base);
   }
 
+  // ---- telegraph keeper ---------------------------------------------------------
+  // A strained position (late game, last sandbag) spaces its attacks far apart, which used to leave seconds of
+  // dead air between wind-ups exactly when the screen is busiest. The keeper never lets the field go dark: once
+  // nothing telegraphed has been on screen for KEEPER.delay s it starts a wind-up at once and stretches it, so the
+  // impact still lands in a free slot of the attack clock (impact gaps and the mercy window are honoured; only the
+  // launch spacing and, above the last sandbag, the concurrent-attack count are waived, and only while nothing else
+  // is telegraphing).
+
+  /** A telegraphed wind-up or a live attack on the pit is on screen (the pacing telemetry's own test). */
+  telegraphShown() {
+    for (const t of this.tanks) if (t.alive && t.state === 'aiming') return true;
+    for (const a of this.aircraft) if (a.alive && a.kind === 'jet' && a.lockStarted && !a.fired) return true;
+    for (const p of this.enemyProjectiles) if (p.alive && !this.isSuppressive(p)) return true;
+    for (const b of this.banzai) if (!b.resolved) return true;
+    for (const t of this.troopers) if (t.alive && t.commando && t.state === 'ledge') return true;
+    for (const m of this.mines) if (m.alive) return true;
+    return false;
+  }
+  private keepTelegraph(dt: number) {
+    if (this.status !== 'active' || this.telegraphShown()) { this.quietFor = 0; return; }
+    this.quietFor += dt;
+    if (this.quietFor < KEEPER.delay) return;
+    // Until COMBINED ARMS, a jet on its attack run (its edge warning, then its lock line) reads on its own: a mortar job
+    // started now would pull the gunner off the missile that is about to come.
+    if (this.elapsed < PHASE_TIME.combinedArms) for (const a of this.aircraft) if (a.alive && a.kind === 'jet' && a.state !== 'dying' && !a.fired) return;
+    // On the last sandbag it is still one attack at a time: the keeper only fills a field with no attack under way
+    // (a commando carrier still inbound and a set-piece jet's reserved slot only constrain its timing).
+    if (this.integrity <= 1) { this.pendingImpacts(); if (this.impactSlots > 0) return; }
+    // Alternate the two long wind-ups when both are possible (armor laying its gun, a charge forming at the cactus).
+    const banzaiFirst = this.troopers.filter(t => t.alive && t.state === 'rallied' && t.chargeGroup === null).length >= this.banzaiSize();
+    if (banzaiFirst ? this.keeperBanzai() || this.keeperTank() : this.keeperTank() || this.keeperBanzai()) { this.quietFor = 0; return; }
+    if (this.keeperSquad()) this.quietFor = 0;
+  }
+  /**
+   * Lead (s from now) in [minLead, maxLead] at which an attack's impact keeps the attack clock's gaps to every pending
+   * impact and lands after the mercy window; -1 if there is none. The opening phases and a strained position (behind
+   * par, last sandbag) get the latest such slot: the longest read, and the fewest extra attacks for the same unbroken
+   * telegraph. From COMBINED ARMS a position at or ahead of par gets the earliest.
+   */
+  private slotLead(minLead: number, maxLead: number, groundAssault: boolean) {
+    const now = this.elapsed, tune = this.tune();
+    const imp = [...this.pendingImpacts()], gnd = [...this.impactGround];
+    // Gaps use the strain up to KEEPER.strainCap: on the last sandbag that is still wider spacing than a healthy position
+    // ever sees, without a dead second before every air attack while its lock is still to come.
+    const gap = tune.impactGap * Math.min(this.strain(), KEEPER.strainCap);
+    const wide = this.deficit() < 0
+      ? Math.min(tune.pincer * (1 - this.aheadRamp() * (1 - PRESSURE.rampPincer)), GROUND_ASSAULT_GAP * this.strain())
+      : Math.max(gap, GROUND_ASSAULT_GAP * Math.min(this.strain(), KEEPER.strainCap));
+    // A wind-up the keeper stretches is answered at leisure, so against a ground assault it keeps the plain impact gap
+    // (never less than the unstrained ground-assault gap) instead of the strained one.
+    const ground = Math.min(wide, Math.max(gap, GROUND_ASSAULT_GAP));
+    const need = (i: number) => (groundAssault || gnd[i] ? ground : gap);
+    const late = this.elapsed < PHASE_TIME.combinedArms || this.integrity <= 1 || this.deficit() > 0;
+    const cands = [maxLead, minLead, this.mercyUntil - now + 0.02];
+    for (let i = 0; i < imp.length; i++) cands.push(imp[i]! - now + need(i) + 0.02, imp[i]! - now - need(i) - 0.02);
+    cands.sort((a, b) => (late ? b - a : a - b));
+    for (const c of cands) {
+      if (c < minLead || c > maxLead) continue;
+      const at = now + c;
+      if (at < this.mercyUntil) continue;
+      let ok = true;
+      for (let i = 0; i < imp.length; i++) if (Math.abs(imp[i]! - at) < need(i)) { ok = false; break; }
+      if (ok) return c;
+    }
+    return -1;
+  }
+  /** A parked tank lays its gun on the pit, with a wind-up stretched to the next free impact slot. */
+  private keeperTank() {
+    // A parked tank, or one just settling from its last shot, lays its gun again.
+    let best: Tank | undefined;
+    const rank = (t: Tank) => (t.state === 'recovery' ? 100 + t.stateTimer : t.shotCooldown);
+    for (const t of this.tanks) {
+      if (!t.alive || (t.state !== 'driving' && t.state !== 'recovery') || t.x > W - 34 || t.y < GROUND_Y - 40) continue;
+      if (!best || rank(t) < rank(best)) best = t;
+    }
+    if (!best) return false;
+    const tune = this.tune(), flight = this.shellFlight(best);
+    const base = Math.min(UNITS.tankAimTime, tune.aim + (this.strain() - 1) * 0.4);
+    const lead = this.slotLead(base + flight, KEEPER.maxAim + flight, false);
+    if (lead < 0) return false;
+    const aim = lead - flight;
+    best.state = 'aiming'; best.aimTotal = aim; best.stateTimer = aim; best.vx = 0;
+    this.events.push({ type: 'tankLock', x: best.x, y: best.y });
+    this.spendThreat(0.3); this.tankFireReadyAt = Math.max(this.tankFireReadyAt, this.elapsed + 0.9);
+    return true;
+  }
+  /** Soldiers waiting at the cactus form a charge, holding their wind-up until the next free impact slot. */
+  private keeperBanzai() {
+    if (this.banzai.some(g => !g.committed && !g.resolved)) return false;
+    // Soldiers at the cactus, or walking in to it (the wind-up holds until they have arrived).
+    const ready = this.troopers.filter(t => t.alive && !t.commando && t.chargeGroup === null && (t.state === 'rallied' || (t.state === 'walking' && t.x > KNOLL_FOOT_X)))
+      .sort((a, b) => Number(b.officer) - Number(a.officer) || a.x - b.x);
+    if (ready.length < 2) return false;
+    const members = ready.slice(0, this.banzaiSize());
+    let run = Infinity; for (const t of members) run = Math.min(run, this.runTime(t.x));
+    const base = this.banzaiWindup(members.some(t => t.officer));
+    const lead = this.slotLead(base + run, KEEPER.maxWindup + run, true);
+    if (lead < 0) return false;
+    this.formBanzai(members, lead - run);
+    return true;
+  }
+  /** Early phases: the next squad doubles in from the edge already formed up for its charge. */
+  private keeperSquad() {
+    if (this.phaseAt() > 2 || this.banzai.some(g => !g.resolved) || this.troopers.filter(t => t.alive && t.march).length >= 2) return false;
+    if (this.troopers.filter(t => t.alive).length + 3 > this.limit('infantry')) return false;
+    const run = this.runTime(W - 4), base = this.banzaiWindup(false);
+    const lead = this.slotLead(base + run, KEEPER.maxWindup + run, true);
+    if (lead < 0) return false;
+    const squad = this.spawnSquad(this.phaseAt() === 0 ? 3 : this.banzaiSize());
+    if (squad.length < 2) return false;
+    this.formBanzai(squad, lead - run);
+    this.squadTimer = Math.max(this.squadTimer, 2.4);
+    return true;
+  }
+
   // ---- aircraft -------------------------------------------------------------
   private updateAircraft(dt: number) {
     for (const a of this.aircraft) {
       if (!a.alive) continue;
-      a.px = a.x; a.py = a.y; a.hitFlash = Math.max(0, a.hitFlash - dt * 6);
+      // Hit flash holds bright for >= 0.14 s after every damaging hit (1 -> 0 over 0.25 s), so stills catch it.
+      a.px = a.x; a.py = a.y; a.hitFlash = Math.max(0, a.hitFlash - dt * 4);
       if (a.state === 'dying') { this.updateDying(a, dt); continue; }
       if (a.hp < a.maxHp) {
         a.smokeTimer -= dt;
@@ -973,8 +1131,10 @@ export class Game {
           if (h.variant === 'gunship') {
             // Rippled salvo (1-3 rockets by phase) on one attack: they share a salvo id and the post-hit grace,
             // so a salvo can cost at most one sandbag, but every rocket must be shot down to avoid it.
-            const n = tune.salvo - (h.salvoLeft ?? 1);
-            this.spawnGunshipRocket(h.x - 24, h.y + 10, [0, -12, 10][n % 3]!, undefined, h.id);
+            // Ripple offsets by the rockets still to come (independent of the live tuning, which can change mid-salvo
+            // when the final crescendo begins): the last rocket of every salvo flies straight at the pit.
+            const left = Math.max(1, Math.round(h.salvoLeft ?? 1));
+            this.spawnGunshipRocket(h.x - 24, h.y + 10, ([0, -12, 10] as const)[(left - 1) % 3]!, undefined, h.id);
             this.events.push({ type: 'missileRelease', x: h.x, y: h.y });
             h.salvoLeft = Math.max(0, (h.salvoLeft ?? 1) - 1);
             if (h.salvoLeft > 0) { h.dropTell = 0.3; }
@@ -1012,9 +1172,9 @@ export class Game {
       if (o.kind === 'helicopter' && o.id < h.id && dx < 92) {
         const dy = base - this.heliBaseY(o);
         if (Math.abs(dy) < 38) dodge += (dy >= 0 ? 1 : -1) * (38 - Math.abs(dy));
-      } else if (o.kind === 'transport' && dx < 125) {
-        const dy = base - o.y;
-        if (dy > -20 && dy < 60) dodge += 60 - dy;
+      } else if (o.kind === 'transport' && dx < 125 * TRANSPORT_SCALE) {
+        const dy = base - o.y, clear = 60 * TRANSPORT_SCALE;
+        if (dy > -20 * TRANSPORT_SCALE && dy < clear) dodge += clear - dy;
       }
     }
     if (wreck) dodge = Math.min(dodge, 0) - 36;
@@ -1031,7 +1191,7 @@ export class Game {
     const active = this.status === 'active';
     if (active && t.state === 'flying' && !t.cargoReleased && t.x <= t.releaseX) {
       // Armor is never dropped onto armor: the ramp only opens over clear ground (a little further on if not).
-      const dropX = t.x + 20;
+      const dropX = t.x + 20 * TRANSPORT_SCALE;
       const clear = this.tanks.every(o => !o.alive || (Math.abs(o.x - dropX) >= TANK_SEPARATION + 12 && (o.state === 'descending' || o.state === 'hardFall' || Math.abs(o.slotX - dropX) >= TANK_SEPARATION + 12)));
       if (clear) { t.state = 'dropTell'; t.tell = 0.7; this.events.push({ type: 'transportDrop', x: t.x, y: t.y }); }
       else if (t.x > 520) t.releaseX = t.x - 14;
@@ -1040,7 +1200,7 @@ export class Game {
     // Air mines go out after the armor (AIR ALARM onward), one by one over the middle of the field.
     if (active && this.elapsed >= PHASE_TIME.airAlarm && t.state === 'flying' && t.cargoReleased && (t.mines ?? 0) > 0 && t.x <= Math.min(t.releaseX - 70, 700)) {
       t.mines = (t.mines ?? 1) - 1; t.mineReleased = true;
-      this.releaseAirMine(t.x - 40, t.y + 20);
+      this.releaseAirMine(t.x - 40 * TRANSPORT_SCALE, t.y + 20 * TRANSPORT_SCALE);
       if ((t.mines ?? 0) > 0) t.releaseX = t.x - this.rng.range(140, 200) + 70;
     }
     if (t.state === 'dropTell') {
@@ -1048,14 +1208,14 @@ export class Game {
       else {
         t.vx = lerp(t.vx, -55, Math.min(1, dt * 4)); t.tell -= dt;
         if (t.tell <= 0) {
-          this.spawnTank(t.x + 20, t.y + 26);
+          this.spawnTank(t.x + 20 * TRANSPORT_SCALE, t.y + 26 * TRANSPORT_SCALE);
           t.cargoDropped = (t.cargoDropped ?? 0) + 1; t.state = 'flying';
           if (t.cargoDropped >= (t.cargo ?? 1)) t.cargoReleased = true;
           else t.releaseX = t.x - this.rng.range(110, 150);
         }
       }
     } else if (this.status === 'lost') {
-      t.alt = lerp(t.alt ?? t.y, Math.min(t.alt ?? t.y, 100), Math.min(1, dt * 2.0));
+      t.alt = lerp(t.alt ?? t.y, Math.min(t.alt ?? t.y, 112), Math.min(1, dt * 2.0));
       t.vx = lerp(t.vx, -195, Math.min(1, dt * 2));
     } else t.vx = lerp(t.vx, -t.speed, Math.min(1, dt * 1.5));
     t.x += t.vx * dt;
@@ -1073,7 +1233,9 @@ export class Game {
     const fall = (x: number) => (groundAt(x) - 10 - my) / vy;
     // Armed mines come down on the front lip of the pit, so interceptions burst over the slope, not on the sandbags.
     const armedX = BUNKER.x + this.rng.range(52, 96);
-    const armed = mx > armedX + 160 && this.canLaunch(fall(armedX));
+    // The first mines of AIR ALARM drift down onto the slope (they teach the drop line and the chain blast); armed
+    // mines join the attack clock once the opening jet run is over.
+    const armed = mx > armedX + 160 && this.elapsed >= PHASE_TIME.airAlarm + 9 && this.canLaunch(fall(armedX));
     const landX = armed ? armedX : Math.min(mx - 30, this.rng.range(345, 480));
     const vx = Math.min(-12, (landX - mx) / fall(landX));
     this.mines.push({ id: this.id(), kind: 'airMine', x: mx, y: my, px: mx, py: my, vx, vy, alive: true, pulse: 0, armed });
@@ -1094,17 +1256,18 @@ export class Game {
     }
     // Attack profile: level run-in, a shallow dive through the lock, then a hard pull-up after release.
     const want = this.status === 'lost' ? Math.min(j.altitude, 95) - j.altitude
-      : j.fired ? -26 : j.lockStarted ? 20 : 0;
+      : j.fired ? -14 : j.lockStarted ? 16 : 0;
     j.dive = lerp(j.dive ?? 0, want, Math.min(1, dt * (j.fired ? 1.6 : 3.2)));
     const prevY = j.y;
-    j.y = Math.max(44, j.altitude + j.dive);
+    // Never climbs into the caption strip at the top of the frame.
+    j.y = Math.max(SKY.jetCeiling, j.altitude + j.dive);
     j.tilt = lerp(j.tilt, clamp((prevY - j.y) / Math.max(1e-3, dt) / Math.max(1, -j.vx), -0.25, 0.25), Math.min(1, dt * 6));
     if (j.x < -130) j.alive = false;
   }
 
   // ---- infantry ---------------------------------------------------------------
   private spawnTrooper(x: number, y: number, commando: boolean, officer = false, fallDelay = 0) {
-    if (!commando && this.troopers.filter(t => t.alive).length >= LIMITS.infantry) return;
+    if (!commando && this.troopers.filter(t => t.alive).length >= this.limit('infantry')) return;
     // A commando steers his chute onto the knoll's right slope (x ~240-265), so his satchel crawl ends inside
     // the mortar's reach from its closest aim point; a drifting stick spreads out.
     const drift = commando ? this.rng.range(-3, 1.5) : this.rng.range(-8, 4);
@@ -1133,7 +1296,8 @@ export class Game {
   private freeSlot(t: Trooper) {
     const used = new Set<number>();
     for (const o of this.troopers) if (o.alive && o !== t && o.slot >= 0) used.add(o.slot);
-    const n = RALLY_COLS * 3;
+    // The grid grows a column during the final crescendo (more infantry allowed); slot s -> column floor(s / 3).
+    const n = Math.max(RALLY_COLS * 3, this.limit('infantry'));
     let fallback = -1, fallbackD = Infinity;
     for (let s = 0; s < n; s++) {
       if (used.has(s)) continue;
@@ -1236,7 +1400,7 @@ export class Game {
         case 'charging': {
           if (this.status === 'relief') { t.vx = 0; break; } // the charge breaks under the strike wing
           if (lost && t.goalX === undefined) this.joinOverrun(t);
-          const base = lost ? -195 : -this.chargeSpeed();
+          const base = lost ? -230 : -this.chargeSpeed();
           const nx = this.laneSpaced(t, t.x + base * t.speedMult * dt, -1, 13, ['charging', 'climbing']);
           t.vx = (nx - t.x) / dt; t.x = nx; t.y = groundAt(t.x) - UNITS.trooperH;
           if (this.fx.next() < dt * 10) this.addParticle(t.x + 4, t.y + 8, 'dust', this.fx.range(10, 40), this.fx.range(-20, -5), 0.5, 2, 5, 'rgba(216,176,122,0.5)');
@@ -1246,7 +1410,7 @@ export class Game {
         case 'climbing': {
           if (this.status === 'relief') { t.vx = 0; break; }
           if (lost && t.goalX === undefined) this.joinOverrun(t);
-          const nx = this.laneSpaced(t, t.x - (lost ? 132 : this.climbSpeed()) * t.speedMult * dt, -1, 13, ['charging', 'climbing']);
+          const nx = this.laneSpaced(t, t.x - (lost ? 165 : this.climbSpeed()) * t.speedMult * dt, -1, 13, ['charging', 'climbing']);
           t.vx = (nx - t.x) / dt; t.x = nx; t.y = groundAt(t.x) - UNITS.trooperH;
           if (lost) {
             // Overrun: they crest the knoll and take the sandbags, rifles raised.
@@ -1275,10 +1439,13 @@ export class Game {
   /** Position lost: this soldier rushes the knoll to a spot on the sandbags or the crest. */
   private joinOverrun(t: Trooper) {
     if (t.goalX === undefined) {
-      // Spread the crowd over the crest right in front of the burning pit (visible beside the ruin, not
-      // hidden in its fire), by lane, so it never stacks into one blob.
+      // The first men up take the sandbag lip right beside the burning pit (just clear of the front sandbags, so they
+      // stand in the open with rifles raised over the ruin); the rest spread over the crest behind them, by lane, so
+      // the crowd never stacks into one blob.
       const k = (t.id * 0.6180339) % 1;
-      t.goalX = BUNKER.x + 50 + k * 150 + t.lane * 5;
+      const lip = BUNKER.x + 86, lipEnd = lip + 4 * 8.5 + 4;
+      let onLip = 0; for (const o of this.troopers) if (o.alive && o.goalX !== undefined && o.goalX <= lipEnd) onLip++;
+      t.goalX = onLip < 4 ? lip + onLip * 8.5 + k * 4 : lipEnd + 6 + k * 130 + t.lane * 5;
     }
     t.slot = -1;
     if (t.x <= t.goalX + 1) { t.state = 'windup'; t.vx = 0; return; }
@@ -1445,7 +1612,7 @@ export class Game {
     const tune = this.tune();
     for (const t of this.tanks) {
       if (!t.alive) continue;
-      t.px = t.x; t.py = t.y; t.recoil = Math.max(0, t.recoil - dt * 4); t.hitFlash = Math.max(0, t.hitFlash - dt * 6);
+      t.px = t.x; t.py = t.y; t.recoil = Math.max(0, t.recoil - dt * 4); t.hitFlash = Math.max(0, t.hitFlash - dt * 4);
       const floor = GROUND_Y - UNITS.tankH + this.tankDepth(t);
       if (t.hp < (t.maxHp ?? 2)) {
         t.smokeTimer -= dt;
@@ -1676,7 +1843,7 @@ export class Game {
       }
     }
   }
-  airRadius(a: Aircraft) { return a.kind === 'transport' ? 34 : a.kind === 'helicopter' ? 22 : 20; }
+  airRadius(a: Aircraft) { return a.kind === 'transport' ? 34 * TRANSPORT_SCALE : a.kind === 'helicopter' ? 22 : 20; }
   /**
    * True when an AA round's straight path over the rest of its life passes well clear (30-50 px margins) of
    * every target it could still hit, allowing for each target's own motion.
@@ -1846,7 +2013,9 @@ export class Game {
     }
   }
   private tracerImpact(x: number, y: number, vx: number) {
-    this.addParticle(x, y - 1, 'dust', this.fx.range(-24, 24), this.fx.range(-95, -45), this.fx.range(0.4, 0.6), this.fx.range(2, 2.8), 10, 'rgba(222,186,136,0.68)');
+    // Every round kicks a dust puff where it strikes, even in a frame already full of smoke (a small reserve on the
+    // puff budget): the slope in front of the pit visibly takes the fire, and nothing reaches the pit.
+    this.addParticle(x, y - 1, 'dust', this.fx.range(-24, 24), this.fx.range(-95, -45), this.fx.range(0.4, 0.6), this.fx.range(2.2, 3), 10, 'rgba(222,186,136,0.7)', false, 12);
     if (this.fx.next() < 0.5) this.addParticle(x, y - 1, 'dust', this.fx.range(-40, 10), this.fx.range(-50, -20), 0.5, 2, 8, 'rgba(204,166,118,0.55)');
     this.addParticle(x, y - 2, 'spark', vx * 0.35 + this.fx.range(-40, 40), this.fx.range(-170, -80), this.fx.range(0.12, 0.22), 1.6, 0, this.fx.next() < 0.5 ? '#FFE6A0' : '#FFB84D', true);
   }
@@ -1877,7 +2046,7 @@ export class Game {
   /** One machine-gun tracer round from (x, y) to a point on the ground (suppressive: never the pit). */
   private spawnTracer(x: number, y: number, tx: number, ty: number) {
     let n = 0; for (const p of this.enemyProjectiles) if (p.alive && this.isTracer(p)) n++;
-    if (n >= Math.min(LIMITS.tracers, this.tune().tracers)) return;
+    if (n >= Math.min(this.limit('tracers'), this.tune().tracers)) return;
     const d = norm(tx - x, ty - y), sp = TRACER_SPEED * this.fx.range(0.92, 1.08);
     this.enemyProjectiles.push({
       id: this.id(), kind: 'rocket', x, y, px: x, py: y, vx: d.x * sp, vy: d.y * sp, alive: true, radius: 2.5, angle: Math.atan2(d.y, d.x), trail: [],
@@ -1933,9 +2102,11 @@ export class Game {
       a.secondaryTimer = this.fx.range(0.18, 0.3);
       const big = a.kind === 'transport' ? 1.8 : a.kind === 'jet' ? 1.4 : 1.1;
       this.explode(a.x, a.y, big * 0.8, 'air'); this.events.push({ type: 'vehicleDestroyed', x: a.x, y: a.y, strength: big });
-      // During the relief strike, kills over the ridge (or beyond two burning wrecks already falling)
-      // disintegrate in the air: no wreck crashing onto the pit, and the finale stays cheap to draw.
-      if (this.status === 'relief' && (a.x < 340 || this.aircraft.filter(o => o !== a && o.alive && o.state === 'dying').length >= 2)) {
+      // Kills right over the gun pit (and, during the relief strike, over the ridge or beyond two burning wrecks already
+      // falling) disintegrate in the air: no wreck crashing onto the pit or filling the sky above the gunner, and the
+      // busiest frames stay cheap to draw. Everywhere else the airframe goes down burning.
+      if ((this.status === 'relief' && (a.x < 340 || this.aircraft.filter(o => o !== a && o.alive && o.state === 'dying').length >= 2))
+        || (this.status === 'active' && a.x < 236 && a.y < 230)) {
         a.alive = false; this.explode(a.x + this.fx.range(-12, 12), a.y + this.fx.range(-8, 8), big, 'air', 0.6);
       }
       if (this.status === 'active') this.hitStop = a.kind === 'helicopter' ? 0.03 : 0.06;
@@ -1946,7 +2117,7 @@ export class Game {
       // Debris, plus the big pieces the airframe sheds: rotor blades and tail boom, wing and tail panels.
       for (let i = 0; i < (a.kind === 'transport' ? 6 : 4); i++) this.addDebris(a.x, a.y, this.fx.range(-130, 130), this.fx.range(-190, -40), this.fx.range(0.8, 1.5), this.fx.range(2, 3.6), '#3A2A22', 'shard');
       // Recognisable parts: helicopters shed rotor blades first, transports a prop blade, then skin and tail panels.
-      const pieces: ReadonlyArray<readonly [number, DebrisChunk]> = a.kind === 'transport' ? [[9.5, 'panel'], [8, 'panel'], [7, 'blade'], [6, 'panel']]
+      const pieces: ReadonlyArray<readonly [number, DebrisChunk]> = a.kind === 'transport' ? [[9.5, 'panel'], [8, 'panel'], [7, 'blade'], [6, 'panel'], [3.6, 'wheel'], [3.4, 'wheel']]
         : a.kind === 'jet' ? [[7.5, 'panel'], [6, 'panel'], [5.5, 'panel']]
         : a.kind === 'helicopter' && a.variant === 'gunship' ? [[8.5, 'blade'], [7.5, 'blade'], [6, 'panel'], [5.5, 'panel']] : [[8, 'blade'], [7, 'blade'], [5.5, 'panel']];
       for (const [size, chunk] of pieces) this.addChunk(a.x + this.fx.range(-12, 12), a.y + this.fx.range(-6, 6), a.vx * 0.35 + this.fx.range(-150, 150), this.fx.range(-240, -70), size, chunk);
@@ -1960,11 +2131,20 @@ export class Game {
     if (t.hp <= 0) {
       t.alive = false; t.state = 'dead';
       if (this.status === 'active') this.stats.tanksDestroyed++;
-      this.explode(t.x, t.y, 1.8, 'big'); this.events.push({ type: 'vehicleDestroyed', x: t.x, y: t.y, strength: 2 });
+      // In the relief strike a hull goes up in one huge eruption (the victory frame's centrepieces).
+      this.explode(t.x, t.y - (this.status === 'relief' ? 6 : 0), this.status === 'relief' ? 2.3 : 1.8, 'big'); this.events.push({ type: 'vehicleDestroyed', x: t.x, y: t.y, strength: 2 });
       if (t.y > GROUND_Y - 40) this.addWreck(t.x);
       if (this.status === 'active') this.hitStop = 0.06;
-      // Track links, a hatch and armour plates, and a few small fragments.
-      for (let i = 0; i < 8; i++) {
+      // The turret pops off the hull (the Metal Slug turret pop): thrown high, tumbling slowly and burning, then it
+      // bounces on the sand. A small reserve on the particle budget so it always shows, even in the relief carpet.
+      const turret = this.addParticle(t.x + this.fx.range(-3, 3), t.y - 9, 'debris', t.vx * 0.3 + this.fx.range(-50, 50), -this.fx.range(340, 410), this.fx.range(2.0, 2.4), this.fx.range(7, 8), 0, '#3E3C2C', false, 24);
+      if (turret) { turret.chunk = 'turret'; turret.spin = (this.fx.next() < 0.5 ? -1 : 1) * this.fx.range(3.5, 6.5); turret.angle = this.fx.range(-0.3, 0.3); turret.burning = true; }
+      // Road wheels bounce away, track links, a hatch and armour plates, and a few small fragments.
+      for (let i = 0; i < 2; i++) {
+        const w = this.addParticle(t.x + (i ? 13 : -13), t.y + 6, 'debris', (i ? 1 : -1) * this.fx.range(80, 150), -this.fx.range(150, 230), this.fx.range(1.4, 1.9), this.fx.range(2.8, 3.4), 0, '#2A2622', false, 24);
+        if (w) { w.chunk = 'wheel'; w.spin = (i ? 1 : -1) * this.fx.range(12, 16); }
+      }
+      for (let i = 0; i < 7; i++) {
         const chunk: DebrisChunk = i < 3 ? 'track' : i < 5 ? 'panel' : 'shard';
         this.addDebris(t.x + this.fx.range(-10, 10), t.y, this.fx.range(-140, 140), this.fx.range(-250, -70), this.fx.range(0.9, 1.6),
           chunk === 'track' ? this.fx.range(3.5, 5) : chunk === 'panel' ? this.fx.range(4, 5.5) : this.fx.range(2, 3), chunk === 'shard' ? '#2E2620' : i % 2 ? '#3B3A2C' : '#4A4632', chunk);
@@ -2043,10 +2223,11 @@ export class Game {
     for (const t of this.tanks) if (t.alive) field++;
     const reserve = Math.max(0, RESERVE_TANKS - field);
     for (let k = 0; k < reserve; k++) {
-      const x = W + 30 + k * 72, id = this.id();
+      // Rolling in from just beyond the edge at speed, so every hull is on screen when the second wave strikes.
+      const x = W + 14 + k * 70, id = this.id();
       const t: Tank = {
         id, kind: 'tank', x, y: 0, px: x, py: 0, vx: -60, vy: 0, alive: true, state: 'driving', canopy: false, fallStartY: GROUND_Y, hp: 4, maxHp: 4,
-        stateTimer: 0, slotX: x, shotCooldown: 99, recoil: 0, hitFlash: 0, barrel: deg(172), smokeTimer: 0, aimTotal: UNITS.tankAimTime, crawl: this.rng.range(50, 58)
+        stateTimer: 0, slotX: x, shotCooldown: 99, recoil: 0, hitFlash: 0, barrel: deg(172), smokeTimer: 0, aimTotal: UNITS.tankAimTime, crawl: this.rng.range(76, 86)
       };
       t.y = GROUND_Y - UNITS.tankH + this.tankDepth(t); t.py = t.y;
       this.tanks.push(t);
@@ -2110,23 +2291,25 @@ export class Game {
       // Its carpet falls on the near field (knoll foot to the cactus); the staging area is left for the second wave.
       const wing = [0, 1, 2, 3, 4, 5].map(j => [444 + j * 20, 444 + (j + 6) * 20]);
       for (let i = 0; i < 7; i++) {
-        const k = i - 3, y = 150 + k * 24, x = -90 - Math.abs(k) * 58;
+        // A loose V: each ship holds its own slot a little off the ideal (spacing, altitude, speed, attitude).
+        const k = i - 3, y = 150 + k * 24 + this.fx.range(-9, 9), x = -90 - Math.abs(k) * 58 + this.fx.range(-22, 22);
         const bombs = k === 0 ? [] : (wing[i > 3 ? i - 1 : i] ?? []).map(b => b + this.fx.range(-10, 10));
-        this.friendlies.push({ id: this.id(), x, y, px: x, py: y, vx: 560, vy: 0, alive: true, fired: 0, bombs });
+        const vx = this.fx.range(540, 590), bank = this.fx.range(-0.05, 0.05);
+        this.friendlies.push({ id: this.id(), x, y, px: x, py: y, vx, vy: -vx * Math.sin(bank) * 0.35, alive: true, fired: 0, bombs, bank, scale: this.fx.range(0.93, 1.07) });
       }
       this.events.push({ type: 'friendlyJet', x: 0, y: 150 });
     }
     // After the second wave, a celebratory pair keeps sweeping high across the sunset sky.
     if (this.reliefPhase >= 2 && this.friendlies.length === 0) {
-      const pair: ReadonlyArray<readonly [number, number]> = [[-60, 84], [-126, 112]];
-      for (const [x, y] of pair) this.friendlies.push({ id: this.id(), x, y, px: x, py: y, vx: 310, vy: 0, alive: true, fired: 99, bombs: [] });
+      const pair: ReadonlyArray<readonly [number, number, number]> = [[-60, 96, 0.06], [-132, 128, -0.03]];
+      for (const [x, y, bank] of pair) this.friendlies.push({ id: this.id(), x, y, px: x, py: y, vx: 310, vy: -310 * Math.sin(bank) * 0.35, alive: true, fired: 99, bombs: [], bank, scale: bank > 0 ? 1.04 : 0.95 });
     }
     // Enemies keep moving (minus spawning/firing) until struck; the armor falls back to its stand-offs.
     this.reserveLayout();
     this.updateAircraft(dt); this.updateTroopers(dt); this.updateTanks(dt); this.updateMines(dt);
     for (const f of this.friendlies) {
       if (!f.alive) continue;
-      f.px = f.x; f.py = f.y; f.x += f.vx * dt;
+      f.px = f.x; f.py = f.y; f.x += f.vx * dt; f.y += f.vy * dt;
       // Thin, short-lived contrail streaks (never puff rows) plus a small afterburner flicker.
       if (this.fx.next() < 0.7) this.addParticle(f.x - 26, f.y + this.fx.range(-1, 1), 'spark', -f.vx * 0.45 + this.fx.range(-25, 25), this.fx.range(-4, 4), this.fx.range(0.1, 0.17), 1.1, 0, 'rgba(255,248,232,0.85)', true);
       if (this.fx.next() < 0.45) this.addParticle(f.x - 24, f.y, 'fire', this.fx.range(-50, -15), this.fx.range(-8, 8), 0.1, 2.6, 2, this.fx.next() < 0.4 ? COLORS.fireCore : COLORS.fire, true);
@@ -2147,9 +2330,10 @@ export class Game {
       }
       // Carpet bombs: released ahead of the target so they arc down onto the staging area.
       const bx = f.bombs?.[0];
-      if (bx !== undefined && f.x >= bx - 260) {
+      if (bx !== undefined && f.x >= bx - (f.reach ?? 260)) {
         f.bombs!.shift();
-        const T = 0.7, vx = (bx - f.x) / T, vy = (GROUND_Y - f.y) / T;
+        // A bomb, not a rocket: it leaves the rack slower than the jet and curves down under gravity onto its mark.
+        const T = 0.8, vx = (bx - f.x) / T, vy = Math.max(-40, (GROUND_Y - f.y - 6 - 0.5 * BOMB_GRAVITY * T * T) / T);
         this.rockets.push({ id: this.id(), x: f.x, y: f.y + 6, px: f.x, py: f.y + 6, vx, vy, target: this.reliefPhase >= 2 ? -2 : -1, alive: true, trail: [] });
       }
       if (f.x > W + 150) f.alive = false;
@@ -2158,6 +2342,7 @@ export class Game {
       if (!r.alive) continue;
       const tgt = r.target < 0 ? undefined : [...this.aircraft, ...this.troopers, ...this.tanks, ...this.mines].find(e => e.id === r.target && e.alive);
       if (tgt) { const n = norm(tgt.x - r.x, tgt.y - r.y); r.vx = lerp(r.vx, n.x * 700, dt * 6); r.vy = lerp(r.vy, n.y * 700, dt * 6); }
+      else if (r.target < 0) r.vy += BOMB_GRAVITY * dt;
       r.px = r.x; r.py = r.y; r.x += r.vx * dt; r.y += r.vy * dt; r.trail.push({ x: r.x, y: r.y }); if (r.trail.length > 10) r.trail.shift();
       this.addParticle(r.x, r.y, 'fire', -r.vx * 0.08 + this.fx.range(-16, 16), -r.vy * 0.08 + this.fx.range(-16, 16), this.fx.range(0.12, 0.2), this.fx.range(3, 4.5), 4, this.fx.next() < 0.4 ? COLORS.fireCore : COLORS.fire, true);
       if (this.fx.next() < 0.5) {
@@ -2182,6 +2367,25 @@ export class Game {
     }
     this.rockets = this.rockets.filter(r => r.alive);
     this.updateBlasts();
+    // The second wave's fire reaches each hull (it goes up in one huge eruption, turret thrown high) and each chute still
+    // in the air (the canopy bursts into flame and the man falls).
+    if (this.reliefTargets.length) {
+      const due = this.reliefTargets.filter(c => c.at <= this.statusTimer);
+      if (due.length) {
+        this.reliefTargets = this.reliefTargets.filter(c => c.at > this.statusTimer);
+        for (const c of due) {
+          const tank = this.tanks.find(o => o.id === c.id && o.alive);
+          if (tank) { this.damageTank(tank, 9); continue; }
+          const t = this.troopers.find(o => o.id === c.id && o.alive);
+          if (t) this.burnChute(t);
+        }
+      }
+    }
+    // The carpet landing: a screen-wide flash and a hard shake on each heavy beat.
+    while (this.reliefFlashes.length && this.reliefFlashes[0]! <= this.statusTimer) {
+      this.reliefFlashes.shift();
+      this.flash = Math.max(this.flash, 0.9); this.flashColor = COLORS.fireCore; this.addTrauma(0.85);
+    }
     // Warm embers drifting up off the burning staging area once the carpet has landed.
     if (this.reliefPhase >= 2 && this.fx.next() < dt * 30) {
       this.addParticle(this.fx.range(470, 940), GROUND_Y - this.fx.range(0, 8), 'fire', this.fx.range(-14, 14), this.fx.range(-90, -40), this.fx.range(0.7, 1.2), this.fx.range(2, 3.2), -1, this.fx.next() < 0.4 ? COLORS.fireCore : COLORS.fire, true);
@@ -2206,42 +2410,69 @@ export class Game {
     if (this.reliefPhase === 2 && this.statusTimer - this.reliefBannerAt > 1.4) this.reliefPhase = 3;
     // The last of the reserve goes up once the napalm line has crossed the staging area.
     if (this.reliefPhase >= 2 && this.statusTimer > this.reliefSweepEnd) {
-      for (const t of [...this.troopers]) if (t.alive) { this.explode(t.x, t.y, 0.7, 'ground', 0.4); this.killTrooper(t, 'blast'); }
+      // (Men already falling from burnt chutes are left to fall.)
+      for (const t of [...this.troopers]) {
+        if (!t.alive || t.state === 'hardFall') continue;
+        if (t.state === 'parachute' || t.state === 'falling') { this.burnChute(t); continue; }
+        this.explode(t.x, t.y, 0.7, 'ground', 0.4); this.killTrooper(t, 'blast');
+      }
       for (const t of [...this.tanks]) if (t.alive) this.damageTank(t, 9);
     }
     if (this.statusTimer > 14) this.reset();
   }
-  /** Second strike wave + napalm line across the right half, timed to fill the 3 s after the banner. */
+  /**
+   * Second strike wave: a loose wing sweeps in low and a napalm line walks the whole staging area between NAPALM.from
+   * and NAPALM.to s after the banner, so by the victory frame (~0.9 s) every tank is erupting (turret in the air), the
+   * infantry is going up and every chute still in the sky is burning; then wreck cook-offs keep the field burning.
+   */
   private launchSecondStrike() {
     const t0 = this.statusTimer;
-    for (let i = 0; i < 5; i++) {
-      const y = 96 + i * 26, x = -60 - i * 70;
-      const bombs = [0, 1, 2].map(m => 480 + (i + m * 5) * 31 + this.fx.range(-8, 8));
-      this.friendlies.push({ id: this.id(), x, y, px: x, py: y, vx: 620, vy: 0, alive: true, fired: 99, bombs });
-    }
+    // Never a stamped echelon: irregular spacing, altitude, speed, attitude and size per ship. [x, y, vx, bank, scale]
+    // Five bombers high, and a low pair of top cover sweeping in under them through the smoke (nearer, so larger).
+    // Attitudes are picked so the ships spread apart in altitude as they cross (never converge into a row by the time
+    // the victory frame is taken).
+    const wing: ReadonlyArray<readonly [number, number, number, number, number]> = [
+      [-30, 136, 720, 0.03, 1.07], [-104, 91, 668, -0.03, 0.93], [-160, 193, 748, 0.05, 1.1], [-250, 125, 690, -0.05, 0.97], [-360, 124, 650, 0.04, 1.0],
+      [-70, 249, 700, 0.04, 1.13], [-228, 258, 742, -0.03, 1.17]
+    ];
+    wing.forEach(([x, y, vx, bank, scale], i) => {
+      // Each bomber lobs two bombs onto the staging area (released well ahead: they arc down as the napalm passes).
+      const bombs = i < 5 ? [0, 1].map(m => 520 + (i + m * 5) * 40 + this.fx.range(-12, 12)) : [];
+      this.friendlies.push({ id: this.id(), x, y, px: x, py: y, vx, vy: -vx * Math.sin(bank) * 0.5, alive: true, fired: 99, bombs, bank, scale, reach: 400 });
+    });
     this.events.push({ type: 'friendlyJet', x: 0, y: 140 });
-    // Napalm line walking left to right across the staging area (done RELIEF_SWEEP s after the banner), with a
-    // second line chasing it.
-    // The line is timed on the armor: it reaches the rearmost hull ~0.65 s after the banner, then slows so the next
-    // one goes up no sooner than ~1.1 s (one tank explodes while the rest still run from the fire), then rolls on.
-    const xs = this.tanks.filter(t => t.alive && t.state === 'driving').map(t => t.x + Math.sign(t.slotX - t.x) * Math.min(Math.abs(t.slotX - t.x), (t.crawl ?? 40) * 0.7)).sort((a, b) => a - b);
-    const x0 = 440, r1 = Math.max(x0 + 28, (xs[0] ?? 700) - 46), r2 = Math.max(r1 + 28, (xs[1] ?? r1 + 200) - 46);
-    const tA = 0.65, vA = clamp((r1 - x0) / (tA - 0.04), 160, 900), vB = Math.min(vA, (r2 - r1) / 0.45);
-    let at = t0 + 0.04;
-    for (let x = x0, i = 0; x <= 950; x += 28, i++) {
-      const jx = x + this.fx.range(-8, 8);
-      this.blasts.push({ at, x: jx, y: groundAt(jx), size: this.fx.range(1.2, 1.6), kind: i % 2 ? 'ground' : 'big', particles: 0.3 });
-      if (i % 3 === 1) this.blasts.push({ at: at + 0.46, x: jx + this.fx.range(10, 22), y: groundAt(jx) - this.fx.range(4, 14), size: this.fx.range(0.9, 1.2), kind: 'big', particles: 0.25 });
-      at += 28 / (x < r1 ? vA : x < r2 ? vB : 300);
+    // The napalm line: from the knoll foot to the right edge in ~0.6 s, a second line chasing it, both irregular.
+    const N = NAPALM, span = N.x1 - N.x0, when = (x: number) => t0 + N.from + clamp((x - N.x0) / span, 0, 1) * (N.to - N.from);
+    for (let x = N.x0, i = 0; x <= N.x1; x += N.step, i++) {
+      const jx = x + this.fx.range(-9, 9), at = when(jx) + this.fx.range(-0.025, 0.025);
+      this.blasts.push({ at, x: jx, y: groundAt(jx), size: this.fx.range(1.15, 1.5), kind: i % 2 ? 'ground' : 'big', particles: 0.28 });
+      if (i % 3 === 1) this.blasts.push({ at: at + 0.3, x: jx + this.fx.range(10, 22), y: groundAt(jx) - this.fx.range(4, 14), size: this.fx.range(0.85, 1.15), kind: 'big', particles: 0.22 });
     }
-    this.reliefSweepEnd = at + 0.5;
-    // Wreck cook-offs and secondary fires keep the field erupting after the bombs land.
+    // Every hull goes up as the line reaches it, wherever it has got to (its own eruption and turret pop).
+    for (const t of this.tanks) if (t.alive) this.reliefTargets.push({ id: t.id, at: Math.min(t0 + N.to, when(t.x) + 0.02) });
+    // Chutes still in the sky catch fire as the line passes under them.
+    for (const t of this.troopers) if (t.alive && (t.state === 'parachute' || t.state === 'falling')) this.reliefTargets.push({ id: t.id, at: clamp(when(t.x) - 0.06, t0 + 0.3, t0 + N.to - 0.04) });
+    // Heavy beats: the carpet's first full width, its middle and the last hull.
+    this.reliefFlashes = [t0 + N.from + 0.16, t0 + (N.from + N.to) / 2 + 0.06, t0 + N.to - 0.06];
+    this.reliefSweepEnd = t0 + N.to + 0.06;
+    // Wreck cook-offs and secondary fires keep the field erupting after the line has passed.
     const wrecks = this.decals.filter(d => d.kind === 'wreck' && d.x > 430);
     for (let i = 0; i < 9; i++) {
       const w = wrecks[i % Math.max(1, wrecks.length)];
       const x = w && i < wrecks.length ? w.x : this.fx.range(500, 930);
-      this.blasts.push({ at: this.reliefSweepEnd - 0.2 + i * 0.13 + this.fx.range(0, 0.05), x, y: groundAt(x), size: this.fx.range(0.9, 1.5), kind: i % 3 === 0 ? 'big' : 'ground', particles: 0.35 });
+      this.blasts.push({ at: this.reliefSweepEnd + 0.25 + i * 0.16 + this.fx.range(0, 0.06), x, y: groundAt(x), size: this.fx.range(0.9, 1.5), kind: i % 3 === 0 ? 'big' : 'ground', particles: 0.3 });
     }
+  }
+  /** A chute set alight by the strike: the canopy bursts into flame and tears away, the man falls. */
+  private burnChute(t: Trooper) {
+    const cy = t.y - 26;
+    this.explode(t.x, cy, 0.5, 'air', 0.35);
+    for (let i = 0; i < 5; i++) this.addParticle(t.x + this.fx.range(-10, 10), cy + this.fx.range(-5, 5), 'fire', this.fx.range(-30, 30), this.fx.range(-50, 10), this.fx.range(0.3, 0.55), this.fx.range(4, 7), 6, i % 2 ? COLORS.fire : COLORS.fireCore, true, 20);
+    if (t.state === 'parachute') this.cutCanopy(t);
+    else { t.state = 'hardFall'; t.fallStartY = Math.min(t.fallStartY, t.y - 60); t.canopy = 0; }
+    // The torn canopy goes down scorched.
+    const rag = this.particles[this.particles.length - 1];
+    if (rag && rag.kind === 'rag') rag.color = '#A2502E';
   }
   /** Relief ordnance clears infantry caught in the blast; the first wave only cripples armor (lethal: false), the second destroys it. */
   private strikeDamage(x: number, y: number, lethal: boolean) {
@@ -2288,10 +2519,14 @@ export class Game {
     const a = this.aimAngle;
     const piece = (kind: RuinPiece['kind'], x: number, y: number, vx: number, vy: number, angle: number, spin: number, len: number): RuinPiece =>
       ({ id: this.id(), kind, x, y, px: x, py: y, vx, vy, alive: true, angle, spin, len, grounded: false, age: 0 });
+    // Every piece comes down on screen, clear of the frame's left edge (RUIN_MIN_X) and out in the open in front of the
+    // pit (never lost in its fire): the barrel and the mortar tube on the lip, the two crewmen out over the slope, where
+    // the enemy is coming up.
     this.ruin = [
       piece('barrel', PIVOT.x + Math.cos(a) * 12, PIVOT.y - Math.sin(a) * 12, this.fx.range(48, 72), -this.fx.range(335, 360), -a, this.fx.range(7.5, 9.5), 30),
-      piece('tube', MORTAR_ORIGIN.x, MORTAR_ORIGIN.y - 4, -this.fx.range(55, 80), -this.fx.range(250, 280), -0.9, -this.fx.range(6, 8), 20),
-      piece('crew', PIVOT.x - 6, PIVOT.y - 4, this.fx.range(92, 112), -this.fx.range(220, 245), 0, this.fx.range(5, 7), 14)
+      piece('tube', MORTAR_ORIGIN.x, MORTAR_ORIGIN.y - 4, this.fx.range(96, 110), -this.fx.range(300, 330), -0.9, -this.fx.range(6, 8), 20),
+      piece('crew', PIVOT.x - 6, PIVOT.y - 4, this.fx.range(92, 112), -this.fx.range(220, 245), 0, this.fx.range(5, 7), 14),
+      piece('crew', BUNKER.x - 30, BUNKER.y - 8, this.fx.range(130, 150), -this.fx.range(270, 295), 0.4, -this.fx.range(4, 6), 13.5)
     ];
     for (const t of this.troopers) if (t.alive && this.isGround(t) && !t.commando && t.state !== 'stunned') this.joinOverrun(t);
     // Armor rolls forward to irregular stand-offs (never an even row) and keeps shelling the ruin.
@@ -2312,6 +2547,7 @@ export class Game {
       r.px = r.x; r.py = r.y; r.age += dt;
       if (r.grounded) continue;
       r.vy += 385 * dt; r.x += r.vx * dt; r.y += r.vy * dt; r.angle += r.spin * dt;
+      if (r.x < RUIN_MIN_X) { r.x = RUIN_MIN_X; r.vx = Math.abs(r.vx) * 0.4; }
       if (this.fx.next() < dt * (r.kind === 'crew' ? 14 : 30)) {
         this.addParticle(r.x, r.y, 'smoke', this.fx.range(-12, 12), this.fx.range(-30, -8), this.fx.range(0.6, 1.0), this.fx.range(3, 5), 9, 'rgba(34,28,26,0.6)');
         if (r.kind !== 'crew') this.addParticle(r.x, r.y, 'fire', this.fx.range(-15, 15), this.fx.range(-20, 5), this.fx.range(0.14, 0.24), this.fx.range(3, 5), 4, this.fx.next() < 0.4 ? COLORS.fireCore : COLORS.fire, true);
@@ -2456,9 +2692,10 @@ export class Game {
     return p;
   }
   private flashAt(k: number) { if (k > this.flash) { this.flash = k; this.flashColor = COLORS.fireCore; } }
-  addParticle(x: number, y: number, kind: Particle['kind'], vx: number, vy: number, life: number, size: number, grow: number, color: string, additive = false): Particle | undefined {
-    if (this.particles.length >= LIMITS.particles) return undefined;
-    if (kind === 'smoke' || kind === 'dust') { if (this.puffCount >= LIMITS.puffs) return undefined; this.puffCount++; }
+  /** `reserve`: extra headroom on the particle and puff budgets for a must-show particle (tracer strikes). */
+  addParticle(x: number, y: number, kind: Particle['kind'], vx: number, vy: number, life: number, size: number, grow: number, color: string, additive = false, reserve = 0): Particle | undefined {
+    if (this.particles.length >= LIMITS.particles + reserve) return undefined;
+    if (kind === 'smoke' || kind === 'dust') { if (this.puffCount >= LIMITS.puffs + reserve) return undefined; this.puffCount++; }
     else if (kind === 'fire') { if (this.fireCount >= LIMITS.fireParticles) return undefined; this.fireCount++; }
     const gravity = kind === 'debris' || kind === 'brass' ? 520 : kind === 'spark' ? 260 : kind === 'smoke' ? -14 : kind === 'rag' ? 30 : kind === 'fire' ? -40 : kind === 'dust' ? 40 : 0;
     const drag = kind === 'smoke' || kind === 'dust' ? 1.6 : kind === 'fire' ? 3 : kind === 'rag' ? 0.8 : 0.4;
@@ -2504,8 +2741,9 @@ export class Game {
   private addWreck(x: number) {
     for (const d of this.decals) if (d.kind === 'wreck' && Math.abs(d.x - x) < 34) d.life = Math.min(d.life, 1.2);
     this.addDecal(x, GROUND_Y, 30, 'wreck');
-    const wrecks = this.decals.filter(d => d.kind === 'wreck' && d.life > 3);
-    for (let i = 0; i < wrecks.length - LIMITS.wrecks; i++) wrecks[i]!.life = Math.min(wrecks[i]!.life, 3);
+    // The relief strike's hulks all stay burning for the victory (the strike is the end of the fight).
+    const wrecks = this.decals.filter(d => d.kind === 'wreck' && d.life > 3), keep = this.status === 'relief' ? LIMITS.wrecks + 2 : LIMITS.wrecks;
+    for (let i = 0; i < wrecks.length - keep; i++) wrecks[i]!.life = Math.min(wrecks[i]!.life, 3);
   }
   private updateCosmetics(dt: number) {
     // Damaged sandbags smoulder while the fight is on; once the relief arrives the gun is held and the pit goes quiet.

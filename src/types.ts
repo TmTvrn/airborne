@@ -15,11 +15,14 @@ export interface GameEvent { type: GameEventType; x?: number; y?: number; streng
  * - 'blade': a long thin rotor / propeller blade (helicopters, transport props), tumbling fast;
  * - 'panel': a flat skin or armour plate, hatch, wing or tail panel (aircraft and tanks; sandbag slabs in the defeat);
  * - 'track': a short run of tank-track links (tank kills only);
- * - 'shard': a small fragment of a blast or a body (no warhead-like hot tip: it is not a projectile).
+ * - 'shard': a small fragment of a blast or a body (no warhead-like hot tip: it is not a projectile);
+ * - 'turret': a tank turret blown off its hull (the Metal Slug turret pop): one per tank kill, thrown high, tumbling
+ *   slowly and burning, then bouncing on the sand (size ~7-8: half the turret's length, barrel included);
+ * - 'wheel': a road wheel or landing-gear wheel, a small disc that rolls and bounces (size ~2.6-3.6 = its radius).
  * Undefined on sand clods (light, earth-coloured debris) and on non-debris particles. `size` stays the piece's
  * half-length in px (blades and panels are 5-9.5, tracks ~3.5-5, shards 1.6-4).
  */
-export type DebrisChunk = 'blade' | 'panel' | 'track' | 'shard';
+export type DebrisChunk = 'blade' | 'panel' | 'track' | 'shard' | 'turret' | 'wheel';
 export interface Particle extends Kinematic {
   life: number; maxLife: number; size: number; grow: number; color: string; gravity: number; drag: number;
   kind: 'spark' | 'smoke' | 'fire' | 'debris' | 'dust' | 'brass' | 'rag';
@@ -45,6 +48,8 @@ export interface SpawnEventState {
   /** Tanks carried by a transport. */
   cargo: number;
   caption: string; captionSub: string; force: boolean;
+  /** Air mines a scheduled transport carries (overrides the phase default). */
+  mines?: number;
 }
 
 interface AirBase extends Kinematic {
@@ -148,6 +153,15 @@ export interface FriendlyJet extends Kinematic {
   fired: number;
   /** Ground x positions this jet still has to bomb (relief carpet run), in release order. */
   bombs?: number[];
+  /**
+   * Per-jet attitude (radians, + = nose up), so a strike wing never reads as stamped clones: each airframe flies its own
+   * shallow climb or dive (vy follows it) and the sprite and its contrail should be drawn rotated by it. |bank| <= ~0.09.
+   */
+  bank?: number;
+  /** Per-jet size variation (~0.92-1.18; undefined = 1): the depth cue of a loose formation (the low, nearer ships are larger). */
+  scale?: number;
+  /** Horizontal lead (px) ahead of its bomb point at which this jet releases (default 260). */
+  reach?: number;
 }
 /** A scripted ground or air blast queued against statusTimer (relief carpet run, defeat cascade). */
 export interface QueuedBlast { at: number; x: number; y: number; size: number; kind: 'ground' | 'air' | 'big'; particles: number; }
