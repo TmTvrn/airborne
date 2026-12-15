@@ -8,7 +8,7 @@ import type { Game } from '../game.js';
 import type { Explosion, Particle } from '../types.js';
 import {
   TAU, BEDROCK_Y, clock, pos, reducedMotion, hash01, parseColor, darkenColor, drawGlow, smokeSprite, drawFireball, getFireball, getGlow, toneLum,
-  fxBudget, spend, FillBatch, glowInto, puffInto, getFlash, type GlowKind
+  fxBudget, spend, FillBatch, glowInto, puffInto, getFlash, FIREBALL_SPAN, fireStage, duskAmount, type GlowKind
 } from './common.js';
 
 type Pt = { x: number; y: number };
@@ -66,26 +66,29 @@ const DUD_TRAIL = { smoke: tbl(k => `rgba(112,106,100,${(0.12 + k * 0.3).toFixed
  * white core or bright plume that marks a round that can hurt the position.
  */
 function drawDud(ctx: CanvasRenderingContext2D, rocket: boolean, x: number, y: number, angle: number, id: number) {
-  ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
+  ctx.save(); ctx.translate(x, y); ctx.rotate(angle); ctx.scale(0.82, 0.82);
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
-  ctx.lineJoin = 'round'; ctx.strokeStyle = HOSTILE_INK; ctx.lineWidth = 1.3;
+  // A light steel body inside a thin dark edge: it holds against dark dusk ground and pale day sand
+  // alike, but stays small, grey and plain next to the hot red lethal rounds.
+  ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(22,18,16,0.9)'; ctx.lineWidth = 1.2;
   if (rocket) {
-    const fl = 4 + Math.sin(clock * 60 + id * 2.3) * 1.2;
-    ctx.fillStyle = 'rgba(232,140,60,0.7)';
-    ctx.beginPath(); ctx.moveTo(-7.5, -1.4); ctx.lineTo(-7.5 - fl, 0); ctx.lineTo(-7.5, 1.4); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#3E4036';
-    ctx.beginPath(); ctx.moveTo(-7, -1.8); ctx.lineTo(-9.5, -4.4); ctx.lineTo(-4.2, -1.8); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(-7, 1.8); ctx.lineTo(-9.5, 4.4); ctx.lineTo(-4.2, 1.8); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#62665A';
+    const fl = 3 + Math.sin(clock * 60 + id * 2.3) * 1;
+    ctx.fillStyle = 'rgba(214,150,90,0.6)';
+    ctx.beginPath(); ctx.moveTo(-7.5, -1.2); ctx.lineTo(-7.5 - fl, 0); ctx.lineTo(-7.5, 1.2); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#5C5E56';
+    ctx.beginPath(); ctx.moveTo(-7, -1.8); ctx.lineTo(-9.5, -4.2); ctx.lineTo(-4.2, -1.8); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-7, 1.8); ctx.lineTo(-9.5, 4.2); ctx.lineTo(-4.2, 1.8); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#9A9C92';
     ctx.beginPath(); ctx.roundRect(-7.5, -2, 12.5, 4, 1.8); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = 'rgba(200,204,190,0.55)'; ctx.fillRect(-5.5, -1.4, 8, 0.8);
-    ctx.fillStyle = '#2C2E28';
+    ctx.fillStyle = 'rgba(64,64,58,0.8)'; ctx.fillRect(-6.5, 0.6, 10.5, 1.1);
+    ctx.fillStyle = 'rgba(232,234,224,0.75)'; ctx.fillRect(-5.5, -1.3, 8, 0.8);
+    ctx.fillStyle = '#4A4C46';
     ctx.beginPath(); ctx.moveTo(5, -2); ctx.quadraticCurveTo(8.6, -1.2, 9.2, 0); ctx.quadraticCurveTo(8.6, 1.2, 5, 2); ctx.closePath(); ctx.fill(); ctx.stroke();
   } else {
-    ctx.fillStyle = '#5E5E52';
+    ctx.fillStyle = '#A2A398';
     ctx.beginPath(); ctx.moveTo(-4.6, -2.3); ctx.lineTo(2, -2.3); ctx.quadraticCurveTo(6, -1.9, 6.4, 0); ctx.quadraticCurveTo(6, 1.9, 2, 2.3); ctx.lineTo(-4.6, 2.3); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = 'rgba(206,204,186,0.5)'; ctx.fillRect(-3.6, -1.5, 6, 0.8);
-    ctx.fillStyle = 'rgba(232,140,60,0.75)'; ctx.fillRect(-5.4, -1, 1.2, 2);
+    ctx.fillStyle = 'rgba(70,70,62,0.8)'; ctx.fillRect(-4, 0.7, 7, 1.2);
+    ctx.fillStyle = 'rgba(236,236,226,0.8)'; ctx.fillRect(-3.6, -1.5, 6, 0.8);
   }
   ctx.restore();
 }
@@ -124,20 +127,21 @@ export function drawProjectiles(ctx: CanvasRenderingContext2D, g: Game, a: numbe
   // thick near-black outline, so it pops off blue day sky, pink dusk and the red defeat wash alike.
   // Red-with-ink is reserved for hostile rounds: embers and sparks are small yellow-white glints
   // with no outline, and friendly fire is cyan / lavender.
-  // Strafing tracers (small harmless door-gun / gunship rounds): a short inked red dash with a
-  // white-hot front, three strokes for all of them, never a rocket body.
-  const tr = new Path2D(), head = new Path2D(); let nTr = 0;
+  // Strafing tracers (harmless door-gun / gunship rounds raking the slope) never compete with lethal
+  // fire: a thin, desaturated dusty-khaki streak with a faint dark edge and a fading tail, no white
+  // core, no capsule, no ink outline. Each one kicks a dirt puff where it strikes (sim dust).
+  const tr = new Path2D(), tail = new Path2D(); let nTr = 0;
   for (const pr of g.enemyProjectiles) {
     if (!pr.alive || !g.isTracer(pr)) continue;
     const p = pos(pr, a), sp = Math.hypot(pr.vx, pr.vy) || 1, ux = pr.vx / sp, uy = pr.vy / sp;
-    tr.moveTo(p.x, p.y); tr.lineTo(p.x - ux * 12, p.y - uy * 12);
-    head.moveTo(p.x - ux * 0.6, p.y - uy * 0.6); head.lineTo(p.x - ux * 5, p.y - uy * 5); nTr++;
+    tr.moveTo(p.x, p.y); tr.lineTo(p.x - ux * 7, p.y - uy * 7);
+    tail.moveTo(p.x - ux * 7, p.y - uy * 7); tail.lineTo(p.x - ux * 15, p.y - uy * 15); nTr++;
   }
   if (nTr) {
-    ctx.save(); ctx.lineCap = 'round';
-    ctx.strokeStyle = HOSTILE_INK; ctx.lineWidth = 4.6; ctx.stroke(tr);
-    ctx.strokeStyle = HOSTILE_RED; ctx.lineWidth = 2.6; ctx.stroke(tr);
-    ctx.strokeStyle = HOSTILE_CORE; ctx.lineWidth = 1.5; ctx.stroke(head);
+    ctx.save(); ctx.lineCap = 'butt'; ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 0.3; ctx.strokeStyle = 'rgb(44,30,20)'; ctx.lineWidth = 2.4; ctx.stroke(tr);
+    ctx.globalAlpha = 0.85; ctx.strokeStyle = 'rgb(214,182,122)'; ctx.lineWidth = 1.3; ctx.stroke(tr);
+    ctx.globalAlpha = 0.38; ctx.lineWidth = 1; ctx.stroke(tail);
     ctx.restore();
   }
   for (const pr of g.enemyProjectiles) {
@@ -257,15 +261,15 @@ function drawTracers(ctx: CanvasRenderingContext2D, g: Game, a: number) {
 //  - Air: an airframe torn apart in flight: a fireball stretched back along its flight path, flame
 //    tongues, a trailing black smoke streak and burning fragments arcing out;
 //  - Pop: a trooper or a small hit: a quick flash and a dust pop (a dark flak puff in the air);
-//  - Ground: a shell or mortar impact: a fireball lifting off a fan of dirt and sand, a smoke
-//    column and the shock ring racing out along the ground;
-//  - Mushroom: a tank kill or heavy crash: a fire stem under a wide capped fireball with a dark
-//    roll-under, a black column, a big dirt fan and a double shock ring;
-//  - Pillar: carpet bombs, crashes and pit hits: fireballs stacked into a column, cooling upward.
-// Fireballs are ragged lobed shapes with pointed flame licks (stretched gradient sprites for the
-// newest blasts), never stacks of equal round discs. Everything is accumulated into union-fill
-// batches (one fill per style) plus a few budgeted sprites for the newest blasts, so a carpet of
-// blasts costs a few dozen draw ops.
+//  - Ground: a shell, mortar or bomb impact: a lumpy fireball erupting off a fan of dirt, a side
+//    lobe and a cooler top billow, black smoke drifting off it, a ragged dust base, the ground ring;
+//  - Heavy: a tank kill, crash, carpet bomb or pit hit: a cluster of 3-4 fireballs in one of three
+//    silhouettes (broad, leaning tower, lopsided twin), black smoke, dirt fan, double ring;
+//  - Hero: the very largest blast (the pit going up): the heavy cluster under one smoky mushroom.
+// Every fireball is an opaque gradient sprite (white-hot core -> yellow -> orange -> deep red rim)
+// for the biggest hot ones of the frame, a ragged banded vector ball for the rest; mirrored,
+// stretched and scaled per blast. Everything else is accumulated into union-fill batches (one fill
+// per style), so a carpet of blasts costs a few dozen draw ops.
 
 const SMOKE_PALE = 'rgb(150,142,136)';
 const BLAST_SMOKE = 'rgb(50,43,38)', BLAST_SMOKE_TOP = 'rgb(100,90,80)', AIR_SMOKE = 'rgb(72,63,56)', DUST_TONE = 'rgb(208,172,124)';
@@ -274,13 +278,13 @@ const DIRT = 'rgb(104,70,42)', DIRT_LIT = 'rgb(192,142,86)';
 const blastSeed = (e: Explosion) => hash01(e.x * 0.731 + e.y * 1.913 + e.maxLife * 17.3);
 const easeOut = (k: number) => 1 - (1 - Math.min(1, k / 0.4)) ** 3;
 
-const enum Fam { Air = 0, Pop = 1, Ground = 2, Mushroom = 3, Pillar = 4 }
+const enum Fam { Air = 0, Pop = 1, Ground = 2, Heavy = 3, Hero = 4 }
 /** Archetype of a blast (see above). Blasts well above the ground are air bursts whatever their kind. */
 function familyOf(e: Explosion): Fam {
   const R = e.radius, h = groundAt(e.x) - e.y;
   if (e.kind === 'air' || h > 44) return R >= (e.kind === 'air' ? 46 : 60) ? Fam.Air : Fam.Pop;
   if (e.kind === 'ground') return R >= 53 ? Fam.Ground : Fam.Pop;
-  return R >= 74 ? Fam.Mushroom : Fam.Pillar;
+  return R >= 100 ? Fam.Hero : Fam.Heavy;
 }
 /** Ground line under a grounded blast (tank kills explode at hull centre, 13 px above the treads). */
 const baseOf = (e: Explosion) => Math.max(e.y, Math.min(groundAt(e.x), e.y + 16));
@@ -290,14 +294,15 @@ const bBack = new FillBatch();   // shock rings
 const bSmoke = new FillBatch();  // smoke streaks, columns, dust
 const bDirt = new FillBatch();   // dirt and sand spray fans
 const bFire = new FillBatch();   // flame tongues and vector fireballs
-const bOver = new FillBatch();   // smoke banding over the fire (pillars)
+const bOver = new FillBatch();   // smoke over the fire (the hero blast's roll-under)
+const bDust = new FillBatch();   // ragged dust along the foot of grounded blasts (over the fire)
 const bLight = new FillBatch();  // fireball glow (additive)
 const bFlash = new FillBatch();  // flak flash cores (over the fireballs)
 const bFront = new FillBatch();  // flash streaks, burning fragments, glints
 /** White-flash stage: held at full strength for FLASH_HOLD s, then gone in FLASH_FADE s (about three frames). */
 const FLASH_HOLD = 0.03, FLASH_FADE = 0.035;
 interface PendingSprite { x: number; y: number; r: number; a: number; heat: number; v: number; col: string; lit: boolean; tilt: number; sx: number; sy: number; }
-const smokeSprites: PendingSprite[] = [], fireSprites: PendingSprite[] = [], lightGlows: PendingSprite[] = [];
+const smokeSprites: PendingSprite[] = [], lightGlows: PendingSprite[] = [];
 const spritePool: PendingSprite[] = [];
 function pending(list: PendingSprite[]): PendingSprite {
   const s = spritePool.pop() ?? { x: 0, y: 0, r: 0, a: 0, heat: 0, v: 0, col: '', lit: false, tilt: 0, sx: 1, sy: 1 };
@@ -330,7 +335,7 @@ function blastPuff(sprite: boolean, col: string, variant: number, x: number, y: 
   if (sprite && r >= 9 && spend('expl')) {
     const s = pending(smokeSprites);
     s.x = x; s.y = y; s.r = r; s.a = alpha; s.v = variant; s.col = col; s.lit = fireLit; s.tilt = tilt;
-  } else if (r < 28 || alpha > 0.22) puffInto(bSmoke, col, x, y, r * 0.95, alpha, variant * 1.37, fireLit); // (a big, faint vector puff reads as a pale bubble)
+  } else if (r < 28 || alpha > 0.22) puffInto(bSmoke, col, x, y, r * 0.95, alpha, variant * 1.37, fireLit, toneLum(col) < 80 ? 1.4 : 1); // (a big, faint vector puff reads as a pale bubble)
 }
 
 // ---- Fire shapes --------------------------------------------------------------------------------
@@ -357,7 +362,7 @@ function raggedInto(b: FillBatch, x: number, y: number, rx: number, ry: number, 
   for (let L = 0; L < n; L++) {
     for (let i = 0; i < RAG_N; i++) {
       const a = (i / RAG_N) * TAU + (hash01(seed * 3.3 + i * 1.7 + L * 0.37) - 0.5) * 0.36;
-      const spike = L === 0 && (i === 2 || i === 9) && hash01(seed * 7.1 + i) < 0.8;
+      const spike = L === 0 && rx >= 16 && (i === 2 || i === 9) && hash01(seed * 7.1 + i) < 0.8;
       const r = spike ? 1.1 + 0.18 * hash01(seed * 5.9 + i) : 0.84 + 0.2 * hash01(seed * 2.7 + i * 3.1 + L * 1.9);
       ragU[i] = Math.cos(a) * r; ragV[i] = Math.sin(a) * r; ragS[i] = spike ? 1 : 0;
     }
@@ -414,31 +419,50 @@ function flameLick(b: FillBatch, x: number, y: number, ang: number, len: number,
   if (len > 14 && st < 2) tongueInto(b.path(cols[3], al), x, y, ang, len * 0.34, w * 0.26, curl * 0.35);
 }
 
-/** A fireball: a stretched lobed gradient sprite while the 'fire' budget lasts, else a ragged vector ball. */
-function fireball(sprite: boolean, x: number, y: number, F: number, heat: number, variant: number, alpha: number, sx = 1, sy = 1, tilt = 0) {
+// ---- Fireball queue -----------------------------------------------------------------------------
+// Every fireball of the frame is queued; then the biggest hot ones get the opaque gradient sprite
+// (getFireball: white-hot core -> yellow -> orange -> deep red rim, crisp silhouette) while the
+// 'fire' budget lasts, and the rest (small, far or charred) are batched ragged vector balls. Sprites
+// are drawn at full opacity until the ball has charred into smoke, so fire occludes the scenery
+// behind it instead of ghosting over it. flip mirrors the silhouette (no rotated blits: those
+// raster slower than an axis-aligned stretch).
+interface FireReq { x: number; y: number; F: number; heat: number; v: number; a: number; sx: number; sy: number; flip: number; sprite: boolean; }
+const fireQ: FireReq[] = [];
+let fireN = 0;
+function fireball(x: number, y: number, F: number, heat: number, variant: number, alpha: number, sx = 1, sy = 1, flip = 1) {
   if (F < 0.5 || alpha <= 0.03) return;
-  if (sprite && F > 8 && heat < 2.6 && spend('fire')) {
-    const s = pending(fireSprites);
-    // (A slight tilt is not worth a rotated blit: those raster slower than an axis-aligned stretch.)
-    s.x = x; s.y = y; s.r = F; s.heat = heat; s.v = variant; s.a = alpha; s.sx = sx; s.sy = sy; s.tilt = Math.abs(tilt) < 0.12 ? 0 : tilt;
-  } else raggedInto(bFire, x, y, F * sx * 1.05, F * sy, tilt, variant * 0.37 + 0.11, heat, alpha);
+  let r = fireQ[fireN];
+  if (!r) { r = { x: 0, y: 0, F: 0, heat: 0, v: 0, a: 0, sx: 1, sy: 1, flip: 1, sprite: false }; fireQ.push(r); }
+  fireN++;
+  r.x = x; r.y = y; r.F = F; r.heat = heat; r.v = variant; r.a = alpha; r.sx = sx; r.sy = sy; r.flip = flip; r.sprite = false;
 }
-/** Fireball sprite (budget already spent), crossfading to the next heat stage when a spare sprite is left. */
-function drawFireballSprite(ctx: CanvasRenderingContext2D, s: PendingSprite) {
-  const h = clamp(s.heat, 0, 3), i = Math.floor(h), f = h - i, F = s.r;
-  const xf = s.tilt !== 0 || s.sx !== 1 || s.sy !== 1;
-  ctx.globalCompositeOperation = 'source-over';
-  if (xf) { ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.tilt); ctx.scale(s.sx, s.sy); }
-  const x = xf ? 0 : s.x, y = xf ? 0 : s.y;
-  ctx.globalAlpha = Math.min(1, s.a);
-  ctx.drawImage(getFireball(s.v, i), x - F * 1.1, y - F, F * 2.2, F * 2);
-  // (Stretched balls skip the heat crossfade: a second big rotated image is the costliest draw here.)
-  if (f > 0.2 && i < 3 && s.sx * s.sy < 1.2 && fxBudget.fire > 2 && spend('fire')) {
-    ctx.globalAlpha = Math.min(1, s.a * f);
-    ctx.drawImage(getFireball(s.v + 1, i + 1), x - F * 1.1, y - F, F * 2.2, F * 2);
+const fireOrder: number[] = [];
+/** Hands the sprite budget to the largest visible hot balls, and queues the rest as vector balls into bFire. */
+function resolveFire() {
+  fireOrder.length = 0;
+  for (let i = 0; i < fireN; i++) { const r = fireQ[i]!; if (r.F > 9 && r.heat < 2.8) fireOrder.push(i); }
+  const w = (r: FireReq) => r.F * r.F * r.sx * r.sy * Math.min(1, r.a);
+  fireOrder.sort((p, q) => w(fireQ[q]!) - w(fireQ[p]!));
+  for (const i of fireOrder) { if (!spend('fire')) break; fireQ[i]!.sprite = true; }
+  for (let i = 0; i < fireN; i++) {
+    const r = fireQ[i]!;
+    // (A vector ball that is small or cooling keeps two bands: overdraw is the cost in a busy frame.)
+    if (!r.sprite) raggedInto(bFire, r.x, r.y, r.F * r.sx * 1.02, r.F * r.sy * 0.96, 0, r.v * 0.37 + 0.11, r.heat, r.a, r.F < 16 || r.heat > 1.6 ? 2 : 4);
   }
-  if (xf) ctx.restore();
+}
+/** The sprite fireballs, in queue order (older blasts first, back lobes before front ones). */
+function drawFireSprites(ctx: CanvasRenderingContext2D) {
+  ctx.globalCompositeOperation = 'source-over';
+  for (let i = 0; i < fireN; i++) {
+    const r = fireQ[i]!;
+    if (!r.sprite) continue;
+    const s = r.F * FIREBALL_SPAN, img = getFireball(r.v, fireStage(r.heat));
+    ctx.globalAlpha = Math.min(1, r.a);
+    if (r.flip > 0 && r.sx === 1 && r.sy === 1) ctx.drawImage(img, r.x - s, r.y - s, s * 2, s * 2);
+    else { ctx.save(); ctx.translate(r.x, r.y); ctx.scale(r.flip < 0 ? -r.sx : r.sx, r.sy); ctx.drawImage(img, -s, -s, s * 2, s * 2); ctx.restore(); }
+  }
   ctx.globalAlpha = 1;
+  fireN = 0;
 }
 
 // ---- Shared stages ------------------------------------------------------------------------------
@@ -554,9 +578,10 @@ function fireLight(x: number, y: number, F: number, k: number, until = 0.5, gain
 function airBurst(e: Explosion, seed: number, rnd: Rnd, k: number, detail: boolean, spriteOK: boolean) {
   const R = e.radius, age = e.maxLife - e.life, ease = easeOut(k), vb = Math.floor(seed * 89);
   const dir = rnd(1) < 0.8 ? 1 : -1, th = (rnd(2) - 0.62) * 0.55;
-  const ax = Math.cos(th) * dir, ay = Math.sin(th), tilt = dir > 0 ? th : -th;
-  const F = R * (0.3 + 0.34 * ease) * (0.85 + 0.3 * rnd(3));
-  const heat = clamp(k * 3.5 - 0.15, 0, 3), fa = 1 - smoothstep(0.6, 0.94, k);
+  const ax = Math.cos(th) * dir, ay = Math.sin(th);
+  // (The ball stays opaque and dies back into its smoke streak instead of fading: no ghostly fire.)
+  const F = R * (0.3 + 0.34 * ease) * (0.85 + 0.3 * rnd(3)) * dieBack(k);
+  const heat = clamp(k * 3.0 - 0.1, 0, 3), fa = 1 - smoothstep(0.92, 1, k);
   const cx = e.x + ax * R * 0.2 * ease, cy = e.y + ay * R * 0.2 * ease - k * R * 0.12;
   // Trailing black smoke streak: a chain of overlapping soft billows dragged back along the tear
   // axis, growing and thinning as they lag and curling up at the tail (fire-lit next to the burst).
@@ -585,12 +610,12 @@ function airBurst(e: Explosion, seed: number, rnd: Rnd, k: number, detail: boole
   // The burst torn in two: the main ball, a cooler second ball dragged back along the tear, and a
   // charring lobe further back.
   if (fa > 0.03) {
-    if (detail && k > 0.03) {
+    if (k > 0.03) {
       const d = R * 0.5 * (0.4 + 0.6 * ease);
-      raggedInto(bFire, cx + ax * d * 1.75, cy + ay * d * 1.75 - R * 0.1 * k, F * 0.46, F * 0.36, tilt, seed * 31, heat + 1.1, fa * 0.92);
-      raggedInto(bFire, cx + ax * d, cy + ay * d - R * 0.05 * k, F * 0.72 * 1.3, F * 0.72 * 0.85, tilt + 0.1, seed * 37, heat + 0.5, fa);
+      if (detail) fireball(cx + ax * d * 1.75, cy + ay * d * 1.75 - R * 0.1 * k, F * 0.44, heat + 1.0, vb + 5, fa, 1.25, 0.85, -dir);
+      fireball(cx + ax * d, cy + ay * d - R * 0.05 * k, F * 0.7, heat + 0.45, vb + 3, fa, 1.3, 0.86, dir);
     }
-    fireball(spriteOK, cx, cy, F, heat, vb, fa, 1.2, 0.9, 0); // (stretched, not rotated: the licks carry the tear angle)
+    fireball(cx, cy, F, heat, vb, fa, 1.18, 0.92, dir); // (stretched, not rotated: the licks carry the tear angle)
   }
   fireLight(cx, cy, F, k, 0.45);
   // Burning fragments arcing out on ballistic paths, each trailing flame and a thin smoke line.
@@ -634,7 +659,7 @@ function popBlast(e: Explosion, seed: number, rnd: Rnd, k: number, detail: boole
   const fa = 1 - smoothstep(0.18, 0.42, k), F = R * 0.27 * (0.6 + 0.6 * ease);
   if (fa > 0.04) {
     const fy = grounded ? y0 - F * (0.6 + 0.6 * k) : e.y;
-    raggedInto(bFire, e.x, fy, F * 1.1, F * (grounded ? 0.95 : 0.85), (rnd(5) - 0.5) * 0.8, seed * 17, k * 5, fa);
+    fireball(e.x, fy, F, k * 4.2, vb + 1, fa, 1.08, grounded ? 0.96 : 0.86, rnd(5) < 0.5 ? -1 : 1);
     if (detail && grounded) for (let i = 0; i < 2; i++) flameLick(bFire, e.x, fy, -Math.PI / 2 + (i ? 0.5 : -0.4) + (rnd(i + 6) - 0.5) * 0.4, F * 1.5, F * 0.7, 0, k * 4, fa);
   }
   if (grounded) {
@@ -663,110 +688,162 @@ function popBlast(e: Explosion, seed: number, rnd: Rnd, k: number, detail: boole
   }
   flashStage(e, rnd, e.x, grounded ? y0 - R * 0.2 : e.y, Math.min(24, R * 0.42), grounded ? 3 : 2, grounded, detail);
 }
-/** Shell / mortar impact: a fireball lifting off a fan of dirt and sand, a smoke column, the ground ring. */
+/**
+ * Fire dies back into its smoke: an opaque fireball shrinks away over the last third of its life
+ * instead of fading (a fading ball ghosts the scenery through it).
+ */
+const dieBack = (k: number) => 1 - 0.85 * smoothstep(0.62, 1, k);
+/**
+ * Ragged, dust-fanned base of a grounded blast: an opaque lumpy bank of kicked-up earth along the
+ * ground across the foot of the fireballs (drawn over them), its top a row of uneven billows with
+ * a lit crest and a few clods spraying off it, so a blast never sits on a ruler-flat edge. It
+ * heaves up with the blast and settles back as it ends.
+ */
+const bankH: number[] = [];
+/** Earth colours of this frame's ground (day sand -> dusk umber), set by drawExplosions. */
+const bankCol = { body: 'rgb(150,108,66)', lit: 'rgb(206,162,106)', fire: 'rgb(226,150,84)' };
+function setBankColours(dusk: number) {
+  const mix = (a: readonly number[], b: readonly number[]) => `rgb(${Math.round(lerp(a[0]!, b[0]!, dusk))},${Math.round(lerp(a[1]!, b[1]!, dusk))},${Math.round(lerp(a[2]!, b[2]!, dusk))})`;
+  bankCol.body = mix([150, 108, 66], [104, 62, 52]); bankCol.lit = mix([210, 166, 110], [158, 100, 82]); bankCol.fire = mix([236, 160, 92], [214, 120, 80]);
+}
+function baseDust(e: Explosion, rnd: Rnd, x: number, y0: number, k: number, width: number, n: number) {
+  if (k > 0.96) return;
+  const R = e.radius, ease = easeOut(k), settle = 1 - smoothstep(0.55, 0.96, k);
+  const spread = R * width * (0.45 + 0.55 * ease), H = R * 0.3 * (0.55 + 0.45 * ease) * settle;
+  if (H < 1.5) return;
+  const body = bDust.path(bankCol.body, 1), lit = bDust.path(k < 0.35 ? bankCol.fire : bankCol.lit, 0.95), m = n * 2 + 1;
+  bankH.length = 0;
+  for (let j = 0; j <= m; j++) bankH.push(H * Math.sin(Math.PI * (j / m)) ** 0.6 * (0.35 + 0.9 * rnd(j + 300)));
+  // Every point sits on the terrain under it (the knoll slopes), a couple of px into the ground.
+  const X = (j: number) => x - spread + (j / m) * spread * 2, Xm = (j: number) => x - spread + ((j + 0.5) / m) * spread * 2;
+  const G = (px: number) => Math.min(BEDROCK_Y - 2, Math.max(y0, groundAt(px)) + 3);
+  // the bank of heaved-up earth: uneven billows rising to the middle, ragged at both ends, its crest lit
+  body.moveTo(x - spread, G(x - spread));
+  for (let j = 0; j <= m; j++) body.quadraticCurveTo(X(j), G(X(j)) - bankH[j]! * 1.25, Xm(j), G(Xm(j)) - bankH[j]! * 0.75);
+  body.lineTo(x + spread, G(x + spread));
+  for (let j = m; j >= 0; j--) body.lineTo(X(j), G(X(j)));
+  body.closePath();
+  lit.moveTo(X(1), G(X(1)) - bankH[1]! * 0.5);
+  for (let j = 1; j < m; j++) lit.quadraticCurveTo(X(j), G(X(j)) - bankH[j]! * 1.25 + 1.2, Xm(j), G(Xm(j)) - bankH[j]! * 0.75 + 1.2);
+  for (let j = m - 1; j >= 1; j--) lit.lineTo(X(j), G(X(j)) - bankH[j]! * 0.55);
+  lit.closePath();
+  // clods spraying off the crest
+  for (let j = 0; j < n; j++) {
+    const u = (rnd(j + 340) - 0.5) * 1.6, cx = x + u * spread, cy = G(cx) - H * (1.1 + 1.4 * rnd(j + 350) * ease) - R * 0.25 * k;
+    const cr = R * (0.018 + 0.014 * rnd(j + 360)) * settle;
+    if (cr > 0.6) { body.moveTo(cx + cr, cy); body.arc(cx, cy, cr, 0, TAU); }
+  }
+}
+/** Young flame tongues licking up out of a fireball's crown (short, few: the sprite carries the fire). */
+function crownLicks(rnd: Rnd, x: number, y: number, F: number, k: number, heat: number, a: number, n: number, base: number) {
+  if (k > 0.6 || a < 0.1) return;
+  const lk = (0.5 + 0.5 * easeOut(k)) * (1 - smoothstep(0.35, 0.6, k));
+  for (let i = 0; i < n; i++) {
+    const ang = -Math.PI / 2 + (i - (n - 1) / 2) * 0.62 + (rnd(i + base) - 0.5) * 0.4;
+    flameLick(bFire, x + Math.cos(ang) * F * 0.55, y + Math.sin(ang) * F * 0.5, ang, F * (0.7 + 0.5 * rnd(i + base + 3)) * lk, F * 0.34, (rnd(i + base + 6) - 0.5) * F * 0.5, heat * 0.8, a);
+  }
+}
+/**
+ * Shell / mortar / bomb impact: a lumpy gradient fireball erupting out of the ground, a side lobe
+ * torn off low and a cooler billow boiling off the top (layout, lean, mirror and scale vary per
+ * blast), black smoke drifting off it, a dirt fan, a ragged dust base and the ground ring.
+ */
 function groundBlast(e: Explosion, seed: number, rnd: Rnd, k: number, detail: boolean, spriteOK: boolean, lite: boolean, ring: boolean) {
   const R = e.radius, ease = easeOut(k), vb = Math.floor(seed * 89), y0 = baseOf(e);
-  if (detail) dirtFan(e, rnd, e.x, y0, k, 6, 0.95, 1.0);
-  smokeColumn(e, seed, rnd, e.x, y0, k, detail ? 4 : 2, 1.6, 1, spriteOK);
+  const flip = rnd(9) < 0.5 ? -1 : 1, sc = 0.85 + 0.3 * rnd(3);
+  if (detail) dirtFan(e, rnd, e.x, y0, k, 6, 0.85 + 0.3 * rnd(10), 0.85 + 0.35 * rnd(11));
   if (detail) dustSkirt(e, seed, rnd, e.x, y0, k, 1.3);
-  if (k < 0.92) {
-    const fk = k / 0.92, F = R * (0.34 + 0.42 * ease) * (0.8 + 0.4 * rnd(3)), cy = y0 - F * (0.6 + 0.8 * fk);
-    const heat = clamp(fk * 3.3 - 0.1, 0, 3), a = 1 - smoothstep(0.72, 1, fk);
-    if (detail && fk > 0.05) {
-      const lk = (0.5 + 0.5 * ease) * (1 - smoothstep(0.5, 0.9, fk));
-      for (let i = 0; i < 3; i++) flameLick(bFire, e.x + (i - 1) * F * 0.3, cy - F * 0.2, -Math.PI / 2 + (i - 1) * 0.55 + (rnd(i + 21) - 0.5) * 0.35, F * (1.0 + 0.5 * rnd(i + 22)) * lk, F * 0.38, (rnd(i + 23) - 0.5) * F * 0.6, heat * 0.85, a);
-      // one side lobe torn off the main ball
-      const sa = rnd(24) < 0.5 ? -1 : 1;
-      raggedInto(bFire, e.x + sa * F * 0.8, cy + F * 0.3, F * 0.45, F * 0.36, sa * 0.3, seed * 41, heat + 0.6, a * smoothstep(0.12, 0.25, fk));
-    }
-    if (lite) raggedInto(bFire, e.x, cy, F * 1.1, F, 0, seed * 23, Math.min(3, heat + 0.8), a * (1 - smoothstep(0.5, 0.88, fk)), 2);
-    else fireball(spriteOK, e.x, cy, F * (1 + 0.12 * fk), heat, vb, a, 0.92, 1.12, (rnd(25) - 0.5) * 0.2);
-    if (detail) fireLight(e.x, cy, F, k);
+  smokeColumn(e, seed, rnd, e.x + flip * R * 0.08, y0 - R * 0.35, k, detail ? 4 : 2, 1.5, 0.95, spriteOK);
+  if (k < 0.97) {
+    // (Hot for most of its life; it shrinks back into its smoke as it chars, and only then fades.)
+    const F = R * (0.33 + 0.4 * ease) * sc * dieBack(k), heat = clamp(k * 2.7 - 0.1, 0, 3), a = 1 - smoothstep(0.93, 1, k);
+    const lean = (rnd(5) - 0.5) * 0.6, cx = e.x + lean * F * k, cy = y0 - F * (0.7 + 0.8 * k);
+    if (!lite) fireball(e.x - flip * F * 0.8, y0 - F * (0.42 + 0.3 * k), F * (0.5 + 0.12 * rnd(12)), heat + 0.35, vb + 3, a, 1.12, 0.9, -flip);
+    fireball(cx, cy, F, heat, vb, a, 0.94 + 0.16 * rnd(6), 1.0 + 0.16 * rnd(7), flip);
+    if (!lite && rnd(8) < 0.75) fireball(cx + flip * F * (0.3 + 0.25 * rnd(13)), cy - F * (0.7 + 0.3 * k), F * (0.5 + 0.12 * rnd(14)), heat + 0.6, vb + 5, a * smoothstep(0.03, 0.1, k), 1, 1, -flip);
+    if (detail) { crownLicks(rnd, cx, cy - F * 0.3, F, k, heat, a, 2, 21); fireLight(cx, cy, F, k); }
   }
+  if (!lite) baseDust(e, rnd, e.x, y0, k, 0.8, detail ? 4 : 3);
   if (ring) shockRing(e, rnd, e.x, y0, k, true, 1.5, 0.45);
   flashStage(e, rnd, e.x, y0 - R * 0.3, Math.min(30, R * 0.5), 3, true, detail);
 }
-/** Tank kill / heavy crash: a fire stem under a wide capped fireball, dark roll-under, black column, dirt fan, double ring. */
-function mushroomBlast(e: Explosion, seed: number, rnd: Rnd, k: number, detail: boolean, spriteOK: boolean, ring: boolean) {
+/**
+ * Tank kill, heavy crash, carpet bomb, pit hit: a cluster of three or four gradient fireballs in one
+ * of three silhouettes (a broad low eruption, a leaning tower cooling upward, a lopsided twin),
+ * mirrored, scaled and stretched per blast, so a barrage of them rolls instead of stamping clones.
+ * Black smoke boils off the top and drifts downwind; a wide dirt fan, a ragged dust base, a double
+ * ground ring and a warm ground flash. No fire stem.
+ */
+function heavyBlast(e: Explosion, seed: number, rnd: Rnd, k: number, detail: boolean, spriteOK: boolean, lite: boolean, ring: boolean) {
   const R = e.radius, ease = easeOut(k), vb = Math.floor(seed * 89), y0 = baseOf(e);
-  const rise = 1 - (1 - Math.min(1, k / 0.55)) ** 2;
-  const Hs = R * (0.3 + 1.05 * rise), capR = R * (0.3 + 0.38 * ease) * (0.9 + 0.2 * rnd(3));
-  const drift = R * 0.12 * k * (rnd(4) - 0.3), capX = e.x + drift, capY = y0 - Hs - capR * 0.2;
-  const heat = clamp(k * 3.2 - 0.15, 0, 3), fa = 1 - smoothstep(0.68, 0.97, k);
-  if (detail) dirtFan(e, rnd, e.x, y0, k, 8, 1.1, 1.15);
-  // Black column boiling up out of the cap.
-  smokeColumn(e, seed, rnd, capX, capY + R * 0.25, k, detail ? 5 : 2, 1.5, 1.1, spriteOK);
+  const flip = rnd(9) < 0.5 ? -1 : 1, sc = 0.86 + 0.28 * rnd(3), shape = Math.floor(rnd(12) * 3) % 3;
+  const heat = clamp(k * 2.6 - 0.1, 0, 3), a = 1 - smoothstep(0.93, 1, k);
+  const F = R * (0.29 + 0.31 * ease) * sc * dieBack(k), rise = R * (0.29 + 0.31 * ease) * sc * (0.62 + 0.95 * k);
+  if (detail) dirtFan(e, rnd, e.x, y0, k, 8, 1.0 + 0.2 * rnd(10), 1.0 + 0.25 * rnd(11));
   if (detail) dustSkirt(e, seed, rnd, e.x, y0, k, 1.7, 4);
-  // Dark roll-under ring beneath the cap (the mushroom's skirt), and a smoke sleeve up the stem.
-  if (k > 0.1) {
-    const sk = smoothstep(0.1, 0.35, k) * (1 - 0.4 * smoothstep(0.75, 1, k));
-    const by = capY + capR * 0.5;
-    for (let j = 0; j < 4; j++) {
-      const u = (j / 3 - 0.5) * 2, br = capR * (0.4 + 0.1 * rnd(j + 90)) * (1 - 0.25 * Math.abs(u));
-      puffInto(bSmoke, STREAK_SMOKE, capX + u * capR * 1.15, by + Math.abs(u) * capR * 0.14, br, sk * 0.95, vb + j * 2.3, j === 1 || j === 2);
+  // Black smoke boiling up off the top of the cluster, drifting downwind as it climbs.
+  smokeColumn(e, seed, rnd, e.x + flip * F * 0.25, y0 - rise - F * 0.7, k, detail ? 5 : 2, 1.35, 1.1, spriteOK);
+  if (k < 0.97) {
+    const late = a * smoothstep(0.03, 0.11, k);
+    let tx = e.x, ty = y0 - rise;
+    if (shape === 0 || lite) {
+      // Broad eruption: a wide low ball flanked by two lobes (one hotter), a small ball flung high.
+      if (!lite) fireball(e.x - flip * F * 1.02, y0 - F * (0.5 + 0.35 * k), F * 0.7, heat + 0.3, vb + 2, a, 1.15, 0.9, -flip);
+      fireball(e.x + flip * F * 0.98, y0 - F * (0.55 + 0.45 * k), F * 0.62, heat + 0.15, vb + 4, a, 1.05, 1, flip);
+      fireball(e.x, ty, F, heat, vb, a, 1.2, 0.94, flip);
+      if (spriteOK) fireball(e.x + flip * F * 0.35, ty - F * (0.85 + 0.4 * k), F * 0.5, heat + 0.7, vb + 6, late, 1, 1, -flip);
+      ty -= F * 0.4;
+    } else if (shape === 1) {
+      // Leaning tower: balls stacked on a slant, the top one coolest.
+      const ln = flip * (0.35 + 0.3 * rnd(13));
+      fireball(e.x, y0 - F * (0.55 + 0.25 * k), F * 0.86, heat + 0.1, vb + 1, a, 1.22, 0.9, flip);
+      fireball(e.x + ln * F * 0.9, ty - F * 0.5, F * 0.95, heat + 0.2, vb, a, 1, 1.08, -flip);
+      tx = e.x + ln * F * 1.85; ty = ty - F * (1.4 + 0.35 * k);
+      if (spriteOK) fireball(tx, ty, F * 0.66, heat + 0.6, vb + 5, late, 1, 1, flip);
+    } else {
+      // Lopsided twin: two big balls side by side, the smaller one higher, a third thrown up and out.
+      fireball(e.x - flip * F * 0.6, y0 - rise * 0.92, F * 0.95, heat, vb, a, 1.06, 1, flip);
+      fireball(e.x + flip * F * 0.66, y0 - rise * 1.15 - F * 0.2, F * 0.78, heat + 0.25, vb + 3, a, 1, 1.05, -flip);
+      tx = e.x + flip * F * 1.45; ty = y0 - rise * 1.3 - F * 0.95;
+      if (spriteOK) fireball(tx, ty, F * 0.44, heat + 0.65, vb + 7, late, 1, 1, flip);
     }
-    if (detail && k > 0.2) for (let j = 0; j < 2; j++) puffInto(bOver, BLAST_SMOKE, e.x + (j ? 1 : -1) * R * 0.14, y0 - Hs * (0.3 + 0.32 * j), R * (0.16 + 0.08 * k), smoothstep(0.2, 0.45, k) * 0.85, vb + j * 3, true);
+    if (detail) crownLicks(rnd, tx, ty, F * 0.8, k, heat, a, 3, 31);
+    fireLight(e.x, y0 - rise, F * 1.35, k, 0.55, 0.45);
   }
-  if (fa > 0.03) {
-    // Stem: a tapering column of fire from the ground up into the cap.
-    // (It chars from the bottom up into a smoke stalk rather than fading to a ghostly beam.)
-    const sa = fa * (1 - smoothstep(0.8, 0.97, k)), wb = R * 0.27, wt = R * 0.15;
-    if (sa > 0.04) {
-      const st = clamp(Math.floor(heat * 1.05), 0, 3), cols = RAG_FILL[st]!;
-      for (let L = 0; L < 3; L++) {
-        if (L === 2 && st >= 2) break;
-        // wavy, licking sides (a column of fire, never a flat cone)
-        const p = bFire.path(cols[L]!, sa), sc = L === 0 ? 1 : L === 1 ? 0.62 : 0.3;
-        const w1 = Math.sin(clock * 11 + seed * 20 + L) * R * 0.035, w2 = Math.sin(clock * 9 + seed * 31 + L * 2) * R * 0.035;
-        const mx = (e.x + capX) / 2, my = y0 - Hs * 0.5;
-        p.moveTo(e.x - wb * sc, y0);
-        p.quadraticCurveTo(e.x - wt * sc * 0.7 + w1, y0 - Hs * 0.22, mx - wt * sc * 1.15 + w1, my);
-        p.quadraticCurveTo(capX - wt * sc * 0.5 + w2, capY + capR * 0.9, capX - wt * sc, capY + capR * 0.35);
-        p.lineTo(capX + wt * sc, capY + capR * 0.35);
-        p.quadraticCurveTo(capX + wt * sc * 0.5 - w2, capY + capR * 0.9, mx + wt * sc * 1.15 - w1, my);
-        p.quadraticCurveTo(e.x + wt * sc * 0.7 - w1, y0 - Hs * 0.22, e.x + wb * sc, y0);
-        p.closePath();
-      }
-    }
-    // Cap: a wide, flattened fireball with flame licks rolling up and out of it.
-    if (detail) for (let i = 0; i < 4; i++) {
-      const ang = -Math.PI / 2 + (i - 1.5) * 0.65 + (rnd(i + 21) - 0.5) * 0.3;
-      flameLick(bFire, capX + Math.cos(ang) * capR * 0.5, capY + Math.sin(ang) * capR * 0.3, ang, capR * (0.9 + 0.45 * rnd(i + 22)) * (1 - smoothstep(0.45, 0.85, k)), capR * 0.36, (rnd(i + 23) - 0.5) * capR * 0.5, heat * 0.8, fa);
-    }
-    fireball(spriteOK, capX, capY, capR, heat, vb, fa, 1.55, 0.88, (rnd(25) - 0.5) * 0.16);
-    fireLight(capX, capY, capR * 1.3, k, 0.55, 0.42);
-  }
-  if (k < 0.3) glow(bLight, lightGlows, 'warm', e.x, y0 - R * 0.4, Math.min(88, R * 1.5), (1 - k / 0.3) * 0.45, false);
+  // Ground flash: a hot, flat pool of light under the blast for its first instant.
+  if (detail && k < 0.25) glow(bLight, lightGlows, 'warm', e.x, y0 - R * 0.25, Math.min(66, R * 1.05), (1 - k / 0.25) * 0.5, false);
+  if (!lite) baseDust(e, rnd, e.x, y0, k, 1.0, detail ? 5 : 4);
   if (ring) { shockRing(e, rnd, e.x, y0, k, true, 2.0, 0.5); shockRing(e, rnd, e.x, y0, Math.max(0, k - 0.12), true, 1.2, 0.5, 0.6); }
   flashStage(e, rnd, e.x, y0 - R * 0.35, Math.min(44, R * 0.58), 5, true, detail);
 }
-/** Carpet bomb / crash / pit hit: fireballs stacked into a column, cooling upward, over a dust skirt. */
-function pillarBlast(e: Explosion, seed: number, rnd: Rnd, k: number, detail: boolean, spriteOK: boolean, lite: boolean, ring: boolean) {
-  const R = e.radius, ease = easeOut(k), vb = Math.floor(seed * 89), y0 = baseOf(e);
-  smokeColumn(e, seed, rnd, e.x, y0 - R * 0.7, k, detail ? 5 : 2, 1.8, 1, spriteOK);
-  if (detail) { dustSkirt(e, seed, rnd, e.x, y0, k, 1.6); dirtFan(e, rnd, e.x, y0, k, 5, 1.2, 0.75); }
-  if (k < 0.94) {
-    // A tall column of fire banded by black smoke, a crown of flame on top, cooling from the top down.
-    const fk = k / 0.94, F = R * (0.28 + 0.3 * ease) * (0.85 + 0.3 * rnd(3)), heat = clamp(fk * 3.3 - 0.1, 0, 3), a = 1 - smoothstep(0.7, 1, fk);
-    const H = F * (1.1 + 1.3 * ease), lean = (rnd(5) - 0.5) * 0.25 + k * 0.1;
-    const colY = y0 - H * 0.55, topX = e.x + lean * H, topY = y0 - H - F * 0.35;
-    fireball(spriteOK && !lite, e.x + lean * H * 0.4, colY, F, heat, vb, a, 0.86, clamp(H / F * 0.6, 1, 1.38), lean * 0.6);
-    if (!lite) {
-      raggedInto(bFire, topX, topY, F * 0.95, F * 0.7, (rnd(6) - 0.5) * 0.4, seed * 29, heat + 0.55, a * smoothstep(0.03, 0.12, fk));
-      if (detail) for (let q = 0; q < 2; q++) {
-        flameLick(bFire, topX + (q - 0.5) * F * 0.6, topY - F * 0.25, -Math.PI / 2 + (q - 0.5) * 0.7 + (rnd(q + 70) - 0.5) * 0.4, F * (0.9 + 0.5 * rnd(q + 74)) * (1 - smoothstep(0.5, 0.9, fk)), F * 0.32, (rnd(q + 71) - 0.5) * F * 0.6, heat * 0.9, a);
-      }
-      // black smoke bands wrapping the column (the layered look), thickening as it burns out
-      if (detail && k > 0.1) for (let q = 0; q < 2; q++) {
-        const by = y0 - H * (0.38 + 0.38 * q), bx = e.x + lean * (y0 - by) * 0.9;
-        const u = q ? 1 : -1;
-        puffInto(bOver, BLAST_SMOKE, bx + u * F * (0.45 + 0.1 * q), by + (rnd(q + 80) - 0.5) * F * 0.2, F * (0.42 + 0.1 * k), smoothstep(0.1, 0.3, k) * 0.9, vb + q * 4 + u, true);
-      }
+/**
+ * The very largest blast (the pit going up): the heavy cluster plus one irregular, smoky mushroom:
+ * a rising cap of flattened fireballs wrapped in black smoke, over a ragged column of dark billows
+ * (never a solid pillar of fire).
+ */
+function heroBlast(e: Explosion, seed: number, rnd: Rnd, k: number, detail: boolean, spriteOK: boolean, ring: boolean) {
+  heavyBlast(e, seed, rnd, k, detail, spriteOK, false, ring);
+  const R = e.radius, ease = easeOut(k), y0 = baseOf(e), vb = Math.floor(seed * 71);
+  const capY = y0 - R * (0.7 + 1.1 * ease), capX = e.x + R * 0.12 * k, capF = R * (0.2 + 0.18 * ease);
+  // ragged smoke column: staggered billows, thick and fire-lit low, thinning up into the cap
+  if (k > 0.08) {
+    const sk = smoothstep(0.08, 0.3, k);
+    for (let j = 0; j < 5; j++) {
+      const t = (j + 0.5) / 5, px = lerp(e.x, capX, t) + (rnd(j + 400) - 0.5) * R * 0.22, py = lerp(y0 - R * 0.2, capY + capF * 0.6, t);
+      blastPuff(spriteOK && j === 2, BLAST_SMOKE, vb + j * 3, px, py, R * (0.16 - 0.04 * t) * (0.8 + 0.5 * rnd(j + 410)), sk * 0.92, t < 0.5 && k < 0.6, (rnd(j + 420) - 0.5) * 0.5);
     }
-    if (detail) fireLight(e.x, colY, F * 1.2, k);
   }
-  if (ring) shockRing(e, rnd, e.x, y0, k, true, 1.7, 0.45);
-  flashStage(e, rnd, e.x, y0 - R * 0.3, Math.min(32, R * 0.55), 4, true, detail);
+  if (k < 0.97) {
+    const heat = clamp(k * 2.8 + 0.3, 0, 3), a = 1 - smoothstep(0.86, 0.99, k);
+    fireball(capX - capF * 0.75, capY + capF * 0.12, capF * 0.8, heat + 0.25, vb + 1, a, 1.3, 0.8, 1);
+    fireball(capX + capF * 0.8, capY + capF * 0.05, capF * 0.75, heat + 0.35, vb + 4, a, 1.3, 0.82, -1);
+    fireball(capX, capY - capF * 0.2, capF, heat, vb + 2, a, 1.45, 0.86, 1);
+  }
+  // roll-under: dark billows curling under the cap's rim
+  if (k > 0.12) for (let j = 0; j < 4; j++) {
+    const u = (j / 3 - 0.5) * 2;
+    puffInto(bOver, STREAK_SMOKE, capX + u * capF * 1.45, capY + capF * (0.55 + 0.12 * Math.abs(u)), capF * (0.42 - 0.08 * Math.abs(u)), smoothstep(0.12, 0.32, k) * 0.9, vb + j * 2.3, k < 0.6);
+  }
 }
 /** Flash starbursts of this frame (additive sprites). */
 const flashes: PendingSprite[] = [];
@@ -791,7 +868,7 @@ function blastDebris(e: Explosion, seed: number, fam: Fam) {
   const age = e.maxLife - e.life, R = e.radius, grounded = fam !== Fam.Air, sc = R / 56;
   const rnd = (i: number) => hash01(seed * 1013 + i * 7.31);
   const t = age + 0.02, shrink = 1 - smoothstep(0.75, 1, k) * 0.6, y0 = grounded ? baseOf(e) - 4 : e.y;
-  const n = fam === Fam.Mushroom ? 9 : fam === Fam.Air ? 5 : 6;
+  const armour = fam >= Fam.Heavy && R >= 74, n = armour ? 9 : fam === Fam.Air ? 5 : 6;
   for (let i = 0; i < n; i++) {
     const ang = grounded ? -Math.PI * (0.1 + 0.8 * rnd(i + 20)) : rnd(i + 20) * TAU;
     const sp = R * (2.8 + 3.4 * rnd(i + 30));
@@ -801,7 +878,7 @@ function blastDebris(e: Explosion, seed: number, fam: Fam) {
     // Air bursts shed blades and skin panels; a tank kill throws track runs, road wheels and plates; other ground blasts mostly sand.
     const h = rnd(i + 50);
     const shape = fam === Fam.Air ? (h < 0.35 ? Chunk.Blade : h < 0.75 ? Chunk.Panel : Chunk.Shard)
-      : fam === Fam.Mushroom ? (h < 0.22 ? Chunk.Clod : h < 0.5 ? Chunk.Track : h < 0.68 ? Chunk.Wheel : h < 0.88 ? Chunk.Panel : Chunk.Shard)
+      : armour ? (h < 0.22 ? Chunk.Clod : h < 0.5 ? Chunk.Track : h < 0.68 ? Chunk.Wheel : h < 0.88 ? Chunk.Panel : Chunk.Shard)
       : (h < 0.55 ? Chunk.Clod : h < 0.8 ? Chunk.Panel : Chunk.Shard);
     const cls = shape === Chunk.Clod ? 2 : rnd(i + 55) < 0.28 ? 1 : rnd(i + 56) < 0.3 ? 3 : 0;
     const size = (1.5 + 2.3 * rnd(i + 40)) * Math.max(0.75, sc) * shrink * (shape === Chunk.Blade ? 0.9 : shape === Chunk.Wheel ? 0.9 : 1);
@@ -864,6 +941,7 @@ function flakBurst(e: Explosion, seed: number, detail: boolean) {
 
 export function drawExplosions(ctx: CanvasRenderingContext2D, g: Game) {
   const ex = g.explosions;
+  setBankColours(duskAmount(g));
   ctx.save();
   // FX sprites are soft and mostly upscaled: bilinear ('medium') rasters at about half the cost of bicubic.
   ctx.imageSmoothingQuality = 'medium';
@@ -886,11 +964,12 @@ export function drawExplosions(ctx: CanvasRenderingContext2D, g: Game) {
       case Fam.Air: airBurst(e, seed, rnd, k, detail, spriteOK); break;
       case Fam.Pop: popBlast(e, seed, rnd, k, detail); break;
       case Fam.Ground: groundBlast(e, seed, rnd, k, detail, spriteOK, lite, ring); break;
-      case Fam.Mushroom: mushroomBlast(e, seed, rnd, k, detail, spriteOK, ring); break;
-      case Fam.Pillar: pillarBlast(e, seed, rnd, k, detail, spriteOK, lite, ring); break;
+      case Fam.Heavy: heavyBlast(e, seed, rnd, k, detail, spriteOK, lite, ring); break;
+      case Fam.Hero: heroBlast(e, seed, rnd, k, detail, spriteOK, ring); break;
     }
     if (detail) blastDebris(e, seed, fam);
   }
+  resolveFire();
   bBack.flush(ctx);
   bSmoke.flush(ctx);
   flakSmoke.flush(ctx);
@@ -898,9 +977,9 @@ export function drawExplosions(ctx: CanvasRenderingContext2D, g: Game) {
   releaseSprites(smokeSprites);
   bDirt.flush(ctx);
   bFire.flush(ctx);
-  for (const s of fireSprites) drawFireballSprite(ctx, s);
-  releaseSprites(fireSprites);
+  drawFireSprites(ctx);
   bOver.flush(ctx);
+  bDust.flush(ctx);
   bLight.flush(ctx);
   drawGlowSprites(ctx, lightGlows);
   bFlash.flush(ctx);

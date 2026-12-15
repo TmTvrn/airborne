@@ -186,7 +186,7 @@ function charred(name: 'tank' | 'heli' | 'transport', part: 'hull' | 'turret' | 
     c = document.createElement('canvas'); c.width = sw; c.height = sh;
     const x = c.getContext('2d');
     if (x) {
-      if (filterOK) x.filter = 'grayscale(0.75) brightness(0.36) contrast(1.45) sepia(0.35)';
+      if (filterOK) x.filter = 'grayscale(0.82) brightness(0.32) contrast(1.5) sepia(0.3)';
       x.drawImage(s.img, sx, sy, sw, sh, 0, 0, sw, sh);
       x.filter = 'none';
       x.globalCompositeOperation = 'source-atop';
@@ -201,7 +201,7 @@ function charred(name: 'tank' | 'heli' | 'transport', part: 'hull' | 'turret' | 
       }
       // top-edge ash highlight so the silhouette still reads against dark smoke
       const hl = x.createLinearGradient(0, 0, 0, sh * 0.35);
-      hl.addColorStop(0, 'rgba(150,130,112,0.35)'); hl.addColorStop(1, 'rgba(150,130,112,0)');
+      hl.addColorStop(0, 'rgba(168,146,124,0.45)'); hl.addColorStop(1, 'rgba(150,130,112,0)');
       x.fillStyle = hl; x.fillRect(0, 0, sw, sh);
     }
     puffCache.set(key, c);
@@ -367,10 +367,15 @@ function drawBentBarrel(ctx: CanvasRenderingContext2D, pts: ReadonlyArray<readon
   ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
 }
 
+/**
+ * A killed tank: the turret is gone (the sim throws it as a burning 'turret' chunk), the charred,
+ * blackened hull is broken-backed (both halves sag into the sand about a glowing tear), a fender
+ * plate is peeled up and a track run lies unspooled beside it. Once the thrown turret has come
+ * down and vanished from the sim, it lies upside-down in the sand nearby.
+ */
 function drawTankWreck(ctx: CanvasRenderingContext2D, d: Decal, burn: number, remnant: boolean) {
   const s = d.seed;
   const flip = hash01(s * 1.3) < 0.5 ? 1 : -1;
-  const blownOff = hash01(s * 2.7) < 0.62;
   const hull = charred('tank', 'hull'), turret = charred('tank', 'turret');
   ctx.save();
   ctx.scale(flip, 1);
@@ -385,51 +390,58 @@ function drawTankWreck(ctx: CanvasRenderingContext2D, d: Decal, burn: number, re
     ctx.restore();
     return;
   }
-  const tilt = (hash01(s * 3.9) - 0.5) * 0.14;
-  ctx.rotate(tilt);
-  if (hull) {
-    ctx.drawImage(hull.c, -hull.w / 2, -hull.h + 3, hull.w, hull.h);
-  } else {
-    ctx.fillStyle = '#231A15'; ctx.strokeStyle = '#0E0A08'; ctx.lineWidth = 1.4;
-    ctx.beginPath(); ctx.roundRect(-30, -8, 60, 11, 4); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(-26, -8); ctx.lineTo(-18, -18); ctx.lineTo(20, -17); ctx.lineTo(28, -8); ctx.closePath(); ctx.fill(); ctx.stroke();
+  const age = WRECK_LIFE - d.life;
+  const hw = hull ? hull.w : 60, hh = hull ? hull.h : 18;
+  const split = (hash01(s * 6.3) - 0.5) * hw * 0.2, bend = 0.1 + 0.06 * hash01(s * 7.1), tilt = (hash01(s * 3.9) - 0.5) * 0.08;
+  // Unspooled track run lying on the sand off one end (drawn first: under the hull; one path, no clips).
+  const tside = hash01(s * 4.1) < 0.5 ? -1 : 1, links = new Path2D();
+  for (let i = 0; i < 6; i++) {
+    const lx = tside * (hw * 0.42 + i * 5.2), ly = 1.5 - Math.sin(i * 0.9) * 1.2, r = (hash01(s + i * 2.7) - 0.5) * 0.5, c = Math.cos(r), sn = Math.sin(r);
+    links.moveTo(lx - 2.4 * c + 1.4 * sn, ly - 2.4 * sn - 1.4 * c); links.lineTo(lx + 2.4 * c + 1.4 * sn, ly + 2.4 * sn - 1.4 * c);
+    links.lineTo(lx + 2.4 * c - 1.4 * sn, ly + 2.4 * sn + 1.4 * c); links.lineTo(lx - 2.4 * c - 1.4 * sn, ly - 2.4 * sn + 1.4 * c); links.closePath();
   }
-  // Torn open turret ring with glowing interior
-  const ringY = hull ? -hull.h + 4 : -17;
-  ctx.fillStyle = '#0C0806';
-  ctx.beginPath(); ctx.ellipse(2, ringY + 1, 11, 3, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#1A1512'; ctx.strokeStyle = '#0B0807'; ctx.lineWidth = 0.8; ctx.fill(links); ctx.stroke(links);
+  ctx.save();
+  ctx.rotate(tilt);
+  // Broken back: each half of the hull pivots on its outer foot, so the ends stay in the sand and
+  // the middle buckles up over a torn gap. (Sub-rect blits: no clip masks, which are costly here.)
+  const top = -hh + 4, sw = hull ? hull.c.width : 1, cut = (split + hw / 2) / hw;
+  for (const side of [-1, 1] as const) {
+    const px = side * hw / 2, u0 = side < 0 ? 0 : cut, u1 = side < 0 ? cut : 1;
+    ctx.save();
+    ctx.translate(px, 3); ctx.rotate(-side * bend); ctx.translate(-px, -3);
+    if (hull) ctx.drawImage(hull.c, u0 * sw, 0, (u1 - u0) * sw, hull.c.height, -hw / 2 + u0 * hw, top, (u1 - u0) * hw, hh);
+    else { ctx.fillStyle = '#1C1512'; ctx.fillRect(-hw / 2 + u0 * hw, -12, (u1 - u0) * hw, 14); }
+    ctx.restore();
+  }
+  // The tear where the hull broke: a dark gash glowing from the fire inside.
+  const ringY = -hh + 5, ep = 0.6 + 0.4 * Math.sin(clock * 11 + s * 5);
+  ctx.fillStyle = '#0A0605';
+  ctx.beginPath(); ctx.moveTo(split - 6, ringY - 2); ctx.lineTo(split + 6, ringY - 2); ctx.lineTo(split + 1.5, 2); ctx.lineTo(split - 1.5, 2); ctx.closePath(); ctx.fill();
+  // The open turret ring (the turret was blown off): a black hole with a molten rim.
+  ctx.beginPath(); ctx.ellipse(split * 0.4 + 2, ringY + 1, 11, 3, 0, 0, TAU); ctx.fill();
   ctx.globalCompositeOperation = 'lighter';
-  const ep = 0.6 + 0.4 * Math.sin(clock * 11 + s * 5);
-  drawGlow(ctx, 'ember', 2, ringY + 1, 13, (0.35 + 0.65 * burn) * ep, 0.45);
+  drawGlow(ctx, 'ember', split * 0.4 + 2, ringY + 1, 14, (0.35 + 0.65 * burn) * ep, 0.5);
   ctx.globalAlpha = (0.4 + 0.6 * burn) * ep;
-  ctx.fillStyle = '#FFB040';
-  ctx.beginPath(); ctx.ellipse(2, ringY + 1, 7, 1.6, 0, 0, TAU); ctx.fill();
-  // ember cracks along the hull
-  ctx.strokeStyle = '#FF8A2A'; ctx.lineWidth = 1.1;
-  ctx.beginPath(); ctx.moveTo(-14, ringY + 7); ctx.lineTo(-9, ringY + 9); ctx.lineTo(-5, ringY + 8); ctx.moveTo(10, ringY + 8); ctx.lineTo(16, ringY + 10); ctx.stroke();
+  ctx.strokeStyle = '#FF8A2A'; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.ellipse(split * 0.4 + 2, ringY + 1, 9, 2.2, 0, Math.PI * 0.05, Math.PI * 0.95); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-hw * 0.3, ringY + 8); ctx.lineTo(-hw * 0.22, ringY + 10); ctx.lineTo(-hw * 0.14, ringY + 9); ctx.stroke();
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
-  if (turret) {
-    if (blownOff) {
-      // Turret blown clean off: lying upside-down beside the hull with a bent barrel.
-      const side = hash01(s * 5.3) < 0.5 ? 1 : -1;
-      ctx.save();
-      ctx.rotate(-tilt);
-      ctx.translate(side * (36 + hash01(s * 6.1) * 8), -3);
-      ctx.rotate(side * (2.55 + hash01(s * 7.7) * 0.4));
-      ctx.drawImage(turret.c, -turret.w / 2, -turret.h / 2, turret.w, turret.h);
-      drawBentBarrel(ctx, [[-turret.w * 0.42, turret.h * 0.05], [-turret.w * 0.42 - 9, turret.h * 0.1], [-turret.w * 0.42 - 15, turret.h * 0.1 - 7 * side]], 3);
-      ctx.restore();
-      // Snapped barrel stub left on the hull
-      drawBentBarrel(ctx, [[-10, ringY + 2], [-17, ringY + 4]], 3);
-    } else {
-      // Turret knocked askew on the ring, barrel drooping into the sand.
-      ctx.save();
-      ctx.translate(5, ringY - turret.h * 0.32);
-      ctx.rotate(0.38 + hash01(s * 8.3) * 0.2);
-      ctx.drawImage(turret.c, -turret.w / 2, -turret.h / 2, turret.w, turret.h);
-      drawBentBarrel(ctx, [[-turret.w * 0.42, turret.h * 0.1], [-turret.w * 0.42 - 10, turret.h * 0.2], [-turret.w * 0.42 - 16, turret.h * 0.2 + 10]], 3.2);
-      ctx.restore();
-    }
+  // A fender plate peeled up off the front, buckled.
+  ctx.fillStyle = '#211A16'; ctx.strokeStyle = '#0B0807'; ctx.lineWidth = 1;
+  const fx = -hw * 0.38;
+  ctx.beginPath(); ctx.moveTo(fx, ringY + 6); ctx.lineTo(fx - 5, ringY - 3); ctx.lineTo(fx - 2, ringY - 6); ctx.lineTo(fx + 5, ringY + 4); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.restore();
+  // The thrown turret, once it has landed (the sim's flying chunk is gone by then): upside down,
+  // half buried in the sand beside the hull, its gun bent.
+  if (turret && age > 2.4) {
+    const side = hash01(s * 5.3) < 0.5 ? 1 : -1;
+    ctx.save();
+    ctx.translate(side * (42 + hash01(s * 6.1) * 12), -turret.h * 0.22);
+    ctx.rotate(side * (2.75 + hash01(s * 7.7) * 0.3));
+    ctx.drawImage(turret.c, -turret.w / 2, -turret.h / 2, turret.w, turret.h);
+    drawBentBarrel(ctx, [[-turret.w * 0.42, turret.h * 0.05], [-turret.w * 0.42 - 9, turret.h * 0.1], [-turret.w * 0.42 - 15, turret.h * 0.1 - 7 * side]], 3);
+    ctx.restore();
   }
   ctx.restore();
 }
@@ -466,14 +478,17 @@ function drawAirWreck(ctx: CanvasRenderingContext2D, d: Decal, kind: 'heli' | 't
   ctx.restore();
 }
 
+/** Draw scale of a tank hulk by its depth lane (the decal's bed y against the base line), as for live tanks. */
+const wreckLane = (d: Decal) => 1 + clamp(d.y - GROUND_Y, -12, 8) * 0.01;
 function wreckFlames(ctx: CanvasRenderingContext2D, d: Decal, kind: WreckKind, burn: number) {
   if (burn <= 0.02) return;
-  const s = d.seed, span = kind === 'transport' ? 46 : kind === 'tank' ? 26 : 22;
+  const ls = kind === 'tank' ? wreckLane(d) : 1;
+  const s = d.seed, span = (kind === 'transport' ? 46 : kind === 'tank' ? 26 : 22) * ls;
   const n = kind === 'transport' ? 3 : 2;
   for (let i = 0; i < n; i++) {
     const fx = (i / (n - 1) - 0.5) * span + (hash01(s + i * 4.4) - 0.5) * 6;
-    const base = kind === 'tank' ? -14 - hash01(s + i) * 4 : -6 - hash01(s + i) * 6;
-    const h = (16 + 16 * hash01(s + i * 2.9)) * (0.45 + 0.75 * burn) * (kind === 'transport' ? 1.3 : 1);
+    const base = (kind === 'tank' ? -14 - hash01(s + i) * 4 : -6 - hash01(s + i) * 6) * ls;
+    const h = (16 + 16 * hash01(s + i * 2.9)) * (0.45 + 0.75 * burn) * (kind === 'transport' ? 1.3 : 1) * ls;
     drawFlame(ctx, d.x + fx, d.y + base, h * (0.62 + 0.2 * hash01(s + i * 6.1)), h, s + i * 1.7, Math.min(1, 0.3 + burn));
   }
   ctx.globalAlpha = 1;
@@ -648,7 +663,8 @@ export function drawDecals(ctx: CanvasRenderingContext2D, g: Game) {
     ctx.save();
     ctx.globalAlpha = Math.min(1, d.life / 6);
     ctx.translate(d.x + (hash01(d.seed * 4.7) - 0.5) * 6, d.y + 2);
-    if (kind === 'tank') drawTankWreck(ctx, d, burn, remnant);
+    // A hulk on the far depth lane (its bed above the base line) is drawn ~0.9x, like the live tanks.
+    if (kind === 'tank') { const ls = wreckLane(d); if (ls !== 1) ctx.scale(ls, ls); drawTankWreck(ctx, d, burn, remnant); }
     else if (!remnant) drawAirWreck(ctx, d, kind, burn);
     ctx.restore();
     if (!remnant) wreckFlames(ctx, d, kind, burn);
@@ -869,7 +885,7 @@ function drawFireLight(ctx: CanvasRenderingContext2D, g: Game, dusk: number) {
 // Full-canvas vignettes and the relief sun bloom, baked once per canvas size at device resolution
 // and blitted pixel-aligned with globalAlpha (a full-canvas radial gradient costs ~1 ms of raster
 // per frame; the blit is nearly free).
-type OverlayKind = 'vig' | 'alarm' | 'hurt' | 'bloom';
+type OverlayKind = 'vig' | 'alarm' | 'hurt' | 'bloom' | 'crit';
 function overlay(gm: DevGeom, kind: OverlayKind): HTMLCanvasElement {
   const key = `ovl:${kind}:${gm.dw}x${gm.dh}`;
   let c = puffCache.get(key);
@@ -879,7 +895,20 @@ function overlay(gm: DevGeom, kind: OverlayKind): HTMLCanvasElement {
   if (x) {
     x.setTransform(gm.sx, 0, 0, gm.sy, gm.px, gm.py);
     const P = PLATE_PAD;
-    if (kind === 'bloom') {
+    if (kind === 'crit') {
+      // Critical-state frame: a deep red band hugging the screen edges, gone ~70 px in (the play
+      // area stays clean); corners a touch stronger where two bands meet.
+      const B = CRIT_BAND, col = '214,22,34';
+      const band = (x0: number, y0: number, x1: number, y1: number, rx: number, ry: number, rw: number, rh: number) => {
+        const gr = x.createLinearGradient(x0, y0, x1, y1);
+        gr.addColorStop(0, `rgba(${col},0.95)`); gr.addColorStop(0.3, `rgba(${col},0.5)`); gr.addColorStop(0.65, `rgba(${col},0.14)`); gr.addColorStop(1, `rgba(${col},0)`);
+        x.fillStyle = gr; x.fillRect(rx, ry, rw, rh);
+      };
+      band(0, 0, 0, B, -P, -P, W + P * 2, B + P);
+      band(0, H, 0, H - B, -P, H - B, W + P * 2, B + P);
+      band(0, 0, B, 0, -P, -P, B + P, H + P * 2);
+      band(W, 0, W - B, 0, W - B, -P, B + P, H + P * 2);
+    } else if (kind === 'bloom') {
       // Golden-hour sun bloom and god rays (drawn additive at the relief strength).
       const bloom = x.createRadialGradient(SUN.x, SUN.y, 10, SUN.x, SUN.y, W * 0.7);
       bloom.addColorStop(0, 'rgba(255,226,150,0.3)'); bloom.addColorStop(0.25, 'rgba(255,176,86,0.1)'); bloom.addColorStop(1, 'rgba(255,120,50,0)');
@@ -894,6 +923,22 @@ function overlay(gm: DevGeom, kind: OverlayKind): HTMLCanvasElement {
   }
   puffCache.set(key, c);
   return c;
+}
+const CRIT_BAND = 72;
+/** The critical-state edge band: four pixel-aligned strips of the baked 'crit' overlay (not the empty middle). */
+function blitCrit(ctx: CanvasRenderingContext2D, alpha: number) {
+  const gm = devGeom(ctx);
+  if (!gm || alpha <= 0.004) return;
+  const c = overlay(gm, 'crit'), bw = Math.ceil(CRIT_BAND * gm.sx) + gm.px, bh = Math.ceil(CRIT_BAND * gm.sy) + gm.py;
+  const ox = gm.ox - gm.px, oy = gm.oy - gm.py, cw = c.width, ch = c.height;
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = Math.min(1, alpha);
+  ctx.drawImage(c, 0, 0, cw, bh, ox, oy, cw, bh);
+  ctx.drawImage(c, 0, ch - bh, cw, bh, ox, oy + ch - bh, cw, bh);
+  ctx.drawImage(c, 0, bh, bw, ch - bh * 2, ox, oy + bh, bw, ch - bh * 2);
+  ctx.drawImage(c, cw - bw, bh, bw, ch - bh * 2, ox + cw - bw, oy + bh, bw, ch - bh * 2);
+  ctx.restore();
 }
 /** Blits an overlay pixel-aligned under the current transform (falls back to nothing if skewed). */
 function blitOverlay(ctx: CanvasRenderingContext2D, kind: OverlayKind, alpha: number, op: GlobalCompositeOperation = 'source-over') {
@@ -940,6 +985,11 @@ export function drawGrade(ctx: CanvasRenderingContext2D, g: Game, _dusk: number)
   const fl = g.flash * (reducedMotion?.matches ? 0.4 : 1);
   if (fl > 0.01) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = fl * (relief > 0 ? 0.15 : 0.1); ctx.fillStyle = g.flashColor; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
   if (g.damageVignette > 0) blitOverlay(ctx, 'hurt', g.damageVignette * 0.5);
+  // Last sandbag: the screen edges pulse red (a slow heartbeat), over the world but under the HUD.
+  if (g.status === 'active' && g.integrity === 1) {
+    const beat = reducedMotion?.matches ? 0.5 : 0.5 + 0.5 * Math.sin(clock * 4.2);
+    blitCrit(ctx, 0.3 + 0.2 * beat);
+  }
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
 }
 
@@ -978,8 +1028,7 @@ export function regradePlateClip(ctx: CanvasRenderingContext2D, clip: Path2D) {
 /** Live (per-frame) world light: fire light, last-sandbag alarm pulse, blast flash. */
 function applyLiveGrade(ctx: CanvasRenderingContext2D, g: Game, dusk: number) {
   drawFireLight(ctx, g, dusk);
-  // Last sandbag: the world pulses red at the edges (units stay readable in front of it).
-  if (g.integrity === 1 && g.status === 'active') blitOverlay(ctx, 'alarm', 0.14 + 0.1 * (0.5 + 0.5 * Math.sin(clock * 5)));
+  // (The last-sandbag alarm is the red edge band over the frame: drawGrade.)
   // Blast flash lights the world behind the units: they silhouette against it.
   const fl = g.flash * (reducedMotion?.matches ? 0.4 : 1);
   if (fl > 0.01) {
