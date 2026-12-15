@@ -4,7 +4,10 @@ import { BUNKER, CACTUS, GROUND_Y, H, W, groundAt } from '../config.js';
 import { clamp, smoothstep } from '../collision.js';
 import type { Game } from '../game.js';
 import type { Decal } from '../types.js';
-import { TAU, BEDROCK_Y, clock, pos, star, duskAmount, puffCache, hash01, sootHalo, bakedSprite, resetFxBudget, drawGlow, drawFlame, drawSmokeColumn, SMOKE } from './common.js';
+import {
+  TAU, BEDROCK_Y, clock, pos, star, duskAmount, puffCache, hash01, sootHalo, bakedSprite, resetFxBudget, drawGlow, drawFlame, drawSmokeColumn, SMOKE,
+  drawLightPool, ruinFxBudget, FillBatch, poolInto, glowInto
+} from './common.js';
 
 export function drawPlateWithBleed(ctx: CanvasRenderingContext2D, img: HTMLImageElement, bleed = true) {
   const pad = 10, iw = img.naturalWidth, ih = img.naturalHeight;
@@ -18,7 +21,7 @@ export function drawPlateWithBleed(ctx: CanvasRenderingContext2D, img: HTMLImage
 }
 
 export function drawBackdrop(ctx: CanvasRenderingContext2D, dusk: number) {
-  resetFxBudget(); // first layer of every frame: refill the FX sprite budget
+  resetFxBudget(ctx); // first layer of every frame: refill the FX sprite budget
   // Edge bleed strips only matter while the camera shakes; the day plate is hidden at full dusk.
   const t = ctx.getTransform(), sx = t.a || 1, sy = t.d || 1;
   const shaking = Math.abs(t.e / sx) > 0.01 || Math.abs(t.f / sy) > 0.01;
@@ -102,6 +105,8 @@ function blob(ctx: CanvasRenderingContext2D, cx: number, cy: number, rx: number,
   ctx.closePath(); ctx.fill();
 }
 
+/** How far sand has slumped back into a crater (0 fresh .. 1 settled), quantised for the mark-layer cache. */
+const settleOf = (d: Decal) => Math.round(smoothstep(3, 14, MARK_LIFE - d.life) * 4) / 4;
 /** Fade of a ground mark, quantised so the cached mark layer only re-renders a few times per fade. */
 const markFade = (d: Decal) => Math.min(1, Math.ceil(d.life * 2) / 12);
 
@@ -122,27 +127,66 @@ function drawGroundMark(ctx: CanvasRenderingContext2D, d: Decal, pass = 2) {
   ctx.save();
   ctx.translate(d.x, d.y + 1);
   if (d.kind === 'crater') {
-    // Soot halo, thrown-sand berm with a sunlit back rim, dark scorched bowl, clods.
-    if (pass === 0) { sootHalo(ctx, 0, 0, r * 2.5, r * 0.66, fade); ctx.restore(); return; }
+    // Every crater is its own shape: size, aspect, tilt (following the slope it sits on), bowl
+    // offset, berm raggedness and thrown-sand spray all come from the seed, so a series of hits
+    // never reads as a stamped row of identical ovals.
+    const sz = 0.72 + 0.62 * hash01(s * 1.37), asp = 0.78 + 0.5 * hash01(s * 2.11);
+    const slope = Math.atan2(groundAt(d.x + 8) - groundAt(d.x - 8), 16);
+    ctx.rotate(slope * 0.85 + (hash01(s * 3.3) - 0.5) * 0.14);
+    const rr = r * sz, off = (hash01(s * 4.4) - 0.5) * rr * 0.36, jag = 0.12 + 0.16 * hash01(s * 5.9);
+    const side = slope > 0.05 ? 1 : slope < -0.05 ? -1 : hash01(s * 6.6) < 0.5 ? -1 : 1;
+    if (pass === 0) { sootHalo(ctx, off * 0.5, 0, rr * (2.1 + 0.8 * hash01(s * 7.7)), rr * 0.66 * asp, fade); ctx.restore(); return; }
     ctx.globalAlpha = fade;
     if (pass === 1) {
-      blob(ctx, 0, -r * 0.08, r * 1.38, r * 0.44, s, 0.16, markCol.berm);
+      blob(ctx, side * rr * 0.12, -rr * 0.08, rr * (1.28 + 0.2 * hash01(s * 8.1)), rr * 0.44 * asp, s, jag, markCol.berm);
       ctx.globalAlpha = fade * 0.8;
-      blob(ctx, 0, -r * 0.16, r * 1.2, r * 0.3, s + 2, 0.14, markCol.lit, true);
+      blob(ctx, side * rr * 0.08, -rr * 0.16, rr * 1.12, rr * 0.3 * asp, s + 2, jag * 0.9, markCol.lit, true);
+      // Sand thrown downhill / to one side in a ragged spray.
+      ctx.globalAlpha = fade * 0.55;
+      ctx.fillStyle = markCol.berm;
+      ctx.beginPath();
+      for (let i = 0; i < 5; i++) {
+        const a0 = (hash01(s + i * 2.9) - 0.5) * 0.9, len = rr * (1.5 + 1.1 * hash01(s + i * 3.7)), w = rr * (0.08 + 0.08 * hash01(s + i * 4.3));
+        const ex = side * Math.cos(a0) * len, ey = Math.sin(a0) * len * 0.22 * asp;
+        ctx.moveTo(side * rr * 0.8, -w); ctx.quadraticCurveTo(ex * 0.7, ey - w * 2, ex, ey); ctx.quadraticCurveTo(ex * 0.7, ey + w, side * rr * 0.8, w);
+      }
+      ctx.fill();
       ctx.restore(); return;
     }
-    blob(ctx, 0, -r * 0.03, r * 1.0, r * 0.25, s + 4, 0.12, '#24170F');
-    blob(ctx, 0, -r * 0.1, r * 0.82, r * 0.14, s + 6, 0.1, markCol.wall, true);
-    ctx.globalAlpha = fade * 0.8;
-    blob(ctx, r * 0.1, -r * 0.02, r * 0.55, r * 0.12, s + 8, 0.1, '#0E0907');
-    ctx.globalAlpha = fade * 0.35;
-    ctx.strokeStyle = markCol.lip; ctx.lineWidth = 1.2;
-    ctx.beginPath(); ctx.ellipse(0, -r * 0.02, r * 1.02, r * 0.27, 0, 0.2 * Math.PI, 0.8 * Math.PI); ctx.stroke();
+    // Bowl: three kinds (deep hole, shallow scoop, scorched scar), and sand slumps back in as the
+    // crater ages, so an old walking barrage fades into a ragged scar instead of a row of ovals.
+    const type = hash01(s * 11.7), settle = settleOf(d);
+    const bowlA = fade * (1 - 0.62 * settle);
+    if (type < 0.72) {
+      const deep = type < 0.4, bw = deep ? 0.92 : 0.66;
+      ctx.globalAlpha = bowlA;
+      blob(ctx, off, -rr * 0.03, rr * (bw + 0.16 * hash01(s * 9.2)), rr * (deep ? 0.25 : 0.18) * asp, s + 4, jag * 0.8, '#24170F');
+      blob(ctx, off, -rr * 0.1, rr * bw * 0.84, rr * 0.14 * asp, s + 6, 0.1, markCol.wall, true);
+      ctx.globalAlpha = bowlA * 0.8;
+      if (deep) blob(ctx, off + rr * 0.1, -rr * 0.02, rr * 0.52, rr * 0.12 * asp, s + 8, 0.1, '#0E0907');
+      if (settle < 0.6) {
+        ctx.globalAlpha = fade * 0.3 * (1 - settle);
+        ctx.strokeStyle = markCol.lip; ctx.lineWidth = 1.1;
+        ctx.beginPath(); ctx.ellipse(off, -rr * 0.02, rr * bw, rr * 0.27 * asp, 0, 0.25 * Math.PI, 0.75 * Math.PI); ctx.stroke();
+      }
+    } else {
+      // Scorched scar: a ragged burnt star, no bowl.
+      ctx.globalAlpha = bowlA * 0.85;
+      ctx.fillStyle = 'rgba(22,14,10,0.8)';
+      ctx.beginPath();
+      for (let i = 0; i < 12; i++) {
+        const ang = (i / 12) * TAU, q = rr * (i % 2 ? 0.45 : 0.85 + hash01(s + i * 1.3) * 0.7);
+        const px = off + Math.cos(ang) * q * 1.2, py = Math.sin(ang) * q * 0.22 * asp;
+        if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py);
+      }
+      ctx.closePath(); ctx.fill();
+    }
     ctx.globalAlpha = fade;
     ctx.fillStyle = '#3A2618';
-    for (let i = 0; i < 8; i++) {
-      const ang = hash01(s + i * 1.7) * TAU, dd = r * (1.4 + hash01(s + i * 2.3) * 1.1), cs = 1.2 + hash01(s + i * 4.1) * 2;
-      ctx.fillRect(Math.cos(ang) * dd - cs / 2, Math.sin(ang) * dd * 0.28 - cs / 2, cs, cs * 0.75);
+    const clods = 4 + Math.floor(hash01(s * 10.3) * 7);
+    for (let i = 0; i < clods; i++) {
+      const ang = hash01(s + i * 1.7) * TAU, dd = rr * (1.3 + hash01(s + i * 2.3) * 1.4), cs = 1 + hash01(s + i * 4.1) * 2.4;
+      ctx.fillRect(Math.cos(ang) * dd - cs / 2 + side * rr * 0.2, Math.sin(ang) * dd * 0.28 * asp - cs / 2, cs, cs * 0.75);
     }
   } else if (d.kind === 'scorch') {
     // Flat blast-burn: soot splash with radial streaks and a charred core.
@@ -300,7 +344,7 @@ function drawGroundMarks(ctx: CanvasRenderingContext2D, g: Game) {
   if (!ds.length) return;
   const dq = Math.round(duskAmount(g) * 4) / 4;
   let sig = (g.status === 'lost' ? 'L' : 'A') + dq;
-  for (const d of ds) sig += `${Math.round(d.x)}${d.kind[0]}${Math.round(d.r)}:${Math.round(d.seed * 997) % 9973}:${markFade(d)},`;
+  for (const d of ds) sig += `${Math.round(d.x)}${d.kind[0]}${Math.round(d.r)}:${Math.round(d.seed * 997) % 9973}:${markFade(d)}:${settleOf(d)},`;
   marksCanvas = puffCache.get('marks:layer') ?? null; // lives in puffCache so a context restore rebuilds it
   if (!marksCanvas) {
     marksCanvas = document.createElement('canvas'); marksCanvas.width = MARKS.w * MARKS.s; marksCanvas.height = MARKS.h * MARKS.s;
@@ -324,18 +368,18 @@ function drawGroundMarks(ctx: CanvasRenderingContext2D, g: Game) {
 
 export function drawDecals(ctx: CanvasRenderingContext2D, g: Game) {
   const ds = g.decals;
+  if (g.status === 'lost') ruinFxBudget();
   // 1. Ground marks (craters, scorch, soot beds under wrecks) from the cached layer + live embers.
   drawGroundMarks(ctx, g);
-  ctx.globalCompositeOperation = 'lighter';
   let embers = 0;
-  for (let i = ds.length - 1; i >= 0 && embers < 6; i--) {
+  for (let i = ds.length - 1; i >= 0 && embers < 8; i--) {
     const d = ds[i]!;
     if (d.kind === 'wreck') continue;
     embers++;
     const age = MARK_LIFE - d.life, ember = 1 - smoothstep(d.kind === 'crater' ? 2 : 1.5, d.kind === 'crater' ? 9 : 7, age);
-    if (ember > 0.02) drawGlow(ctx, 'ember', d.x, d.y + 1 - d.r * 0.04, d.r * 1.1, ember * (0.72 + 0.28 * Math.sin(clock * 8 + d.seed * 3.1)) * 0.9, 0.3);
+    if (ember > 0.02) glowInto(lightBatch, 'ember', d.x, d.y + 1 - d.r * 0.04, d.r * 1.1, ember * (0.72 + 0.28 * Math.sin(clock * 8 + d.seed * 3.1)) * 0.9, 0.3);
   }
-  ctx.globalCompositeOperation = 'source-over';
+  drawGroundLight(ctx, g);
   // 2. Wreck hulks. An older wreck buried under a newer one is drawn as scattered debris only.
   for (let i = 0; i < ds.length; i++) {
     const d = ds[i]!;
@@ -363,7 +407,7 @@ export function drawDecals(ctx: CanvasRenderingContext2D, g: Game) {
       const w = kind === 'transport' ? 20 : 14;
       drawSmokeColumn(ctx, d.x + 3, d.y - (kind === 'tank' ? 20 : 12), d.seed, {
         height: 130 + 100 * dense, width: w * (0.55 + 0.45 * dense), count: 7, color: SMOKE.black, topColor: SMOKE.dark,
-        alpha: (0.35 + 0.6 * dense) * fade, speed: 0.22, drift: 0.32
+        alpha: (0.35 + 0.6 * dense) * fade, speed: 0.22, drift: 0.32, fireLit: age < 20
       });
     } else if (plumes < 3 && (d.kind === 'crater' || (d.kind === 'scorch' && d.r <= 30))) {
       const age = MARK_LIFE - d.life, k = 1 - smoothstep(0.5, 4.5, age);
@@ -371,6 +415,64 @@ export function drawDecals(ctx: CanvasRenderingContext2D, g: Game) {
     }
   }
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+}
+
+const lightBins = new Float32Array(24);
+const lightBatch = new FillBatch();
+/**
+ * Fire lights the terrain: a warm additive pool on the sand under every live blast, burning
+ * wreck, burning crater, napalm fire and low burning aircraft (stronger at dusk). The two
+ * strongest get the smooth sprite, the rest are batched bands. Kept above the bedrock strip.
+ */
+function drawGroundLight(ctx: CanvasRenderingContext2D, g: Game) {
+  const dusk = duskAmount(g), gain = 0.62 + 0.5 * dusk;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(-20, 0, W + 40, BEDROCK_Y); ctx.clip();
+  ctx.globalCompositeOperation = 'lighter';
+  let n = 0, sprites = 0;
+  for (let i = g.explosions.length - 1; i >= 0 && n < 7; i--) {
+    const e = g.explosions[i]!;
+    if (e.life <= 0 || e.kind === 'flak') continue;
+    const gy = groundAt(e.x), h = gy - e.y;
+    if (h > 180) continue;
+    n++;
+    const k = Math.min(1, Math.max(0, 1 - e.life / e.maxLife));
+    const a = (1 - k) ** 1.1 * gain * (e.kind === 'big' ? 1.1 : 1) * (1 - h / 180);
+    if (sprites < 2 && a > 0.25) { sprites++; drawLightPool(ctx, e.x, gy + 1, e.radius * (2.3 + 1.2 * k), a, 0.22); }
+    else poolInto(lightBatch, e.x, gy + 1, e.radius * (2.3 + 1.2 * k), a, 0.22);
+  }
+  let craters = 0;
+  for (let i = g.decals.length - 1; i >= 0; i--) {
+    const d = g.decals[i]!;
+    if (d.kind === 'wreck') {
+      const burn = 1 - smoothstep(6, 26, WRECK_LIFE - d.life);
+      if (burn <= 0.02) continue;
+      const fl = 0.82 + 0.18 * Math.sin(clock * 13 + d.seed * 3) * Math.sin(clock * 5.3 + d.seed);
+      if (sprites < 2 && burn > 0.4) { sprites++; drawLightPool(ctx, d.x, d.y + 1, 56 + d.r * 1.3, burn * gain * 0.7 * fl, 0.24); }
+      else poolInto(lightBatch, d.x, d.y + 1, 56 + d.r * 1.3, burn * gain * 0.95 * fl, 0.24);
+    } else if (craters < 6) {
+      // Fresh craters keep burning for a few seconds.
+      const ember = 1 - smoothstep(1.5, 7, MARK_LIFE - d.life);
+      if (ember > 0.05 && ++craters) poolInto(lightBatch, d.x, d.y + 1, d.r * 2.6, ember * gain * 0.6 * (0.8 + 0.2 * Math.sin(clock * 9 + d.seed)), 0.24);
+    }
+  }
+  // Napalm and ground fires: bin the fire particles hugging the ground and light each burning stretch.
+  lightBins.fill(0);
+  for (const p of g.particles) {
+    if (!p.alive || p.kind !== 'fire' || p.x < 0 || p.x >= W) continue;
+    if (groundAt(p.x) - p.y < 40) lightBins[Math.floor(p.x / 40)]! += p.size * 0.05;
+  }
+  for (let i = 0; i < lightBins.length; i++) {
+    const v = Math.min(1, lightBins[i]!);
+    if (v > 0.08) { const x = i * 40 + 20; poolInto(lightBatch, x, groundAt(x) + 1, 46 + 30 * v, v * gain * 0.7, 0.24); }
+  }
+  for (const c of g.aircraft) {
+    if (c.state !== 'dying') continue;
+    const gy = groundAt(c.x), h = gy - c.y;
+    if (h < 160 && h > -10) poolInto(lightBatch, c.x, gy + 1, 50 + (160 - h) * 0.3, gain * 0.6 * (1 - h / 160), 0.22);
+  }
+  lightBatch.flush(ctx);
+  ctx.restore();
 }
 
 export function drawCactus(ctx: CanvasRenderingContext2D, g: Game, dusk: number) {
@@ -445,7 +547,7 @@ export function drawShadows(ctx: CanvasRenderingContext2D, g: Game, a: number) {
 /** Sun disc position on the dusk plate (low on the right horizon). */
 const SUN = { x: 872, y: 336 } as const;
 
-/** Warm additive fire light: explosions, burning hulks and a burning pit light the scene. */
+/** Warm additive fire light in the air: explosions, burning hulks and a burning pit light the scene (ground pools: drawGroundLight). */
 function drawFireLight(ctx: CanvasRenderingContext2D, g: Game, dusk: number) {
   const gain = (0.14 + 0.26 * dusk) * (g.status === 'relief' ? 0.6 : 1);
   ctx.save();
@@ -461,7 +563,6 @@ function drawFireLight(ctx: CanvasRenderingContext2D, g: Game, dusk: number) {
     const a = Math.min(budget, (1 - k) ** 1.2 * gain * (e.kind === 'big' ? 1.25 : e.kind === 'air' ? 0.8 : 1));
     budget -= a;
     drawGlow(ctx, 'warm', e.x, e.y - e.radius * 0.3, e.radius * 4.4, a);
-    if (e.kind !== 'air') drawGlow(ctx, 'ember', e.x, e.y, e.radius * 4, a * 0.8, 0.22);
   }
   for (const d of g.decals) {
     if (d.kind !== 'wreck') continue;
@@ -469,12 +570,11 @@ function drawFireLight(ctx: CanvasRenderingContext2D, g: Game, dusk: number) {
     if (burn <= 0.02) continue;
     const fl = 0.8 + 0.2 * Math.sin(clock * 13 + d.seed * 3) * Math.sin(clock * 5.3 + d.seed);
     drawGlow(ctx, 'warm', d.x, d.y - 18, 62 + d.r, gain * 0.75 * burn * fl);
-    drawGlow(ctx, 'ember', d.x, d.y, 70 + d.r, gain * 0.7 * burn * fl, 0.22);
   }
-  const pit = g.status === 'lost' ? 1 : g.integrity <= 1 ? 0.55 : 0;
+  const pit = g.status === 'lost' ? 0.6 : g.integrity <= 1 ? 0.55 : 0;
   if (pit > 0) {
     const fl = 0.82 + 0.18 * Math.sin(clock * 11) * Math.sin(clock * 4.1 + 1);
-    drawGlow(ctx, 'warm', BUNKER.x + 4, BUNKER.y - 18, 120 * (0.6 + 0.4 * pit), (0.22 + 0.4 * dusk) * pit * fl);
+    drawGlow(ctx, 'warm', BUNKER.x + 4, BUNKER.y - 18, 120 * (0.6 + 0.4 * pit), (0.16 + 0.26 * dusk) * pit * fl);
   }
   ctx.restore();
 }
