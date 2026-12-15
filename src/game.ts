@@ -21,6 +21,8 @@ const GUNSHIP_TELL = 1.4;
 /** Minimum seconds between a ground assault's impact (banzai, commando) and any other attack's impact. */
 const GROUND_ASSAULT_GAP = 4.2;
 
+export type ThreatKind = 'jet' | 'missile' | 'rocket' | 'shell' | 'tank' | 'gunship' | 'banzai' | 'commando' | 'mine';
+
 export class Game {
   elapsed = 0;
   status: Status = 'active';
@@ -689,6 +691,47 @@ export class Game {
   }
   /** Any attack on the pit in progress (wind-up, round in flight, charge, commando, armed mine). */
   attackInProgress() { return this.pendingImpacts().length > 0; }
+  /**
+   * Every live attack on the pit with the entity that will deliver it and its estimated time to
+   * impact (s), soonest first. Renderers use it to rank telegraphs (the next hit draws at full
+   * strength, later ones recede). Read-only; never used for gameplay decisions.
+   */
+  nextThreats(): Array<{ id: number; kind: ThreatKind; x: number; y: number; eta: number }> {
+    const out: Array<{ id: number; kind: ThreatKind; x: number; y: number; eta: number }> = [];
+    if (this.status !== 'active') return out;
+    for (const a of this.aircraft) {
+      if (!a.alive || a.state === 'dying') continue;
+      if (a.kind === 'jet') { if (!a.fired) out.push({ id: a.id, kind: 'jet', x: a.x, y: a.y, eta: this.jetLead(a) }); }
+      else if (a.kind === 'helicopter') {
+        if (a.variant === 'gunship' && a.state === 'dropTell') out.push({ id: a.id, kind: 'gunship', x: a.x, y: a.y, eta: a.dropTell + this.rocketFlight(a.x - 24, a.y + 10) });
+        else if (a.commando && !a.commandoDone) out.push({ id: a.id, kind: 'commando', x: a.x, y: a.y, eta: this.commandoLead(a.x, a.y, Math.abs(a.vx)) });
+      }
+    }
+    for (const p of this.enemyProjectiles) {
+      if (!p.alive || this.isSuppressive(p)) continue;
+      const left = p.kind === 'tankShell' ? Math.max(0, (BUNKER.x + 6 - p.x) / Math.min(-1, p.vx)) : Math.hypot(BUNKER.x - p.x, BUNKER.y - p.y) / (p.kind === 'missile' ? this.missileSpeed() : ROCKET_SPEED);
+      out.push({ id: p.id, kind: p.kind === 'tankShell' ? 'shell' : p.kind, x: p.x, y: p.y, eta: left });
+    }
+    for (const t of this.tanks) if (t.alive && t.state === 'aiming') out.push({ id: t.id, kind: 'tank', x: t.x, y: t.y, eta: t.stateTimer + this.shellFlight(t) });
+    for (const g of this.banzai) {
+      if (g.resolved) continue;
+      let best = Infinity, lead: Trooper | undefined;
+      for (const id of g.members) {
+        const t = this.troopers.find(o => o.id === id && o.alive);
+        if (!t) continue;
+        const e = this.runTime(t.x) + (t.state === 'stunned' ? Math.max(0, t.stateTimer) : 0);
+        if (e < best) { best = e; lead = t; }
+      }
+      if (lead) out.push({ id: g.id, kind: 'banzai', x: lead.x, y: lead.y, eta: (g.committed ? 0 : Math.max(0, g.timer)) + best });
+    }
+    for (const t of this.troopers) {
+      if (!t.alive || !t.commando) continue;
+      if (t.state === 'ledge') out.push({ id: t.id, kind: 'commando', x: t.x, y: t.y, eta: t.stateTimer });
+      else if (t.state === 'falling' || t.state === 'parachute') out.push({ id: t.id, kind: 'commando', x: t.x, y: t.y, eta: Math.max(0, groundAt(t.x) - UNITS.trooperH - t.y) / 42 + UNITS.commandoLedgeTime });
+    }
+    for (const m of this.mines) if (m.alive && m.armed) out.push({ id: m.id, kind: 'mine', x: m.x, y: m.y, eta: Math.max(0, groundAt(m.x) - 10 - m.y) / Math.max(1, m.vy) });
+    return out.sort((a, b) => a.eta - b.eta);
+  }
   /** Ranging shells and suppressive rockets: visible incoming fire that never targets the pit. */
   isSuppressive(p: EnemyProjectile) { return (p.kind === 'tankShell' || p.kind === 'rocket') && p.ranging === true; }
   private suppressiveInFlight() { let n = 0; for (const p of this.enemyProjectiles) if (p.alive && this.isSuppressive(p)) n++; return n; }
