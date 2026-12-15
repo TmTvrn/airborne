@@ -228,242 +228,359 @@ function toneOf(col: string): number {
 /** Luminance of the tone family a colour snaps to. */
 export function toneLum(col: string) { const [r, g, b] = TONES[toneOf(col)]!; return r * 0.3 + g * 0.59 + b * 0.11; }
 
+// ---- Procedural noise ------------------------------------------------------------------------
+// Volumetric flipbooks are computed pixel by pixel (ImageData) from a seeded value-noise fBm.
+// The fBm is pre-baked into a few wrapping 128 px tiles, so a sprite bake reads a handful of
+// bilinear samples per pixel; domain warping one tile with two others gives the turbulence.
+const NT = 128, NTM = NT - 1;
+function noiseTile(seed: number, p0: number, oct: number, billow: boolean): Float32Array {
+  const out = new Float32Array(NT * NT), c0 = new Int32Array(NT), c1 = new Int32Array(NT), sw = new Float32Array(NT);
+  let amp = 1;
+  for (let o = 0; o < oct; o++, amp *= 0.5) {
+    const P = p0 << o, cell = NT / P, lat = new Float32Array(P * P);
+    for (let i = 0; i < lat.length; i++) lat[i] = hash01(seed * 7.31 + o * 57.7 + i * 0.7071);
+    // lattice columns and smoothstep weights per pixel column (shared by every row)
+    for (let x = 0; x < NT; x++) { const f = x / cell, xi = Math.floor(f), t = f - xi; c0[x] = xi % P; c1[x] = (xi + 1) % P; sw[x] = t * t * (3 - 2 * t); }
+    for (let y = 0; y < NT; y++) {
+      const fy = y / cell, yi = Math.floor(fy), ty = fy - yi, sy = ty * ty * (3 - 2 * ty);
+      const r0 = (yi % P) * P, r1 = ((yi + 1) % P) * P, row = y * NT;
+      for (let x = 0; x < NT; x++) {
+        const a = lat[r0 + c0[x]!]!, b = lat[r0 + c1[x]!]!, c = lat[r1 + c0[x]!]!, d = lat[r1 + c1[x]!]!, sx = sw[x]!;
+        const ab = a + (b - a) * sx, v = ab + (c + (d - c) * sx - ab) * sy;
+        out[row + x] = out[row + x]! + (billow ? Math.abs(v * 2 - 1) : v) * amp;
+      }
+    }
+  }
+  let lo = Infinity, hi = -Infinity;
+  for (let i = 0; i < out.length; i++) { const v = out[i]!; if (v < lo) lo = v; if (v > hi) hi = v; }
+  const k = 1 / Math.max(1e-6, hi - lo);
+  for (let i = 0; i < out.length; i++) out[i] = (out[i]! - lo) * k;
+  return out;
+}
+interface NoiseSet { a: Float32Array; b: Float32Array; c: Float32Array; d: Float32Array; }
+let noiseSet: NoiseSet | null = null;
+/** a, b: smooth fBm (domain warp); c: billowy fBm (cauliflower lumps); d: fine fBm (wisps). */
+function noise(): NoiseSet {
+  noiseSet ??= { a: noiseTile(1, 4, 5, false), b: noiseTile(2, 4, 5, false), c: noiseTile(3, 4, 5, true), d: noiseTile(4, 8, 4, false) };
+  return noiseSet;
+}
+/** Bilinear, wrapping sample of a noise tile at tile-pixel coordinates. */
+function ns(t: Float32Array, x: number, y: number): number {
+  const xf = Math.floor(x), yf = Math.floor(y), fx = x - xf, fy = y - yf;
+  const x0 = xf & NTM, y0 = yf & NTM, x1 = (x0 + 1) & NTM, y1 = (y0 + 1) & NTM, r0 = y0 << 7, r1 = y1 << 7;
+  const a = t[r0 + x0]!, b = t[r0 + x1]!, c = t[r1 + x0]!, d = t[r1 + x1]!;
+  const ab = a + (b - a) * fx;
+  return ab + (c + (d - c) * fx - ab) * fy;
+}
+/** Key light for baked volumes: from the upper right, toward the viewer (unit vector). */
+const LX = 0.492, LY = -0.671, LZ = 0.555;
 /**
- * Soft, noisy smoke puff: a cluster of feathered lobes lit from the upper right (or from a fire
- * below), with a darker core, mottled interior and a ragged edge eaten away by soft noise. No
- * outline: the alpha falls to zero well inside the canvas, so puffs merge into billows.
+ * Lambert term of a baked height field at (x, y) (central differences over 2 px). H holds
+ * density x billow height; steep, the slope reads as a rounded billow lit from the upper right.
  */
+function lambert(H: Float32Array, S: number, x: number, y: number, k: number): number {
+  const xl = x > 1 ? x - 2 : 0, xr = x < S - 2 ? x + 2 : S - 1, yu = y > 1 ? y - 2 : 0, yd = y < S - 2 ? y + 2 : S - 1;
+  const gx = (H[y * S + xr]! - H[y * S + xl]!) * k, gy = (H[yd * S + x]! - H[yu * S + x]!) * k;
+  const l = (-gx * LX - gy * LY + LZ) / Math.sqrt(gx * gx + gy * gy + 1);
+  return l > 0 ? l : 0;
+}
+/** Black-body-ish fire ramp: soot red -> deep red -> orange -> yellow -> white (256-entry LUT, packed rgb). */
+const FIRE_STOPS: ReadonlyArray<readonly [number, number, number, number]> = [
+  [0, 52, 18, 12], [0.1, 110, 26, 12], [0.22, 178, 46, 14], [0.36, 228, 88, 20], [0.5, 252, 136, 34],
+  [0.64, 255, 182, 66], [0.78, 255, 222, 132], [0.9, 255, 244, 206], [1, 255, 255, 248]
+];
+const FIRE_LUT = (() => {
+  const lut = new Uint8ClampedArray(256 * 3);
+  for (let i = 0; i < 256; i++) {
+    const t = i / 255;
+    let j = 1; while (j < FIRE_STOPS.length - 1 && FIRE_STOPS[j]![0] < t) j++;
+    const a = FIRE_STOPS[j - 1]!, b = FIRE_STOPS[j]!, f = clamp((t - a[0]) / (b[0] - a[0]), 0, 1);
+    lut[i * 3] = lerp(a[1], b[1], f); lut[i * 3 + 1] = lerp(a[2], b[2], f); lut[i * 3 + 2] = lerp(a[3], b[3], f);
+  }
+  return lut;
+})();
+function putCanvas(w: number, h: number, img: ImageData): HTMLCanvasElement {
+  const made = makeCanvas(w, h);
+  made.x?.putImageData(img, 0, 0);
+  return made.c;
+}
+/** Lobe layouts: [x, y, r] in units of the ball radius; the distance field is the min over lobes. */
+type Lobes = ReadonlyArray<readonly [number, number, number]>;
+const lobeExtent = (L: Lobes) => L.reduce((m, [x, y, r]) => Math.max(m, Math.hypot(x, y) + r), 0);
+/** Lobes flattened for the per-pixel loop: x, y (scaled by k) and 1 / (r k)^2. */
+function flatLobes(L: Lobes, k: number): Float32Array {
+  const f = new Float32Array(L.length * 3);
+  L.forEach(([x, y, r], i) => { f[i * 3] = x * k; f[i * 3 + 1] = y * k; f[i * 3 + 2] = 1 / (r * k) ** 2; });
+  return f;
+}
+const scratch = { D: new Float32Array(0), H: new Float32Array(0), T: new Float32Array(0) };
+function scratchFor(n: number) {
+  if (scratch.D.length < n) { scratch.D = new Float32Array(n); scratch.H = new Float32Array(n); scratch.T = new Float32Array(n); }
+  return scratch;
+}
+
+// ---- Fireball flipbook -----------------------------------------------------------------------
+// FIRE_VARIANTS turbulent balls x FIRE_FRAMES frames, 128 px: frame 0-1 a white-hot core flash, then
+// the ball boils out into a turbulent fireball (temperature = radial falloff x fBm, mapped white ->
+// yellow -> orange -> deep red), cools from the edges inward as dark soot creeps in, and ends as a
+// dark rolling smoke billow lit from the upper right. Alpha follows density, so the rim is wispy.
+export const FIRE_FRAMES = 13, FIRE_VARIANTS = 4;
+const FIRE_S = 128;
+const FIRE_LOBES: ReadonlyArray<Lobes> = [
+  [[0, 0.02, 1], [-0.38, -0.34, 0.6]],
+  [[0, 0.04, 1], [0.42, -0.26, 0.58], [-0.46, 0.14, 0.5]],
+  [[-0.1, 0.02, 0.92], [0.44, 0.08, 0.64], [0.06, -0.46, 0.54]],
+  [[0, 0.02, 1.02], [-0.36, -0.44, 0.48], [0.38, -0.38, 0.5]]
+];
+/** Ball radius (fraction of the sprite half-size) at flipbook time t (0..1): a fast swell, then a slow spread. */
+export function fireBallR(t: number) { const g = 1 - (1 - Math.min(1, t / 0.55)) ** 2.4; return 0.22 + 0.36 * g + 0.06 * clamp(t, 0, 1); }
+/** Ball radius at the last frame (layout helper: sprite half-size = wanted radius / FIRE_END_R). */
+export const FIRE_END_R = fireBallR(1);
+function bakeFireFrame(v: number, f: number): HTMLCanvasElement {
+  const N = noise(), S = FIRE_S, half = S / 2, n = S * S, { D, H, T } = scratchFor(n);
+  const t = f / (FIRE_FRAMES - 1), lobes = FIRE_LOBES[v]!, ext = lobeExtent(lobes);
+  // Everything is laid out in ball units (1 = the main lobe's radius), so the lumps keep their
+  // count as the ball swells through the frames.
+  // Heat: a white-hot flash, a long bright boil, then it chars fast into smoke (embers last in the core).
+  const Rb = fireBallR(t) / ext, heat = 1.15 * (1 - smoothstep(0.3, 0.9, t)) + 1.2 * (1 - smoothstep(0, 0.2, t)) + 0.1 * (1 - t), wa = 0.2 + 0.1 * t, flow = t * 30, rise = 0.1 * t;
+  const ox = 17 + v * 29, oy = 41 + v * 37, reach = (ext * 1.32 + wa) ** 2, soft = 0.88 - 0.3 * smoothstep(0.5, 1, t);
+  const lf = flatLobes(lobes, 1), nl = lf.length;
+  D.fill(0, 0, n); H.fill(0, 0, n); T.fill(0, 0, n);
+  for (let y = 0; y < S; y++) {
+    const w = (y + 0.5 - half) / half, pw = (w + rise) / Rb;
+    for (let x = 0; x < S; x++) {
+      const u = (x + 0.5 - half) / half, pu = u / Rb;
+      if (pu * pu + pw * pw > reach) continue;
+      const rr = Math.sqrt(u * u + w * w);
+      if (rr > 0.995) continue;
+      const nx = pu * 15 + ox, ny = pw * 15 + oy + flow;
+      const qu = pu + (ns(N.a, nx, ny) - 0.5) * 2 * wa, qw = pw + (ns(N.b, nx + 53, ny + 19) - 0.5) * 2 * wa;
+      // Billows at two scales, sampled on rotated axes (no grid-aligned lumps).
+      const B = ns(N.c, (qu * 0.88 + qw * 0.47) * 16 + ox * 1.7, (qw * 0.88 - qu * 0.47) * 16 + oy * 1.3 + flow * 1.4);
+      const B2 = ns(N.c, (qu * 0.6 - qw * 0.8) * 34 + 70, (qw * 0.6 + qu * 0.8) * 34 + 20 + flow * 2);
+      let d = 9;
+      for (let l = 0; l < nl; l += 3) {
+        const dx = qu - lf[l]!, dy = qw - lf[l + 1]!, dd = (dx * dx + dy * dy) * lf[l + 2]!;
+        if (dd < d) d = dd;
+      }
+      d = Math.sqrt(d);
+      const e = d - (B - 0.5) * 0.5 - (B2 - 0.5) * 0.32, i = y * S + x;
+      let hot = 0;
+      let dens = 1 - smoothstep(soft, 1.0, e);
+      if (e > soft && e < 1.32) {
+        // wispy, torn fringe outside the body (fine noise), so the rim is never a cut-out disc
+        const fr = (1 - smoothstep(0.92, 1.32, e)) * smoothstep(0.5, 0.86, ns(N.d, qu * 30 + ox, qw * 30 + oy + flow * 2)) * 0.7;
+        if (fr > dens) { dens = fr; hot = heat * 0.16; }
+      }
+      if (rr > 0.86) dens *= smoothstep(0.995, 0.86, rr);
+      if (dens <= 0) continue;
+      // Height for the lighting: the ball's overall roundness plus its billows.
+      const dc = Math.min(1, d);
+      D[i] = dens * (1 - t * 0.22 * (1 - B2)); H[i] = dens * (Math.sqrt(1 - dc * dc) * 0.55 + B * 0.42 + B2 * 0.22);
+      // Temperature: radial falloff x billows x big hot pockets; the top cools into soot first.
+      const pocket = ns(N.a, qu * 10 + 90, qw * 10 + 40 + flow * 0.6);
+      T[i] = Math.max(hot, heat * Math.max(0, 1.1 - d) * (0.22 + 0.7 * B + 0.4 * B2) * (0.4 + 1.2 * pocket) * (1 + 0.32 * clamp(qw, -1, 1)));
+    }
+  }
+  const img = new ImageData(S, S), px = img.data;
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const i = y * S + x, a = D[i]!;
+    if (a < 0.004) continue;
+    const lam = lambert(H, S, x, y, 3.2), tq = Math.min(1, T[i]!), em = smoothstep(0.08, 0.26, tq);
+    // soot: near-black in the creases, lit tops, a deep ember glow where it still wraps the fire
+    const sl = lam * lam * 0.5 + lam * 0.5, glow = smoothstep(0.04, 0.12, tq) * (1 - em) * 0.38;
+    let r = (20 + 104 * sl) * (1 - glow) + 158 * glow, gg = (17 + 90 * sl) * (1 - glow) + 40 * glow, b = (16 + 78 * sl) * (1 - glow) + 14 * glow;
+    if (em > 0) {
+      const li = (tq * 255) | 0, vol = tq > 0.88 ? 1 : 0.68 + 0.5 * lam;
+      r += (FIRE_LUT[li * 3]! * vol - r) * em; gg += (FIRE_LUT[li * 3 + 1]! * vol - gg) * em; b += (FIRE_LUT[li * 3 + 2]! * vol - b) * em;
+    }
+    const o = i * 4;
+    px[o] = r; px[o + 1] = gg; px[o + 2] = b; px[o + 3] = 255 * a * (1 - 0.1 * t * (1 - em));
+  }
+  return putCanvas(S, S, img);
+}
+/** Fireball flipbook frame (variant 0..FIRE_VARIANTS-1, frame 0..FIRE_FRAMES-1). Drawn source-over: opaque where dense. */
+export function getFireFrame(variant: number, frame: number): HTMLCanvasElement {
+  const v = ((Math.floor(variant) % FIRE_VARIANTS) + FIRE_VARIANTS) % FIRE_VARIANTS;
+  const f = clamp(Math.floor(frame), 0, FIRE_FRAMES - 1), key = `fbk:${v}:${f}`;
+  let c = puffCache.get(key);
+  if (!c) { c = bakeFireFrame(v, f); puffCache.set(key, c); }
+  return c;
+}
+/**
+ * Draws flipbook time t (0..1) of a fireball variant centred at (x, y), with sprite half-size s
+ * (the ball reaches fireBallR(t) * s), rotated, stretched and mirrored. No budget check.
+ */
+export function drawFireFrame(ctx: CanvasRenderingContext2D, variant: number, t: number, x: number, y: number, s: number, alpha: number, rot = 0, sx = 1, sy = 1, flip = 1) {
+  if (alpha <= 0.01 || s < 1) return;
+  const img = getFireFrame(variant, clamp(t, 0, 1) * (FIRE_FRAMES - 0.01));
+  ctx.globalAlpha = Math.min(1, alpha);
+  if (rot === 0 && sx === 1 && sy === 1 && flip > 0) { ctx.drawImage(img, x - s, y - s, s * 2, s * 2); return; }
+  ctx.save(); ctx.translate(x, y); if (rot) ctx.rotate(rot); ctx.scale(flip < 0 ? -sx : sx, sy);
+  ctx.drawImage(img, -s, -s, s * 2, s * 2);
+  ctx.restore();
+}
+
+// ---- Smoke puff flipbook ---------------------------------------------------------------------
+// SMOKE_SHAPES billowing puffs x SMOKE_FRAMES frames: a dense, lumpy cauliflower puff that rolls
+// (its internal billows flow), spreads and thins into wisps. The density and lighting fields are
+// computed once; each smoke tone (and a fire-lit underside variant) is a cheap colour mapping of
+// them, made on first use.
+export const SMOKE_FRAMES = 8, SMOKE_SHAPES = 4;
+const SMK_S = 96;
+const SMK_LOBES: ReadonlyArray<Lobes> = [
+  [[0, 0.06, 0.78], [-0.46, 0.14, 0.52], [0.42, 0.1, 0.56], [0.06, -0.42, 0.56]],
+  [[-0.12, 0.08, 0.74], [0.36, -0.06, 0.62], [-0.44, -0.26, 0.42], [0.1, 0.4, 0.4]],
+  [[0.04, 0, 0.82], [-0.5, 0.18, 0.44], [0.44, 0.22, 0.46], [-0.16, -0.44, 0.48], [0.32, -0.36, 0.36]],
+  [[0, 0.04, 0.86], [0.5, -0.12, 0.44], [-0.4, -0.3, 0.46]]
+];
+interface SmokeField { a: Float32Array; s: Float32Array; u: Float32Array; }
+const smokeFields: Array<SmokeField | undefined> = [];
+function smokeField(sh: number, f: number): SmokeField {
+  const key = sh * SMOKE_FRAMES + f;
+  let F = smokeFields[key];
+  if (F) return F;
+  const N = noise(), S = SMK_S, half = S / 2, n = S * S, { D, H } = scratchFor(n);
+  const t = f / (SMOKE_FRAMES - 1), lobes = SMK_LOBES[sh]!, Rv = (0.5 + 0.16 * t) / lobeExtent(lobes);
+  const wa = 0.13 + 0.09 * t, flow = t * 22, ox = 23 + sh * 31, oy = 61 + sh * 19, soft = 0.5 - 0.12 * t;
+  const lf = flatLobes(lobes, Rv), nl = lf.length;
+  const a = new Float32Array(n), s = new Float32Array(n), u = new Float32Array(n);
+  for (let y = 0; y < S; y++) {
+    const w = (y + 0.5 - half) / half;
+    for (let x = 0; x < S; x++) {
+      const uu = (x + 0.5 - half) / half, i = y * S + x, rr = Math.sqrt(uu * uu + w * w);
+      if (rr > 0.995) { D[i] = 0; H[i] = 0; continue; }
+      const nx = uu * 26 + ox, ny = w * 26 + oy + flow;
+      const qu = uu + (ns(N.a, nx, ny) - 0.5) * 2 * wa, qw = w + (ns(N.b, nx + 41, ny + 7) - 0.5) * 2 * wa;
+      const bn = ns(N.c, qu * 30 + ox, qw * 30 + oy + flow * 1.5);
+      let d = 9;
+      for (let l = 0; l < nl; l += 3) {
+        const dx = qu - lf[l]!, dy = qw - lf[l + 1]!, dd = (dx * dx + dy * dy) * lf[l + 2]!;
+        if (dd < d) d = dd;
+      }
+      d = Math.sqrt(d);
+      let dens = 1 - smoothstep(soft, 1.0, d - (bn - 0.5) * 0.55);
+      if (dens > 0 && dens < 1) dens = clamp(dens * (1 + (ns(N.d, qu * 56 + ox, qw * 56 + oy + flow * 2) - 0.5) * (1.5 + 0.9 * t) * (1 - dens)), 0, 1);
+      if (rr > 0.86) dens *= smoothstep(0.995, 0.86, rr);
+      const dc = Math.min(1, d);
+      D[i] = dens; H[i] = dens * (Math.sqrt(1 - dc * dc) * 0.6 + bn * 0.55);
+      a[i] = dens * (0.8 + 0.2 * bn) * (1 - 0.3 * t);
+      u[i] = smoothstep(-0.25, 0.55, w);
+    }
+  }
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const i = y * S + x;
+    if (a[i]! < 0.004) continue;
+    const lam = lambert(H, S, x, y, 3.0) - ((y + 0.5 - half) / half) * 0.1;
+    s[i] = clamp(0.08 + 1.05 * lam, 0, 1);
+    u[i] = u[i]! * (1 - 0.75 * s[i]!);
+  }
+  F = { a, s, u };
+  smokeFields[key] = F;
+  return F;
+}
+function bakeSmokeFrame(tone: number, sh: number, f: number, fireLit: boolean): HTMLCanvasElement {
+  const F = smokeField(sh, f), S = SMK_S, img = new ImageData(S, S), px = img.data;
+  const [r, g, b] = TONES[tone]!, lum = r * 0.3 + g * 0.59 + b * 0.11, dark = lum < 110;
+  const lk = dark ? 0.36 : lum < 170 ? 0.4 : 0.44, shk = dark ? 0.42 : 0.5;
+  const s0 = [r * shk, g * shk * 0.98, b * shk * 1.04], l0 = [lerp(r, 255, lk), lerp(g, 240, lk), lerp(b, 220, lk)];
+  for (let i = 0; i < S * S; i++) {
+    const al = F.a[i]!;
+    if (al < 0.004) continue;
+    const s = F.s[i]!;
+    let cr: number, cg: number, cb: number;
+    if (s < 0.5) { const k = s * 2; cr = s0[0]! + (r - s0[0]!) * k; cg = s0[1]! + (g - s0[1]!) * k; cb = s0[2]! + (b - s0[2]!) * k; }
+    else { const k = (s - 0.5) * 2; cr = r + (l0[0]! - r) * k; cg = g + (l0[1]! - g) * k; cb = b + (l0[2]! - b) * k; }
+    if (fireLit) { const k = F.u[i]! * 0.72; cr += (255 - cr) * k; cg += (124 - cg) * k; cb += (44 - cb) * k; }
+    const o = i * 4;
+    px[o] = cr; px[o + 1] = cg; px[o + 2] = cb; px[o + 3] = 255 * al;
+  }
+  return putCanvas(S, S, img);
+}
+/** Smoke flipbook frame for a tone family (any colour; snapped), shape 0..3, frame 0..7, optionally underlit by fire. */
+export function getSmokeFrame(color: string, shape: number, frame: number, fireLit = false): HTMLCanvasElement {
+  return smokeFrameTone(toneOf(color), shape, frame, fireLit);
+}
+function smokeFrameTone(tone: number, shape: number, frame: number, fireLit: boolean): HTMLCanvasElement {
+  const sh = ((Math.floor(shape) % SMOKE_SHAPES) + SMOKE_SHAPES) % SMOKE_SHAPES, f = clamp(Math.floor(frame), 0, SMOKE_FRAMES - 1);
+  const key = `smk3:${tone}:${sh}:${f}:${fireLit ? 1 : 0}`;
+  let c = puffCache.get(key);
+  if (!c) { c = bakeSmokeFrame(tone, sh, f, fireLit); puffCache.set(key, c); }
+  return c;
+}
+/**
+ * Draws smoke flipbook time t (0..1) as a puff of radius r at (x, y): rotated (rolling), mirrored,
+ * optionally squashed. No budget check (callers spend first).
+ */
+export function drawSmokeFrame(ctx: CanvasRenderingContext2D, color: string, shape: number, t: number, x: number, y: number, r: number, alpha: number, rot = 0, fireLit = false, flip = 1, sy = 1) {
+  if (alpha <= 0.008 || r < 0.5) return;
+  const img = getSmokeFrame(color, shape, clamp(t, 0, 1) * (SMOKE_FRAMES - 0.01), fireLit);
+  const s = r * 1.32; // the puff body fills ~3/4 of its sprite
+  // (A rotated blit rasters about twice as slow as an axis-aligned stretch: big puffs roll through
+  // their flipbook frames and mirror instead of turning.)
+  if (r > ROT_MAX_R) rot = 0;
+  ctx.globalAlpha = Math.min(1, alpha);
+  if (Math.abs(rot) < 0.04 && flip > 0 && sy === 1) { ctx.drawImage(img, x - s, y - s, s * 2, s * 2); return; }
+  ctx.save(); ctx.translate(x, y); if (Math.abs(rot) >= 0.04) ctx.rotate(rot); ctx.scale(flip < 0 ? -1 : 1, sy);
+  ctx.drawImage(img, -s, -s, s * 2, s * 2);
+  ctx.restore();
+}
+/** Puffs bigger than this (radius, px) never turn at draw time. */
+const ROT_MAX_R = 22;
+/** Legacy static puff (variant 0..7 picks shape and an early frame). */
 function bakeSmoke(tone: number, variant: number, fireLit: boolean): HTMLCanvasElement {
   const v = ((Math.floor(variant) % SMOKE_VARIANTS) + SMOKE_VARIANTS) % SMOKE_VARIANTS;
-  const key = `smk2:${tone}:${v}:${fireLit ? 1 : 0}`;
-  let c = puffCache.get(key);
-  if (c) return c;
-  const S = SMOKE_SIZE, made = makeCanvas(S, S); c = made.c;
-  const x = made.x;
-  if (x) {
-    const [r, g, b] = TONES[tone]!;
-    const lum = r * 0.3 + g * 0.59 + b * 0.11, dark = lum < 110;
-    const shK = dark ? 0.56 : lum < 170 ? 0.64 : 0.74;
-    const sh = [r * shK, g * shK, b * shK * 0.97] as const;
-    const litC = fireLit ? [255, 142, 58] : [255, 238, 212];
-    const litK = fireLit ? (dark ? 0.5 : 0.46) : dark ? 0.36 : lum < 170 ? 0.38 : 0.42;
-    const lit = [lerp(r, litC[0]!, litK), lerp(g, litC[1]!, litK), lerp(b, litC[2]!, litK)] as const;
-    const shape = v % 4, mirror = v >= 4;
-    const rnd = rng(311 + shape * 97);
-    const cx = S / 2, cy = S / 2 + S * 0.02;
-    const lobes: Array<{ x: number; y: number; r: number }> = [];
-    const n = 6 + shape;
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * TAU + rnd() * 0.9, d = S * (0.1 + rnd() * 0.12);
-      lobes.push({ x: cx + Math.cos(a) * d * 1.2, y: cy + Math.sin(a) * d * 0.82, r: S * (0.1 + rnd() * 0.09) });
-    }
-    for (let i = 0; i < 4; i++) {
-      const a = rnd() * TAU, d = S * (0.23 + rnd() * 0.06);
-      lobes.push({ x: cx + Math.cos(a) * d * 1.1, y: cy + Math.sin(a) * d * 0.72, r: S * (0.045 + rnd() * 0.035) });
-    }
-    lobes.push({ x: cx - S * 0.03, y: cy + S * 0.03, r: S * 0.2 });
-    lobes.push({ x: cx + S * 0.06, y: cy - S * 0.1, r: S * 0.15 });
-    if (mirror) for (const l of lobes) l.x = S - l.x;
-    lobes.sort((p, q) => q.y - p.y); // lower lobes first, upper lobes billow over them
-    for (const l of lobes) {
-      const gr = x.createRadialGradient(l.x + l.r * 0.38, l.y - l.r * 0.42, l.r * 0.04, l.x, l.y, l.r);
-      gr.addColorStop(0, rgbStr(lit[0], lit[1], lit[2]));
-      gr.addColorStop(0.4, rgbStr(r, g, b));
-      gr.addColorStop(0.74, rgbStr(sh[0], sh[1], sh[2], 0.92));
-      gr.addColorStop(1, rgbStr(sh[0], sh[1], sh[2], 0));
-      x.fillStyle = gr; x.beginPath(); x.arc(l.x, l.y, l.r, 0, TAU); x.fill();
-    }
-    x.globalCompositeOperation = 'source-atop';
-    // Dense dark core low in the puff, and mottling so no two areas read flat.
-    const cxo = mirror ? S * 0.56 : S * 0.44;
-    const core = x.createRadialGradient(cxo, S * 0.62, 0, cxo, S * 0.62, S * 0.32);
-    core.addColorStop(0, rgbStr(sh[0] * 0.72, sh[1] * 0.72, sh[2] * 0.72, 0.6)); core.addColorStop(1, rgbStr(sh[0], sh[1], sh[2], 0));
-    x.fillStyle = core; x.fillRect(0, 0, S, S);
-    if (fireLit) {
-      const ul = x.createRadialGradient(S * 0.5, S * 0.9, 0, S * 0.5, S * 0.9, S * 0.46);
-      ul.addColorStop(0, 'rgba(255,128,44,0.6)'); ul.addColorStop(1, 'rgba(255,96,30,0)');
-      x.fillStyle = ul; x.fillRect(0, 0, S, S);
-    }
-    for (let i = 0; i < 8; i++) {
-      const a = rnd() * TAU, d = S * rnd() * 0.26, rr = S * (0.05 + rnd() * 0.07);
-      const px = cx + Math.cos(a) * d, py = cy + Math.sin(a) * d * 0.8, up = py < cy;
-      const m = x.createRadialGradient(px, py, 0, px, py, rr);
-      const col = up ? lit : sh;
-      m.addColorStop(0, rgbStr(col[0], col[1], col[2], up ? 0.3 : 0.34)); m.addColorStop(1, rgbStr(col[0], col[1], col[2], 0));
-      x.fillStyle = m; x.fillRect(px - rr, py - rr, rr * 2, rr * 2);
-    }
-    // Ragged edge: soft noise eats into the rim so silhouettes are wispy, not circular.
-    x.globalCompositeOperation = 'destination-out';
-    for (let i = 0; i < 44; i++) {
-      const a = rnd() * TAU, d = S * (0.26 + rnd() * 0.2), rr = S * (0.025 + rnd() * 0.05);
-      const px = cx + Math.cos(a) * d * 1.1, py = cy + Math.sin(a) * d * 0.84;
-      const m = x.createRadialGradient(px, py, 0, px, py, rr);
-      m.addColorStop(0, `rgba(0,0,0,${(0.55 + 0.45 * rnd()).toFixed(2)})`); m.addColorStop(1, 'rgba(0,0,0,0)');
-      x.fillStyle = m; x.fillRect(px - rr, py - rr, rr * 2, rr * 2);
-    }
-    x.globalCompositeOperation = 'destination-in';
-    const fm = x.createRadialGradient(S / 2, S / 2, S * 0.3, S / 2, S / 2, S * 0.5);
-    fm.addColorStop(0, '#000'); fm.addColorStop(1, 'rgba(0,0,0,0)');
-    x.fillStyle = fm; x.fillRect(0, 0, S, S);
-    x.globalCompositeOperation = 'source-over';
-  }
-  puffCache.set(key, c);
-  return c;
+  return smokeFrameTone(tone, v % SMOKE_SHAPES, 1 + (v >> 2) * 2, fireLit);
 }
 /** Soft smoke puff sprite (opaque core; callers set globalAlpha). variant 0..7 picks the silhouette. */
 export function getSmokeSprite(color: string, variant: number): HTMLCanvasElement { return bakeSmoke(toneOf(color), variant, false); }
 /** Same puff underlit orange by a fire below it (fireball char, smoke right above flames). */
 export function getFireLitSmoke(color: string, variant: number): HTMLCanvasElement { return bakeSmoke(toneOf(color), variant, true); }
 /** Per-variant aspect ratio so stamped puffs never repeat exactly. */
-export const puffAspect = (variant: number) => 0.86 + 0.34 * hash01(Math.floor(variant) * 3.71 + 0.5);
+export const puffAspect = (variant: number) => 0.9 + 0.24 * hash01(Math.floor(variant) * 3.71 + 0.5);
 
-// ---- Fireballs -----------------------------------------------------------------------------
-// One opaque, lumpy fireball per sprite: the union of the lobes is filled with a single radial heat
-// ramp centred on an off-centre hot spot (white-hot core -> yellow -> orange -> deep red edge),
-// inside a crisp dark-red rim, with billow crescents (shadowed lobe undersides, lit lobe tops) for
-// volume and a sooty crown that grows as it cools. Fully opaque inside the silhouette, so a
-// fireball occludes whatever is behind it (no ghosting), and no per-lobe bullseyes.
+// ---- Legacy fireball API (heat stages) on the flipbook ---------------------------------------
 export const FIREBALL_VARIANTS = 8;
-/** Heat stages baked per variant (heat 0..3 in steps of 3 / (FIREBALL_STAGES - 1)). */
+/** Heat stages (heat 0..3 in steps of 3 / (FIREBALL_STAGES - 1)). */
 export const FIREBALL_STAGES = 6;
 /** Half-size of a fireball sprite in units of its nominal radius F (the silhouette itself reaches ~F). */
 export const FIREBALL_SPAN = 1.16;
-const FB_S = 128;
-const RAMP_AT = [0, 0.13, 0.28, 0.46, 0.64, 0.82, 1] as const;
-/** Key heat ramps (heat 0, 1, 2, 3) sharing RAMP_AT offsets, so intermediate stages lerp cleanly. */
-const RAMP_KEYS: ReadonlyArray<ReadonlyArray<readonly [number, number, number]>> = [
-  [[255, 255, 255], [255, 252, 230], [255, 234, 148], [255, 192, 74], [255, 140, 42], [228, 82, 28], [166, 40, 20]],
-  [[255, 246, 210], [255, 229, 142], [255, 196, 88], [255, 160, 54], [240, 106, 32], [194, 60, 24], [126, 30, 18]],
-  [[255, 222, 132], [255, 192, 90], [255, 156, 58], [240, 114, 36], [206, 74, 26], [150, 46, 22], [96, 32, 22]],
-  [[184, 94, 40], [160, 78, 36], [126, 62, 34], [90, 48, 36], [64, 40, 36], [50, 36, 34], [40, 32, 32]]
-];
-const RIM_KEYS: ReadonlyArray<readonly [number, number, number]> = [[138, 26, 14], [110, 26, 16], [62, 26, 20], [30, 24, 22]];
-function rampAt(h: number, i: number): readonly [number, number, number] {
-  const k = clamp(h, 0, 3), j = Math.min(2, Math.floor(k)), f = k - j, a = RAMP_KEYS[j]![i]!, b = RAMP_KEYS[j + 1]![i]!;
-  return [lerp(a[0], b[0], f), lerp(a[1], b[1], f), lerp(a[2], b[2], f)];
-}
-function rimAt(h: number): readonly [number, number, number] {
-  const k = clamp(h, 0, 3), j = Math.min(2, Math.floor(k)), f = k - j, a = RIM_KEYS[j]!, b = RIM_KEYS[j + 1]!;
-  return [lerp(a[0], b[0], f), lerp(a[1], b[1], f), lerp(a[2], b[2], f)];
-}
-/** Lobe layout of a fireball variant (F units, centre 0,0), stable per variant. */
-const fbLayouts: Array<Array<{ x: number; y: number; r: number }>> = [];
-function fireLobes(v: number) {
-  let L = fbLayouts[v];
-  if (L) return L;
-  const rnd = rng(911 + v * 67);
-  // A big core, a ring of overlapping billows, a few small knobs for a ragged rim, and one or two
-  // billows boiling out of the top (sometimes off to one side).
-  L = [{ x: (rnd() - 0.5) * 0.12, y: 0.04, r: 0.56 + rnd() * 0.06 }];
-  const n = 5 + (v % 3), spin = rnd() * TAU, sq = 0.84 + 0.14 * rnd();
-  for (let i = 0; i < n; i++) {
-    const a = spin + (i / n) * TAU + (rnd() - 0.5) * 0.6, d = 0.32 + rnd() * 0.14;
-    L.push({ x: Math.cos(a) * d, y: Math.sin(a) * d * sq, r: Math.min(0.96 - d, 0.34 + rnd() * 0.14) });
-  }
-  for (let i = 0; i < 4; i++) {
-    const a = rnd() * TAU, d = 0.72 + rnd() * 0.1;
-    L.push({ x: Math.cos(a) * d, y: Math.sin(a) * d * sq, r: Math.min(0.97 - d, 0.13 + rnd() * 0.07) });
-  }
-  const tops = 1 + (v % 2), side = rnd() < 0.5 ? -1 : 1;
-  for (let i = 0; i < tops; i++) {
-    const a = -Math.PI / 2 + side * (0.2 + 0.6 * i) + (rnd() - 0.5) * 0.3, d = 0.5 + rnd() * 0.12;
-    L.push({ x: Math.cos(a) * d, y: Math.sin(a) * d, r: Math.min(0.98 - d, 0.3 + rnd() * 0.08) });
-  }
-  fbLayouts[v] = L;
-  return L;
-}
-/** Fireball sprite: variant 0..7 picks the silhouette, stage 0..FIREBALL_STAGES-1 the heat (0 white hot .. last charred). */
+/** Flipbook time for a heat (0 white hot .. 3 charred smoke). */
+const heatT = (heat: number) => clamp(heat / 3, 0, 1) * 0.94;
+/**
+ * Fireball sprite for a heat stage: the matching flipbook frame cropped so its ball reaches about
+ * 1/FIREBALL_SPAN of the half-size (callers that size sprites by F).
+ */
 export function getFireball(variant: number, stage: number): HTMLCanvasElement {
   const v = ((Math.floor(variant) % FIREBALL_VARIANTS) + FIREBALL_VARIANTS) % FIREBALL_VARIANTS;
-  const st = clamp(Math.round(stage), 0, FIREBALL_STAGES - 1);
-  const key = `fb3:${v}:${st}`;
+  const st = clamp(Math.round(stage), 0, FIREBALL_STAGES - 1), key = `fb4:${v}:${st}`;
   let c = puffCache.get(key);
   if (c) return c;
-  const S = FB_S, made = makeCanvas(S, S); c = made.c;
-  const x = made.x;
-  if (x) {
-    const h = (st / (FIREBALL_STAGES - 1)) * 3, U = S / (2 * FIREBALL_SPAN), C = S / 2;
-    const rnd = rng(523 + v * 37 + st * 3);
-    const lobes = fireLobes(v);
-    const P = (u: number) => C + u * U;
-    const union = (grow: number) => { x.beginPath(); for (const l of lobes) { const r = Math.max(0.5, l.r * U + grow); x.moveTo(P(l.x) + r, P(l.y)); x.arc(P(l.x), P(l.y), r, 0, TAU); } };
-    // As it cools the ball sinks into its own smoke: a soft sooty fringe grows round the silhouette
-    // (fire wrapped in smoke, never a hard cut-out), drawn first so the fire sits inside it.
-    const fringe = smoothstep(1.1, 2.6, h);
-    if (fringe > 0.02) {
-      for (const l of lobes) {
-        const r = l.r * U * (1 + 0.24 * fringe), lx = P(l.x), ly = P(l.y) - l.r * U * 0.08 * fringe;
-        const m = x.createRadialGradient(lx, ly, r * 0.55, lx, ly, r);
-        m.addColorStop(0, `rgba(46,36,32,${(0.9 * fringe).toFixed(2)})`); m.addColorStop(0.7, `rgba(50,40,36,${(0.6 * fringe).toFixed(2)})`); m.addColorStop(1, 'rgba(54,44,40,0)');
-        x.fillStyle = m; x.beginPath(); x.arc(lx, ly, r, 0, TAU); x.fill();
-      }
-    }
-    // Crisp dark-red rim (thinner as the ball cools into smoke), then the body inset inside it, filled with one heat ramp.
-    const rim = rimAt(h);
-    x.fillStyle = rgbStr(rim[0], rim[1], rim[2]); union(0); x.fill();
-    const hx = P((hash01(v * 7.7) - 0.5) * 0.28), hy = P(-0.16 - 0.08 * hash01(v * 3.1));
-    const gr = x.createRadialGradient(hx, hy, 0, hx, hy, U * 1.12);
-    for (let i = 0; i < RAMP_AT.length; i++) { const col = rampAt(h, i); gr.addColorStop(RAMP_AT[i]!, rgbStr(col[0], col[1], col[2])); }
-    x.fillStyle = gr; union(-U * (0.05 - 0.02 * fringe)); x.fill();
-    x.globalCompositeOperation = 'source-atop';
-    // Billow volume: a soft shadow under each lower billow and soft light on the upper ones, so the
-    // ball reads as boiling puffs of fire rather than a flat disc (no hard crescents, no bullseyes).
-    const sh = h < 1.6 ? `${Math.round(170 - h * 40)},${Math.round(44 - h * 10)},14` : '60,26,18', shA = h < 1.6 ? 0.24 + h * 0.04 : 0.32;
-    const litA = Math.max(0, 0.5 - h * 0.2);
-    for (let i = 1; i < lobes.length; i++) {
-      const l = lobes[i]!, r = l.r * U, lx = P(l.x), ly = P(l.y);
-      if (l.y > -0.2 && r > U * 0.2) {
-        const m = x.createRadialGradient(lx, ly + r * 0.62, 0, lx, ly + r * 0.62, r * 0.75);
-        m.addColorStop(0, `rgba(${sh},${shA.toFixed(2)})`); m.addColorStop(1, `rgba(${sh},0)`);
-        x.fillStyle = m; x.fillRect(lx - r, ly - r * 0.2, r * 2, r * 1.6);
-      }
-      if (litA > 0.03 && l.y < 0.1 && r > U * 0.2) {
-        const px = lx - r * 0.18, py = ly - r * 0.38, m = x.createRadialGradient(px, py, 0, px, py, r * 0.55);
-        m.addColorStop(0, `rgba(255,252,232,${litA.toFixed(2)})`); m.addColorStop(1, 'rgba(255,248,220,0)');
-        x.fillStyle = m; x.fillRect(px - r * 0.6, py - r * 0.6, r * 1.2, r * 1.2);
-      }
-    }
-    // Hot knots near the core while young; glowing embers deep in the smoke once charred.
-    for (let i = 0; i < 3; i++) {
-      const px = hx + (rnd() - 0.5) * U * 0.6, py = hy + (rnd() - 0.4) * U * 0.5, r = U * (0.1 + rnd() * 0.08);
-      const m = x.createRadialGradient(px, py, 0, px, py, r);
-      const core = h < 1.2 ? '255,255,240' : h < 2.4 ? '255,214,120' : '255,126,40', a = h < 1.2 ? 0.8 : h < 2.4 ? 0.55 : 0.5;
-      m.addColorStop(0, `rgba(${core},${a})`); m.addColorStop(1, `rgba(${core},0)`);
-      x.fillStyle = m; x.fillRect(px - r, py - r, r * 2, r * 2);
-    }
-    x.globalCompositeOperation = 'source-over';
-    // Sooty crown rolling over the upper rim as the ball cools: soft fire-lit smoke billows (the
-    // shared smoke puffs) that reach past the fire silhouette.
-    const soot = smoothstep(0.7, 2.3, h);
-    if (soot > 0.02) {
-      const n = 2 + Math.round(soot);
-      for (let i = 0; i < n; i++) {
-        const a = -Math.PI / 2 + (i - (n - 1) / 2) * 0.7 + (rnd() - 0.5) * 0.3, d = 0.6 + rnd() * 0.1;
-        const r = U * (0.22 + 0.12 * soot + rnd() * 0.05), px = C + Math.cos(a) * d * U * 1.05, py = C + Math.sin(a) * d * U * 0.94;
-        x.globalAlpha = Math.min(1, soot * 1.1);
-        x.drawImage(bakeSmoke(1, v + i * 3, h < 2.6), px - r * 1.25, py - r * 1.2, r * 2.5, r * 2.4);
-      }
-      x.globalAlpha = 1;
-    }
+  const t = heatT((st / (FIREBALL_STAGES - 1)) * 3), src = getFireFrame(v, t * (FIRE_FRAMES - 0.01));
+  const half = Math.min(FIRE_S / 2, fireBallR(t) * FIREBALL_SPAN * 1.18 * (FIRE_S / 2)), made = makeCanvas(96, 96);
+  c = made.c;
+  if (made.x) {
+    made.x.imageSmoothingQuality = 'high';
+    if (v >= FIRE_VARIANTS) { made.x.translate(96, 0); made.x.scale(-1, 1); }
+    made.x.drawImage(src, FIRE_S / 2 - half, FIRE_S / 2 - half, half * 2, half * 2, 0, 0, 96, 96);
   }
   puffCache.set(key, c);
   return c;
 }
-/** Heat (0..3) to the nearest baked fireball stage. */
+/** Heat (0..3) to the nearest stage. */
 export const fireStage = (heat: number) => clamp(Math.round((clamp(heat, 0, 3) / 3) * (FIREBALL_STAGES - 1)), 0, FIREBALL_STAGES - 1);
 const FB_FALLBACK = [['#A62814', '#FF8C2A', '#FFC04A', '#FFFCE6'], ['#7E1E12', '#F06A20', '#FFA036', '#FFE58E'], ['#4C1E18', '#BE4018', '#E8641E', '#FFB04A'], ['#282020', '#402824', '#5A3024', '#A04E24']] as const;
 /**
  * Fireball at (x, y) with radius F. heat runs 0 (white hot) to 3 (charred smoke). Drawn from the
- * cached opaque gradient sprites while the 'fire' budget lasts (unless vectorOnly), else as a lobed
- * vector ball with the same palette.
+ * volumetric flipbook while the 'fire' budget lasts (unless vectorOnly), else a lobed vector ball.
  */
 export function drawFireball(ctx: CanvasRenderingContext2D, x: number, y: number, F: number, heat: number, variant: number, alpha = 1, vectorOnly = false) {
   if (F < 0.5 || alpha <= 0.01) return;
   ctx.globalCompositeOperation = 'source-over';
   if (!vectorOnly && F > 6 && spend('fire')) {
-    const s = F * FIREBALL_SPAN;
-    ctx.globalAlpha = Math.min(1, alpha);
-    ctx.drawImage(getFireball(variant, fireStage(heat)), x - s, y - s, s * 2, s * 2);
+    const t = heatT(heat);
+    drawFireFrame(ctx, variant, t, x, y, F / fireBallR(t) * 0.92, alpha, 0, 1, 1, Math.floor(variant) & 4 ? -1 : 1);
+    ctx.globalAlpha = 1;
     return;
   }
   fbBatch ??= new FillBatch();
@@ -472,84 +589,84 @@ export function drawFireball(ctx: CanvasRenderingContext2D, x: number, y: number
 }
 let fbBatch: FillBatch | null = null;
 
-// ---- Flames ----------------------------------------------------------------------------------
-const FLAME_W = 40, FLAME_H = 96, FLAME_FRAMES = 8;
-/** One curved, gradient-filled flame tongue (white-yellow base, orange body, red tip), soft edged. */
-export function getFlameFrame(frame: number): HTMLCanvasElement {
-  const f = ((Math.floor(frame) % FLAME_FRAMES) + FLAME_FRAMES) % FLAME_FRAMES;
-  const key = `flame:${f}`;
-  let c = puffCache.get(key);
-  if (c) return c;
-  const tmp = makeCanvas(FLAME_W, FLAME_H), out = makeCanvas(FLAME_W, FLAME_H);
-  c = out.c;
-  const x = tmp.x;
-  if (x && out.x) {
-    const ph = (f / FLAME_FRAMES) * TAU;
-    const lean = Math.sin(ph) * 5, wob = Math.cos(ph * 2) * 2.6, curl = Math.sin(ph + 1.3) * 3;
-    const W = FLAME_W, H = FLAME_H, b = H - 12;
-    const tongue = (s: number, tx: number) => {
-      // Scaled about the base centre so the inner core shares the outer tongue's base.
-      const X = (v: number) => W / 2 + (v - W / 2) * s + tx, Y = (v: number) => b - (b - v) * s;
-      x.beginPath();
-      x.moveTo(X(6), Y(b - 2));
-      x.bezierCurveTo(X(-1), Y(b - 30), X(10 + wob), Y(46), X(13 + lean * 0.6), Y(32));
-      x.bezierCurveTo(X(15 + lean), Y(20), X(17 + lean * 1.3 + curl), Y(11), X(21 + lean * 1.7 + curl), Y(2));
-      x.bezierCurveTo(X(26 + lean + curl * 0.5), Y(16), X(30 - wob), Y(30), X(28 + lean * 0.5), Y(44));
-      x.bezierCurveTo(X(39), Y(58), X(41), Y(b - 18), X(34), Y(b - 2));
-      x.quadraticCurveTo(X(20), Y(b + 6), X(6), Y(b - 2));
-      x.closePath();
-    };
-    const gr = x.createLinearGradient(0, b, 0, 0);
-    gr.addColorStop(0, '#FFEFA8'); gr.addColorStop(0.16, '#FFCB38'); gr.addColorStop(0.38, '#FF8C1E');
-    gr.addColorStop(0.62, '#EE4C16'); gr.addColorStop(0.84, '#A82210'); gr.addColorStop(1, 'rgba(110,18,8,0)');
-    // A small side lick on alternate frames breaks the symmetry.
-    x.fillStyle = gr;
-    tongue(1, 0); x.fill();
-    if (f % 2 === 0) { tongue(0.5, (f % 4 === 0 ? -1 : 1) * 9); x.fill(); }
-    const core = x.createLinearGradient(0, b, 0, H * 0.3);
-    core.addColorStop(0, 'rgba(255,252,226,1)'); core.addColorStop(0.45, 'rgba(255,232,130,0.95)'); core.addColorStop(1, 'rgba(255,200,70,0)');
-    x.fillStyle = core; tongue(0.56, lean * 0.2); x.fill();
-    // Feather the root so flames rise out of the ground instead of sitting on a flat cut.
-    x.globalCompositeOperation = 'destination-in';
-    const fe = x.createLinearGradient(0, H, 0, b - 8);
-    fe.addColorStop(0, 'rgba(0,0,0,0)'); fe.addColorStop(1, '#000');
-    x.fillStyle = fe; x.fillRect(0, 0, W, H);
-    x.globalCompositeOperation = 'source-over';
-    if (bakeFilterOK) out.x.filter = 'blur(0.8px)';
-    out.x.drawImage(tmp.c, 0, 0);
+// ---- Flame flipbook --------------------------------------------------------------------------
+// A licking fire patch (three tongues of different heights in one sprite), noise textured: domain
+// warped sideways more the higher it rises, white-yellow at the root, orange body, red tips that
+// tear off into wisps. The noise scrolls up one full tile per loop, so the cycle is seamless.
+const FLAME_W = 72, FLAME_H = 96, FLAME_FRAMES = 8, FLAME_VARIANTS = 2;
+const FLAME_TONGUES: ReadonlyArray<ReadonlyArray<readonly [number, number, number]>> = [
+  [[0.02, 1, 0.42], [-0.42, 0.72, 0.34], [0.46, 0.6, 0.32], [-0.72, 0.4, 0.24], [0.74, 0.34, 0.22]],
+  [[0.12, 0.96, 0.4], [-0.32, 0.8, 0.36], [0.56, 0.5, 0.3], [-0.7, 0.46, 0.26], [0.8, 0.3, 0.2]]
+];
+function bakeFlameFrame(v: number, f: number): HTMLCanvasElement {
+  const N = noise(), W = FLAME_W, Hh = FLAME_H, img = new ImageData(W, Hh), px = img.data;
+  const flow = (f / FLAME_FRAMES) * NT, ox = 11 + v * 47, tongues = FLAME_TONGUES[v]!;
+  for (let y = 0; y < Hh; y++) {
+    const h = 1 - (y + 0.5) / Hh;
+    for (let x = 0; x < W; x++) {
+      const u = ((x + 0.5) / W) * 2 - 1;
+      const sw = (ns(N.a, u * 12 + ox, h * 30 - flow) - 0.5) * 2;
+      const bn = ns(N.c, u * 22 + ox, h * 44 - flow * 2);
+      // a merged burning bed along the root, the tongues licking up out of it
+      const bed = h < 0.2 ? (1 - smoothstep(0.08, 0.2 + (bn - 0.5) * 0.12, h)) * (1 - smoothstep(0.78, 1, Math.abs(u))) : 0;
+      let dens = bed, temp = bed * (0.62 + 0.3 * bn);
+      for (const [cu, th, tw] of tongues) {
+        const hh = (h - 0.04) / th;
+        if (hh < -0.12 || hh > 1.35 || Math.abs(u - cu) > tw + 0.5) continue;
+        const width = tw * Math.min(1, (hh + 0.3) * 2.2) * Math.max(0.02, 1 - hh) ** 0.7;
+        const du = Math.abs((u - cu - sw * (0.04 + 0.34 * Math.max(0, hh)) * th) / Math.max(0.025, width));
+        const e = du + (bn - 0.5) * 0.8 + Math.max(0, hh - 0.5) * 0.6;
+        const dt = 1 - smoothstep(0.66, 1.0, e);
+        if (dt <= 0) continue;
+        if (dt > dens) dens = dt;
+        const tt = dt * Math.max(0, 1 - du) ** 0.5 * Math.max(0, 1 - hh) ** 0.7 * (0.6 + 0.6 * bn) * 1.5;
+        if (tt > temp) temp = tt;
+      }
+      dens *= smoothstep(0.0, 0.07, h);
+      if (dens < 0.004) continue;
+      const tq = Math.min(0.9, temp * 0.9 + 0.08), li = (tq * 255) | 0, o = (y * W + x) * 4;
+      px[o] = FIRE_LUT[li * 3]!; px[o + 1] = FIRE_LUT[li * 3 + 1]!; px[o + 2] = FIRE_LUT[li * 3 + 2]!; px[o + 3] = 255 * dens;
+    }
   }
-  puffCache.set(key, c);
+  return putCanvas(W, Hh, img);
+}
+/** Flame patch flipbook frame (variants alternate every FLAME_FRAMES frames). */
+export function getFlameFrame(frame: number): HTMLCanvasElement {
+  const n = FLAME_FRAMES * FLAME_VARIANTS, i = ((Math.floor(frame) % n) + n) % n, v = Math.floor(i / FLAME_FRAMES), f = i % FLAME_FRAMES;
+  const key = `flame2:${v}:${f}`;
+  let c = puffCache.get(key);
+  if (!c) { c = bakeFlameFrame(v, f); puffCache.set(key, c); }
   return c;
 }
-
 /**
- * Licking fire cluster rooted at (x, by): a main tongue with two side tongues, each a curved
- * gradient flame sprite cycling through flicker frames, over a soft warm glow. Falls back to
- * layered vector tongues once the 'flame' budget is spent. seed decorrelates fires.
+ * Licking fire patch rooted at (x, by), w wide and h tall: one noise-textured flame flipbook sprite
+ * (three tongues) cycling its flicker frames, mirrored per fire, over a compact warm halo. Falls
+ * back to layered vector tongues once the 'flame' budget is spent. seed decorrelates fires.
  */
 export function drawFlame(ctx: CanvasRenderingContext2D, x: number, by: number, w: number, h: number, seed: number, alpha = 1) {
   if (h < 1 || alpha <= 0.01) return;
   const t = clock * 8.5 + seed * 7.3;
-  // Compact warm halo (raster cost is area: a tight halo reads as heat; the ground pools light the sand).
   const hr = Math.max(w, h) * 0.52;
   softHalo(ctx, x, by - h * 0.32, hr, hr, alpha);
-  let vec = false;
+  const kh = h * (0.9 + 0.08 * Math.sin(t * 1.37) + 0.06 * Math.sin(t * 3.3 + seed));
+  if (spend('flame')) {
+    const v = hash01(seed * 3.3) < 0.5 ? 0 : 1, fr = Math.floor(clock * 13 + seed * 5.3) % FLAME_FRAMES + v * FLAME_FRAMES;
+    const dw = w * 1.7, dh = kh * 1.12;
+    ctx.globalAlpha = Math.min(1, alpha);
+    if (hash01(seed * 5.7) < 0.5) ctx.drawImage(getFlameFrame(fr), x - dw / 2, by - dh * 0.97, dw, dh);
+    else { ctx.save(); ctx.translate(x, by); ctx.scale(-1, 1); ctx.drawImage(getFlameFrame(fr), -dw / 2, -dh * 0.97, dw, dh); ctx.restore(); }
+    ctx.globalAlpha = 1;
+    return;
+  }
+  // Vector fallback: nested curved tongues (red, orange, yellow, white core), batched, no outline.
   for (let k = 0; k < 3; k++) {
     const tk = t + k * 2.17;
     const kx = k === 2 ? x : x + (k === 0 ? -0.34 : 0.36) * w;
     const kw = k === 2 ? w : w * (k === 0 ? 0.62 : 0.56);
-    const kh = (k === 2 ? h : h * (k === 0 ? 0.64 : 0.52)) * (0.86 + 0.1 * Math.sin(tk * 1.37) + 0.07 * Math.sin(tk * 3.3 + seed));
-    if (spend('flame')) {
-      const fr = Math.floor(clock * 12 + seed * 5.3 + k * 2.6);
-      ctx.globalAlpha = Math.min(1, alpha);
-      ctx.drawImage(getFlameFrame(fr), kx - kw * 0.62, by - kh, kw * 1.24, kh * 1.14);
-      continue;
-    }
-    // Vector fallback: nested curved tongues (red, orange, yellow, white core), batched, no outline.
-    vec = true;
+    const kk = (k === 2 ? h : h * (k === 0 ? 0.64 : 0.52)) * (0.86 + 0.1 * Math.sin(tk * 1.37) + 0.07 * Math.sin(tk * 3.3 + seed));
     const lean = (Math.sin(tk * 0.83) * 0.3 + Math.sin(tk * 2.1 + 1.3) * 0.14) * kw + kw * 0.1;
     for (const [sc, col] of FLAME_VEC) {
-      const ww = kw * sc, hh = kh * (0.35 + 0.65 * sc), ln = lean * sc, p = oneBatch.path(col, alpha);
+      const ww = kw * sc, hh = kk * (0.35 + 0.65 * sc), ln = lean * sc, p = oneBatch.path(col, alpha);
       p.moveTo(kx - ww * 0.5, by);
       p.bezierCurveTo(kx - ww * 0.7, by - hh * 0.4, kx - ww * 0.1 + ln * 0.3, by - hh * 0.72, kx + ln, by - hh);
       p.bezierCurveTo(kx + ww * 0.2 + ln * 0.5, by - hh * 0.66, kx + ww * 0.62, by - hh * 0.4, kx + ww * 0.5, by);
@@ -557,7 +674,7 @@ export function drawFlame(ctx: CanvasRenderingContext2D, x: number, by: number, 
       p.closePath();
     }
   }
-  if (vec) oneBatch.flush(ctx);
+  oneBatch.flush(ctx);
   ctx.globalAlpha = 1;
 }
 let haloGrad: CanvasGradient | null = null;
@@ -574,6 +691,26 @@ export function softHalo(ctx: CanvasRenderingContext2D, x: number, y: number, rx
   ctx.restore();
 }
 const FLAME_VEC: ReadonlyArray<readonly [number, string]> = [[1, '#E2481A'], [0.72, '#FF9424'], [0.44, '#FFD650'], [0.22, '#FFF6D2']];
+
+// ---- Fire light --------------------------------------------------------------------------------
+/**
+ * Warm fire-light sprite (draw additive): a broad, smooth falloff (no hot disc), for the ~150 px
+ * light a fireball or a burning hulk throws on the sand and on the units around it.
+ */
+export function getFireLight(): HTMLCanvasElement {
+  const key = 'light:fire';
+  let c = puffCache.get(key);
+  if (c) return c;
+  const S = 128, made = makeCanvas(S, S); c = made.c;
+  if (made.x) {
+    const gr = made.x.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+    gr.addColorStop(0, 'rgba(255,178,92,1)'); gr.addColorStop(0.2, 'rgba(255,150,66,0.74)'); gr.addColorStop(0.45, 'rgba(255,124,48,0.36)');
+    gr.addColorStop(0.72, 'rgba(255,104,40,0.11)'); gr.addColorStop(1, 'rgba(255,96,36,0)');
+    made.x.fillStyle = gr; made.x.fillRect(0, 0, S, S);
+  }
+  puffCache.set(key, c);
+  return c;
+}
 
 // ---- Ground light pools ----------------------------------------------------------------------
 /**
@@ -697,8 +834,9 @@ const PUFF_LOBES: ReadonlyArray<ReadonlyArray<readonly [number, number, number]>
  * halo, a darker underside and lit caps on top (or a fire glow underneath), no outline. Puffs
  * sharing a batch merge into one billow.
  */
-export function puffInto(b: FillBatch, color: string, x: number, y: number, r: number, alpha: number, seed: number, fireLit = false, density = 1) {
+export function puffInto(b: FillBatch, color: string, x: number, y: number, r: number, alpha: number, seed: number, fireLit = false, density = 1, soft = false) {
   if (alpha <= 0.05 || r < 0.6) return;
+  if (soft && r >= 6) { softPuffInto(b, color, x, y, r, alpha, seed, fireLit, density); return; }
   // Opacity snaps to sixths so a busy frame's puffs share a handful of union fills per tone.
   // (density > 1 thickens the lobes: blast smoke that must read black, not as a tinted haze.)
   const t = toneOf(color), tc = toneColors(t), al = Math.max(1 / 6, Math.min(1, Math.round(alpha * 6) / 6)), dense = (t < 4 ? 1.22 : 1) * density;
@@ -720,6 +858,27 @@ export function puffInto(b: FillBatch, color: string, x: number, y: number, r: n
   if (lod) return;
   if (fireLit) b.ellipse(tc.fire, al * 0.55, x, y + r * 0.34, r * 0.56, r * 0.28);
   else b.ellipse(tc.core, al * 0.26, x - r * 0.06 * flip, y + r * 0.3, r * 0.62, r * 0.32);
+}
+/**
+ * Vector stand-in for a volumetric smoke sprite (the puffs a frame's sprite budget cannot pay for):
+ * two nested, offset lumpy lobe clusters (a faint wide skirt, a denser lumpy body pulled toward the
+ * lit top) with a darker underside crescent, and no centred heart disc, so a crowd of them reads as
+ * soft billows rather than stacked translucent discs.
+ */
+function softPuffInto(b: FillBatch, color: string, x: number, y: number, r: number, alpha: number, seed: number, fireLit: boolean, density: number) {
+  const t = toneOf(color), tc = toneColors(t), al = Math.max(1 / 6, Math.min(1, Math.round(alpha * 6) / 6)), dense = (t < 4 ? 1.2 : 1) * density;
+  const lay = PUFF_LOBES[Math.floor(hash01(seed * 0.37) * 4)]!, flip = hash01(seed * 1.91) < 0.5 ? -1 : 1, sq = 0.84 + 0.2 * hash01(seed * 2.7);
+  const skirt = b.path(tc.body, Math.min(1, al * 0.3 * dense)), body = b.path(tc.body, Math.min(1, al * 0.42 * dense));
+  const top = b.path(fireLit ? tc.fire : tc.lit, al * (fireLit ? 0.4 : 0.22)), under = b.path(tc.core, Math.min(1, al * 0.3 * dense));
+  for (let i = 0; i < 4; i++) {
+    const [ox, oy, rr] = lay[i]!, lx = x + ox * r * flip, ly = y + oy * r * sq;
+    let lr = rr * r * 1.12; skirt.moveTo(lx + lr, ly); skirt.arc(lx, ly, lr, 0, TAU);
+    // the body lobes are smaller and pulled up and inward: the lumps, not a disc
+    const bx = lerp(lx, x, 0.25), by = lerp(ly, y, 0.25) - r * 0.06; lr = rr * r * 0.72;
+    body.moveTo(bx + lr, by); body.arc(bx, by, lr, 0, TAU);
+    if (oy < -0.1) { const cx = bx + lr * 0.25, cy = by - lr * 0.4, cr = lr * 0.42; top.moveTo(cx + cr, cy); top.arc(cx, cy, cr, 0, TAU); }
+  }
+  under.moveTo(x + r * 0.6, y + r * 0.3); under.ellipse(x - r * 0.05 * flip, y + r * 0.3, r * 0.6, r * 0.24, 0, 0, Math.PI);
 }
 /**
  * Vector fireball queued into a batch (same palette as the sprites), with internal structure:
@@ -856,16 +1015,18 @@ export type BudgetKey = keyof typeof fxBudget;
 let fxTotal = 0;
 let prewarmed = false;
 export function resetFxBudget(ctx?: CanvasRenderingContext2D) {
-  fxBudget.decal = 4; fxBudget.proj = 6; fxBudget.expl = 6; fxBudget.part = 8; fxBudget.pit = 5; fxBudget.glow = 5;
-  fxBudget.fire = 11; fxBudget.flame = 6; fxBudget.pool = 2;
-  fxTotal = 36;
+  fxBudget.decal = 20; fxBudget.proj = 6; fxBudget.expl = 10; fxBudget.part = 12; fxBudget.pit = 5; fxBudget.glow = 6;
+  fxBudget.fire = 18; fxBudget.flame = 8; fxBudget.pool = 2;
+  fxTotal = 72;
   if (!prewarmed) { prewarmed = true; prewarmFx(ctx); }
 }
 /** Rebalances the frame budget once the position is lost: the burning ruin is the hero of the frame. */
 export function ruinFxBudget() {
-  fxBudget.flame = 10; fxBudget.pit = 4; fxBudget.part = 4; fxBudget.decal = 2; fxBudget.glow = 3; fxBudget.fire = 6; fxBudget.expl = 2; fxBudget.pool = 1;
-  fxTotal = 32;
+  fxBudget.flame = 10; fxBudget.pit = 6; fxBudget.part = 4; fxBudget.decal = 5; fxBudget.glow = 2; fxBudget.fire = 9; fxBudget.expl = 3; fxBudget.pool = 1;
+  fxTotal = 40;
 }
+/** Grants a category (and the frame total) extra sprites (n > 0: the frame has headroom) or takes some back (n < 0: a crowded frame). */
+export function extendFxBudget(k: BudgetKey, n: number) { const d = Math.max(-fxBudget[k], Math.round(n)); fxBudget[k] += d; fxTotal = Math.max(0, fxTotal + d); }
 export function spend(k: BudgetKey) { if (fxBudget[k] > 0 && fxTotal > 0) { fxBudget[k]--; fxTotal--; return true; } return false; }
 
 /**
@@ -874,19 +1035,37 @@ export function spend(k: BudgetKey) { if (fxBudget[k] > 0 && fxTotal > 0) { fxBu
  */
 export function prewarmFx(ctx?: CanvasRenderingContext2D) {
   if (typeof document === 'undefined') return;
-  const before = new Set(puffCache.keys());
-  for (let t = 0; t < TONES.length; t++) for (let v = 0; v < SMOKE_VARIANTS; v++) { bakeSmoke(t, v, false); if (t < 5) bakeSmoke(t, v, true); }
+  const t0 = performance.now(), before = new Set(puffCache.keys()), lap = (k: keyof typeof fxBakeStats, t: number) => { fxBakeStats[k] = performance.now() - t; return performance.now(); };
+  let t = t0;
+  noise(); t = lap('noise', t);
+  for (let v = 0; v < FIRE_VARIANTS; v++) for (let f = 0; f < FIRE_FRAMES; f++) getFireFrame(v, f);
+  t = lap('fire', t);
+  for (let f = 0; f < FLAME_FRAMES * FLAME_VARIANTS; f++) getFlameFrame(f);
+  t = lap('flame', t);
+  for (let sh = 0; sh < SMOKE_SHAPES; sh++) for (let f = 0; f < SMOKE_FRAMES; f++) smokeField(sh, f);
+  t = lap('smokeField', t);
+  // Smoke: every shape and frame for the tones blasts, wrecks and the pit use; the rest on first use.
+  for (const tn of PREWARM_TONES) for (let sh = 0; sh < SMOKE_SHAPES; sh++) for (let f = 0; f < SMOKE_FRAMES; f++) { smokeFrameTone(tn, sh, f, false); if (tn < 4) smokeFrameTone(tn, sh, f, true); }
+  t = lap('smokeTone', t);
   for (let v = 0; v < FIREBALL_VARIANTS; v++) for (let s = 0; s < FIREBALL_STAGES; s++) getFireball(v, s);
-  for (let f = 0; f < FLAME_FRAMES; f++) getFlameFrame(f);
-  for (let v = 0; v < COL_VARIANTS; v++) { getColumnSprite(SMOKE.black, SMOKE.dark, v); getColumnSprite(SMOKE.dark, SMOKE.grey, v); }
   for (const k of Object.keys(GLOW_RGB) as GlowKind[]) getGlow(k);
-  getFlash(); getSoot('soot'); getSoot('burn');
+  getFlash(); getSoot('soot'); getSoot('burn'); getFireLight();
+  for (let v = 0; v < COL_VARIANTS; v++) getColumnSprite(SMOKE.black, SMOKE.dark, v);
+  t = lap('misc', t);
+  fxBakeMs = performance.now() - t0;
   if (ctx) {
     ctx.save(); ctx.globalAlpha = 0.004; ctx.globalCompositeOperation = 'source-over';
     for (const [k, c] of puffCache) if (!before.has(k)) ctx.drawImage(c, 0, 0, 2, 2);
     ctx.restore();
   }
+  fxBakeStats.upload = performance.now() - t;
 }
+/** Breakdown of the last prewarm (ms). */
+export const fxBakeStats = { noise: 0, fire: 0, flame: 0, smokeField: 0, smokeTone: 0, misc: 0, upload: 0 };
+/** Smoke tone families baked up front (black blast smoke .. grey, sand dust, pale gun smoke). */
+const PREWARM_TONES = [0, 1, 2, 3, 4, 6, 8] as const;
+/** Time the last prewarmFx() took (ms): the volumetric flipbook bake. */
+export let fxBakeMs = 0;
 
 const GLOW_RINGS: ReadonlyArray<readonly [number, number]> = [[1, 0.12], [0.42, 0.75]];
 /** Additive glow (caller sets 'lighter'). Big ones use the sprite while the budget lasts, else soft bands; small ones are two discs. */
@@ -924,7 +1103,7 @@ const oneBatch = new FillBatch();
 /** Cheap soft puff (vector, no outline): a lumpy cel-shaded cluster drawn immediately. */
 export function celPuff(ctx: CanvasRenderingContext2D, color: string, x: number, y: number, r: number, alpha: number, seed: number) {
   if (alpha <= 0.01 || r <= 0.4) return;
-  puffInto(oneBatch, color, x, y, r, alpha, seed);
+  puffInto(oneBatch, color, x, y, r, alpha, seed, false, 1, true);
   oneBatch.flush(ctx);
 }
 
@@ -969,66 +1148,64 @@ export function sootHalo(ctx: CanvasRenderingContext2D, x: number, y: number, rx
   sootStain(ctx, x, y, rx, ry, alpha * 0.62, 'soot');
 }
 
-export interface SmokeColumnOpts { height: number; width: number; count: number; color: string; topColor?: string; alpha: number; speed?: number; drift?: number; fireLit?: boolean; }
+export interface SmokeColumnOpts {
+  height: number; width: number; count: number; color: string; topColor?: string; alpha: number; speed?: number; drift?: number; fireLit?: boolean;
+  /** Always the cached plume body with a few young puffs over it (never the full set of rolling puffs). */
+  cheap?: boolean;
+  /** Out of sprites, draw nothing rather than vector stand-ins (short-lived plumes). */
+  optional?: boolean;
+}
 /**
- * Rising, billowing smoke column. Puffs are born small and dense at the source, then swell,
- * spread, drift downwind and thin out as they rise, with mixed puff sizes and small satellite
- * puffs so the column tapers and breaks up instead of stacking identical discs. Big puffs spend
- * `budget` sprites; the rest are soft vector puffs.
- */
-/**
- * Cached billowing smoke column (one sprite per plume): soft noisy puffs stacked from a narrow,
- * dense, dark root to a wide, thinning, lighter crown. Drawn skewed downwind at draw time.
+ * Cached smoke plume (the cheap column, one sprite): volumetric flipbook puffs composited from a
+ * narrow, dense, dark root to a wide, wispy, lighter crown, each rotated, mirrored and further along
+ * its flipbook the higher it sits. Drawn skewed downwind at draw time.
  */
 const COL_W = 96, COL_H = 288, COL_VARIANTS = 6;
 export function getColumnSprite(color: string, topColor: string, variant: number): HTMLCanvasElement {
   const v = ((Math.floor(variant) % COL_VARIANTS) + COL_VARIANTS) % COL_VARIANTS;
   const t0 = toneOf(color), t1 = toneOf(topColor);
-  const key = `col:${t0}:${t1}:${v}`;
+  const key = `col2:${t0}:${t1}:${v}`;
   let c = puffCache.get(key);
   if (c) return c;
   const made = makeCanvas(COL_W, COL_H); c = made.c;
   const x = made.x;
   if (x) {
-    // Each variant has its own profile: where it bulges, how far it snakes, whether it breaks into
-    // a gap and re-forms, how fast it fans out; so two plumes side by side never read as copies.
-    const rnd = rng(401 + v * 53), n = 13 + (v % 3) * 2;
-    const bulgeAt = 0.25 + 0.5 * hash01(v * 3.3 + 0.4), bulge = 0.25 + 0.45 * hash01(v * 5.1 + 0.2), snake = 3 + 7 * hash01(v * 7.9 + 0.1);
-    const fan = 22 + 14 * hash01(v * 2.3 + 0.7), gapAt = v % 2 ? 0.5 + 0.2 * hash01(v * 9.1) : -1;
+    const rnd = rng(401 + v * 53), n = 12 + (v % 3);
+    const snake = 3 + 7 * hash01(v * 7.9 + 0.1), fan = 22 + 10 * hash01(v * 2.3 + 0.7);
     for (let i = 0; i < n; i++) {
-      const t = i / (n - 1);
-      if (gapAt > 0 && Math.abs(t - gapAt) < 0.05) continue;
-      const r = Math.min(37, (9 + t * fan + (rnd() - 0.5) * 6) * (1 + bulge * Math.exp(-((t - bulgeAt) ** 2) / 0.02)));
-      const px = COL_W / 2 + (rnd() - 0.5) * (6 + 16 * t) + Math.sin(t * (4 + v * 0.7) + v) * snake * t;
+      const t = i / (n - 1), r = Math.min(42, 19 + t * fan + (rnd() - 0.5) * 5);
+      const px = COL_W / 2 + (rnd() - 0.5) * (6 + 14 * t) + Math.sin(t * (4 + v * 0.7) + v) * snake * t;
       const py = COL_H - 16 - t * (COL_H - 16 - r * 0.9 - 4);
-      const al = (0.95 - 0.35 * t) * (t > 0.72 ? 1 - (t - 0.72) / 0.28 * 0.65 : 1);
-      const img = bakeSmoke(t > 0.5 + rnd() * 0.15 ? t1 : t0, i + v * 3, false);
-      const asp = puffAspect(i + v * 3);
-      x.globalAlpha = al;
-      x.drawImage(img, px - r * asp * 1.15, py - r / asp * 1.15, r * 2.3 * asp, r * 2.3 / asp);
-      if (i % 3 === 1) { // ragged side puff
-        const sr = r * 0.55, sx = px + (rnd() < 0.5 ? -1 : 1) * r * 0.8;
-        x.globalAlpha = al * 0.8;
-        x.drawImage(bakeSmoke(t > 0.55 ? t1 : t0, i + 5, false), sx - sr * 1.1, py - sr * 1.2, sr * 2.2, sr * 2.2);
-      }
+      const s = r * 1.32, img = smokeFrameTone(t > 0.5 + rnd() * 0.15 ? t1 : t0, i + v, Math.min(SMOKE_FRAMES - 1, t * 3.5 + rnd()), false);
+      x.save(); x.translate(px, py); x.rotate((rnd() - 0.5) * 3); if (rnd() < 0.5) x.scale(-1, 1);
+      x.globalAlpha = (0.95 - 0.3 * t) * (t > 0.75 ? 1 - (t - 0.75) / 0.25 * 0.6 : 1);
+      x.drawImage(img, -s, -s, s * 2, s * 2);
+      x.restore();
     }
-    x.globalAlpha = 1;
   }
   puffCache.set(key, c);
   return c;
 }
 
 const colBatch = new FillBatch();
+/**
+ * Rising, rolling smoke column. Volumetric flipbook puffs are born small, dense and dark at the
+ * source (underlit by fire when `fireLit`), then swell, roll (each turns as it climbs), drift
+ * downwind and play on through their flipbook into thin wisps, mirrored and varied per puff, and
+ * overlapping enough to read as one billowing plume. When the `budget` cannot pay for every puff
+ * the column is one cached plume sprite with a couple of rising puffs over it.
+ */
 export function drawSmokeColumn(ctx: CanvasRenderingContext2D, x: number, y: number, seed: number, o: SmokeColumnOpts, budget: BudgetKey = 'decal') {
   if (o.alpha <= 0.01) return;
-  const speed = o.speed ?? 0.28, drift = o.drift ?? 0.35;
-  const top = o.topColor ?? o.color;
-  // 1. The plume body: one cached column sprite, skewed downwind with a slow sway.
-  const body = spend(budget);
+  const speed = o.speed ?? 0.28, drift = o.drift ?? 0.35, top = o.topColor ?? o.color;
+  const n = clamp(Math.round(o.height / (o.width * 1.6)), 4, 6);
+  const full = !o.cheap && budget !== 'none' && fxBudget[budget] >= n && fxTotal >= n;
+  if (!full && o.optional && (budget === 'none' || fxBudget[budget] < 3 || fxTotal < 3)) return;
+  const body = !full && spend(budget);
   if (body) {
-    // Per-plume variation: profile variant, mirror, girth, height and lean all come from the seed.
+    // Cheap column: the cached plume, skewed downwind with a slow sway.
     const hv = hash01(seed * 3.71 + 0.3), wk = 0.8 + 0.22 * hash01(seed * 5.27 + 0.9), hk = 0.84 + 0.18 * hash01(seed * 8.13 + 0.5);
-    const w = o.width * 4.4 * wk, h = o.height * 1.12 * hk, sway = Math.sin(clock * 0.9 + seed * 5) * 0.05;
+    const w = o.width * 4.8 * wk, h = o.height * 1.1 * hk, sway = Math.sin(clock * 0.9 + seed * 5) * 0.05;
     const lean = drift * (0.38 + 0.4 * hash01(seed * 2.39 + 0.1));
     ctx.save();
     ctx.translate(x, y + h * (16 / COL_H));
@@ -1037,29 +1214,26 @@ export function drawSmokeColumn(ctx: CanvasRenderingContext2D, x: number, y: num
     ctx.globalAlpha = Math.min(1, o.alpha);
     ctx.drawImage(getColumnSprite(o.color, top, Math.floor(seed * 7 + hv * 11)), -w / 2, -h, w, h);
     ctx.restore();
-    if (o.fireLit) softHalo(ctx, x, y - o.width * 0.6, o.width * 2.2, o.width * 2.6, 0.75 * o.alpha);
   }
-  // 2. Rising puffs: carry the motion over the body (light), or are the whole plume without one.
-  const n = Math.max(5, Math.min(o.count + 4, Math.ceil(o.height / (o.width * 0.95))));
-  const base = fract(clock * speed + seed * 0.137);
-  const j0 = (Math.ceil((1 - base) * n) - 1 + n) % n; // index with the oldest (highest) puff
+  const base = fract(clock * speed + seed * 0.137), dir = hash01(seed * 1.7) < 0.5 ? -1 : 1;
+  const j0 = (Math.ceil((1 - base) * n) - 1 + n) % n; // index with the oldest (highest) puff: drawn first
   for (let m = 0; m < n; m++) {
-    const j = (j0 - m + n) % n;
-    const t = fract(base + j / n);
-    if (body && (t > 0.62 || (j & 1))) continue; // over a body sprite, a few faint puffs carry the motion
-    const rise = t * o.height;
-    const hj = hash01(seed * 7 + j * 3.3), hk = hash01(seed * 3 + j * 5.9);
-    const sway = (Math.sin(t * 4.6 + seed * 3 + j * 1.7) * 0.22 + (hj - 0.5) * 0.8) * o.width * (0.3 + t * 1.2);
-    const px = x + drift * rise * (0.25 + t * 0.4) + sway;
-    const py = y - rise;
-    const sizeMix = j % 3 === 0 ? 1.25 : j % 3 === 1 ? 0.75 : 1;
-    const r = o.width * (1.05 + t * 1.9) * sizeMix * (0.8 + 0.4 * hash01(seed + j * 7.1)) * (body ? 0.7 : 1);
-    const a = o.alpha * smoothstep(0, 0.07, t) * (1 - smoothstep(body ? 0.25 : 0.38, body ? 0.7 : 1, t)) * (1 - 0.2 * t) * (body ? 0.32 : 1);
+    const j = (j0 - m + n) % n, t = fract(base + j / n);
+    if (body && t > 0.4) continue; // over the cached plume only the young low puffs carry the motion
+    const hj = hash01(seed * 7 + j * 3.3), hk = hash01(seed * 3 + j * 5.9), rise = t * o.height;
+    const sway = (Math.sin(t * 4.6 + seed * 3 + j * 1.7) * 0.24 + (hj - 0.5) * 0.6) * o.width * (0.3 + t * 1.1);
+    const px = x + drift * rise * (0.25 + t * 0.45) + sway, py = y - rise;
+    const r = o.width * (1.7 + t * 2.2) * (0.84 + 0.32 * hk);
+    const a = o.alpha * smoothstep(0, 0.09, t) * (1 - smoothstep(0.55, 1, t)) * (full ? 1 : 0.8);
     if (a <= 0.03) continue;
-    const col = t > 0.45 + hk * 0.2 ? top : o.color;
-    puffInto(colBatch, col, px, py, r * 0.95, a, seed * 3 + j, !!o.fireLit && t < 0.2);
+    const col = hk < 0.62 ? o.color : top, lit = !!o.fireLit && t < 0.25;
+    if (spend(budget)) drawSmokeFrame(ctx, col, j + Math.floor(seed * 13), 0.04 + t * 0.62, px, py, r, a, (hj - 0.5) * 2.6 + t * 1.5 * dir, lit, j & 1 ? -1 : 1);
+    // (Out of sprites: a column with a cached body skips the puff; a bare one keeps a faint vector puff.)
+    else if (!body && !o.optional) puffInto(colBatch, col, px, py, r * 0.85, a * 0.6, seed * 3 + j, lit, 1, true);
   }
   colBatch.flush(ctx);
+  ctx.globalAlpha = 1;
+  if (o.fireLit) softHalo(ctx, x, y - o.width * 0.6, o.width * 2.2, o.width * 2.6, 0.7 * o.alpha);
 }
 
 const darkCache = new Map<string, string>();

@@ -6,7 +6,7 @@ import type { Game } from '../game.js';
 import type { Decal } from '../types.js';
 import {
   TAU, BEDROCK_Y, clock, pos, star, duskAmount, puffCache, reducedMotion, hash01, sootHalo, sootStain, bakedSprite, resetFxBudget, drawGlow, drawFlame, drawSmokeColumn, SMOKE,
-  drawLightPool, poolSprite, ruinFxBudget, FillBatch, glowInto, spend, getGlow
+  drawLightPool, poolSprite, ruinFxBudget, FillBatch, spend, getGlow, extendFxBudget
 } from './common.js';
 
 export function drawPlateWithBleed(ctx: CanvasRenderingContext2D, img: HTMLImageElement, bleed = true) {
@@ -170,43 +170,82 @@ const WRECK_LIFE = 45, MARK_LIFE = 30;
 
 const filterOK = typeof CanvasRenderingContext2D !== 'undefined' && 'filter' in CanvasRenderingContext2D.prototype;
 
-/** Charred copy of (part of) a sprite: burnt black, desaturated, soot-blotched. Cached. */
+/**
+ * Burnt-out copy of (part of) a sprite: the painted camo kept but scorched about half as dark and
+ * desaturated, soot-streaked from below, torn open (dark ragged holes with bright torn-metal lips),
+ * speckled with embers, inside a thin neutral ink outline (never the hostile red rim), so a hulk
+ * reads as wrecked scenery, not a live threat and not a black cut-out. Cached.
+ */
+const CHAR_PAD = 5;
 function charred(name: 'tank' | 'heli' | 'transport', part: 'hull' | 'turret' | 'all'): { c: HTMLCanvasElement; w: number; h: number } | null {
   const s = assets.sprites[name];
   if (!s) return null;
-  const key = `char:${name}:${part}`;
+  const key = `char2:${name}:${part}`;
   const iw = s.img.naturalWidth, ih = s.img.naturalHeight;
   // Tank sprite: turret block is the top ~38% (middle 60% of the width), hull + tracks below.
   const rx = part === 'turret' ? 0.2 : 0, rw = part === 'turret' ? 0.6 : 1;
   const ry = part === 'hull' ? 0.35 : 0, rh = part === 'hull' ? 0.65 : part === 'turret' ? 0.4 : 1;
   const sx = Math.round(iw * rx), sy = Math.round(ih * ry), sw = Math.max(1, Math.round(iw * rw)), sh = Math.max(1, Math.round(ih * rh));
-  const scale = s.w / iw;
+  const scale = s.w / iw, P = CHAR_PAD, cw = sw + P * 2, chh = sh + P * 2;
   let c = puffCache.get(key);
   if (!c) {
-    c = document.createElement('canvas'); c.width = sw; c.height = sh;
+    c = document.createElement('canvas'); c.width = cw; c.height = chh;
     const x = c.getContext('2d');
-    if (x) {
-      if (filterOK) x.filter = 'grayscale(0.82) brightness(0.32) contrast(1.5) sepia(0.3)';
-      x.drawImage(s.img, sx, sy, sw, sh, 0, 0, sw, sh);
+    const tmp = document.createElement('canvas'); tmp.width = cw; tmp.height = chh;
+    const t = tmp.getContext('2d');
+    if (x && t) {
+      // Neutral ink outline: the silhouette in dark umber, stamped round the body.
+      t.drawImage(s.img, sx, sy, sw, sh, P, P, sw, sh);
+      t.globalCompositeOperation = 'source-in'; t.fillStyle = '#1B130E'; t.fillRect(0, 0, cw, chh);
+      for (let a = 0; a < 8; a++) x.drawImage(tmp, Math.cos(a * Math.PI / 4) * 2.6, Math.sin(a * Math.PI / 4) * 2.6);
+      // The scorched body: camo kept, darkened ~50% and desaturated toward ash and rust.
+      if (filterOK) x.filter = 'saturate(0.5) brightness(0.5) contrast(1.18) sepia(0.32)';
+      x.drawImage(s.img, sx, sy, sw, sh, P, P, sw, sh);
       x.filter = 'none';
       x.globalCompositeOperation = 'source-atop';
-      if (!filterOK) { x.fillStyle = 'rgba(24,17,13,0.78)'; x.fillRect(0, 0, sw, sh); }
-      // soot blotches and heat-scaled rust streaks
-      for (let i = 0; i < 9; i++) {
-        const bx = hash01(i * 3.1 + sw) * sw, by = hash01(i * 5.7 + sh) * sh, br = (0.12 + 0.2 * hash01(i * 9.3)) * Math.max(sw, sh) * 0.5;
-        const gr = x.createRadialGradient(bx, by, 0, bx, by, br);
-        const rust = i % 3 === 0;
-        gr.addColorStop(0, rust ? 'rgba(120,52,22,0.45)' : 'rgba(6,4,3,0.7)'); gr.addColorStop(1, 'rgba(6,4,3,0)');
-        x.fillStyle = gr; x.fillRect(0, 0, sw, sh);
+      if (!filterOK) { x.fillStyle = 'rgba(30,22,16,0.5)'; x.fillRect(0, 0, cw, chh); }
+      // Soot climbing from the bottom, and blotches of burn and heat-rust.
+      const up = x.createLinearGradient(0, chh, 0, chh * 0.25);
+      up.addColorStop(0, 'rgba(14,10,8,0.72)'); up.addColorStop(1, 'rgba(14,10,8,0)');
+      x.fillStyle = up; x.fillRect(0, 0, cw, chh);
+      for (let i = 0; i < 7; i++) {
+        const bx = hash01(i * 3.1 + sw) * cw, by = hash01(i * 5.7 + sh) * chh, br = (0.1 + 0.16 * hash01(i * 9.3)) * Math.max(cw, chh) * 0.5;
+        const gr = x.createRadialGradient(bx, by, 0, bx, by, br), rust = i % 3 === 0;
+        gr.addColorStop(0, rust ? 'rgba(132,58,24,0.42)' : 'rgba(10,7,5,0.55)'); gr.addColorStop(1, rust ? 'rgba(132,58,24,0)' : 'rgba(10,7,5,0)');
+        x.fillStyle = gr; x.fillRect(0, 0, cw, chh);
       }
-      // top-edge ash highlight so the silhouette still reads against dark smoke
-      const hl = x.createLinearGradient(0, 0, 0, sh * 0.35);
-      hl.addColorStop(0, 'rgba(168,146,124,0.45)'); hl.addColorStop(1, 'rgba(150,130,112,0)');
-      x.fillStyle = hl; x.fillRect(0, 0, sw, sh);
+      // Torn panels: ragged dark holes punched into the upper body, each with a lit torn-metal lip.
+      const holes = part === 'turret' ? 1 : 3;
+      for (let i = 0; i < holes; i++) {
+        const hx = P + sw * (0.18 + 0.64 * hash01(i * 7.7 + sw * 0.13)), hy = P + sh * (0.28 + 0.3 * hash01(i * 4.1 + sh * 0.7)), hr = Math.min(sw, sh) * (0.1 + 0.06 * hash01(i * 2.3));
+        x.beginPath();
+        for (let k = 0; k < 9; k++) {
+          const a = (k / 9) * Math.PI * 2, rr = hr * (0.55 + 0.6 * hash01(i * 13 + k * 1.7));
+          if (k) x.lineTo(hx + Math.cos(a) * rr * 1.3, hy + Math.sin(a) * rr * 0.8); else x.moveTo(hx + Math.cos(a) * rr * 1.3, hy + Math.sin(a) * rr * 0.8);
+        }
+        x.closePath();
+        x.fillStyle = '#120C09'; x.fill();
+        x.strokeStyle = 'rgba(206,176,140,0.7)'; x.lineWidth = 1.6; x.stroke();
+        // the fire inside glowing through the hole
+        const eg = x.createRadialGradient(hx, hy + hr * 0.3, 0, hx, hy + hr * 0.3, hr * 0.9);
+        eg.addColorStop(0, 'rgba(255,128,40,0.85)'); eg.addColorStop(1, 'rgba(255,90,20,0)');
+        x.fillStyle = eg; x.fillRect(hx - hr * 1.4, hy - hr, hr * 2.8, hr * 2);
+      }
+      // Ember speckles: hot flecks in the scorched paint.
+      for (let i = 0; i < 26; i++) {
+        const ex = P + hash01(i * 1.93 + sw * 0.37) * sw, ey = P + sh * (0.3 + 0.65 * hash01(i * 3.71 + sh * 0.11)), er = 1 + 1.6 * hash01(i * 5.3);
+        x.fillStyle = i % 3 ? 'rgba(255,118,36,0.85)' : 'rgba(255,214,120,0.9)';
+        x.fillRect(ex, ey, er, er * 0.8);
+      }
+      // A thin ash highlight along the top edges so the shape holds against dark smoke.
+      const hl = x.createLinearGradient(0, 0, 0, chh * 0.3);
+      hl.addColorStop(0, 'rgba(196,172,146,0.4)'); hl.addColorStop(1, 'rgba(180,156,130,0)');
+      x.fillStyle = hl; x.fillRect(0, 0, cw, chh);
+      x.globalCompositeOperation = 'source-over';
     }
     puffCache.set(key, c);
   }
-  return { c, w: sw * scale, h: sh * scale };
+  return { c, w: cw * scale, h: chh * scale };
 }
 
 /** Irregular filled ellipse (optionally only its upper half) for organic ground marks. */
@@ -381,7 +420,7 @@ function drawTankWreck(ctx: CanvasRenderingContext2D, d: Decal, burn: number, re
   ctx.scale(flip, 1);
   if (remnant) {
     // An older hulk under a newer one: just scattered plates and track links, never a second hull.
-    ctx.fillStyle = '#1C1512';
+    ctx.fillStyle = '#30271F';
     for (let i = 0; i < 6; i++) {
       const px = -30 + hash01(s + i * 3.3) * 60, w = 4 + hash01(s + i * 5.1) * 7;
       ctx.save(); ctx.translate(px, -1.5); ctx.rotate((hash01(s + i) - 0.5) * 1.2);
@@ -400,7 +439,7 @@ function drawTankWreck(ctx: CanvasRenderingContext2D, d: Decal, burn: number, re
     links.moveTo(lx - 2.4 * c + 1.4 * sn, ly - 2.4 * sn - 1.4 * c); links.lineTo(lx + 2.4 * c + 1.4 * sn, ly + 2.4 * sn - 1.4 * c);
     links.lineTo(lx + 2.4 * c - 1.4 * sn, ly + 2.4 * sn + 1.4 * c); links.lineTo(lx - 2.4 * c - 1.4 * sn, ly - 2.4 * sn + 1.4 * c); links.closePath();
   }
-  ctx.fillStyle = '#1A1512'; ctx.strokeStyle = '#0B0807'; ctx.lineWidth = 0.8; ctx.fill(links); ctx.stroke(links);
+  ctx.fillStyle = '#30281F'; ctx.strokeStyle = '#120C09'; ctx.lineWidth = 0.8; ctx.fill(links); ctx.stroke(links);
   ctx.save();
   ctx.rotate(tilt);
   // Broken back: each half of the hull pivots on its outer foot, so the ends stay in the sand and
@@ -428,7 +467,7 @@ function drawTankWreck(ctx: CanvasRenderingContext2D, d: Decal, burn: number, re
   ctx.beginPath(); ctx.moveTo(-hw * 0.3, ringY + 8); ctx.lineTo(-hw * 0.22, ringY + 10); ctx.lineTo(-hw * 0.14, ringY + 9); ctx.stroke();
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
   // A fender plate peeled up off the front, buckled.
-  ctx.fillStyle = '#211A16'; ctx.strokeStyle = '#0B0807'; ctx.lineWidth = 1;
+  ctx.fillStyle = '#4A3B2E'; ctx.strokeStyle = '#140D09'; ctx.lineWidth = 1;
   const fx = -hw * 0.38;
   ctx.beginPath(); ctx.moveTo(fx, ringY + 6); ctx.lineTo(fx - 5, ringY - 3); ctx.lineTo(fx - 2, ringY - 6); ctx.lineTo(fx + 5, ringY + 4); ctx.closePath(); ctx.fill(); ctx.stroke();
   ctx.restore();
@@ -478,6 +517,8 @@ function drawAirWreck(ctx: CanvasRenderingContext2D, d: Decal, kind: 'heli' | 't
   ctx.restore();
 }
 
+/** Hulk anchor y: its depth lane, clamped so the art (which reaches ~4 px below the anchor) never sinks under the ground line. */
+const wreckY = (d: Decal) => Math.min(d.y + 2, groundAt(d.x) - 1);
 /** Draw scale of a tank hulk by its depth lane (the decal's bed y against the base line), as for live tanks. */
 const wreckLane = (d: Decal) => 1 + clamp(d.y - GROUND_Y, -12, 8) * 0.01;
 function wreckFlames(ctx: CanvasRenderingContext2D, d: Decal, kind: WreckKind, burn: number) {
@@ -489,7 +530,7 @@ function wreckFlames(ctx: CanvasRenderingContext2D, d: Decal, kind: WreckKind, b
     const fx = (i / (n - 1) - 0.5) * span + (hash01(s + i * 4.4) - 0.5) * 6;
     const base = (kind === 'tank' ? -14 - hash01(s + i) * 4 : -6 - hash01(s + i) * 6) * ls;
     const h = (16 + 16 * hash01(s + i * 2.9)) * (0.45 + 0.75 * burn) * (kind === 'transport' ? 1.3 : 1) * ls;
-    drawFlame(ctx, d.x + fx, d.y + base, h * (0.62 + 0.2 * hash01(s + i * 6.1)), h, s + i * 1.7, Math.min(1, 0.3 + burn));
+    drawFlame(ctx, d.x + fx, wreckY(d) - 2 + base, h * (0.62 + 0.2 * hash01(s + i * 6.1)), h, s + i * 1.7, Math.min(1, 0.3 + burn));
   }
   ctx.globalAlpha = 1;
 }
@@ -532,8 +573,24 @@ function genCanvas(slot: number): HTMLCanvasElement {
 }
 function genCtx(gen: MarkGen) {
   const x = gen.c.getContext('2d');
-  x?.setTransform(markScale.sx, 0, 0, markScale.sy, -MARKS.x0 * markScale.sx, -MARKS.y0 * markScale.sy);
+  if (x) {
+    x.restore(); x.save(); // (drops the previous bake's clip; a no-op the first time)
+    x.setTransform(markScale.sx, 0, 0, markScale.sy, -MARKS.x0 * markScale.sx, -MARKS.y0 * markScale.sy);
+    // Ground marks stay on the ground: nothing is painted more than a few px below the ground line.
+    x.clip(markClip());
+  }
   return x;
+}
+let markClipPath: Path2D | null = null;
+function markClip(): Path2D {
+  if (!markClipPath) {
+    const p = new Path2D();
+    p.moveTo(MARKS.x0, MARKS.y0); p.lineTo(MARKS.x0 + MARKS.w, MARKS.y0);
+    for (let x = MARKS.x0 + MARKS.w; x >= MARKS.x0; x -= 6) p.lineTo(x, groundAt(x) + 4);
+    p.closePath();
+    markClipPath = p;
+  }
+  return markClipPath;
 }
 function genFor(bucket: number, expiry: number): MarkGen {
   let gen = gens.find(q => q.bucket === bucket);
@@ -546,7 +603,7 @@ function genFor(bucket: number, expiry: number): MarkGen {
     while (gens.some(q => q.slot === slot)) slot++;
     gen = { slot, c: genCanvas(slot), bucket, expiry, x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
     const x = gen.c.getContext('2d');
-    if (x) { x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, gen.c.width, gen.c.height); }
+    if (x) { x.restore(); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, gen.c.width, gen.c.height); }
     gens.push(gen);
     gens.sort((a, b) => a.bucket - b.bucket);
   }
@@ -568,7 +625,7 @@ function appendMark(g: Game, d: Decal, now: number, born: number) {
   x.globalAlpha = 1;
 }
 function rebuildMarks(g: Game, now: number) {
-  for (const gen of gens) { const x = gen.c.getContext('2d'); if (x) { x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, gen.c.width, gen.c.height); } }
+  for (const gen of gens) { const x = gen.c.getContext('2d'); if (x) { x.restore(); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, gen.c.width, gen.c.height); } }
   gens = []; markInfo = new WeakMap();
   // Group by expiry bucket, then bake each layer pass by pass so overlapping impacts merge into one trench.
   const groups = new Map<MarkGen, Decal[]>();
@@ -636,11 +693,17 @@ function drawGroundMarks(ctx: CanvasRenderingContext2D, g: Game) {
   ctx.globalAlpha = 1;
 }
 
+let wrecksWarm = false;
 export function drawDecals(ctx: CanvasRenderingContext2D, g: Game) {
   syncPlateRelief(ctx, g);
+  // Bake the burnt-out hulks with the rest of the FX on the first frame, never mid-fight.
+  if (!wrecksWarm && assets.sprites.tank) { wrecksWarm = true; charred('tank', 'hull'); charred('tank', 'turret'); }
   ctx.imageSmoothingQuality = 'medium'; // soft FX sprites (glows, flames, smoke) raster at half the bicubic cost
   const ds = g.decals;
   if (g.status === 'lost') ruinFxBudget();
+  // A sky crowded with airframes (each several image draws) leaves fewer sprites for the smoke plumes.
+  else if (g.aircraft.length > 12) extendFxBudget('decal', -6);
+  const crowded = g.status !== 'lost' && g.aircraft.length > 12;
   // 1. Ground marks (craters, scorch, soot beds under wrecks) from the cached layer + live embers.
   drawGroundMarks(ctx, g);
   let embers = 0;
@@ -649,7 +712,13 @@ export function drawDecals(ctx: CanvasRenderingContext2D, g: Game) {
     if (d.kind === 'wreck') continue;
     embers++;
     const age = markAge(g, d), ember = 1 - smoothstep(d.kind === 'crater' ? 2 : 1.5, d.kind === 'crater' ? 9 : 7, age);
-    if (ember > 0.02) glowInto(lightBatch, 'ember', d.x, d.y + 1 - d.r * 0.04, d.r * 1.1, ember * (0.72 + 0.28 * Math.sin(clock * 8 + d.seed * 3.1)) * 0.9, 0.3);
+    if (ember <= 0.02) continue;
+    // Glowing flecks scattered in the fresh crater (the warm light itself is the ground pool): no flat glow disc.
+    const fl = ember * (0.7 + 0.3 * Math.sin(clock * 8 + d.seed * 3.1));
+    for (let k = 0; k < 6; k++) {
+      const u = (hash01(d.seed * 3.7 + k * 1.9) - 0.5) * 1.6, ex = d.x + u * d.r, ey = d.y - 1 + (hash01(d.seed * 5.3 + k * 2.3) - 0.6) * d.r * 0.22;
+      lightBatch.circle(k % 3 ? '#FF7A26' : '#FFD27A', fl * (0.55 + 0.45 * hash01(d.seed + k)), ex, ey, 0.9 + 0.9 * hash01(d.seed * 7.1 + k), 'lighter');
+    }
   }
   drawGroundLight(ctx, g);
   // 2. Wreck hulks. An older wreck buried under a newer one is drawn as scattered debris only.
@@ -662,7 +731,8 @@ export function drawDecals(ctx: CanvasRenderingContext2D, g: Game) {
     const age = WRECK_LIFE - d.life, burn = 1 - smoothstep(4, 20, age);
     ctx.save();
     ctx.globalAlpha = Math.min(1, d.life / 6);
-    ctx.translate(d.x + (hash01(d.seed * 4.7) - 0.5) * 6, d.y + 2);
+    // Sat on the ground line, never sunk below it into the dirt band.
+    ctx.translate(d.x + (hash01(d.seed * 4.7) - 0.5) * 6, wreckY(d));
     // A hulk on the far depth lane (its bed above the base line) is drawn ~0.9x, like the live tanks.
     if (kind === 'tank') { const ls = wreckLane(d); if (ls !== 1) ctx.scale(ls, ls); drawTankWreck(ctx, d, burn, remnant); }
     else if (!remnant) drawAirWreck(ctx, d, kind, burn);
@@ -670,7 +740,9 @@ export function drawDecals(ctx: CanvasRenderingContext2D, g: Game) {
     if (!remnant) wreckFlames(ctx, d, kind, burn);
   }
   // 3. Smoke: dense black columns off burning hulks, short-lived plumes off the newest craters.
-  let plumes = 0;
+  // The newest burning hulk gets the full rolling column; older ones the cached plume with a few
+  // young puffs; fresh craters a short plume only while sprites remain (never vector stand-ins).
+  let plumes = 0, columns = 0;
   for (let i = ds.length - 1; i >= 0; i--) {
     const d = ds[i]!;
     const fade = Math.min(1, d.life / 6);
@@ -678,13 +750,13 @@ export function drawDecals(ctx: CanvasRenderingContext2D, g: Game) {
       const age = WRECK_LIFE - d.life, kind = wreckKind(d.r);
       const dense = 1 - smoothstep(22, 40, age);
       const w = kind === 'transport' ? 20 : 14;
-      drawSmokeColumn(ctx, d.x + 3, d.y - (kind === 'tank' ? 20 : 12), d.seed, {
+      drawSmokeColumn(ctx, d.x + 3, wreckY(d) - 2 - (kind === 'tank' ? 20 : 12), d.seed, {
         height: 130 + 100 * dense, width: w * (0.55 + 0.45 * dense), count: 7, color: SMOKE.black, topColor: SMOKE.dark,
-        alpha: (0.35 + 0.6 * dense) * fade, speed: 0.22, drift: 0.32, fireLit: age < 20
+        alpha: (0.35 + 0.6 * dense) * fade, speed: 0.22, drift: 0.32, fireLit: age < 20, cheap: crowded || columns++ > 0
       });
     } else if (plumes < 3 && (d.kind === 'crater' || (d.kind === 'scorch' && d.r <= 30))) {
       const age = markAge(g, d), k = 1 - smoothstep(0.5, 4.5, age);
-      if (k > 0.02 && ++plumes) drawSmokeColumn(ctx, d.x, d.y - 4, d.seed, { height: 60 + d.r * 2.4, width: 7 + d.r * 0.45, count: 3, color: SMOKE.dark, topColor: SMOKE.grey, alpha: 0.8 * k, speed: 0.45, drift: 0.3 }, 'none');
+      if (k > 0.02 && ++plumes) drawSmokeColumn(ctx, d.x, d.y - 4, d.seed, { height: 60 + d.r * 2.4, width: 7 + d.r * 0.45, count: 3, color: SMOKE.dark, topColor: SMOKE.grey, alpha: 0.8 * k, speed: 0.45, drift: 0.3, optional: true }, 'decal');
     }
   }
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
@@ -751,12 +823,12 @@ function drawGroundLight(ctx: CanvasRenderingContext2D, g: Game) {
     if (d.kind === 'wreck') continue;
     // Fresh craters keep burning for a few seconds.
     const ember = 1 - smoothstep(1.5, 7, markAge(g, d));
-    if (ember > 0.05 && ++craters) pool(d.x, d.y + 1, d.r * 2.6, ember * gain * 0.6 * (0.8 + 0.2 * Math.sin(clock * 9 + d.seed)), 0.24);
+    if (ember > 0.05 && ++craters) pool(d.x, d.y + 1, d.r * 2.6, ember * gain * 0.34 * (0.8 + 0.2 * Math.sin(clock * 9 + d.seed)), 0.24);
   }
   lightBatch.flush(ctx); // the small ember glows in fresh craters (queued by drawDecals)
   ctx.restore();
 }
-const POOL_MAX = 12;
+const POOL_MAX = 7;
 
 export function drawCactus(ctx: CanvasRenderingContext2D, g: Game, dusk: number) {
   const s = assets.sprites.cactus;
@@ -851,16 +923,21 @@ function drawFireLight(ctx: CanvasRenderingContext2D, g: Game, dusk: number) {
   ctx.beginPath(); ctx.rect(0, 0, W, BEDROCK_Y); ctx.clip();
   ctx.globalCompositeOperation = 'lighter';
   ctx.imageSmoothingQuality = 'medium';
-  // Budget the summed light so a carpet of blasts warms the scene without blowing it out.
-  let budget = 1.1, lights = 0;
+  // Budget the summed light so a carpet of blasts warms the scene without blowing it out. (The blast
+  // layer throws each young fireball's light over the units; this is the sky and the far field lit
+  // behind them.) In the relief strike every bomb that lands flashes a wide warm light across the
+  // field and the sky above it, so the light walks with the carpet: the finale's sky lighting change.
+  const relief = g.status === 'relief';
+  let budget = relief ? 1.5 : 1.1, lights = 0;
   for (let i = g.explosions.length - 1; i >= 0; i--) {
     const e = g.explosions[i]!;
-    if (e.kind === 'flak' || e.life <= 0 || budget <= 0 || lights >= 3) continue;
-    lights++;
+    if (e.kind === 'flak' || e.life <= 0 || budget <= 0 || lights >= 1) continue;
     const k = clamp(1 - e.life / e.maxLife, 0, 1);
-    const a = Math.min(budget, (1 - k) ** 1.2 * gain * (e.kind === 'big' ? 1.25 : e.kind === 'air' ? 0.8 : 1));
+    if (relief && (e.kind !== 'big' || k > 0.6)) continue;
+    lights++;
+    const a = Math.min(budget, (1 - k) ** 1.2 * gain * (e.kind === 'big' ? 1.25 : e.kind === 'air' ? 0.8 : 1) * (relief ? 1.7 : 1));
     budget -= a;
-    fireGlow(ctx, e.x, e.y - e.radius * 0.3, Math.min(124, e.radius * 2.25), a * 1.12);
+    fireGlow(ctx, e.x, e.y - e.radius * (relief ? 0.8 : 0.3), relief ? Math.min(170, e.radius * 2.2) : Math.min(124, e.radius * 2.25), a * 1.12);
   }
   let hulks = 0;
   for (let i = g.decals.length - 1; i >= 0 && hulks < 3; i--) {
