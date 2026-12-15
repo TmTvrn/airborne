@@ -817,7 +817,7 @@ export function drawTank(ctx: CanvasRenderingContext2D, t: Tank, p: { x: number;
   }
 
   if (t.state === 'aiming') {
-    const k = 1 - clamp(t.stateTimer / UNITS.tankAimTime, 0, 1);
+    const k = 1 - clamp(t.stateTimer / (t.aimTotal ?? UNITS.tankAimTime), 0, 1);
     const pk = pulse(22 + k * 24);
     // Bright muzzle glint: cached glow + crisp 4-point star
     ctx.save();
@@ -1352,7 +1352,7 @@ function drawRangingMark(ctx: CanvasRenderingContext2D, pr: EnemyProjectile) {
  * the pit. The dashes close up and the ring tightens as the shot charges (amber, then red).
  */
 function drawTankAim(ctx: CanvasRenderingContext2D, t: Tank) {
-  const k = 1 - clamp(t.stateTimer / UNITS.tankAimTime, 0, 1);
+  const k = 1 - clamp(t.stateTimer / (t.aimTotal ?? UNITS.tankAimTime), 0, 1);
   const bx = t.x + t.recoil * 2.5 + UNITS.tankBarrelOffset.x, by = t.y + UNITS.tankBarrelOffset.y;
   const mx = bx + Math.cos(t.barrel) * UNITS.tankBarrelLen, my = by + Math.sin(t.barrel) * UNITS.tankBarrelLen;
   const tx = SHELL_TARGET.x, ty = SHELL_TARGET.y;
@@ -1538,7 +1538,7 @@ export function drawWarnings(ctx: CanvasRenderingContext2D, g: Game) {
   for (const t of g.tanks) {
     if (!t.alive || t.state !== 'aiming' || !active) continue;
     drawTankAim(ctx, t); ring = false; icons |= TH_TANK;
-    threat = Math.max(threat, 0.3 + 0.5 * (1 - clamp(t.stateTimer / UNITS.tankAimTime, 0, 1)));
+    threat = Math.max(threat, 0.3 + 0.5 * (1 - clamp(t.stateTimer / (t.aimTotal ?? UNITS.tankAimTime), 0, 1)));
   }
 
   // jets: edge glyph while off-screen, seeker sweep, then the lock
