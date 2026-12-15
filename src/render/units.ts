@@ -568,11 +568,19 @@ export function drawHeli(ctx: CanvasRenderingContext2D, h: Aircraft & { kind: 'h
     ctx.beginPath(); ctx.moveTo(mx, my + 3); ctx.lineTo(mx + 1, my - 2); ctx.lineTo(mx + 13, my - 8); ctx.stroke();
     ctx.strokeStyle = '#2B221D'; ctx.lineWidth = 1.6;
     ctx.beginPath(); ctx.moveTo(mx + 1, my - 2); ctx.lineTo(mx + 13, my - 8); ctx.stroke();
-    const t = h.spin;
-    ctx.save(); ctx.translate(mx + 8 + t * 7.5, my - 10 - t * 6 + t * t * 0.55); ctx.rotate(t * 2.4);
-    ctx.strokeStyle = INK; ctx.lineWidth = 3.4; ctx.beginPath(); ctx.moveTo(-R * 0.42, 0); ctx.lineTo(R * 0.42, 0); ctx.stroke();
-    ctx.strokeStyle = '#3A2E26'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(-R * 0.4, 0); ctx.lineTo(R * 0.4, 0); ctx.stroke();
-    ctx.restore();
+    // The thrown blade whirls (smeared ghost copies sell the spin) and is gone within ~0.6 s,
+    // so a still frame never catches a motionless stick hanging beside the wreck.
+    const t = h.spin, fade = 1 - clamp((t - 3) / 2.5, 0, 1);
+    if (fade > 0) {
+      ctx.save(); ctx.translate(mx + 8 + t * 7.5, my - 10 - t * 6 + t * t * 0.55);
+      for (let k = 2; k >= 0; k--) {
+        ctx.save(); ctx.rotate(t * 5.5 - k * 0.42); ctx.globalAlpha = fade * (k === 0 ? 1 : 0.32 / k);
+        ctx.strokeStyle = INK; ctx.lineWidth = 3.4; ctx.beginPath(); ctx.moveTo(-R * 0.42, 0); ctx.lineTo(R * 0.42, 0); ctx.stroke();
+        if (k === 0) { ctx.strokeStyle = '#3A2E26'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(-R * 0.4, 0); ctx.lineTo(R * 0.4, 0); ctx.stroke(); }
+        ctx.restore();
+      }
+      ctx.restore();
+    }
     ctx.strokeStyle = INK; ctx.lineWidth = 1.6;
     ctx.beginPath(); ctx.moveTo(tx - 6, ty - 5); ctx.lineTo(tx + 6, ty + 5); ctx.stroke();
   }
