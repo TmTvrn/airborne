@@ -114,6 +114,8 @@ export class Game {
   private readonly impactGround: boolean[] = [];
   /** Pending attacks that occupy an attack slot (a commando still aboard its carrier only reserves its impact time). */
   private impactSlots = 0;
+  /** Carrier whose own reservation is ignored while it checks whether it may drop its commando. */
+  private checkingCarrier = -1;
   private puffCount = 0;
   private fireCount = 0;
 
@@ -508,7 +510,7 @@ export class Game {
       this.aircraft.push({
         id: this.id(), kind: 'helicopter', variant: 'gunship', hp, maxHp: hp, x: sx, y: lane, px: sx, py: lane, vx: -speed, vy: 0, alive: true,
         speed, lane, dropXs: [this.rng.range(640, 760) + wing * 50], dropsDone: 0, dropTell: 0, commando: false, commandoDone: false, state: 'flying',
-        spin: 0, tilt: 0, hitFlash: 0, smokeTimer: 0, burn: 0, secondaries: 0, secondaryTimer: 0, stick: 1, hold: 0, salvoLeft: 0, salvoTimer: 0, dodge: 0
+        spin: 0, tilt: 0, hitFlash: 0, smokeTimer: 0, burn: 0, secondaries: 0, secondaryTimer: 0, stick: 1, hold: 0, salvoLeft: 0, dodge: 0
       });
       return;
     }
@@ -639,7 +641,7 @@ export class Game {
         if (a.variant === 'gunship' && a.state === 'dropTell') {
           out.push(now + a.dropTell + this.rocketFlight(a.x - 24, a.y + 10));
           (salvos ??= []).push(a.id);
-        } else if (a.commando && !a.commandoDone) { out.push(now + this.commandoLead(a.x, a.y, Math.abs(a.vx))); mark(1); carriers++; }
+        } else if (a.commando && !a.commandoDone && a.id !== this.checkingCarrier) { out.push(now + this.commandoLead(a.x, a.y, Math.abs(a.vx))); mark(1); carriers++; }
       }
     }
     for (const p of this.enemyProjectiles) {
@@ -699,7 +701,7 @@ export class Game {
   private spendThreat(scale = 1) { this.threatReadyAt = Math.max(this.threatReadyAt, this.elapsed) + this.tune().threatGap * scale * this.strain(); }
   /**
    * Adaptive pressure. The director expects the sandbags to start failing late in the mission (par: intact
-   * to 3:20, one hit by 5:15). Ahead of par it pushes at full rate; at par it spaces attacks slightly; behind
+   * to 3:25, one hit by 5:20). Ahead of par it pushes at full rate; at par it spaces attacks slightly; behind
    * par it eases right off (wider impact gaps, fewer concurrent attacks) so a damaged position can recover.
    * Unanswered attacks still land, so an idle gunner is overrun regardless.
    */
@@ -792,7 +794,7 @@ export class Game {
       if (h.variant === 'gunship') {
         const lead = GUNSHIP_TELL + this.rocketFlight(h.x - 24, h.y + 10);
         if (this.canLaunch(lead)) {
-          h.state = 'dropTell'; h.dropTell = GUNSHIP_TELL; h.salvoLeft = tune.salvo; h.salvoTimer = 0; this.spendThreat();
+          h.state = 'dropTell'; h.dropTell = GUNSHIP_TELL; h.salvoLeft = tune.salvo; this.spendThreat();
           this.events.push({ type: 'tankLock', x: h.x, y: h.y });
           this.sayOnce('gunship', 'GUNSHIP INBOUND', 'AA fire flinches its salvo.', 2.2);
         } else if ((h.hold ?? 0) < 7) {
@@ -812,7 +814,10 @@ export class Game {
     if (active && h.state === 'flying' && h.commando && !h.commandoDone && h.x <= BUNKER.x + UNITS.commandoDropOffset) {
       // The carrier holds over the drop zone (bounded) until the satchel's impact slot is clear; the drop-zone marker stays up meanwhile.
       const lead = this.commandoLead(h.x, h.y, 1);
-      if (this.canLaunch(lead, false, true)) {
+      this.checkingCarrier = h.id;
+      const clear = this.canLaunch(lead, false, true);
+      this.checkingCarrier = -1;
+      if (clear) {
         h.commandoDone = true; this.spawnTrooper(h.x, h.y + 18, true);
         this.events.push({ type: 'commandoWarning', x: h.x, y: h.y }); this.say('COMMANDO DROP', 'Shoot him before he plants the charge!', 1.8);
       } else if ((h.hold ?? 0) > 5) h.commandoDone = true; // no clear window: the drop is called off
@@ -1205,6 +1210,8 @@ export class Game {
     if (ahead) return pick;
     return pick ?? byPref(free) ?? TANK_SLOTS[0];
   }
+  /** Armor parks on one of three staggered ground depths (px; negative = further back), so a group reads as a formation, not a row. */
+  tankDepth(t: Tank) { return ([-5, 0, 5] as const)[t.id % 3]!; }
   /** Slot position with a small per-tank offset, so parked armor never lines up evenly. */
   private slotWithJitter(t: Tank, s: number) { return Math.max(TANK_MIN_X, s + (((t.id * 37) % 11) - 5) * 1.6); }
   private updateTanks(dt: number) {
@@ -1213,11 +1220,13 @@ export class Game {
     for (const t of this.tanks) {
       if (!t.alive) continue;
       t.px = t.x; t.py = t.y; t.recoil = Math.max(0, t.recoil - dt * 4); t.hitFlash = Math.max(0, t.hitFlash - dt * 6);
-      const floor = GROUND_Y - UNITS.tankH;
+      const floor = GROUND_Y - UNITS.tankH + this.tankDepth(t);
       if (t.hp < (t.maxHp ?? 2)) {
         t.smokeTimer -= dt;
         if (t.smokeTimer <= 0) {
-          t.smokeTimer = 0.07; this.addParticle(t.x + 6, t.y - 10, 'smoke', this.fx.range(-6, 12), this.fx.range(-45, -25), 1.4, 4, 14, 'rgba(36,30,28,0.55)');
+          // Thin smoke while lightly damaged, a heavier plume only near death, so the hull stays readable.
+          const heavy = t.hp <= 1;
+          t.smokeTimer = heavy ? 0.08 : 0.16; this.addParticle(t.x + 6, t.y - 10, 'smoke', this.fx.range(-6, 12), this.fx.range(-45, -25), heavy ? 1.3 : 0.9, 3.5, heavy ? 12 : 8, 'rgba(36,30,28,0.5)');
           if (t.hp <= 1 && this.fx.next() < 0.5) this.addParticle(t.x + 6, t.y - 10, 'fire', this.fx.range(-6, 6), this.fx.range(-40, -20), 0.3, 4, 4, COLORS.fire, true);
         }
       }
@@ -1238,7 +1247,8 @@ export class Game {
         if (t.vx !== 0 && this.fx.next() < dt * 8) this.addParticle(t.x + 18, GROUND_Y - 2, 'dust', this.fx.range(10, 40), this.fx.range(-20, -5), 0.7, 3, 7, 'rgba(216,176,122,0.45)');
         if (active) {
           t.shotCooldown -= dt;
-          const aim = Math.min(UNITS.tankAimTime, tune.aim - this.rng.range(0, 0.12));
+          // A strained (behind-par) position gets longer, more readable wind-ups rather than fewer of them.
+          const aim = Math.min(UNITS.tankAimTime, tune.aim + (this.strain() - 1) * 0.4 - this.rng.range(0, 0.12));
           // Aimed shots: per-tank reload, a short global stagger, and a free impact slot on the attack clock.
           if (t.shotCooldown <= 0 && this.elapsed >= this.tankFireReadyAt && this.canLaunch(aim + this.shellFlight(t))) {
             t.state = 'aiming'; t.aimTotal = aim; t.stateTimer = aim; t.vx = 0; this.events.push({ type: 'tankLock', x: t.x, y: t.y });
@@ -1287,7 +1297,7 @@ export class Game {
     for (let i = 0; i < 4; i++) this.addParticle(m.x, m.y, 'fire', Math.cos(t.barrel) * this.fx.range(60, 140), Math.sin(t.barrel) * this.fx.range(60, 140), 0.12, 5, 10, i ? COLORS.fire : COLORS.fireCore, true);
   }
   private tankLand(t: Tank, hard: boolean) {
-    t.y = GROUND_Y - UNITS.tankH; t.vy = 0; t.canopy = false; t.state = 'driving'; t.slotX = this.slotWithJitter(t, this.chooseTankSlot(t) ?? TANK_SLOTS[0]);
+    t.y = GROUND_Y - UNITS.tankH + this.tankDepth(t); t.vy = 0; t.canopy = false; t.state = 'driving'; t.slotX = this.slotWithJitter(t, this.chooseTankSlot(t) ?? TANK_SLOTS[0]);
     if (this.status === 'lost') t.slotX = Math.max(TANK_MIN_X, t.x - this.fx.range(60, 160));
     for (let i = 0; i < 12; i++) this.addParticle(t.x + this.fx.range(-20, 20), GROUND_Y - 2, 'dust', this.fx.range(-60, 60), this.fx.range(-50, -10), 0.8, 3, 10, 'rgba(216,176,122,0.55)');
     this.addTrauma(0.22);
@@ -2046,6 +2056,8 @@ export class Game {
   }
   private cleanup() {
     this.aircraft = this.aircraft.filter(a => a.alive); this.troopers = this.troopers.filter(t => t.alive); this.tanks = this.tanks.filter(t => t.alive); this.mines = this.mines.filter(m => m.alive);
+    // Armor draws back to front (renderers iterate in array order).
+    this.tanks.sort((a, b) => a.y - b.y || a.id - b.id);
     this.aaShells = this.aaShells.filter(s => s.alive); this.mortarShells = this.mortarShells.filter(m => m.alive); this.enemyProjectiles = this.enemyProjectiles.filter(p => p.alive);
     this.explosions = this.explosions.filter(e => e.life > 0); this.particles = this.particles.filter(p => p.alive); this.decals = this.decals.filter(d => d.life > 0);
     this.banzai = this.banzai.filter(g => !g.resolved); this.friendlies = this.friendlies.filter(f => f.alive);

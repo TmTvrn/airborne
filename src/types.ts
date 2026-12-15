@@ -42,8 +42,8 @@ export interface Helicopter extends AirBase {
   hold?: number;
   /** Countdown to the next suppressive rocket a holding gunship puts into the knoll slope. */
   suppress?: number;
-  /** Rockets still to come in the current salvo (late gunships ripple 2-3 rockets) and the gap to the next. */
-  salvoLeft?: number; salvoTimer?: number;
+  /** Rockets still to come in the current salvo (late gunships ripple 2-3 rockets, 0.3 s apart, staying in 'dropTell'). */
+  salvoLeft?: number;
   /** Altitude offset (px) the helicopter is easing toward to stay clear of a falling wreck or another airframe. */
   dodge?: number;
 }

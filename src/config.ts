@@ -53,8 +53,9 @@ export const KNOLL_FOOT_X = 420;
 export const CACTUS = { x: 566, y: GROUND_Y } as const;     // landmark + infantry rally point
 export const RALLY_X = 600;                                   // troops gather just right of the cactus
 // Firing positions for landed armor, spaced wider than a hull so live tanks and wrecks never stack.
-// Uneven spacing (plus a small per-tank jitter) so parked armor never reads as a stamped row.
-export const TANK_SLOTS = [458, 532, 618, 690, 786, 852] as const;
+// Uneven spacing (plus a small per-tank jitter) so parked armor never reads as a stamped row, and kept
+// off the rally grid at the cactus (~x 600-700) so a parked hull never hides the infantry crowd.
+export const TANK_SLOTS = [452, 524, 714, 784, 850, 912] as const;
 /** Closest a tank hull centre may sit to the knoll (treads stay on the flat). */
 export const TANK_MIN_X = 446;
 
