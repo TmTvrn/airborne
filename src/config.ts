@@ -35,7 +35,7 @@ export const UNITS = {
   tankBarrelOffset: { x: -11.5, y: -9.8 },
   tankBarrelLen: 30,
   commandoDropOffset: 115, // drops on right slope of knoll (x ~255), cleanly inside AA arc
-  commandoLedgeTime: 1.45,
+  commandoLedgeTime: 2.1,
   crushRadius: 26,
   crushStunRadius: 38,
   airMineRadius: 115,
@@ -51,7 +51,8 @@ export const KNOLL: ReadonlyArray<{ x: number; y: number }> = [
 export const KNOLL_FOOT_X = 420;
 export const CACTUS = { x: 566, y: GROUND_Y } as const;     // landmark + infantry rally point
 export const RALLY_X = 600;                                   // troops gather just right of the cactus
-export const TANK_SLOTS = [470, 545, 620] as const;
+// Firing positions for landed armor, spaced wider than a hull so live tanks and wrecks never stack.
+export const TANK_SLOTS = [474, 548, 622, 696, 770, 844] as const;
 
 export function groundAt(x: number) {
   if (x <= KNOLL[0]!.x) return KNOLL[0]!.y;
@@ -72,7 +73,12 @@ export const COLORS = {
 } as const;
 
 export const LIMITS = {
-  aaShells: 8, mortarShells: 4, enemyProjectiles: 14, helicopters: 6, transports: 2, jets: 2, infantry: 16, tanks: 3, particles: 1400, decals: 36
+  aaShells: 8, mortarShells: 4, enemyProjectiles: 14, helicopters: 8, transports: 3, jets: 3, infantry: 18, tanks: 5, particles: 400, decals: 32,
+  // Sprite-particle budgets. Smoke, dust and fire puffs are drawn with drawImage, and Chrome's 2D canvas
+  // force-flushes a frame that references more than ~250 images, which multiplies render cost. These caps
+  // keep particle images to ~160 per frame, leaving headroom for unit sprites and wreck smoke.
+  puffs: 90, fireParticles: 70,
+  wrecks: 3
 } as const;
 
 export const WEAPONS = {
@@ -90,7 +96,17 @@ export const WEAPONS = {
 } as const;
 
 export type SpawnKind = 'helicopter' | 'transport' | 'jet';
-export interface SpawnSpec { time: number; kind: SpawnKind; drops?: 1 | 2 | 3; exact?: boolean; phaseEnd: number; commando?: boolean; lane?: 0 | 1 | 2; variant?: 'troop' | 'gunship'; }
+export interface SpawnSpec {
+  time: number; kind: SpawnKind; drops?: 1 | 2 | 3; exact?: boolean; phaseEnd: number; commando?: boolean; lane?: 0 | 1 | 2; variant?: 'troop' | 'gunship';
+  /** Formation size: helicopters fly in echelon (2-3 abreast, staggered), jets in pairs. */
+  count?: 1 | 2 | 3;
+  /** Tanks carried by a transport (dropped one after another). */
+  cargo?: 1 | 2;
+  /** Optional set-piece announcement shown when the wave launches. */
+  caption?: string; captionSub?: string;
+  /** Set-piece jets launch on time instead of waiting for the previous attack to resolve. */
+  force?: boolean;
+}
 
 // Authored six-minute mission with rapid threat escalation. Everything enters from the right.
 export const PHASES = [
@@ -98,95 +114,50 @@ export const PHASES = [
   { start: 150, name: 'COMBINED ARMS' }, { start: 255, name: 'HOLD THE LINE' }
 ] as const;
 
-export const SCHEDULE: SpawnSpec[] = [
-  // Phase 0: CONTACT (0:00-0:36) — immediate drops, first officer & first commando
-  { time: 2, kind: 'helicopter', drops: 1, phaseEnd: 36, exact: true, lane: 1 },
-  { time: 7.5, kind: 'helicopter', drops: 2, phaseEnd: 36 },
-  { time: 13, kind: 'helicopter', drops: 2, phaseEnd: 36, exact: true },
-  { time: 16.5, kind: 'helicopter', drops: 2, phaseEnd: 36, exact: true },
-  { time: 22, kind: 'helicopter', drops: 3, phaseEnd: 36 },
-  { time: 29, kind: 'helicopter', drops: 1, phaseEnd: 36, commando: true, exact: true },
-  // Phase 1: HEAVY DROP (0:36-1:25) — tanks, attack gunships, officers, commandos
-  { time: 37, kind: 'transport', phaseEnd: 85, exact: true },
-  { time: 42, kind: 'helicopter', drops: 2, phaseEnd: 85 },
-  { time: 46.5, kind: 'helicopter', drops: 2, phaseEnd: 85 },
-  { time: 52, kind: 'helicopter', variant: 'gunship', phaseEnd: 85, exact: true },
-  { time: 57, kind: 'helicopter', drops: 3, phaseEnd: 85 },
-  { time: 63, kind: 'transport', phaseEnd: 85, exact: true },
-  { time: 67.5, kind: 'helicopter', drops: 2, phaseEnd: 85 },
-  { time: 72, kind: 'helicopter', drops: 1, phaseEnd: 85, commando: true },
-  { time: 77, kind: 'helicopter', variant: 'gunship', phaseEnd: 85, exact: true },
-  { time: 80.5, kind: 'helicopter', drops: 2, phaseEnd: 85 },
-  // Phase 2: AIR ALARM (1:25-2:30) — jets, missiles, parachute air-mines, overlapping armor & gunships
-  { time: 86, kind: 'jet', phaseEnd: 150, exact: true },
-  { time: 90, kind: 'helicopter', drops: 3, phaseEnd: 150 },
-  { time: 94, kind: 'transport', phaseEnd: 150, exact: true },
-  { time: 99, kind: 'helicopter', variant: 'gunship', phaseEnd: 150, exact: true },
-  { time: 103, kind: 'helicopter', drops: 2, phaseEnd: 150 },
-  { time: 109, kind: 'jet', phaseEnd: 150, exact: true },
-  { time: 113, kind: 'helicopter', drops: 1, phaseEnd: 150, commando: true },
-  { time: 117, kind: 'helicopter', drops: 3, phaseEnd: 150 },
-  { time: 122, kind: 'transport', phaseEnd: 150, exact: true },
-  { time: 126, kind: 'helicopter', variant: 'gunship', phaseEnd: 150, exact: true },
-  { time: 132, kind: 'jet', phaseEnd: 150, exact: true },
-  { time: 136, kind: 'helicopter', drops: 2, phaseEnd: 150 },
-  { time: 141, kind: 'helicopter', drops: 3, phaseEnd: 150 },
-  { time: 145, kind: 'transport', phaseEnd: 150, exact: true },
-  // Phase 3: COMBINED ARMS (2:30-4:15) — sustained multi-threat pressure
-  { time: 151, kind: 'helicopter', drops: 2, phaseEnd: 255, exact: true },
-  { time: 154.5, kind: 'helicopter', variant: 'gunship', phaseEnd: 255, exact: true },
-  { time: 158, kind: 'jet', phaseEnd: 255, exact: true },
-  { time: 162, kind: 'helicopter', drops: 3, phaseEnd: 255 },
-  { time: 167, kind: 'transport', phaseEnd: 255, exact: true },
-  { time: 171, kind: 'helicopter', drops: 1, phaseEnd: 255, commando: true },
-  { time: 175, kind: 'helicopter', drops: 2, phaseEnd: 255 },
-  { time: 179, kind: 'jet', phaseEnd: 255, exact: true },
-  { time: 183, kind: 'helicopter', variant: 'gunship', phaseEnd: 255, exact: true },
-  { time: 187, kind: 'helicopter', drops: 3, phaseEnd: 255 },
-  { time: 192, kind: 'transport', phaseEnd: 255, exact: true },
-  { time: 196, kind: 'helicopter', drops: 2, phaseEnd: 255 },
-  { time: 200, kind: 'jet', phaseEnd: 255, exact: true },
-  { time: 204, kind: 'helicopter', drops: 1, phaseEnd: 255, commando: true },
-  { time: 208, kind: 'helicopter', variant: 'gunship', phaseEnd: 255, exact: true },
-  { time: 212, kind: 'helicopter', drops: 3, phaseEnd: 255 },
-  { time: 217, kind: 'transport', phaseEnd: 255, exact: true },
-  { time: 221, kind: 'jet', phaseEnd: 255, exact: true },
-  { time: 225, kind: 'helicopter', drops: 2, phaseEnd: 255 },
-  { time: 229, kind: 'helicopter', drops: 3, phaseEnd: 255 },
-  { time: 233, kind: 'helicopter', variant: 'gunship', phaseEnd: 255, exact: true },
-  { time: 237, kind: 'transport', phaseEnd: 255, exact: true },
-  { time: 241, kind: 'helicopter', drops: 1, phaseEnd: 255, commando: true },
-  { time: 245, kind: 'jet', phaseEnd: 255, exact: true },
-  { time: 249, kind: 'helicopter', drops: 3, phaseEnd: 255 },
-  // Phase 4: HOLD THE LINE (4:15-6:00) — weaving missiles, heavy armor & non-stop assault
-  { time: 256, kind: 'jet', phaseEnd: 360, exact: true },
-  { time: 259, kind: 'helicopter', drops: 3, phaseEnd: 360 },
-  { time: 262, kind: 'transport', phaseEnd: 360, exact: true },
-  { time: 266, kind: 'helicopter', variant: 'gunship', phaseEnd: 360, exact: true },
-  { time: 270, kind: 'helicopter', drops: 2, phaseEnd: 360 },
-  { time: 274, kind: 'jet', phaseEnd: 360, exact: true },
-  { time: 277, kind: 'helicopter', drops: 1, phaseEnd: 360, commando: true },
-  { time: 281, kind: 'helicopter', drops: 3, phaseEnd: 360 },
-  { time: 285, kind: 'transport', phaseEnd: 360, exact: true },
-  { time: 289, kind: 'helicopter', variant: 'gunship', phaseEnd: 360, exact: true },
-  { time: 293, kind: 'jet', phaseEnd: 360, exact: true },
-  { time: 297, kind: 'helicopter', drops: 3, phaseEnd: 360 },
-  { time: 301, kind: 'helicopter', drops: 2, phaseEnd: 360 },
-  { time: 305, kind: 'transport', phaseEnd: 360, exact: true },
-  { time: 309, kind: 'jet', phaseEnd: 360, exact: true },
-  { time: 312, kind: 'helicopter', drops: 1, phaseEnd: 360, commando: true },
-  { time: 315, kind: 'helicopter', variant: 'gunship', phaseEnd: 360, exact: true },
-  { time: 318, kind: 'helicopter', drops: 3, phaseEnd: 360 },
-  { time: 322, kind: 'transport', phaseEnd: 360, exact: true },
-  { time: 325, kind: 'jet', phaseEnd: 360, exact: true },
-  { time: 328, kind: 'helicopter', drops: 3, phaseEnd: 360 },
-  { time: 332, kind: 'helicopter', variant: 'gunship', phaseEnd: 360, exact: true },
-  { time: 335, kind: 'transport', phaseEnd: 360, exact: true },
-  { time: 338, kind: 'jet', phaseEnd: 360, exact: true },
-  { time: 341, kind: 'helicopter', drops: 1, phaseEnd: 360, commando: true },
-  { time: 344, kind: 'helicopter', drops: 3, phaseEnd: 360 },
-  { time: 347, kind: 'jet', phaseEnd: 360, exact: true },
-  { time: 350, kind: 'helicopter', variant: 'gunship', phaseEnd: 360, exact: true },
-  { time: 353, kind: 'helicopter', drops: 2, phaseEnd: 360 },
-  { time: 355, kind: 'jet', phaseEnd: 360, exact: true }
+// Pressure director, per phase. It keeps the field from going quiet and keeps attacks readable:
+// - floor: live hostiles the director tops the field up to (on top of the authored schedule);
+// - gap: seconds between director reinforcements;
+// - threatGap: minimum seconds between attack launches on the pit (tank shot, gunship salvo,
+//   jet missile, banzai charge), so threats arrive one readable beat at a time;
+// - tankGap: minimum seconds between tank shots; banzaiGap: between banzai charges;
+// - tanks: armor the director wants on the field.
+export const DIRECTOR = [
+  { floor: 2, gap: 3.0, threatGap: 6.0, tankGap: 7, banzaiGap: 9, tanks: 0 },
+  { floor: 3, gap: 2.6, threatGap: 6.0, tankGap: 6.5, banzaiGap: 8.5, tanks: 2 },
+  { floor: 4, gap: 2.2, threatGap: 6.0, tankGap: 6.2, banzaiGap: 8.5, tanks: 3 },
+  { floor: 5, gap: 1.8, threatGap: 6.0, tankGap: 6.0, banzaiGap: 8, tanks: 4 },
+  { floor: 6, gap: 1.4, threatGap: 5.8, tankGap: 5.6, banzaiGap: 7.5, tanks: 4 }
+] as const;
+/** Quiet period on new attack launches after the pit takes a hit. */
+export const MERCY_AFTER_HIT = 9;
+
+type RawSpawn = Omit<SpawnSpec, 'phaseEnd'>;
+const h = (time: number, count: 1 | 2 | 3, drops: 1 | 2 | 3, extra: Partial<RawSpawn> = {}): RawSpawn => ({ time, kind: 'helicopter', count, drops, ...extra });
+const gs = (time: number, count: 1 | 2 = 1, extra: Partial<RawSpawn> = {}): RawSpawn => ({ time, kind: 'helicopter', variant: 'gunship', count, exact: true, ...extra });
+const tr = (time: number, cargo: 1 | 2 = 1, extra: Partial<RawSpawn> = {}): RawSpawn => ({ time, kind: 'transport', cargo, exact: true, ...extra });
+const jet = (time: number, count: 1 | 2 = 1, extra: Partial<RawSpawn> = {}): RawSpawn => ({ time, kind: 'jet', count, exact: true, ...extra });
+const commando = (time: number): RawSpawn => ({ time, kind: 'helicopter', count: 1, drops: 1, commando: true });
+
+const RAW_SCHEDULE: RawSpawn[] = [
+  // Phase 0: CONTACT (0:00-0:36) - troop helicopters, chutes in the sky from the first seconds, first pair at 0:11
+  h(2, 1, 2, { exact: true, lane: 1 }), h(7, 1, 3), h(11, 2, 2, { exact: true }), h(17, 1, 3), h(22, 1, 3), commando(28), h(31, 2, 2),
+  // Phase 1: HEAVY DROP (0:36-1:25) - transports land armor early, first gunships, pairs
+  tr(37), h(41, 1, 3), h(46, 2, 2), tr(50), gs(53), h(57, 2, 3), tr(63), h(67, 1, 3), commando(70), gs(74), h(77, 2, 3), tr(81),
+  // Phase 2: AIR ALARM (1:25-2:30) - jets, air mines, two-tank transports
+  jet(86), h(89, 2, 3), tr(93), gs(98), h(101, 1, 3), jet(105), tr(108, 2), h(112, 2, 3), commando(116), jet(120), h(123, 2, 3), gs(127),
+  tr(130, 2), jet(135, 2), h(138, 2, 3), commando(142), gs(145),
+  // Phase 3: COMBINED ARMS (2:30-4:15) - sustained multi-threat pressure, formations of three
+  h(151, 2, 3, { exact: true }), tr(153, 2), jet(158), gs(162), h(165, 2, 3), commando(169), tr(172, 2), jet(177, 2), h(180, 3, 2), gs(185),
+  tr(189, 2), jet(193), h(196, 2, 3), gs(199), tr(201, 2), h(204, 3, 3, { exact: true }), jet(207), commando(212), tr(216, 2), h(219, 2, 3),
+  jet(223, 2), gs(227), h(230, 3, 2), tr(234, 2), jet(238), h(242, 3, 3), commando(246), gs(249), tr(252),
+  // Phase 4: HOLD THE LINE (4:15-6:00) - weaving missiles, heavy armor, non-stop formations
+  jet(256, 2), h(258, 3, 3), tr(261, 2), gs(265, 2), h(269, 3, 3), jet(273), commando(276), tr(278, 2), h(282, 3, 3), gs(286), jet(290, 2),
+  tr(293, 2), h(296, 3, 3), gs(300), jet(304), h(307, 3, 3), tr(310, 2), commando(313), gs(315.5),
+  // Set-piece: ALL-OUT ASSAULT (5:18-5:33) - formations, heavy transports, a gunship pair and a jet pair at once
+  tr(318.5, 2), h(320, 3, 3, { exact: true, caption: 'ALL-OUT ASSAULT', captionSub: 'Everything they have, at once. Hold!' }), tr(322, 2), gs(324, 2),
+  h(326, 3, 3, { exact: true }), tr(329, 2), h(330.5, 2, 3, { exact: true }), jet(331.4, 2, { force: true }),
+  h(337, 3, 3), gs(340), jet(343, 2), tr(345, 2), commando(347), h(350, 3, 3), jet(353), h(355, 2, 2)
 ];
+
+const phaseEndFor = (t: number) => PHASES.find(p => p.start > t)?.start ?? MISSION_SECONDS;
+export const SCHEDULE: SpawnSpec[] = RAW_SCHEDULE.map(s => ({ ...s, phaseEnd: phaseEndFor(s.time) }));
