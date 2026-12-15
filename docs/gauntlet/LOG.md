@@ -10,6 +10,7 @@ scores the screenshots + `telemetry.json` against `RUBRIC.md`.
 | 1 | 15 | 10 | 14 | 12 | 11 | 12 | **74** | FAIL (D2 67%) |
 | 2 | 14 | 11 | 14 | 11 | 11 | 12.5 | **73.5** | FAIL (total; all dims ≥ 70%) |
 | 3 | 15 | 10 | 15 | 11.5 | 11 | 11.5 | **74** | FAIL (D2 67%) |
+| 4 | 15 | 11 | 15 | 11 | 11.5 | 12.5 | **76** | FAIL (total; all dims ≥ 70%) |
 
 ## Round 0 → 1 defects addressed
 1. Empty battlefield, no escalation → density director (avg peak hostiles 1.3–1.9 → 4.7 → 23.7 by phase).
@@ -38,6 +39,13 @@ scores the screenshots + `telemetry.json` against `RUBRIC.md`.
 3. FX look like projectiles (dart-like debris streaks) and a 220 px hit-flash disc erases its target.
 4. The climax has no incoming fire (0 rounds in 05) and the position is untouched until 5:02.
 5. In-world overlays clip ("SATCHEL CH RGE") and occlude (title panel over a transport, tags over their own unit).
+
+## Round 4 → 5 top defects (from the Blind Critic)
+1. Telegraph coverage dips at the climax (0.4–0.6 in the last 25 s); rockets and MG bursts have no wind-up; one stripe style for every threat class.
+2. Explosions are one generic blob cluster; no visible hit-flash; small muzzle flash; anonymous debris.
+3. Enemy fire camouflages against the dusk palette and the red defeat wash.
+4. No last-30 s crescendo; the relief leaves tanks and paratroopers intact; identical relief jets.
+5. HUD/caption layers collide with in-world elements ("DEMO PLAY" over a label, caption over the jet lane, off-frame lock source, "ARMOR" word clutter).
 
 ## Harness changes
 - Round 2: the 07 defeat capture is now a *fighting* loss (autopilot on its last sandbag from 4:50 until overrun, idle fallback) instead of an idle gunner, so the after-action report shows real numbers. Gameplay frames 01–06 are unchanged fixed-time scenarios.
