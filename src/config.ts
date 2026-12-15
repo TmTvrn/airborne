@@ -97,7 +97,7 @@ export const LIMITS = {
   // enemyProjectiles caps rockets, shells and missiles; strafing tracers have their own cap (tracers) so
   // suppressive fire can never crowd out an aimed attack. infantry caps every live soldier (chutes included),
   // which keeps the ground crowd at ~15: late escalation comes from the sky instead.
-  aaShells: 12, mortarShells: 4, enemyProjectiles: 14, tracers: 11, helicopters: 8, transports: 3, jets: 3, infantry: 15, tanks: 5, particles: 400,
+  aaShells: 12, mortarShells: 4, enemyProjectiles: 14, tracers: 22, helicopters: 8, transports: 3, jets: 3, infantry: 15, tanks: 5, particles: 400,
   // Ground scars (craters, scorch) stay on the field for minutes and recycle oldest-first past this many.
   decals: 64,
   // Sprite-particle budgets. Smoke, dust and fire puffs are drawn with drawImage, and Chrome's 2D canvas
@@ -154,18 +154,49 @@ export const PHASES = [
 //   wind-ups overlap, the hits still arrive one answerable beat at a time;
 // - tankGap: per-tank reload between aimed shots; banzaiGap: between banzai charges;
 // - aim: tank aiming wind-up (s); salvo: rockets per gunship attack; tanks: armor the director wants;
-// - strafe / strafeGap: tracer rounds per gunship strafing burst and seconds between bursts, doorGun:
-//   seconds between troop-ship door-gun bursts, tracers: machine-gun rounds allowed in flight at once
-//   (suppressive fire raking the slope, never the pit; it climbs phase by phase up to LIMITS.tracers).
+// - strafe / strafeGap: tracer rounds per gunship strafing burst and seconds between bursts, doorGun /
+//   doorBurst: seconds between troop-ship door-gun bursts and rounds per burst, tracers: machine-gun rounds
+//   allowed in flight at once (suppressive fire raking the slope, never the pit; it climbs phase by phase
+//   up to LIMITS.tracers);
+// - strafeClear: machine guns hold fire while an aimed impact on the pit is due within this many seconds,
+//   and assaultHold: they also hold for a ground assault (early phases, so the first charges read cleanly;
+//   from COMBINED ARMS the slope is raked through everything);
+// - suppress / suppressBusy: heavy suppressive rounds (tank ranging shells, slope rockets) allowed in flight
+//   while the pit is quiet / while an attack is in progress, and rangeGap: seconds between a tank's ranging shots;
+// - pincer: once the position is ahead of par, a ground assault may land this close (s) to another attack,
+//   so the gunner needs both weapons at once (chip damage for a skilled player from AIR ALARM on);
+// - idleReload: reload speed multiplier for armor while no telegraphed attack is on the field (keeps a
+//   readable wind-up going instead of dead air).
 export const DIRECTOR = [
-  { floor: 3, cap: 5, gap: 2.4, threatGap: 2.5, maxAttacks: 1, impactGap: 3.0, tankGap: 7, banzaiGap: 3.6, aim: 2.0, salvo: 1, tanks: 0, strafe: 2, strafeGap: 3.0, doorGun: 6.0, tracers: 3 },
-  { floor: 4, cap: 7, gap: 2.0, threatGap: 2.4, maxAttacks: 2, impactGap: 2.6, tankGap: 6.5, banzaiGap: 5.0, aim: 2.0, salvo: 1, tanks: 2, strafe: 4, strafeGap: 3.0, doorGun: 5.0, tracers: 5 },
-  { floor: 8, cap: 13, gap: 1.6, threatGap: 2.0, maxAttacks: 2, impactGap: 2.8, tankGap: 6.0, banzaiGap: 5.0, aim: 1.95, salvo: 1, tanks: 3, strafe: 4, strafeGap: 2.8, doorGun: 5.0, tracers: 7 },
-  { floor: 11, cap: 18, gap: 1.3, threatGap: 1.6, maxAttacks: 3, impactGap: 2.5, tankGap: 5.2, banzaiGap: 4.6, aim: 1.9, salvo: 2, tanks: 4, strafe: 7, strafeGap: 2.5, doorGun: 5.0, tracers: 8 },
-  { floor: 15, cap: 26, gap: 1.0, threatGap: 1.3, maxAttacks: 3, impactGap: 2.2, tankGap: 4.6, banzaiGap: 4.2, aim: 1.85, salvo: 3, tanks: 4, strafe: 8, strafeGap: 2.2, doorGun: 4.5, tracers: 11 }
+  { floor: 3, cap: 5, gap: 2.4, threatGap: 2.5, maxAttacks: 2, impactGap: 3.0, tankGap: 7, banzaiGap: 2.4, aim: 2.0, salvo: 1, tanks: 0,
+    strafe: 2, strafeGap: 3.0, doorGun: 3.6, doorBurst: 4, tracers: 5, strafeClear: 4.2, assaultHold: true, suppress: 2, suppressBusy: 1, rangeGap: [2.2, 3.8], pincer: 4.2, idleReload: 1 },
+  { floor: 4, cap: 7, gap: 2.0, threatGap: 2.4, maxAttacks: 2, impactGap: 2.6, tankGap: 5.0, banzaiGap: 3.2, aim: 2.0, salvo: 1, tanks: 2,
+    strafe: 6, strafeGap: 2.8, doorGun: 3.6, doorBurst: 3, tracers: 8, strafeClear: 3.2, assaultHold: true, suppress: 2, suppressBusy: 1, rangeGap: [2.0, 3.4], pincer: 4.2, idleReload: 3 },
+  { floor: 8, cap: 13, gap: 1.6, threatGap: 2.0, maxAttacks: 2, impactGap: 2.8, tankGap: 6.0, banzaiGap: 5.0, aim: 1.95, salvo: 1, tanks: 3,
+    strafe: 7, strafeGap: 2.4, doorGun: 4.0, doorBurst: 3, tracers: 11, strafeClear: 2.4, assaultHold: true, suppress: 3, suppressBusy: 1, rangeGap: [1.8, 3.0], pincer: 2.0, idleReload: 2 },
+  { floor: 11, cap: 18, gap: 1.3, threatGap: 1.6, maxAttacks: 3, impactGap: 2.5, tankGap: 5.2, banzaiGap: 4.6, aim: 1.9, salvo: 2, tanks: 4,
+    strafe: 7, strafeGap: 2.2, doorGun: 4.0, doorBurst: 4, tracers: 11, strafeClear: 1.4, assaultHold: false, suppress: 3, suppressBusy: 2, rangeGap: [1.5, 2.6], pincer: 1.6, idleReload: 2 },
+  { floor: 15, cap: 26, gap: 1.0, threatGap: 1.3, maxAttacks: 3, impactGap: 2.2, tankGap: 4.6, banzaiGap: 4.2, aim: 1.85, salvo: 3, tanks: 4,
+    strafe: 10, strafeGap: 1.6, doorGun: 3.2, doorBurst: 4, tracers: 22, strafeClear: 0.5, assaultHold: false, suppress: 5, suppressBusy: 4, rangeGap: [1.0, 1.9], pincer: 1.4, idleReload: 2 }
 ] as const;
 /** Quiet period on new attack launches after the pit takes a hit. */
 export const MERCY_AFTER_HIT = 6;
+/**
+ * Adaptive pressure. Par: the sandbags are expected to start failing mid-mission (intact until `par[0]` s,
+ * one hit by `par[1]` s). strain scales attack spacing (wind-up gaps, impact gaps, reloads) by how far the
+ * position is ahead of par (negative deficit) or behind it; behind par the director eases right off so a damaged
+ * position can recover, and on its last sandbag it never drops below `lastStand`. At par it is `even` until the
+ * first sandbag is due and `evenLate` after (breathing room once a hit has been taken). While the position stays
+ * ahead of par the push hardens over `ramp` seconds: strain falls to `rampFloor` x and the pincer gap to
+ * `rampPincer` x, so a skilled gunner takes chip damage in the middle phases instead of coasting.
+ */
+export const PRESSURE = {
+  par: [105, 285] as const,
+  ahead2: 0.65, ahead1: 0.75, even: 1.08, evenLate: 1.3, behind1: 1.55, behind2: 2.1, lastStand: 2.6,
+  ramp: 40, rampFloor: 0.65, rampPincer: 0.5,
+  /** For `recover` seconds after a sandbag is lost, strain is at least `recoverStrain`. */
+  recover: 30, recoverStrain: 1.5
+};
 
 type RawSpawn = Omit<SpawnSpec, 'phaseEnd'>;
 const h = (time: number, count: 1 | 2 | 3, drops: 1 | 2 | 3, extra: Partial<RawSpawn> = {}): RawSpawn => ({ time, kind: 'helicopter', count, drops, ...extra });
@@ -192,7 +223,7 @@ const RAW_SCHEDULE: RawSpawn[] = [
   tr(293, 2), h(296, 3, 2), gs(300, 2), jet(304), h(307, 3, 3), tr(310, 2), commando(313), gs(315.5, 2),
   // Set-piece: ALL-OUT ASSAULT (5:18-5:33) - formations, heavy transports, a gunship pair and a jet pair at once
   tr(318.5, 2), h(320, 3, 3, { exact: true, caption: 'ALL-OUT ASSAULT', captionSub: 'Everything they have, at once. Hold!' }), tr(322, 2), gs(324, 2),
-  h(326, 3, 3, { exact: true }), tr(329, 2), h(330.5, 2, 3, { exact: true }), jet(331.4, 2, { force: true }), gs(333, 2),
+  h(326, 3, 3, { exact: true }), tr(329, 2), h(330.5, 2, 3, { exact: true }), jet(328.6, 2, { force: true }), gs(333, 2),
   h(337, 3, 3), gs(340, 2), jet(343, 2), tr(345, 2), commando(347), h(350, 3, 3), gs(351, 2), jet(353), h(355, 2, 2)
 ];
 
