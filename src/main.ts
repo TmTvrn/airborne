@@ -42,9 +42,9 @@ let manualQA = urlParams.has('qa');
 // While the title card is up, a silent demo plays behind it: the QA autopilot fights a mid-mission
 // wave (fixed seed, fixed 60 Hz steps), so the battlefield is alive before the first click.
 // It drives its own InputState, drops every sim event (no audio) and hides captions.
-// The demo cycles through short segments of the mission (dusk climax first), cutting through a
-// quick fade so the title always has fresh action behind it.
-const ATTRACT_SEGMENTS = [312, 204, 262, 150] as const;
+// The demo cycles through short segments of the mission (mid COMBINED ARMS first: busy below the
+// logo cartouche, clear around it), cutting through a quick fade so the title always has fresh action.
+const ATTRACT_SEGMENTS = [190, 312, 150, 262] as const;
 const ATTRACT_SEGMENT_SECONDS = 30;
 const ATTRACT_PREROLL = 5;     // seconds simulated up front so the sky is already busy
 const attractInput: InputState = { mouse: { x: 600, y: 200 }, fireHeld: false, focused: true };
