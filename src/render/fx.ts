@@ -906,7 +906,7 @@ function blastDebris(e: Explosion, seed: number, fam: Fam) {
     const hc = rnd(i + 55);
     const cls = shape === Chunk.Clod ? 2 : fam === Fam.Air ? (hc < 0.4 ? 5 : hc < 0.7 ? 1 : 0) : armour ? (hc < 0.45 ? 3 : hc < 0.75 ? 4 : 0) : hc < 0.35 ? 1 : 0;
     const size = (1.5 + 2.3 * rnd(i + 40)) * Math.max(0.75, sc) * shrink * (shape === Chunk.Blade ? 0.9 : shape === Chunk.Wheel ? 0.9 : 1);
-    pushShard(x, y, vx, vy, size, age * (5 + 8 * rnd(i + 45)) + rnd(i + 46) * TAU, i % 4 === 0 && shape !== Chunk.Clod, cls, shape);
+    pushShard(x, y, vx, vy, size * 0.8, age * (5 + 8 * rnd(i + 45)) + rnd(i + 46) * TAU, i % 4 === 0 && shape !== Chunk.Clod, cls, shape);
   }
 }
 
@@ -1357,7 +1357,7 @@ export function drawParticles(ctx: CanvasRenderingContext2D, g: Game, a: number,
         const hot = shape === Chunk.Turret ? k > 0.08 : cls !== 2 && k > 0.25 && sp > 40 && (p.size >= 5 || hash01(p.id * 3.3) < 0.3);
         // Hero pieces (turret, rotor blades, big panels) draw a touch larger than their sim size.
         const big = shape === Chunk.Turret ? 1.1 : shape === Chunk.Blade ? (p.size >= 5 ? 1.2 : 1.05) : shape === Chunk.Panel && p.size >= 5 ? 1.25 : 1.15;
-        pushShard(x, y, p.vx, p.vy, p.size * (cls === 2 ? 0.85 : big) * Math.min(1, k * 3), p.angle, hot, cls, shape);
+        pushShard(x, y, p.vx, p.vy, p.size * (cls === 2 ? 0.85 : big) * (shape === Chunk.Turret ? 1 : 0.76) * Math.min(1, k * 3), p.angle, hot, cls, shape);
         break;
       }
       case 'fire': {
@@ -1368,14 +1368,14 @@ export function drawParticles(ctx: CanvasRenderingContext2D, g: Game, a: number,
         const inBlast = insideBlast(x, y);
         const young = (1 - k) * p.maxLife < FLASH_HOLD && (p.color === COLORS.fireCore || p.vx * p.vx + p.vy * p.vy > 4900);
         const stage = k > 0.62 ? 0 : k > 0.3 ? 1 : 2, aa = (k > 0.5 ? 1 : 0.6) * (inBlast ? 0.8 : 1), cols = young ? WHITE_HOT : FIRE_LAYERS[stage]!;
-        const r = Math.max(0.6, p.size) * (inBlast ? 0.34 : 0.78) * (0.84 + 0.16 * Math.sin(clock * 47 + p.spin * 11));
+        const r = Math.max(0.6, p.size) * (inBlast ? 0.3 : 0.56) * (0.84 + 0.16 * Math.sin(clock * 47 + p.spin * 11));
         if (stage === 0 && r > 6) { const pb = fb.path('#FF9A3A', 0.22 * aa, 'lighter'); const rr = r * 1.4; pb.moveTo(x + rr, y); pb.arc(x, y, rr, 0, TAU); }
         // Fast licks (a blast throwing fire out) trail back toward where they came from, a starburst of
         // comets; as they slow they turn upward and lean with the wind.
         const spd = Math.hypot(p.vx, p.vy) || 1, fast = smoothstep(40, 140, spd);
         let dx = (-p.vx / spd) * fast + (clamp(-p.vx * 0.006, -0.8, 0.8) + Math.sin(clock * 9 + p.spin * 7) * 0.12) * (1 - fast), dy = (-p.vy / spd) * fast - (1 - fast);
         const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
-        const L = r * (1.7 + 0.5 * Math.sin(clock * 23 + p.spin * 5)) * (stage === 0 ? 0.9 : stage === 1 ? 1.25 : 1.05);
+        const L = r * (1.25 + 0.3 * Math.sin(clock * 23 + p.spin * 5)) * (stage === 0 ? 0.9 : stage === 1 ? 1.15 : 1);
         // Rim over, body and core additive: licks blend into the fireball instead of sitting on it as flat drops.
         flameInto(fb.path(cols[0], 0.78 * aa), x, y, r, dx, dy, L);
         if (r > 3.2 && stage < 2 && !inBlast) flameInto(fb.path(cols[1], 0.8 * aa, 'lighter'), x, y + r * 0.1, r * 0.6, dx, dy, L * 0.62);
@@ -1470,7 +1470,7 @@ export function drawParticle(ctx: CanvasRenderingContext2D, p: Particle, a: numb
     }
     case 'debris': {
       const cls = chunkClass(p);
-      pushShard(x, y, p.vx, p.vy, p.size * (cls === 2 ? 0.85 : 1.15), p.angle, false, cls, chunkOf(p, cls));
+      pushShard(x, y, p.vx, p.vy, p.size * (cls === 2 ? 0.85 : 1.15) * 0.76, p.angle, false, cls, chunkOf(p, cls));
       flushShards(ctx);
       break;
     }
