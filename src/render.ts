@@ -35,7 +35,8 @@ export function render(ctx: CanvasRenderingContext2D, g: Game, alpha: number, sc
   drawParticles(ctx, g, alpha, false);
   drawBunker(ctx, g, dusk);
   drawParticles(ctx, g, alpha, true);
-  drawAimAids(ctx, g);
+  // Aim guides belong to a player at the gun: not to the title demo or the pause screen.
+  if (showCursor) drawAimAids(ctx, g);
   drawWarnings(ctx, g);
   ctx.restore();
   drawGrade(ctx, g, dusk);

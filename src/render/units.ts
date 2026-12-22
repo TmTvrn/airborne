@@ -594,7 +594,7 @@ function inked(ctx: CanvasRenderingContext2D, col: string, width: number, under 
 function candy(ctx: CanvasRenderingContext2D, width: number, speed = 90, flash = false, seg = 9) {
   const cap = ctx.lineCap;
   ctx.setLineDash([]);
-  ctx.strokeStyle = TEL_UNDER; ctx.lineWidth = width + 3.6; ctx.stroke();
+  ctx.strokeStyle = TEL_UNDER; ctx.lineWidth = width + 2.4; ctx.stroke();
   ctx.strokeStyle = flash ? TEL : TEL_HOT; ctx.lineWidth = width; ctx.stroke();
   ctx.lineCap = 'butt';
   ctx.setLineDash([seg, seg * 0.72]); ctx.lineDashOffset = still() ? 0 : -clock * speed;
@@ -752,7 +752,7 @@ const telA = (s: number) => smoothstep(0.06, 0.42, s);
 /** Opacity of a long line or arc: full for the next hit, about 70% for the one after (same pattern, softer). */
 const lineA = (s: number) => telA(s) * (0.7 + 0.3 * smoothstep(0.82, 0.98, s));
 /** Stroke width of a telegraph: `w` for the next threat to hit, about 75% of it for the one after. */
-const telW = (s: number, w = 2.8) => w * (0.75 + 0.25 * smoothstep(0.82, 0.98, s));
+const telW = (s: number, w = 2.8) => w * 0.76 * (0.75 + 0.25 * smoothstep(0.82, 0.98, s));
 /** Alpha of the rank-2+ (muted) form of a wind-up on the unit itself. */
 const markerAlpha = (s: number) => s < 0 ? 0 : 0.9 * (1 - smoothstep(0.05, 0.42, s));
 /** Alpha of rank-0/1 labels and plates. */
@@ -3095,13 +3095,13 @@ function groundStrip(ctx: CanvasRenderingContext2D, g: Game, lead: Trooper, comm
     else if (down) ctx.lineTo(xx, yAt(xx)); else { ctx.moveTo(xx, yAt(xx)); down = true; }
     if (xx <= x1) break;
   }
-  ctx.globalAlpha = alpha * (committed ? 0.62 : 0.45);
+  ctx.globalAlpha = alpha * (committed ? 0.34 : 0.24);
   ctx.globalCompositeOperation = 'lighter';
-  ctx.strokeStyle = gr; ctx.lineWidth = 13 * sz; ctx.stroke();
-  ctx.globalAlpha = alpha * (committed ? 0.5 : 0.36); ctx.lineWidth = 5 * sz; ctx.stroke();
+  ctx.strokeStyle = gr; ctx.lineWidth = 10 * sz; ctx.stroke();
+  ctx.globalAlpha = alpha * (committed ? 0.3 : 0.22); ctx.lineWidth = 4 * sz; ctx.stroke();
   ctx.globalCompositeOperation = 'source-over';
   // flat chevrons (squashed: they lie on the ground), inked so they hold on day sand and dusk ground, marching toward the pit
-  const gap = 16 * (0.7 + 0.3 * sz), speed = committed ? 66 : 26, shift = still() ? 0 : (clock * speed) % gap;
+  const gap = 24 * (0.7 + 0.3 * sz), speed = committed ? 66 : 26, shift = still() ? 0 : (clock * speed) % gap;
   const hot = committed && blink(9, 0.5);
   const col = committed ? TEL : '#FF6A2A';
   const span = x0 - x1;
@@ -3113,7 +3113,7 @@ function groundStrip(ctx: CanvasRenderingContext2D, g: Game, lead: Trooper, comm
     const tip = (x - x1) / span;                   // 0 at the head of the strip, 1 at the squad
     ctx.globalAlpha = alpha * (0.5 + 0.5 * smoothstep(1, 0.55, tip)) * smoothstep(0, 0.07, tip) * smoothstep(1, 0.9, tip);
     // chevron pointing along (c, sn): 10 px long, 5 px half-width across the lane
-    const L = 5 * sz, Hh = 5 * sz, T = 3.6 * sz;
+    const L = 4.4 * sz, Hh = 4 * sz, T = 3 * sz;
     ctx.beginPath();
     ctx.moveTo(x + c * L, y + sn * L);
     ctx.lineTo(x - c * L - sn * Hh, y - sn * L + c * Hh);
@@ -3376,8 +3376,9 @@ function drawThreat(ctx: CanvasRenderingContext2D, g: Game, v: ThreatView, ringM
 }
 
 export function drawWarnings(ctx: CanvasRenderingContext2D, g: Game) {
-  // Nothing telegraphs once the mission is over (relief or lost).
-  if (g.status !== 'active' || !telegraphsLive) return;
+  // Nothing telegraphs once the mission is over (relief or lost), nor behind the title: the attract demo is
+  // key art, not a playfield.
+  if (g.status !== 'active' || !telegraphsLive || demoView) return;
   ctx.save();
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   // (suppressive fire never threatens the pit and carries no telegraph: its dust kicks show where it lands)
@@ -3393,8 +3394,6 @@ export function drawWarnings(ctx: CanvasRenderingContext2D, g: Game) {
   for (const v of ranked) v.hasLine = telA(v.s) > 0.03 && layoutLine(g, v);
   // lines fade where they cross the player's reticle (the aim point is never hidden by a telegraph)
   retOn = !demoView; retX = g.lastInput.mouse.x; retY = g.lastInput.mouse.y;
-  // every loaded tank in range that is not laying its gun yet: a laser sight from the barrel
-  for (const t of g.tanks) if (t.state !== 'aiming') drawTankLaser(ctx, t, tankLoaded(t));
   // back to front: markers first, the next threat to hit last (on top)
   for (let i = ranked.length - 1; i >= 0; i--) drawThreat(ctx, g, ranked[i]!, ringMine);
   // the pit itself carries ONE alert glyph (every countdown otherwise rides its own threat)
