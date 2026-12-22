@@ -1426,6 +1426,7 @@ export function drawJet(ctx: CanvasRenderingContext2D, j: Aircraft & { kind: 'je
     flameCone(ctx, nx - 2, ny, 30 * fl, 4.8, 'rgba(255,96,40,0.9)', '#FFB347', '#FFF6D8');
   }
   if (s) drawUnit(ctx, 'jet', s, 'hostile', j.hitFlash, dusk);
+  else { ctx.fillStyle = '#B88A55'; ctx.strokeStyle = INK; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(-40, 0); ctx.lineTo(30, -8); ctx.lineTo(30, 8); ctx.closePath(); ctx.fill(); ctx.stroke(); }
   if (dying) {
     // fire glowing through the torn spine of the burnt-out airframe
     const fl = still() ? 0.85 : 0.7 + 0.3 * Math.sin(clock * 33 + j.id);
@@ -1433,7 +1434,6 @@ export function drawJet(ctx: CanvasRenderingContext2D, j: Aircraft & { kind: 'je
     ctx.drawImage(getPuff('', true), X(0.55) - 9 * fl, Y(0.45) - 9 * fl, 18 * fl, 18 * fl);
     ctx.restore();
   }
-  else { ctx.fillStyle = '#B88A55'; ctx.strokeStyle = INK; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(-40, 0); ctx.lineTo(30, -8); ctx.lineTo(30, 8); ctx.closePath(); ctx.fill(); ctx.stroke(); }
   if (dying) return;
   strobe(ctx, X(0.955), Y(0.05), j.id * 0.41);
   strobe(ctx, X(0.58), Y(0.86), j.id * 0.41 + 0.5);
