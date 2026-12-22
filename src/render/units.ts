@@ -2616,12 +2616,9 @@ function gappedPath(ctx: CanvasRenderingContext2D, p: ArrayLike<number>, rank: n
 
 /** Strokes a telegraph line (`stroke` strokes the current path): full where it is clear, faded to a ghost where it gives way to a higher-ranked line. */
 function yieldLine(ctx: CanvasRenderingContext2D, p: ArrayLike<number>, rank: number, stroke: () => void) {
-  const gave = gappedPath(ctx, p, rank);
+  // Where a higher-ranked line runs, this one simply stops: a faint ghost of it alongside read as a glitch.
+  gappedPath(ctx, p, rank);
   stroke();
-  if (!gave) return;
-  const a = ctx.globalAlpha;
-  gappedPath(ctx, p, rank, true);
-  ctx.globalAlpha = a * 0.28; stroke(); ctx.globalAlpha = a;
 }
 
 /** Point and heading at fraction `f` of the polyline's length. */
@@ -2778,7 +2775,10 @@ function drawIncoming(ctx: CanvasRenderingContext2D, pr: EnemyProjectile, v: Thr
     lineArrow(ctx, v.pts, missile ? 12 : 10, hot);
   }
   ctx.globalAlpha = Math.max(a, 0.9);
-  if (missile) missileRing(ctx, pr.x, pr.y, (s >= 0.5 ? 27 : 23) + pulse(12, pr.id) * 3, s >= 0.5 ? 2.6 : 2.2, pr.id, hot, etaFill(v));
+  // Two missiles flying together get one full lock ring (on the nearer one), not a knot of two.
+  const crowded = missile && ranked.some(o => o.kind === 'missile' && o.id !== pr.id && o.eta < v.eta && Math.hypot(o.x - pr.x, o.y - pr.y) < 52);
+  if (crowded) chevronRing(ctx, pr.x, pr.y, 13, 5, 1.8, pr.id, hot);
+  else if (missile) missileRing(ctx, pr.x, pr.y, (s >= 0.5 ? 27 : 23) + pulse(12, pr.id) * 3, s >= 0.5 ? 2.6 : 2.2, pr.id, hot, etaFill(v));
   else {
     if (!(v.hasLine && a > 0.5) && !inStandoff(pr.x, pr.y)) {
       // short lead: where the rocket is heading
