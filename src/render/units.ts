@@ -128,8 +128,9 @@ function paintMarkings(x: CanvasRenderingContext2D, name: UnitName, w: number, h
     band(-0.1, 0.4, 0.035, 1.1, main);                                                // nose cap
     roundel(x, X(0.695), Y(0.655), 5, friendly);
   } else if (name === 'tank' || name === 'tank1' || name === 'tank2') {
-    band(0.2, 0.335, 0.8, 0.375, INK); band(0.2, 0.345, 0.8, 0.368, main);            // turret band
-    band(0.16, 0.585, 0.93, 0.645, INK); band(0.16, 0.595, 0.93, 0.635, main);        // hull stripe
+    // short insignia flashes, not full-length pinstripes (those read as candy striping)
+    band(0.42, 0.335, 0.6, 0.375, INK); band(0.43, 0.345, 0.59, 0.368, main);         // turret band
+    band(0.66, 0.585, 0.82, 0.645, INK); band(0.67, 0.595, 0.81, 0.635, main);        // hull flash
     roundel(x, X(0.375), Y(0.255), 3.3, friendly);
   }
   // procedural airframes (gunship, relief jet) paint their own markings
@@ -161,7 +162,7 @@ function buildRim(s: Src, rimColor: string, hair = 0, rimR = 2.1, bias = 1.1) {
 /** Wreck rim: a dim burnt-ember edge (never the live hostile red), lower contrast than any live airframe. */
 const WRECK_RIM = '#6A3017';
 /** Defeat rim: pale cream, so hostiles hold their outline against the red/maroon defeat sky. */
-const LOST_RIM = '#FFE9C6';
+const LOST_RIM = '#E8B48C';
 /**
  * The burnt-out copy of an airframe: the sprite with jagged bites torn out of its edges and a few panels
  * burnt through (seeded per unit, so a wreck never changes shape while it falls). Built once, cached.
@@ -1567,7 +1568,7 @@ function tankLane(g: Game, t: Tank) {
 /** Draw scale of a tank by depth lane: the far lane about 0.9x, the near lane a touch larger. */
 const laneScale = (d: number) => 1 + d * 0.01;
 /** Haze over a far-lane hull's body (0 on the near lanes). */
-const laneHaze = (d: number, dusk: number) => smoothstep(-3, -9, d) * lerp(0.26, 0.32, dusk);
+const laneHaze = (d: number, dusk: number) => smoothstep(-3, -9, d) * lerp(0.12, 0.14, dusk);
 function tankScale(t: Tank) { return laneScale(tankLaneOf.get(t) ?? (isAirTank(t) ? 0 : clamp(t.y - TANK_FLOOR, -12, 8))); }
 
 export function drawTanks(ctx: CanvasRenderingContext2D, g: Game, a: number, dusk: number) {

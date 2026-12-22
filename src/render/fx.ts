@@ -368,6 +368,8 @@ function vectorPuff(b: FillBatch, col: string, x: number, y: number, r: number, 
   if (r > 18) { if (a < 0.3) return; r = 18 + (r - 18) * 0.35; a *= 0.75; }
   // Pale dust and smoke as flat lobes read as cartoon clouds; keep them as a light haze.
   if (r >= 8 && toneLum(col) >= 100) { r *= 0.85; a *= 0.45; }
+  // Dark columns past the sprite budget: faint, or the lobes stack into rows of identical circles.
+  else if (r >= 8) a *= 0.6;
   puffInto(b, col, x, y, r * 0.95, a, seed, lit, density, true);
 }
 function drawSmokeSprites(ctx: CanvasRenderingContext2D) {

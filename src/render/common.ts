@@ -1188,7 +1188,6 @@ export function getColumnSprite(color: string, topColor: string, variant: number
   return c;
 }
 
-const colBatch = new FillBatch();
 /**
  * Rising, rolling smoke column. Volumetric flipbook puffs are born small, dense and dark at the
  * source (underlit by fire when `fireLit`), then swell, roll (each turns as it climbs), drift
@@ -1202,7 +1201,9 @@ export function drawSmokeColumn(ctx: CanvasRenderingContext2D, x: number, y: num
   const n = clamp(Math.round(o.height / (o.width * 1.6)), 4, 6);
   const full = !o.cheap && budget !== 'none' && fxBudget[budget] >= n && fxTotal >= n;
   if (!full && o.optional && (budget === 'none' || fxBudget[budget] < 3 || fxTotal < 3)) return;
-  const body = !full && spend(budget);
+  // A column that cannot pay for its puffs is still one plume sprite (one draw), never a stack of
+  // identical vector circles.
+  const body = !full && (spend(budget) || !o.optional);
   if (body) {
     // Cheap column: the cached plume, skewed downwind with a slow sway.
     const hv = hash01(seed * 3.71 + 0.3), wk = 0.8 + 0.22 * hash01(seed * 5.27 + 0.9), hk = 0.84 + 0.18 * hash01(seed * 8.13 + 0.5);
@@ -1229,10 +1230,8 @@ export function drawSmokeColumn(ctx: CanvasRenderingContext2D, x: number, y: num
     if (a <= 0.03) continue;
     const col = hk < 0.62 ? o.color : top, lit = !!o.fireLit && t < 0.25;
     if (spend(budget)) drawSmokeFrame(ctx, col, j + Math.floor(seed * 13), 0.04 + t * 0.62, px, py, r, a, (hj - 0.5) * 2.6 + t * 1.5 * dir, lit, j & 1 ? -1 : 1);
-    // (Out of sprites: a column with a cached body skips the puff; a bare one keeps a faint vector puff.)
-    else if (!body && !o.optional) puffInto(colBatch, col, px, py, r * 0.85, a * 0.6, seed * 3 + j, lit, 1, true);
+    // (Out of sprites: the cached plume already carries the column, so the young puff is simply skipped.)
   }
-  colBatch.flush(ctx);
   ctx.globalAlpha = 1;
   if (o.fireLit) softHalo(ctx, x, y - o.width * 0.6, o.width * 2.2, o.width * 2.6, 0.7 * o.alpha);
 }

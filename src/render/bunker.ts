@@ -326,13 +326,17 @@ function drawRagdoll(ctx: CanvasRenderingContext2D, x: number, y: number, rot: n
   ];
   ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(scale, scale);
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  // friendly cyan rim round the whole figure (enemy infantry carry a red one), then the ink outline
-  ctx.strokeStyle = COLORS.friendly; ctx.lineWidth = 7.6;
+  // a soft friendly-cyan rim round the whole figure (enemy infantry carry a red one), then the ink outline;
+  // soft, because a full-strength rim made the thrown crew look like stickers
+  const alpha = ctx.globalAlpha;
+  ctx.globalAlpha = alpha * 0.5;
+  ctx.strokeStyle = COLORS.friendly; ctx.lineWidth = 7.2;
   ctx.beginPath(); for (const [u0, v0, u1, v1] of limbs) { ctx.moveTo(u0, v0); ctx.lineTo(u1, v1); } ctx.stroke();
   ctx.fillStyle = COLORS.friendly;
   ctx.beginPath(); ctx.roundRect(-6.4, -7.7, 12.8, 15.8, 4); ctx.fill();
   ctx.beginPath(); ctx.arc(0, -9.6, 6, 0, TAU); ctx.fill();
   if (!down) { ctx.beginPath(); ctx.ellipse(0, -11.6, 8.4, 6.2, 0, Math.PI, TAU); ctx.fill(); }
+  ctx.globalAlpha = alpha;
   ctx.strokeStyle = INK; ctx.lineWidth = 5.4;
   ctx.beginPath(); for (const [u0, v0, u1, v1] of limbs) { ctx.moveTo(u0, v0); ctx.lineTo(u1, v1); } ctx.stroke();
   ctx.fillStyle = INK;
