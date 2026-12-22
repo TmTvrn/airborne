@@ -2,7 +2,7 @@
 
 A six-minute browser arcade defense inspired by Silicon Beach Software's 1984 Macintosh classic **Airborne!** (with a nod to **Banzai!**). You man a gun pit on a low rocky knoll at the left edge of a desert battlefield. Helicopters, cargo planes, paratroopers, tanks, and jets come in from the right. Hold the ridge until the relief wing arrives at sunset.
 
-There is no score and no menu. Click, hold out for six minutes, and win or lose.
+There is no score and no menu. Click, hold out for six minutes, and win or lose. The debrief lists what you stopped, and four service ribbons reward particular feats.
 
 ## Play locally
 
@@ -38,12 +38,12 @@ The layout follows the original game:
 
 | Time | Phase | What's new |
 | --- | --- | --- |
-| 0:00 | Contact | Helicopters drop paratroopers |
-| 1:12 | Banzai | Three (later four) troops at the cactus charge the ridge |
-| 2:25 | Heavy Drop | Transports parachute tanks that shell the pit |
-| 3:46 | Air Alarm | Jets announce themselves at the right edge, then fire a homing missile |
-| 5:04 | Hold the Line | Everything at once, plus commando drops onto the ridge |
-| 6:00 | Relief | A friendly strike wing sweeps in from behind the ridge and clears the field |
+| 0:00 | Contact | Helicopters drop paratroopers. A quiet opening to learn the gun |
+| 0:36 | Heavy Drop | Transports parachute tanks, gunships arrive, troops rally at the cactus and charge |
+| 1:25 | Air Alarm | Jets announce themselves at the right edge, then fire homing missiles; air mines drift down |
+| 2:30 | Combined Arms | Everything together, with a combined assault around 3:12 |
+| 4:15 | Hold the Line | The sky fills; commandos drop onto the ridge |
+| 6:00 | Relief | A friendly strike wing sweeps in and clears the field |
 
 The position takes three hits. Missiles, tank shells, a banzai charge that reaches the sandbags, or a commando landing in the pit each cost one.
 
@@ -53,7 +53,7 @@ The position takes three hits. Missiles, tank shells, a banzai charge that reach
 - Fast, steerable tracer rounds that heat up as you fire.
 - Kills aircraft, missiles, tank shells and paratroopers.
 - Cutting a chute high up is a fatal fall, and the falling body can crush a soldier below. A low cut only stuns.
-- Shooting a tank's chute makes it crash-land.
+- Shooting a tank's chute makes it crash-land. AA rounds don't damage the hull itself.
 - Rounds **ricochet off tanks on the ground**.
 
 **Mortar**
@@ -68,8 +68,8 @@ Each weapon has its own heat bar. The stowed weapon cools 25% faster, which rewa
 | File | Role |
 | --- | --- |
 | `src/config.ts` | Layout measured against the painted plate (ground line, knoll profile, gun pivot), tuning, and the authored spawn schedule |
-| `src/game.ts` | Fixed 60 Hz simulation: weapons, units, banzai groups, damage, relief finale, particles and decals |
-| `src/render.ts` | Canvas 2D renderer: plate crossfade from day to dusk, sprites, procedural rotors, troopers, chutes, explosions, HUD |
+| `src/game.ts` | Fixed 60 Hz simulation: weapons, units, banzai groups, damage, pacing director, relief finale, particles and decals |
+| `src/render.ts`, `src/render/` | Canvas 2D renderer, one module per layer: world, units, effects, gun pit, HUD and screens |
 | `src/audio.ts` | Fully procedural Web Audio: filtered-noise explosions, helicopter chop, jet roar, wind bed |
 | `src/assets.ts` | Image loading; every sprite is optional and falls back to procedural shapes |
 | `src/collision.ts` | Swept circle tests in the target's frame, so fast jets and big transports can't tunnel |

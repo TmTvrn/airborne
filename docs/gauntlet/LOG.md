@@ -80,3 +80,11 @@ Note: judges now contradict each other round to round (wreck visibility, infantr
 - Round 3: render telemetry now replays each captured scene from requestAnimationFrame for 1 s (`sceneFps`, plus median and worst script time per frame), and `telemetry.environment` records the CPU software rasterizer and a Round 0 baseline reference. The old metric (12 back-to-back renders) was dominated by deferred raster flush artifacts and could not tell a fast frame from a stalled one.
 - Round 4: the 07 defeat replays the same continuous run to 4:50 before the last-sandbag stand, so its debrief covers the whole run.
 - Round 7: added shot 08_victory_debrief (the same continuous run 2.6 s after 06), since the climax frame now shows a slim victory strip and the full ceremony slides in afterwards.
+
+## After Round 7: loop stopped, hands-on polish
+
+The loop was stopped at 77/100 (three rounds flat, with judges contradicting each other) in favour of a
+direct polish pass by eye and live play. That pass also reversed some changes made to satisfy the score:
+the opening no longer starts with a charge or a gunship, the telegraph keeper only fills real lulls from
+AIR ALARM on, and the pressure director no longer pushes hard against a gunner who is ahead. These lower
+the telegraph-share metrics above on purpose. The build was not re-scored by a blind judge.
