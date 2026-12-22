@@ -43,12 +43,12 @@ let manualQA = urlParams.has('qa');
 // wave (fixed seed, fixed 60 Hz steps), so the battlefield is alive before the first click.
 // It drives its own InputState, drops every sim event (no audio) and hides captions.
 // The demo cycles through short segments of the mission, cutting through a quick fade so the title always
-// has fresh action. It opens on early COMBINED ARMS: a spaced line of helicopters, a tank floating down
-// under its chute, a charge forming on the slope and the gun firing, all clear of the cartouche. That is
+// has fresh action. It opens on late HEAVY DROP: a transport and a helicopter formation, chutes and armour
+// on the field and the gun firing, all clear of the cartouche. That is
 // lively and readable without the stacked fireballs and smoke of the late phases, so the title renders as
 // smoothly as early gameplay (explosion overdraw is what costs most under software raster). The busier
 // segments come later in the loop.
-const ATTRACT_SEGMENTS = [180, 80, 240, 300] as const;
+const ATTRACT_SEGMENTS = [80, 180, 110, 300] as const;
 const ATTRACT_SEGMENT_SECONDS = 30;
 const ATTRACT_PREROLL = 7;     // seconds simulated up front so the sky is already busy
 const attractInput: InputState = { mouse: { x: 600, y: 200 }, fireHeld: false, focused: true };

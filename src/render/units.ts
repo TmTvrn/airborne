@@ -337,18 +337,18 @@ function procSrc(key: string, w: number, h: number, paint: (x: CanvasRenderingCo
  */
 function hitSparks(ctx: CanvasRenderingContext2D, rx: number, ry: number, flash: number, seed: number, upper = false) {
   const k = clamp(flash, 0, 1), grow = 1 - k;
-  const n = 9, prev = ctx.lineCap;
+  const n = 6, prev = ctx.lineCap;
   ctx.lineCap = 'round';
   ctx.beginPath();
   for (let i = 0; i < n; i++) {
     // a unit standing on the ground only throws sparks up and sideways (never down into the dirt)
     const a = upper ? Math.PI * (1.04 + 0.92 * (i + 0.37 * ((seed * 7 + i * 3) % 5) / 2) / n) : (i + 0.37 * ((seed * 7 + i * 3) % 5)) / n * TAU;
     const c = Math.cos(a), s = Math.sin(a);
-    const r0 = 0.82 + grow * 0.34, len = 0.3 + 0.2 * ((i * 5 + seed) % 3) / 2;
+    const r0 = 0.86 + grow * 0.3, len = 0.14 + 0.1 * ((i * 5 + seed) % 3) / 2;
     ctx.moveTo(c * rx * r0, s * ry * r0); ctx.lineTo(c * rx * (r0 + len), s * ry * (r0 + len * 0.8));
   }
-  ctx.strokeStyle = 'rgba(255,128,40,0.95)'; ctx.lineWidth = 3.4; ctx.stroke();
-  ctx.strokeStyle = '#FFFBE6'; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,128,40,0.9)'; ctx.lineWidth = 2.4; ctx.stroke();
+  ctx.strokeStyle = '#FFFBE6'; ctx.lineWidth = 1; ctx.stroke();
   ctx.lineCap = prev;
 }
 
@@ -407,9 +407,9 @@ function drawUnit(ctx: CanvasRenderingContext2D, name: UnitName, s: Src, livery:
     ctx.globalCompositeOperation = 'lighter';
     // Capped at 55%: a full-strength additive tint drove big airframes to flat RGB 255 and erased
     // their line art (Round 7 judge); the white ring + sparks carry the "hit" read.
-    over('tint', still() ? 0.4 : 0.55);
+    over('tint', still() ? 0.3 : 0.4);
     ctx.globalCompositeOperation = prev;
-    over('ring', 1);
+    over('ring', 0.6);
     ctx.globalAlpha = base;
     if (!still()) hitSparks(ctx, Math.min(50, s.w * 0.56), Math.min(30, s.h * 0.7), flash, Math.round(s.w), groundNext < Infinity);
     if (clipped) ctx.restore();
@@ -707,7 +707,8 @@ let tvGame: Game | null = null, tvTime = -1, telegraphsLive = false;
 const RANK_TARGET = [1, 0.8] as const;
 
 function rankThreats(g: Game) {
-  telegraphsLive = g.status === 'active';
+  // (Not behind the title either: the attract demo shows no gameplay markers at all.)
+  telegraphsLive = g.status === 'active' && cursorShown(g);
   const list = telegraphsLive ? g.nextThreats() : [];
   // Sim time since the last ranked frame: a normal frame eases, a jump (QA step, restart) snaps.
   const dt = g === tvGame ? g.elapsed - tvTime : -1;
