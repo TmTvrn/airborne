@@ -108,11 +108,10 @@ export function drawProjectiles(ctx: CanvasRenderingContext2D, g: Game, a: numbe
     if (!m.alive) continue;
     const p = pos(m, a);
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
-    strokeTrail(ctx, m.trail, p, k => `rgba(30,22,52,${k * 0.38})`, k => 3 + k * 3.2);
+    strokeTrail(ctx, m.trail, p, k => `rgba(30,22,52,${k * 0.24})`, k => 1.6 + k * 2);
+    strokeTrail(ctx, m.trail, p, k => `rgba(170,156,255,${k * 0.7})`, k => 0.6 + k * 1.6);
     ctx.globalCompositeOperation = 'lighter';
-    strokeTrail(ctx, m.trail, p, k => `rgba(185,174,255,${k * 0.85})`, k => 1.4 + k * 2.4);
-    strokeTrail(ctx, m.trail, p, k => `rgba(246,242,255,${k * 0.75})`, k => 0.6 + k * 0.9);
-    drawGlow(ctx, 'lav', p.x, p.y, 13, 0.85);
+    drawGlow(ctx, 'lav', p.x, p.y, 9, 0.55);
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
     ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(Math.atan2(m.vy, m.vx));
     ctx.fillStyle = '#26222E'; ctx.strokeStyle = '#0E0B12'; ctx.lineWidth = 1.2;
@@ -210,12 +209,12 @@ export function drawProjectiles(ctx: CanvasRenderingContext2D, g: Game, a: numbe
 }
 
 // ---- AA tracers ---------------------------------------------------------------------------------
-// Each shell reads as a short, thick, white-hot tracer with a cyan glow, plus a slightly offset
-// twin streak trailing it by half a firing interval (the second barrel's round), so a burst reads
-// as a dense, alternating twin-barrel stream rather than a few long thin lasers. Every tracer of
+// Each shell reads as a fine, hot tracer: a thin white core inside a narrow cyan glow that tapers
+// away behind it, plus a fainter twin streak trailing it by half a firing interval (the second
+// barrel's round), so a burst reads as a twin-barrel stream of light rather than pills. Every tracer of
 // the frame shares one union batch: about ten fills/strokes however many rounds are in the air.
 const tBatch = new FillBatch();
-const TRACER_LEN = 24, TWIN_OFF = 4.6, TWIN_LAG = WEAPONS.aa.speed * WEAPONS.aa.interval * 0.5;
+const TRACER_LEN = 34, TWIN_OFF = 3.4, TWIN_LAG = WEAPONS.aa.speed * WEAPONS.aa.interval * 0.5;
 function tracerSeg(p: Path2D, x: number, y: number, ux: number, uy: number, back0: number, back1: number) {
   p.moveTo(x - ux * back0, y - uy * back0); p.lineTo(x - ux * back1, y - uy * back1);
 }
@@ -236,17 +235,19 @@ function drawTracers(ctx: CanvasRenderingContext2D, g: Game, a: number) {
     const tx = p.x + nx * TWIN_OFF * side - ux * TWIN_LAG, ty = p.y + ny * TWIN_OFF * side - uy * TWIN_LAG;
     // The twin only shows once it would have left the muzzle; it grows out of it like the lead round.
     const tlen = Math.min(L * 0.85, flown - TWIN_LAG + 2), twin = tlen > 3;
-    // Under-stroke (definition against bright sky and pale sand), faint afterimage tail, cyan glow, hot core.
-    tracerSeg(b.path('rgb(4,30,40)', 0.45, 'source-over', 8), p.x, p.y, ux, uy, 0, len);
-    if (twin) tracerSeg(b.path('rgb(4,30,40)', 0.38, 'source-over', 7), tx, ty, ux, uy, 0, tlen);
-    tracerSeg(b.path('rgb(96,214,240)', 0.3, 'lighter', 2.2), p.x, p.y, ux, uy, len, len + 22);
-    tracerSeg(b.path('rgb(90,214,242)', 0.95, 'lighter', 5.6), p.x, p.y, ux, uy, 0, len);
-    if (twin) tracerSeg(b.path('rgb(90,214,242)', 0.8, 'lighter', 4.8), tx, ty, ux, uy, 0, tlen);
-    tracerSeg(b.path('#F2FFFF', 1, 'source-over', 2.6), p.x, p.y, ux, uy, 0.5, len * 0.72);
-    if (twin) tracerSeg(b.path('#E6FCFF', 0.95, 'source-over', 2.2), tx, ty, ux, uy, 0.5, tlen * 0.66);
-    // Hot round at the head + a soft cyan bloom (the newest few only: a long burst stays cheap).
-    b.circle('#FFFFFF', 1, p.x + ux * 0.6, p.y + uy * 0.6, curving ? 2.6 : 2.2);
-    if (n++ < 6) glowInto(b, 'cyan', p.x, p.y, curving ? 15 : 12, 0.85);
+    // A faint dark edge (definition against pale sky and sand), a long thinning tail, a narrow
+    // cyan glow and a fine white core: a hot streak, not a capsule.
+    tracerSeg(b.path('rgb(4,30,40)', 0.3, 'source-over', 4.2), p.x, p.y, ux, uy, 0, len * 0.7);
+    tracerSeg(b.path('rgb(96,214,240)', 0.28, 'lighter', 1.1), p.x, p.y, ux, uy, len, len + 24);
+    tracerSeg(b.path('rgb(90,214,242)', 0.55, 'lighter', 2.2), p.x, p.y, ux, uy, len * 0.45, len);
+    tracerSeg(b.path('rgb(90,214,242)', 0.95, 'lighter', 3.4), p.x, p.y, ux, uy, 0, len * 0.55);
+    tracerSeg(b.path('#F2FFFF', 1, 'source-over', 1.4), p.x, p.y, ux, uy, 0, len * 0.5);
+    if (twin) {
+      tracerSeg(b.path('rgb(90,214,242)', 0.6, 'lighter', 2.2), tx, ty, ux, uy, 0, tlen * 0.8);
+      tracerSeg(b.path('#E6FCFF', 0.9, 'source-over', 1), tx, ty, ux, uy, 0, tlen * 0.4);
+    }
+    b.circle('#FFFFFF', 1, p.x, p.y, curving ? 1.8 : 1.5);
+    if (n++ < 6) glowInto(b, 'cyan', p.x, p.y, curving ? 10 : 8, 0.7);
   }
   if (!n) return;
   ctx.lineCap = 'round';
@@ -923,18 +924,15 @@ function flakBurst(e: Explosion, seed: number, detail: boolean) {
   if (al > 0.05) {
     if (!detail) flakSmoke.circle('rgb(44,40,40)', al * 0.8, cx, cy, pr * 0.8);
     else {
-      const body = flakSmoke.path('rgb(42,38,38)', al * 0.88), heart = flakSmoke.path('rgb(24,21,21)', al * 0.45), cap = flakSmoke.path('rgb(122,114,108)', al * 0.5);
+      // Soft, see-through smoke: a faint halo, the lobes, a lit cap. No hard dark knot or loose dots,
+      // which read as pellets against the sky.
+      flakSmoke.circle('rgb(86,80,78)', al * 0.2, cx, cy, pr * 1.2);
+      const body = flakSmoke.path('rgb(74,68,68)', al * 0.55), cap = flakSmoke.path('rgb(150,142,134)', al * 0.4);
       const flip = rnd(2) < 0.5 ? -1 : 1;
       for (let i = 0; i < FLAK_LOBES.length; i++) {
         const [ox, oy, rr] = FLAK_LOBES[i]!, lx = cx + ox * pr * flip, ly = cy + oy * pr, lr = rr * pr * (0.85 + 0.3 * rnd(i + 3));
         body.moveTo(lx + lr, ly); body.arc(lx, ly, lr, 0, TAU);
         if (oy < -0.2) { const qx = lx + lr * 0.25, qy = ly - lr * 0.35, qr = lr * 0.42; cap.moveTo(qx + qr, qy); cap.arc(qx, qy, qr, 0, TAU); }
-      }
-      heart.moveTo(cx + pr * 0.42, cy + pr * 0.22); heart.ellipse(cx, cy + pr * 0.22, pr * 0.42, pr * 0.28, 0, 0, TAU);
-      // ragged wisps torn off the rim
-      for (let i = 0; i < 3; i++) {
-        const ang = rnd(i + 9) * TAU, d = pr * (0.95 + 0.25 * k), wr = pr * (0.14 + 0.08 * rnd(i + 12));
-        body.moveTo(cx + Math.cos(ang) * d + wr, cy + Math.sin(ang) * d * 0.8); body.arc(cx + Math.cos(ang) * d, cy + Math.sin(ang) * d * 0.8, wr, 0, TAU);
       }
     }
   }
