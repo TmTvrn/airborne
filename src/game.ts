@@ -594,11 +594,11 @@ export class Game {
   /**
    * Ground pressure: when the field has too few soldiers on the ground to form a charge (every chute shot
    * down), a squad that landed beyond the right edge marches in to the cactus. Early phases only; later
-   * the drops alone keep the rally point busy. The mission opens on one: a probing squad already doubling in
-   * to the cactus as the first troop ship arrives.
+   * the drops alone keep the rally point busy. Never during CONTACT: the opening is for learning the gun
+   * on helicopters and chutes before anything charges the ridge.
    */
   private updateSquads(dt: number, phase: number) {
-    if (phase > 1 || this.elapsed < 0.4) return;
+    if (phase !== 1) return;
     this.squadTimer -= dt;
     if (this.squadTimer > 0) return;
     let onGround = 0;
@@ -607,7 +607,7 @@ export class Game {
     // They advance under air cover: only while helicopters hold the sky.
     let cover = 0; for (const a of this.aircraft) if (a.alive && a.state !== 'dying' && a.kind !== 'jet' && a.x < W) cover++;
     if (need <= 0 || (cover < 1 && this.elapsed > 5) || this.banzai.some(g => !g.resolved)) { this.squadTimer = 0.5; return; }
-    const n = phase === 0 ? 3 : Math.min(Math.max(need + 1, 2), 4);
+    const n = Math.min(Math.max(need + 1, 2), 4);
     const squad = this.spawnSquad(n);
     // Early on a squad doubles in already formed up for a charge: the banzai telegraph (banner and ground
     // arrow) rides with it from the edge, and its wind-up starts once the squad reaches the cactus.
@@ -616,7 +616,7 @@ export class Game {
       let run = Infinity; for (const t of squad) run = Math.min(run, this.runTime(t.x));
       if (this.canLaunch(windup + run, false, true)) this.formBanzai(squad, windup);
     }
-    this.squadTimer = phase === 0 ? this.rng.range(2.4, 3.6) : this.rng.range(3.2, 5);
+    this.squadTimer = this.rng.range(3.2, 5);
   }
   /** A squad that landed beyond the right edge doubles in to the cactus. */
   private spawnSquad(n: number) {
@@ -670,15 +670,12 @@ export class Game {
       // so the two reach station together and never overlap (the wingman steps down, below the troop ships' lanes).
       let onStation = 0; for (const o of this.aircraft) if (o.alive && o.kind === 'helicopter' && o.variant === 'gunship' && o.state !== 'dying') onStation++;
       const lane = pairOf ? pairOf.lane + AIRSPACE.gunshipPairStep + this.rng.range(-3, 3) : SKY.gunship + ([0, -15, 13, -7] as const)[onStation % 4]! + this.rng.range(-4, 4);
-      // (The opening pair runs in fast: it is on station before the gunner has found it.)
-      const speed = pairOf ? pairOf.speed : phase === 0 ? this.rng.range(126, 136) : this.rng.range(92, 108);
+      const speed = pairOf ? pairOf.speed : this.rng.range(92, 108);
       const sx = this.laneEntryX(lane, x);
       if (sx > W + 360 + xOff) return undefined;
-      // The opening gunships (CONTACT) stand off further out and are armored (a hit more): the first rockets of the fight
-      // get away.
-      const hp = phase === 0 ? 4 : phase >= 3 ? 3 : 2;
+      const hp = phase >= 3 ? 3 : 2;
       const station = pairOf ? Math.min(W - 64, pairOf.dropXs[0]! + this.rng.range(78, 96))
-        : phase === 0 ? this.rng.range(846, 866) + wing * 50 : this.gunshipStation(lane, this.rng.range(640, 740) + wing * 50);
+        : this.gunshipStation(lane, this.rng.range(640, 740) + wing * 50);
       const g: Helicopter = {
         id: this.id(), kind: 'helicopter', variant: 'gunship', hp, maxHp: hp, x: sx, y: lane, px: sx, py: lane, vx: -speed, vy: 0, alive: true,
         speed, lane, dropXs: [station], dropsDone: 0, dropTell: 0, commando: false, commandoDone: false, state: 'flying',
@@ -872,7 +869,7 @@ export class Game {
           (salvos ??= []).push(key);
         } else if (a.commando && !a.commandoDone && a.id !== this.checkingCarrier) { out.push(now + this.commandoLead(a.x, a.y, Math.abs(a.vx))); mark(1); carriers++; }
         else if (opening && a.variant === 'gunship' && a.state === 'flying' && a.egress === undefined && a.dropsDone === 0 && a.x > (a.dropXs[0] ?? 0) + 2) {
-          // An early gunship strike (CONTACT, HEAVY DROP) holds its impact slot while it flies in to station, so it fires the
+          // A HEAVY DROP gunship strike holds its impact slot while it flies in to station, so it fires the
           // moment it gets there: the first rockets of the fight are not crowded out by the banzai and armor rhythm.
           const key = a.strike ?? a.id;
           if (salvos?.includes(key)) continue;
@@ -1075,7 +1072,8 @@ export class Game {
   private keepTelegraph(dt: number) {
     if (this.status !== 'active' || this.telegraphShown()) { this.quietFor = 0; return; }
     this.quietFor += dt;
-    if (this.quietFor < KEEPER.delay) return;
+    const delay = KEEPER.delay[this.phaseAt()];
+    if (delay === undefined || delay === null || this.quietFor < delay) return;
     // Until COMBINED ARMS, a jet on its attack run (its edge warning, then its lock line) reads on its own: a mortar job
     // started now would pull the gunner off the missile that is about to come.
     if (this.elapsed < PHASE_TIME.combinedArms) for (const a of this.aircraft) if (a.alive && a.kind === 'jet' && a.state !== 'dying' && !a.fired) return;
@@ -1085,7 +1083,7 @@ export class Game {
     // Alternate the two long wind-ups when both are possible (armor laying its gun, a charge forming at the cactus).
     const banzaiFirst = this.troopers.filter(t => t.alive && t.state === 'rallied' && t.chargeGroup === null).length >= this.banzaiSize();
     if (banzaiFirst ? this.keeperBanzai() || this.keeperTank() : this.keeperTank() || this.keeperBanzai()) { this.quietFor = 0; return; }
-    if (this.keeperSquad()) this.quietFor = 0;
+    if (this.phaseAt() > 0 && this.keeperSquad()) this.quietFor = 0;
   }
   /**
    * Lead (s from now) in [minLead, maxLead] at which an attack's impact keeps the attack clock's gaps to every pending
@@ -1241,7 +1239,7 @@ export class Game {
     const run = this.runTime(W - 4), base = this.banzaiWindup(false);
     const lead = this.slotLead(base + run, KEEPER.maxWindup + this.keeperStretch() + run, true);
     if (lead < 0) return false;
-    const squad = this.spawnSquad(this.phaseAt() === 0 ? 3 : this.banzaiSize());
+    const squad = this.spawnSquad(this.banzaiSize());
     if (squad.length < 2) return false;
     this.formBanzai(squad, lead - run);
     this.squadTimer = Math.max(this.squadTimer, 2.4);
@@ -1333,8 +1331,7 @@ export class Game {
         // A gunship pair strikes together: the first on station holds (bounded) until its wingman is on station too.
         const mates = this.strikeMates(h);
         const late = mates.filter(o => { const ox = o.dropXs[o.dropsDone]; return ox === undefined || o.x > ox + 3; });
-        // (The opening pair barely waits: its first rockets must get away before the gunner finds it.)
-        if (late.length && (h.hold ?? 0) < (this.phaseAt() === 0 ? 0.45 : 3.5)) { h.hold = (h.hold ?? 0) + dt; hovering = true; }
+        if (late.length && (h.hold ?? 0) < 3.5) { h.hold = (h.hold ?? 0) + dt; hovering = true; }
         else {
           const group = [h, ...mates.filter(o => !late.includes(o))];
           let flight = 0; for (const o of group) flight = Math.max(flight, this.rocketFlight(o.x - 24, o.y + 10));
@@ -1442,12 +1439,8 @@ export class Game {
     best.state = 'aiming'; best.aimTotal = bestAim; best.stateTimer = bestAim; best.vx = 0; best.watch = false; best.strike = strike;
     this.events.push({ type: 'tankLock', x: best.x, y: best.y });
   }
-  /**
-   * Gunship salvo wind-up (s). The early gunships (CONTACT, HEAVY DROP) wind up faster, so their rockets get away before
-   * the gunner can knock them down: the first lethal rounds of the fight are in the air early, and each is answered by
-   * shooting it down (a rocket takes ~3 s to reach the pit).
-   */
-  private gunshipTell() { return ([0.5, 1.0] as const)[this.phaseAt()] ?? GUNSHIP_TELL; }
+  /** Gunship salvo wind-up (s): long enough to read and answer. */
+  private gunshipTell() { return GUNSHIP_TELL; }
   /** Wingmen of a coordinated gunship strike that have not attacked yet. */
   private strikeMates(h: Helicopter) {
     const out: Helicopter[] = [];
@@ -2035,8 +2028,8 @@ export class Game {
     return out;
   }
   private updateBanzai(dt: number) {
-    // Early on, a squad doubling in from the edge may form up for its charge on the move (the telegraph rides in with it).
-    const marching = this.phaseAt() <= 1;
+    // In HEAVY DROP a squad doubling in from the edge may form up for its charge on the move (the telegraph rides in with it).
+    const marching = this.phaseAt() === 1;
     const ready = this.troopers.filter(t => t.alive && t.chargeGroup === null && (t.state === 'rallied' || (marching && t.march && t.state === 'walking')))
       .sort((a, b) => Number(b.officer) - Number(a.officer) || a.x - b.x);
     const hasOfficer = ready.some(t => t.officer);
@@ -2709,7 +2702,7 @@ export class Game {
       this.flakPuff(hx, hy, 0.9);
     } else this.addBurst(a.x, a.y, 'spark', 8, 170, COLORS.fireCore);
     // AA fire flinches a gunship's salvo, until its last half second: by then the rockets are committed. An early gunship
-    // (CONTACT, HEAVY DROP) flinches once, then fires anyway (`hold` counts its flinches while it winds up).
+    // (HEAVY DROP) flinches once, then fires anyway (`hold` counts its flinches while it winds up).
     if (a.hp > 0 && a.kind === 'helicopter' && a.variant === 'gunship' && a.state === 'dropTell' && a.dropTell > 0.45 && (this.phaseAt() >= 2 || (a.hold ?? 0) < 1)) {
       a.dropTell = Math.min(this.gunshipTell(), a.dropTell + 0.45); a.hold = (a.hold ?? 0) + 1;
     }

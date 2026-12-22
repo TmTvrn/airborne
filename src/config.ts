@@ -203,14 +203,18 @@ export const SETPIECE = {
 } as const;
 
 /**
- * Telegraph keeper: when no telegraphed wind-up has been on screen for `delay` s, the director starts one at once
+ * Telegraph keeper: from AIR ALARM on, when no telegraphed wind-up has been on screen for `delay` s, the director starts one
  * (a tank lays its gun, troops at the cactus form a charge, early on a squad doubles in already formed up) and
  * stretches its wind-up up to `maxAim` / `maxWindup` s so its impact still lands in a free slot of the attack clock:
  * the climax never goes dark, and the hits themselves stay spaced. Its impact gaps use the pressure strain up to
  * `strainCap` (still wider than a healthy position's spacing). After ~0.9 s of dark field it may stretch a wind-up by up to
  * `stretch` s more, so a far-off pending impact never leaves the screen without a wind-up for long.
  */
-export const KEEPER = { delay: 0.05, maxAim: 5.0, maxWindup: 7.0, strainCap: 2.0, stretch: 4.0 } as const;
+export const KEEPER = {
+  /** Seconds of quiet tolerated before the keeper starts a wind-up, per phase (null: never). */
+  delay: [null, null, 5, 4, 2] as ReadonlyArray<number | null>,
+  maxAim: 3.2, maxWindup: 4.5, strainCap: 2.0, stretch: 1.5
+} as const;
 
 export type SpawnKind = 'helicopter' | 'transport' | 'jet';
 export interface SpawnSpec {
@@ -297,13 +301,13 @@ export const MERCY_AFTER_HIT = 6;
  * position is ahead of par (negative deficit) or behind it; behind par the director eases right off so a damaged
  * position can recover, and on its last sandbag it never drops below `lastStand`. At par it is `even` until the
  * first sandbag is due and `evenLate` after (breathing room once a hit has been taken). While the position stays
- * ahead of par the push hardens over `ramp` seconds: strain falls to `rampFloor` x and the pincer gap to
- * `rampPincer` x, so a skilled gunner takes chip damage in the middle phases instead of coasting.
+ * ahead of par the push hardens only slightly over `ramp` seconds (strain to `rampFloor` x, pincer gap to
+ * `rampPincer` x): skill should be rewarded, so a clean gunner can still finish with the position intact.
  */
 export const PRESSURE = {
-  par: [100, 282] as const,
-  ahead2: 0.65, ahead1: 0.75, even: 1.08, evenLate: 1.3, behind1: 1.55, behind2: 2.1, lastStand: 3.4,
-  ramp: 25, rampFloor: 0.65, rampPincer: 0.5,
+  par: [150, 320] as const,
+  ahead2: 0.9, ahead1: 0.95, even: 1.08, evenLate: 1.3, behind1: 1.55, behind2: 2.1, lastStand: 3.4,
+  ramp: 25, rampFloor: 0.92, rampPincer: 0.85,
   /** For `recover` seconds after a sandbag is lost, strain is at least `recoverStrain`. */
   recover: 30, recoverStrain: 1.5
 };
@@ -316,10 +320,10 @@ const jet = (time: number, count: 1 | 2 = 1, extra: Partial<RawSpawn> = {}): Raw
 const commando = (time: number): RawSpawn => ({ time, kind: 'helicopter', count: 1, drops: 1, commando: true });
 
 const RAW_SCHEDULE: RawSpawn[] = [
-  // Phase 0: CONTACT (0:00-0:36) - a light opening: single troop ships, a pair over the field at 0:14, a commando run at 0:22,
-  // and a first gunship running in fast to put a rocket on the pit before HEAVY DROP
+  // Phase 0: CONTACT (0:00-0:36) - a light opening: single troop ships, a pair over the field at 0:14, a commando run at 0:22.
+  // Gunships, armor and charges wait for HEAVY DROP.
   h(2, 1, 2, { exact: true, lane: 1 }), h(6.5, 1, 2), h(11.2, 2, 2, { exact: true }), h(18, 1, 2), commando(22), h(25, 1, 2),
-  gs(26.5), h(29.5, 2, 2), h(34, 1, 2),
+  h(29.5, 2, 2), h(34, 1, 2),
   // Phase 1: HEAVY DROP (0:36-1:25) - transports open it so armor is rolling by 0:50, first gunships, and troop-ship
   // pairs crossing the upper sky; a mine-layer closes it so air mines are drifting down as AIR ALARM opens
   tr(36.2, 2), h(38.6, 2, 2, { exact: true, lane: 0 }), h(40, 1, 3), h(42.8, 2, 2, { exact: true, lane: 2 }), h(44, 2, 2), tr(47), gs(49),
