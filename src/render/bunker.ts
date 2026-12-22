@@ -1037,30 +1037,24 @@ export function drawCursor(ctx: CanvasRenderingContext2D, g: Game) {
 }
 
 /**
- * The next attack on the pit, merged into the crosshair: the stretch of the ring facing it lights up
- * with a short pointer out of it, red when it lands within ~2 s, orange within ~4 s, amber after.
- * Hidden once the cursor is already on the threat (within ~110 px).
+ * The next attack on the pit, hinted from the crosshair: only when it lands soon (< 4 s) and is far from
+ * the cursor (> 220 px), a small chevron sits just outside the reticle pointing its way; red under 2 s.
  */
 function threatTick(ctx: CanvasRenderingContext2D, g: Game, mx: number, my: number, ring: number) {
   const th = g.nextThreats()[0];
-  if (!th) return;
-  const dx = th.x - mx, dy = th.y - my, d = Math.hypot(dx, dy);
-  if (d < 110) return;
-  const ang = Math.atan2(dy, dx);
-  const urgent = th.eta < 2, col = urgent ? '#FF3B2E' : th.eta < 4 ? '#FF8A1E' : '#FFC23A';
+  if (!th || th.eta >= 4) return;
+  const dx = th.x - mx, dy = th.y - my;
+  if (Math.hypot(dx, dy) < 220) return;
+  const urgent = th.eta < 2;
   const pulse = urgent && !reducedMotion?.matches ? 0.75 + 0.25 * Math.sin(clock * 14) : 1;
   ctx.save();
-  ctx.rotate(ang);
-  const tip = ring + 9, half = 4.6;
-  const wedge = () => { ctx.beginPath(); ctx.moveTo(ring + 0.5, -half); ctx.lineTo(tip, 0); ctx.lineTo(ring + 0.5, half); ctx.closePath(); };
-  ctx.lineJoin = 'round';
-  ctx.strokeStyle = 'rgba(6,10,12,0.9)'; ctx.lineWidth = 5;
-  ctx.beginPath(); ctx.arc(0, 0, ring, -0.78, 0.78); ctx.stroke();
-  wedge(); ctx.lineWidth = 2.6; ctx.stroke();
+  ctx.rotate(Math.atan2(dy, dx));
+  const at = ring + 13;
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.moveTo(at, -4); ctx.lineTo(at + 4.5, 0); ctx.lineTo(at, 4);
+  ctx.strokeStyle = 'rgba(6,10,12,0.85)'; ctx.lineWidth = 4.6; ctx.stroke();
   ctx.globalAlpha = pulse;
-  ctx.strokeStyle = col; ctx.lineWidth = 2.6;
-  ctx.beginPath(); ctx.arc(0, 0, ring, -0.74, 0.74); ctx.stroke();
-  ctx.fillStyle = col; wedge(); ctx.fill();
+  ctx.strokeStyle = urgent ? '#FF3B2E' : '#FFC23A'; ctx.lineWidth = 2.2; ctx.stroke();
   ctx.restore();
 }
 

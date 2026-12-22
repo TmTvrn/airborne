@@ -418,14 +418,15 @@ function drawUnit(ctx: CanvasRenderingContext2D, name: UnitName, s: Src, livery:
 
 // ---- small shared glyphs -------------------------------------------------------------------
 /** Blinking navigation strobe: a solid lamp that flares on a short duty cycle. */
-function strobe(ctx: CanvasRenderingContext2D, x: number, y: number, phase: number, lamp = '#FF2A1C', glow = 'rgba(255,48,28,0.95)') {
+// (A small halo: big ones read as lens flares pasted over every airframe.)
+function strobe(ctx: CanvasRenderingContext2D, x: number, y: number, phase: number, lamp = '#FF2A1C', glow = 'rgba(255,48,28,0.6)') {
   const on = blink(1.35, 0.34, phase);
   ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(x, y, 2.4, 0, TAU); ctx.fill();
   ctx.fillStyle = on ? '#FFF4EA' : lamp; ctx.beginPath(); ctx.arc(x, y, 1.6, 0, TAU); ctx.fill();
   if (on) {
     const prev = ctx.globalCompositeOperation;
     ctx.globalCompositeOperation = 'lighter';
-    ctx.drawImage(getPuff(glow), x - 10, y - 10, 20, 20);
+    ctx.drawImage(getPuff(glow), x - 6, y - 6, 12, 12);
     ctx.globalCompositeOperation = prev;
   }
 }
