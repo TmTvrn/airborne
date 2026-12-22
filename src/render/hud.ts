@@ -780,7 +780,8 @@ function citationsChrome(c: CanvasRenderingContext2D, x: number, y: number, w: n
   c.fillStyle = 'rgba(255,236,205,0.08)';
   c.fillRect(wx + ww / 2 - 0.5, wy + 5, 1, wh - 10);
 }
-/** Each slot: the ribbon (pinned, pencilled in, padlocked or scorched), its name and its standing word. */
+/** Each slot: the ribbon, whose style says where it stands (pinned, pencilled in, padlocked or scorched),
+ *  and its name. Only partial progress adds a count: eight lines of status words were unreadable clutter. */
 function citationsModule(c: CanvasRenderingContext2D, g: Game, x: number, y: number, w: number, h: number) {
   c.textBaseline = 'middle';
   const wx = x + 8, wy = y + 11, ww = w - 16, wh = h - 18;
@@ -792,15 +793,14 @@ function citationsModule(c: CanvasRenderingContext2D, g: Game, x: number, y: num
     else if (v.mark === 'earned') { medalRibbon(c, cx, by, rbW, rbH, r.stripes); checkBadge(c, cx + rbW - 3, by + 0.5, 4); }
     else if (v.mark === 'open') lockedRibbon(c, cx, by, rbW, rbH, true);
     else provisionalRibbon(c, cx, by, rbW, rbH, r.stripes, v.p, v.mark === 'track' ? 'rgba(125,240,200,0.85)' : 'rgba(220,202,170,0.6)');
-    const lx = cx + rbW + 7, maxW = cw - rbW - 7, ny = cy - 4.2, sy = cy + 5.2;
+    const lx = cx + rbW + 7, maxW = cw - rbW - 7, ny = v.mark === 'partial' ? cy - 4.4 : cy + 0.3;
     const nameCol = v.mark === 'earned' ? UI.text : v.mark === 'lost' ? 'rgba(255,143,168,0.6)' : v.mark === 'open' ? UI.muted : UI.label;
     text(c, r.label, lx, ny, { size: 8, weight: 800, spacing: 0.3, color: nameCol, maxW });
     if (v.mark === 'lost') {
       const lw = Math.min(maxW, measure(c, r.label, 8, 800, UI_FONT, 0.3));
       c.fillStyle = 'rgba(255,61,110,0.85)'; c.fillRect(lx - 1, ny - 0.4, lw + 2, 1.2);
     }
-    const stCol = v.mark === 'earned' ? GILT.hi : v.mark === 'track' ? COLORS.relief : v.mark === 'lost' ? '#FF7A99' : v.mark === 'partial' ? UI.amber : 'rgba(191,169,140,0.85)';
-    text(c, v.status, lx, sy, { size: MIN_TEXT, weight: 800, spacing: 0.6, color: stCol, maxW });
+    if (v.mark === 'partial') text(c, v.status, lx, cy + 5.4, { size: MIN_TEXT, weight: 800, spacing: 0.6, color: UI.amber, maxW });
   });
 }
 
