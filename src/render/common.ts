@@ -1016,8 +1016,9 @@ let fxTotal = 0;
 let prewarmed = false;
 export function resetFxBudget(ctx?: CanvasRenderingContext2D) {
   fxBudget.decal = 20; fxBudget.proj = 6; fxBudget.expl = 10; fxBudget.part = 12; fxBudget.pit = 5; fxBudget.glow = 6;
-  fxBudget.fire = 18; fxBudget.flame = 8; fxBudget.pool = 2;
-  fxTotal = 72;
+  // Fireball sprites get room for a whole carpet strike: the flat vector stand-in reads as clip art.
+  fxBudget.fire = 28; fxBudget.flame = 8; fxBudget.pool = 2;
+  fxTotal = 84;
   if (!prewarmed) { prewarmed = true; prewarmFx(ctx); }
 }
 /** Rebalances the frame budget once the position is lost: the burning ruin is the hero of the frame. */

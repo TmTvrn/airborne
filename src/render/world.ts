@@ -935,9 +935,9 @@ function drawFireLight(ctx: CanvasRenderingContext2D, g: Game, dusk: number) {
     const k = clamp(1 - e.life / e.maxLife, 0, 1);
     if (relief && (e.kind !== 'big' || k > 0.6)) continue;
     lights++;
-    const a = Math.min(budget, (1 - k) ** 1.2 * gain * (e.kind === 'big' ? 1.25 : e.kind === 'air' ? 0.8 : 1) * (relief ? 1.7 : 1));
+    const a = Math.min(budget, (1 - k) ** 1.2 * gain * (e.kind === 'big' ? 1.25 : e.kind === 'air' ? 0.8 : 1) * (relief ? 1.15 : 1));
     budget -= a;
-    fireGlow(ctx, e.x, e.y - e.radius * (relief ? 0.8 : 0.3), relief ? Math.min(170, e.radius * 2.2) : Math.min(124, e.radius * 2.25), a * 1.12);
+    fireGlow(ctx, e.x, e.y - e.radius * (relief ? 0.8 : 0.3), relief ? Math.min(120, e.radius * 1.7) : Math.min(124, e.radius * 2.25), a * 1.12);
   }
   let hulks = 0;
   for (let i = g.decals.length - 1; i >= 0 && hulks < 3; i--) {
@@ -988,7 +988,7 @@ function overlay(gm: DevGeom, kind: OverlayKind): HTMLCanvasElement {
     } else if (kind === 'bloom') {
       // Golden-hour sun bloom and god rays (drawn additive at the relief strength).
       const bloom = x.createRadialGradient(SUN.x, SUN.y, 10, SUN.x, SUN.y, W * 0.7);
-      bloom.addColorStop(0, 'rgba(255,226,150,0.3)'); bloom.addColorStop(0.25, 'rgba(255,176,86,0.1)'); bloom.addColorStop(1, 'rgba(255,120,50,0)');
+      bloom.addColorStop(0, 'rgba(255,214,130,0.2)'); bloom.addColorStop(0.25, 'rgba(255,160,76,0.06)'); bloom.addColorStop(1, 'rgba(255,120,50,0)');
       x.fillStyle = bloom; x.fillRect(-P, -P, W + P * 2, H + P * 2);
     } else {
       const [cx, cy0, cy1, r0, r1, col] = kind === 'vig' ? [W / 2, H * 0.45, H * 0.5, H * 0.4, H * 0.95, '25,10,20'] as const
@@ -1039,11 +1039,10 @@ function blitOverlay(ctx: CanvasRenderingContext2D, kind: OverlayKind, alpha: nu
 export function drawGrade(ctx: CanvasRenderingContext2D, g: Game, _dusk: number) {
   const relief = reliefOf(g);
   if (relief > 0) {
-    // Golden-hour sun bloom (baked) and slow god rays (additive light; the warm wash itself is plate-only).
-    blitOverlay(ctx, 'bloom', relief, 'lighter');
+    // Slow god rays (additive light; the sun bloom and warm wash are drawn under the units).
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    ctx.fillStyle = `rgba(255,214,140,${0.055 * relief})`;
+    ctx.fillStyle = `rgba(255,200,120,${0.04 * relief})`;
     ctx.beginPath();
     for (let i = 0; i < 7; i++) {
       const a0 = Math.PI * (0.98 + i * 0.075) + Math.sin(clock * 0.21 + i * 1.3) * 0.02;
@@ -1060,7 +1059,7 @@ export function drawGrade(ctx: CanvasRenderingContext2D, g: Game, _dusk: number)
   // A short top-level kick of the blast flash (most of it lights the plate behind the units).
   // (In the relief strike the kick is a touch stronger: the carpet landing is the brightest frame.)
   const fl = g.flash * (reducedMotion?.matches ? 0.4 : 1);
-  if (fl > 0.01) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = fl * (relief > 0 ? 0.15 : 0.1); ctx.fillStyle = g.flashColor; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
+  if (fl > 0.01) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = fl * (relief > 0 ? 0.07 : 0.1); ctx.fillStyle = g.flashColor; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
   if (g.damageVignette > 0) blitOverlay(ctx, 'hurt', g.damageVignette * 0.5);
   // Last sandbag: the screen edges pulse red (a slow heartbeat), over the world but under the HUD.
   if (g.status === 'active' && g.integrity === 1) {
@@ -1080,6 +1079,9 @@ export function drawPlateGrade(ctx: CanvasRenderingContext2D, g: Game, dusk: num
   fireReplay = false;
   if (plateNow.a) applyLiveGrade(ctx, g, dusk);
   else applyPlateGrade(ctx, g, dusk);
+  // Golden-hour sun bloom (baked), under the units: over them it washed tanks and soldiers to pale pink.
+  const relief = reliefOf(g);
+  if (relief > 0) blitOverlay(ctx, 'bloom', relief, 'lighter');
   gradeG = g; gradeDusk = dusk;
 }
 let gradeG: Game | null = null, gradeDusk = 0;
@@ -1134,19 +1136,27 @@ function paintStaticGrade(ctx: CanvasRenderingContext2D, dusk: number, relief: n
   if (relief > 0) {
     // Triumphant golden-hour wash over the painted world.
     ctx.globalCompositeOperation = 'soft-light';
-    ctx.globalAlpha = 0.6 * relief;
+    ctx.globalAlpha = 0.32 * relief;
     const wash = ctx.createLinearGradient(0, 0, 0, H);
     wash.addColorStop(0, '#FFB45A'); wash.addColorStop(0.6, '#FFC878'); wash.addColorStop(1, '#E88A3C');
     ctx.fillStyle = wash; ctx.fillRect(X, Y, PW, PH);
     ctx.globalAlpha = 1;
-    // The relief carpet's fire floods the field with warm light from the ground up (baked, so the
-    // finale is the brightest frame of the run at no per-frame cost; units are drawn over it).
+    // Deepen the upper sky so the finale reads as a dramatic sunset: the wing, the fire and the black
+    // smoke all need something darker than themselves to stand against.
+    ctx.globalCompositeOperation = 'multiply';
+    const deep = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+    deep.addColorStop(0, `rgba(122,104,168,${0.62 * relief})`); deep.addColorStop(0.55, `rgba(188,128,150,${0.4 * relief})`);
+    deep.addColorStop(0.85, `rgba(228,160,120,${0.18 * relief})`); deep.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = deep; ctx.fillRect(X, Y, PW, GROUND_Y - Y);
+    ctx.globalCompositeOperation = 'source-over';
+    // The relief carpet's fire warms the field from the ground up (baked, no per-frame cost). Kept
+    // restrained: a stronger flood bleached the sunset to pastel and swallowed silhouettes and smoke.
     ctx.globalCompositeOperation = 'lighter';
     ctx.save();
     ctx.beginPath(); ctx.rect(X, Y, PW, BEDROCK_Y - Y); ctx.clip();
     ctx.translate(W * 0.62, GROUND_Y - 16); ctx.scale(1, 0.5);
     const gl = ctx.createRadialGradient(0, 0, 10, 0, 0, W * 0.6);
-    gl.addColorStop(0, `rgba(255,214,150,${0.5 * relief})`); gl.addColorStop(0.4, `rgba(255,168,90,${0.24 * relief})`); gl.addColorStop(0.75, `rgba(255,120,60,${0.06 * relief})`); gl.addColorStop(1, 'rgba(255,100,40,0)');
+    gl.addColorStop(0, `rgba(255,190,120,${0.2 * relief})`); gl.addColorStop(0.4, `rgba(255,140,70,${0.09 * relief})`); gl.addColorStop(0.75, `rgba(255,110,50,${0.02 * relief})`); gl.addColorStop(1, 'rgba(255,100,40,0)');
     ctx.fillStyle = gl; ctx.fillRect(-W * 0.62, -W * 0.62, W * 1.24, W * 1.24);
     ctx.restore();
     ctx.globalCompositeOperation = 'source-over';
@@ -1154,7 +1164,7 @@ function paintStaticGrade(ctx: CanvasRenderingContext2D, dusk: number, relief: n
   ctx.globalCompositeOperation = 'source-over';
   // Edge vignette on the world (dusk deepens it; lighter during the victory).
   const v = ctx.createRadialGradient(W / 2, H * 0.45, H * 0.35, W / 2, H * 0.5, H * 0.95);
-  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, `rgba(25,10,20,${(0.26 + dusk * 0.14) * (1 - relief * 0.55)})`);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, `rgba(25,10,20,${(0.26 + dusk * 0.14) * (1 - relief * 0.15)})`);
   ctx.fillStyle = v; ctx.fillRect(X, Y, PW, PH);
   ctx.restore();
 }

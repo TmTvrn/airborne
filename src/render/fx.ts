@@ -366,6 +366,8 @@ function resolveSmoke() {
  */
 function vectorPuff(b: FillBatch, col: string, x: number, y: number, r: number, a: number, seed: number, lit: boolean, density = 1) {
   if (r > 18) { if (a < 0.3) return; r = 18 + (r - 18) * 0.35; a *= 0.75; }
+  // Pale dust and smoke as flat lobes read as cartoon clouds; keep them as a light haze.
+  if (r >= 8 && toneLum(col) >= 100) { r *= 0.85; a *= 0.45; }
   puffInto(b, col, x, y, r * 0.95, a, seed, lit, density, true);
 }
 function drawSmokeSprites(ctx: CanvasRenderingContext2D) {
@@ -490,7 +492,8 @@ function resolveFire() {
     const r = fireQ[i]!;
     if (r.sprite) continue;
     const F = r.s * fireBallR(r.t);
-    raggedInto(bFire, r.x, r.y, F * r.sx, F * r.sy, r.rot, r.v * 0.37 + 0.11, r.t * 3.1, r.a, F < 16 || r.t > 0.5 ? 2 : 3, false);
+    // Past the sprite budget: a soft two-tone ball (never the white-cored third layer, which read as a donut).
+    raggedInto(bFire, r.x, r.y, F * r.sx, F * r.sy, r.rot, r.v * 0.37 + 0.11, Math.max(r.t, 0.3) * 3.1, r.a * 0.75, 2, false);
   }
 }
 const drawIdx: number[] = [];
@@ -813,7 +816,9 @@ function groundBlast(e: Explosion, seed: number, rnd: Rnd, k: number, detail: bo
 function heavyBlast(e: Explosion, seed: number, rnd: Rnd, k: number, detail: boolean, spriteOK: boolean, lite: boolean, ring: boolean) {
   const R = e.radius, ease = easeOut(k), vb = Math.floor(seed * 89), y0 = baseOf(e);
   const flip = rnd(9) < 0.5 ? -1 : 1, sc = 0.86 + 0.28 * rnd(3), shape = Math.floor(rnd(12) * 3) % 3;
-  const rate = 0.85 + 0.3 * rnd(15), t1 = Math.min(1, k * rate), t2 = clamp((k - 0.05) * rate * 1.12, 0, 1);
+  // The upper ball starts past the flipbook's white flash frames: on its own, high above the blast, a
+  // flash frame read as a detached white-and-orange donut.
+  const rate = 0.85 + 0.3 * rnd(15), t1 = Math.min(1, k * rate), t2 = 0.34 + 0.66 * clamp((k - 0.05) * rate * 1.12, 0, 1);
   const a = 1 - smoothstep(0.9, 1, k), late = a * smoothstep(0.03, 0.1, k);
   const s1 = R * 0.76 * sc, F1 = s1 * fireBallR(t1), s2 = R * 0.6 * sc, F2 = s2 * fireBallR(t2);
   const ln = flip * (shape === 1 ? 0.35 + 0.3 * rnd(13) : (rnd(13) - 0.5) * 0.3);
