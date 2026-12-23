@@ -9,7 +9,7 @@ downsized outputs in assets/ are committed.
 """
 import sys
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 
 PLATE_OFFSET = 0.0714  # fraction of source width trimmed from the left
 
@@ -31,12 +31,11 @@ def key_alpha(rgb, key):
     # spill > 90 -> fully transparent, < 35 -> opaque, soft in between
     a = np.clip((90 - spill) / 55, 0, 1)
     out = rgb.astype(np.float32).copy()
-    edge = spill > 8
     if key == 'green':
         # hostile camo is warm (r > g > b): any green dominance is spill
         out[..., 1] = np.minimum(np.minimum(g, np.maximum(r, b) * 0.98), r * 1.0)
-        del edge
     else:
+        edge = spill > 8
         m = np.maximum(g, (r + b) / 2 - 20)
         out[..., 0] = np.where(edge, np.minimum(r, m + 30), r)
         out[..., 2] = np.where(edge, np.minimum(b, m + 10), b)
@@ -104,7 +103,6 @@ def sheet(src, outdir, key, names):
         # keep only the main object: drop specks not touching its component
         comp = (lab == k_of_box[(x0, y0, x1, y1)])
         comp_full = np.array(Image.fromarray((comp * 255).astype(np.uint8)).resize((comp.shape[1] * 8, comp.shape[0] * 8), Image.NEAREST)) > 0
-        from PIL import ImageFilter
         m = Image.fromarray((comp_full * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(25))
         m = np.array(m)[y0:y1, x0:x1] > 0
         crop_a = np.where(m, crop_a, 0).astype(np.uint8)

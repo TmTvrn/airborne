@@ -6,7 +6,7 @@ body { display: grid; place-items: center; padding: 5px; font-family: "Inter", s
 .shell { width: 100%; height: 100%; display: grid; place-items: center; }
 canvas {
   display: block; aspect-ratio: 16 / 10;
-  width: min(100%, calc((100vh - 10px) * 1.6)); height: auto;
+  width: min(100%, calc((100vh - 10px) * 1.6)); width: min(100%, calc((100dvh - 10px) * 1.6)); height: auto;
   background: #1C1512; border-radius: 8px;
   /* Brass hairline, gunmetal bezel and an outer brass lip: the same frame language as the HUD console. */
   box-shadow:
@@ -16,6 +16,32 @@ canvas {
     0 0 18px rgba(228, 184, 102, 0.1),
     0 16px 50px rgba(0, 0, 0, 0.6);
   outline: none; touch-action: none; cursor: pointer;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
 }
 body.playing canvas { cursor: none; }
-@media (max-width: 700px) { body { padding: 4px; } canvas { width: min(100%, calc((100vh - 8px) * 1.6)); border-radius: 4px; } }
+@media (max-width: 700px) {
+  body { padding: 4px; }
+  canvas { width: min(100%, calc((100vh - 8px) * 1.6)); width: min(100%, calc((100dvh - 8px) * 1.6)); border-radius: 4px; }
+}
+
+/* Page chrome outside the canvas: loading line, touch buttons, mute reminder, rotate hint. */
+.loading, .rotate-hint { position: fixed; left: 0; right: 0; margin: 0; text-align: center; color: #D9BC82; pointer-events: none; }
+.loading { top: 50%; transform: translateY(-50%); padding: 0 16px; font-size: 14px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; }
+.rotate-hint { display: none; bottom: max(96px, 18%); font-size: 13px; }
+@media (orientation: portrait) and (pointer: coarse) { .rotate-hint { display: block; } }
+
+button {
+  font: 800 12px/1 system-ui, sans-serif; letter-spacing: 0.08em; color: #F3E3C2;
+  background: rgba(25, 17, 12, 0.72); border: 1px solid rgba(235, 203, 139, 0.55);
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; cursor: pointer;
+}
+button:active { background: rgba(195, 154, 86, 0.5); }
+.touch-controls {
+  position: fixed; display: none; flex-direction: column; align-items: center; gap: 10px;
+  right: max(8px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom));
+}
+body.touch.playing .touch-controls { display: flex; }
+#swap { width: 62px; height: 62px; border-radius: 50%; }
+#pause { width: 40px; height: 40px; border-radius: 50%; }
+.muted-chip { position: fixed; top: max(8px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); padding: 7px 10px; border-radius: 4px; }
+.muted-chip[hidden] { display: none; }

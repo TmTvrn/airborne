@@ -1,10 +1,10 @@
 // Headless simulation tests: run the real fixed-timestep Game (no DOM) through
-// the full six-minute mission and check invariants. Requires `npm run build`.
+// the full six-minute mission and check invariants. Runs against the tsc output (`npm test`).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Game } from '../dist/src/game.js';
-import { FIXED_DT, MISSION_SECONDS } from '../dist/src/config.js';
-import { autopilot, resetAutopilot } from '../dist/src/qa.js';
+import { Game } from '../build/tsc/game.js';
+import { FIXED_DT, MISSION_SECONDS } from '../build/tsc/config.js';
+import { autopilot, resetAutopilot } from '../build/tsc/qa.js';
 
 const finite = g => {
   const v = [g.elapsed, g.aaHeat.value, g.mortarHeat.value, g.aimAngle, g.shake];

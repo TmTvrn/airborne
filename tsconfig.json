@@ -8,8 +8,7 @@
     "exactOptionalPropertyTypes": true,
     "skipLibCheck": true,
     "rootDir": "src",
-    "outDir": "dist/src",
-    "sourceMap": true,
+    "outDir": "build/tsc",
     "lib": ["ES2022", "DOM", "DOM.Iterable"]
   },
   "include": ["src/**/*.ts"]

@@ -23,7 +23,7 @@ function load(src: string) {
   });
 }
 
-export async function loadAssets(base = './assets/') {
+export async function loadAssets(base: string) {
   const names = ['heli', 'transport', 'jet', 'tank', 'cactus'] as const;
   const [day, dusk, ...sprites] = await Promise.all([load(base + 'plate_day.jpg'), load(base + 'plate_dusk.jpg'), ...names.map(n => load(`${base}${n}.png`))]);
   assets.plateDay = day; assets.plateDusk = dusk;
