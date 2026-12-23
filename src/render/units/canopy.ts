@@ -1,0 +1,40 @@
+// Parachute canopies for troopers, officers, commandos and tanks.
+import { TAU } from '../common.js';
+import { INK, INSIGNIA } from './palette.js';
+
+export function drawCanopy(ctx: CanvasRenderingContext2D, x: number, y: number, open: number, wide: number, lines: number, swing: number, big = false, officer = false, commando = false) {
+  const r = wide * (0.25 + 0.75 * open), hh = r * 0.62 * (0.6 + 0.4 * open);
+  const cloth = officer ? '#C2342A' : commando ? '#2C2F36' : big ? '#7C6B45' : '#F4EEE2';
+  const panel = officer ? '#FFD24D' : INSIGNIA;
+  const shade = officer ? '#8E2219' : commando ? '#1B1D22' : big ? '#5C4F33' : '#D9CFBD';
+  ctx.save(); ctx.translate(x, y); ctx.rotate(swing);
+  // rigging: dark, clearly drawn shroud lines
+  ctx.strokeStyle = 'rgba(26,18,14,0.85)'; ctx.lineWidth = big ? 1.1 : 0.95;
+  ctx.beginPath();
+  for (const f of [-0.94, -0.48, 0, 0.48, 0.94]) { ctx.moveTo(r * f, -lines - (Math.abs(f) < 0.1 ? hh * 0.12 : 0)); ctx.lineTo(0, 0); }
+  ctx.stroke();
+  ctx.translate(0, -lines);
+  const dome = () => {
+    ctx.beginPath(); ctx.moveTo(-r, 0); ctx.bezierCurveTo(-r, -hh * 1.3, r, -hh * 1.3, r, 0);
+    const scallops = 6, step = (r * 2) / scallops;
+    for (let i = 0; i < scallops; i++) { const x0 = r - i * step, x1 = x0 - step; ctx.quadraticCurveTo((x0 + x1) * 0.5, -hh * 0.2, x1, 0); }
+    ctx.closePath();
+  };
+  dome();
+  ctx.lineJoin = 'round'; ctx.strokeStyle = INK; ctx.lineWidth = big ? 2.4 : 2; ctx.stroke();
+  ctx.fillStyle = cloth; ctx.fill();
+  ctx.save(); dome(); ctx.clip();
+  // underside shade, then bold hostile gores
+  ctx.fillStyle = shade; ctx.fillRect(-r, -hh * 0.32, r * 2, hh);
+  ctx.fillStyle = panel;
+  for (const c of officer ? [0] : [-0.5, 0.5]) {
+    const cx = r * c, gw = r * (officer ? 0.27 : 0.2);
+    ctx.beginPath(); ctx.moveTo(cx - gw, 0); ctx.bezierCurveTo(cx - gw * 0.9, -hh * 1.1, cx + gw * 0.9, -hh * 1.1, cx + gw, 0); ctx.closePath(); ctx.fill();
+  }
+  ctx.fillStyle = 'rgba(255,255,255,0.32)';
+  ctx.beginPath(); ctx.ellipse(-r * 0.28, -hh * 0.78, r * 0.36, hh * 0.16, -0.2, 0, TAU); ctx.fill();
+  ctx.restore();
+  ctx.strokeStyle = 'rgba(18,10,8,0.55)'; ctx.lineWidth = 0.8;
+  ctx.beginPath(); for (const f of [-0.5, 0, 0.5]) { ctx.moveTo(r * f, 0); ctx.quadraticCurveTo(r * f * 0.9, -hh * 0.8, r * f * 0.5, -hh * 1.02); } ctx.stroke();
+  ctx.restore();
+}
