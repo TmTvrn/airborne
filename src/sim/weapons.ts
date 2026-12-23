@@ -57,7 +57,7 @@ export function toggleWeapon(g: Game) {
   g.weapon = aa ? 'mortar' : 'aa'; g.hintSwitched = true;
 }
 
-export function muzzlePos(g: Game): Vec {
+function muzzlePos(g: Game): Vec {
   const a = g.aimAngle, r = WEAPONS.aa.muzzle - g.aaRecoil * 5;
   return { x: PIVOT.x + Math.cos(a) * r, y: PIVOT.y - Math.sin(a) * r };
 }

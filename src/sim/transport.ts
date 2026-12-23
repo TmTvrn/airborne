@@ -58,7 +58,7 @@ function layMine(g: Game, t: Transport) {
   if (g.elapsed < PHASE_TIME.airAlarm || t.state !== 'flying' || t.egress !== undefined || !t.cargoReleased || (t.mines ?? 0) <= 0) return;
   const x = t.x + 40 * TRANSPORT_SCALE;
   if (t.x > Math.min(t.releaseX - 70, 700) || !mineColumnClear(g, x, t.y)) return;
-  t.mines = (t.mines ?? 1) - 1; t.mineReleased = true;
+  t.mines = (t.mines ?? 1) - 1;
   releaseAirMine(g, x, t.y + 22 * TRANSPORT_SCALE);
   if (t.mines > 0) t.releaseX = t.x - g.rng.range(140, 200) + 70;
 }

@@ -95,7 +95,7 @@ export interface Helicopter extends AirBase {
   breakLeft?: boolean;
 }
 export interface Transport extends AirBase {
-  kind: 'transport'; speed: number; releaseX: number; tell: number; cargoReleased: boolean; mineReleased: boolean; state: 'flying' | 'dropTell' | 'dying';
+  kind: 'transport'; speed: number; releaseX: number; tell: number; cargoReleased: boolean; state: 'flying' | 'dropTell' | 'dying';
   /** Tanks carried and tanks already dropped; cargoReleased turns true once every tank is out. */
   cargo?: number; cargoDropped?: number;
   /** Cruise altitude (y) it eases back to after dipping for a drop. */
@@ -218,8 +218,6 @@ export interface FriendlyJet extends Kinematic {
   bank?: number;
   /** Per-jet size variation (~0.92-1.18; undefined = 1): the depth cue of a loose formation (the low, nearer ships are larger). */
   scale?: number;
-  /** Horizontal lead (px) ahead of its bomb point at which this jet releases (default 260). */
-  reach?: number;
   /** Second wave: 'bomber' (drops a stick onto the rolling bomb line) or 'escort' (low top cover firing rockets ahead). */
   role?: 'bomber' | 'escort';
 }

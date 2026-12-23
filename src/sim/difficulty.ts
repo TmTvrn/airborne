@@ -3,7 +3,7 @@ import { DIRECTOR, HOLD_CAPS, LIMITS, MISSION_SECONDS, PHASE_ENEMIES, PHASES, PR
 import { clamp, lerp } from '../collision.js';
 import type { Game } from '../game.js';
 
-export function phaseAt(t: number) {
+function phaseAt(t: number) {
   let idx = 0;
   for (let i = 0; i < PHASES.length; i++) if (t >= PHASES[i]!.start) idx = i;
   return idx;
@@ -39,7 +39,7 @@ export function fieldFloor(g: Game) {
   const t = tuning(g); return Math.round(lerp(t.floor, t.floorEnd, phaseRamp(g)));
 }
 
-export const parIntegrity = (g: Game) => g.elapsed < PRESSURE.par[0] ? 3 : g.elapsed < PRESSURE.par[1] ? 2 : 1;
+const parIntegrity = (g: Game) => g.elapsed < PRESSURE.par[0] ? 3 : g.elapsed < PRESSURE.par[1] ? 2 : 1;
 /** Sandbags behind par (negative: ahead). */
 export const deficit = (g: Game) => parIntegrity(g) - g.integrity;
 /** 0..1: how far the ahead-of-par push has hardened. */

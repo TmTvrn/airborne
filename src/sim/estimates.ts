@@ -19,7 +19,7 @@ export const ROCKET_POD = { x: -24, y: 10 } as const;
 /** A jet starts its lock here; the lock takes JET_LOCK_SECONDS at JET_SPEED. */
 export const JET_LOCK_X = PIVOT.x + 680;
 export const JET_LOCK_SECONDS = 0.38;
-export const JET_SPEED = 480;
+const JET_SPEED = 480;
 export const JET_WARNING_SECONDS = 1.25;
 export const JET_ENTRY_X = W + 80;
 /** A charging soldier reaches the sandbags here. */
@@ -35,7 +35,7 @@ export function shellFlight(t: Tank) {
   return Math.max(0.25, Math.hypot(BUNKER.x + 6 - m.x, BUNKER.y - 4 - m.y) / TANK_SHELL_SPEED);
 }
 export const rocketFlight = (x: number, y: number) => Math.hypot(BUNKER.x - x, BUNKER.y - y) / ROCKET_SPEED + ROCKET_DROP.lag;
-export const missileFlight = (g: Game, x: number, y: number) => Math.hypot(BUNKER.x - x, BUNKER.y - y) / enemies(g).missileSpeed + 0.3;
+const missileFlight = (g: Game, x: number, y: number) => Math.hypot(BUNKER.x - x, BUNKER.y - y) / enemies(g).missileSpeed + 0.3;
 /** Wind-up left plus rocket flight for a gunship in its 'dropTell'. */
 export const salvoEta = (h: Helicopter) => h.dropTell + rocketFlight(h.x + ROCKET_POD.x, h.y + ROCKET_POD.y);
 

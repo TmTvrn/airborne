@@ -13,7 +13,7 @@ import { pickTankLane, tankLaneDepth } from './tankParking.js';
 /** Height of a transport's tail fin above its centre as drawn. */
 export const TRANSPORT_FIN = 44;
 
-export function liveAircraft(g: Game, kind: 'helicopter' | 'transport' | 'jet') {
+function liveAircraft(g: Game, kind: 'helicopter' | 'transport' | 'jet') {
   let n = 0;
   for (const a of g.aircraft) if (isFlying(a) && a.kind === kind) n++;
   return n;
@@ -115,7 +115,7 @@ export function spawnTransport(g: Game, cargo = 1, mines?: number) {
   const hp = enemies(g).transportHp, speed = rng.range(92, 102);
   g.aircraft.push({
     id: g.takeId(), kind: 'transport', hp, maxHp: hp, x, y, px: x, py: y, vx: -speed, vy: 0, alive: true, speed, releaseX: rng.range(850, 920),
-    tell: 0, cargoReleased: false, mineReleased: false, state: 'flying', spin: 0, tilt: 0, hitFlash: 0, smokeTimer: 0,
+    tell: 0, cargoReleased: false, state: 'flying', spin: 0, tilt: 0, hitFlash: 0, smokeTimer: 0,
     burn: 0, secondaries: 0, secondaryTimer: 0, cargo, cargoDropped: 0, alt: y, mines: mines ?? enemies(g).transportMines
   });
   showOnce(g, 'transport', 'HEAVY TRANSPORT', 'Down it before the tank drops.', 2.4);
