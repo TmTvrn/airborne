@@ -41,7 +41,7 @@ The GitHub Pages workflow builds `dist/` in CI, so it is not committed.
 
 The game pauses when the window loses focus. Click to resume.
 
-On a touch screen, drag to aim and hold to fire; the **SWAP** and pause buttons sit in the bottom-right corner. Only one finger works the gun at a time.
+On a touch screen, drag to aim and hold to fire; the **SWAP**, pause and mute buttons sit in the bottom-right corner. Only one finger works the gun at a time.
 
 After a win or a loss, click or tap to play again. The next mission never starts on its own.
 

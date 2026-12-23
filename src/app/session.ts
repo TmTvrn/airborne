@@ -17,6 +17,7 @@ export class Session {
   private accumulator = 0;
   private away = false;
   private stale = true;
+  private over = false;
 
   constructor(readonly game: Game, readonly display: Display, private readonly audio: AudioManager) {
     this.attract = new AttractDemo(game);
@@ -89,8 +90,15 @@ export class Session {
       return false;
     }
     this.simulate(delta);
+    this.markOver(this.game.status !== 'active');
     this.draw(Math.min(1, this.accumulator / FIXED_DT), delta);
     return true;
+  }
+
+  private markOver(over: boolean) {
+    if (over === this.over) return;
+    this.over = over;
+    document.body.classList.toggle('over', over);
   }
 
   private simulate(delta: number) {

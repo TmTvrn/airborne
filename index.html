@@ -23,10 +23,11 @@
   </main>
   <p id="loading" class="loading" role="status">Loading…</p>
   <div class="touch-controls">
+    <button type="button" id="mute" aria-label="Mute sound" aria-pressed="false">♪</button>
     <button type="button" id="pause" aria-label="Pause">II</button>
     <button type="button" id="swap" aria-label="Switch weapon">SWAP</button>
   </div>
-  <button type="button" id="muted" class="muted-chip" hidden>SOUND OFF · M</button>
+  <button type="button" id="muted" class="muted-chip" hidden>SOUND OFF<span class="key-hint"> · M</span></button>
   <p class="rotate-hint">Turn your device sideways for a bigger battlefield.</p>
   <noscript><p class="loading">Airborne! needs JavaScript to run.</p></noscript>
   <script type="module" src="./%SCRIPT%"></script>

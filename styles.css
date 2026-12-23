@@ -42,6 +42,12 @@ button:active { background: rgba(195, 154, 86, 0.5); }
 }
 body.touch.playing .touch-controls { display: flex; }
 #swap { width: 62px; height: 62px; border-radius: 50%; }
-#pause { width: 40px; height: 40px; border-radius: 50%; }
+#pause, #mute { width: 40px; height: 40px; border-radius: 50%; }
+#mute { font-size: 17px; }
+#mute[aria-pressed="true"] { text-decoration: line-through; opacity: 0.55; }
+/* Once the mission is decided there is nothing to swap or pause; leave the debrief clear. */
+body.over #swap, body.over #pause { visibility: hidden; }
+body.touch .key-hint { display: none; }
+body.touch.playing .muted-chip { display: none; } /* the struck-through button already says so */
 .muted-chip { position: fixed; top: max(8px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); padding: 7px 10px; border-radius: 4px; }
 .muted-chip[hidden] { display: none; }

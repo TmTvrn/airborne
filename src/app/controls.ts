@@ -10,7 +10,11 @@ export function bindControls(session: Session, audio: AudioManager) {
   let firingPointer: number | null = null;
   let lastPointerType = 'mouse';
 
-  const showMuteState = () => { if (muteChip) muteChip.hidden = !audio.muted; };
+  const muteButton = document.querySelector<HTMLButtonElement>('#mute');
+  const showMuteState = () => {
+    if (muteChip) muteChip.hidden = !audio.muted;
+    muteButton?.setAttribute('aria-pressed', String(audio.muted));
+  };
   const toggleMute = () => { void audio.unlock(); audio.toggleMute(); showMuteState(); };
   const toggleWeapon = () => { if (session.playing) game.toggleWeapon(); };
 
@@ -77,6 +81,7 @@ export function bindControls(session: Session, audio: AudioManager) {
 
   bindButton('#swap', toggleWeapon);
   bindButton('#pause', () => session.pause());
+  bindButton('#mute', toggleMute);
   bindButton('#muted', toggleMute);
   if (window.matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
   showMuteState();
