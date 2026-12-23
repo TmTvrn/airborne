@@ -199,7 +199,7 @@ function blastInfantry(g: Game, x: number, y: number) {
   }
   return effective;
 }
-function spoilAim(t: Tank) { t.state = 'recovery'; t.stateTimer = 1.2; t.watch = false; delete t.strike; }
+function spoilAim(t: Tank) { t.state = 'recovery'; t.stateTimer = 1.2; delete t.strike; }
 function blastArmor(g: Game, x: number, y: number) {
   let effective = false;
   for (const t of g.tanks) {

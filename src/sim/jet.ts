@@ -3,7 +3,6 @@ import { SKY } from '../config.js';
 import { clamp, lerp } from '../collision.js';
 import type { Game } from '../game.js';
 import type { Jet } from '../types.js';
-import { spendThreat } from './attackClock.js';
 import { spawnMissile } from './enemyFire.js';
 import { JET_ENTRY_X, JET_LOCK_SECONDS, JET_LOCK_X } from './estimates.js';
 
@@ -20,11 +19,10 @@ export function updateJet(g: Game, j: Jet, dt: number) {
   if (j.x < -130 || j.y < -50) j.alive = false;
 }
 
-/** Locks well out so the missile's whole approach reads. A twin pair spends the launch spacing once. */
+/** Locks well out so the missile's whole approach reads. */
 function lockAndFire(g: Game, j: Jet, dt: number) {
   if (!j.lockStarted && j.x < JET_LOCK_X) {
-    const mateLocked = j.strike !== undefined && g.aircraft.some(o => o !== j && o.alive && o.kind === 'jet' && o.strike === j.strike && o.lockStarted);
-    j.lockStarted = true; j.lock = JET_LOCK_SECONDS; if (!mateLocked) spendThreat(g, 0.6);
+    j.lockStarted = true; j.lock = JET_LOCK_SECONDS;
   }
   if (!j.lockStarted) return;
   j.lock -= dt;

@@ -5,13 +5,12 @@ import type { Game } from '../game.js';
 import type { Helicopter } from '../types.js';
 import { airBox, bestDodge, chuteOverhead, climbBlocker, dropColumnClear, laneLeader } from './airspace.js';
 import { joinFire } from './armor.js';
-import { canLaunch, spendThreat } from './attackClock.js';
+import { canLaunch } from './attackClock.js';
 import { showCaption, showOnce } from './captions.js';
-import { fieldCeiling, phaseOf, tuning } from './difficulty.js';
+import { phaseOf, tuning, unitCap } from './difficulty.js';
 import { spawnGunshipRocket, suppressionAllowed, updateStrafe } from './enemyFire.js';
 import { GUNSHIP_TELL, ROCKET_POD, carrierEta, rocketFlight } from './estimates.js';
-import { spawnParatrooper } from './spawn.js';
-import { fieldCount } from './threats.js';
+import { liveTroopers, spawnParatrooper } from './spawn.js';
 
 /** Longest a gunship pair's leader waits for its wingman, a gunship for an impact slot, a carrier for a clear drop. */
 const MAX_WAIT_FOR_WINGMAN = 3.5, MAX_WAIT_FOR_SLOT = 7, MAX_WAIT_TO_DROP = 5;
@@ -75,8 +74,7 @@ function attackRun(g: Game, h: Helicopter, dt: number) {
   const group = [h, ...mates.filter(o => !late.includes(o))];
   let flight = 0;
   for (const o of group) flight = Math.max(flight, rocketFlight(o.x + ROCKET_POD.x, o.y + ROCKET_POD.y));
-  // (An early strike held its slot on the way in.)
-  if (canLaunch(g, GUNSHIP_TELL + flight, { reserved: phaseOf(g) <= 1 })) { openFire(g, h, group, flight); return false; }
+  if (canLaunch(g, GUNSHIP_TELL + flight)) { openFire(g, h, group, flight); return false; }
   if ((h.hold ?? 0) >= MAX_WAIT_FOR_SLOT) { h.dropsDone++; return false; } // no clear window: break off
   h.hold = (h.hold ?? 0) + dt;
   // While it waits it rakes the knoll foot, never reaching the pit.
@@ -89,20 +87,19 @@ function attackRun(g: Game, h: Helicopter, dt: number) {
 }
 function openFire(g: Game, leader: Helicopter, group: Helicopter[], flight: number) {
   const perShip = tuning(g).salvo;
-  // On the last sandbag a pair ripples one rocket fewer per ship.
-  const salvo = group.length > 1 && g.integrity <= 1 ? Math.max(1, perShip - 1) : perShip;
+  // On the last sandbag a ship ripples a single rocket: every hit would end it.
+  const salvo = g.integrity <= 1 ? 1 : perShip;
   group.forEach((o, i) => {
     o.state = 'dropTell'; o.dropTell = GUNSHIP_TELL + i * 0.14; o.salvoLeft = salvo; o.hold = 0;
     g.events.push({ type: 'tankLock', x: o.x, y: o.y });
   });
-  spendThreat(g, group.length > 1 ? 1.4 : 1);
   joinFire(g, leader.strike ?? leader.id, GUNSHIP_TELL + flight);
   showOnce(g, 'gunship', 'GUNSHIP INBOUND', 'AA fire flinches its salvo.');
 }
 
 /** A troop ship at a drop point: opens its door, or keeps the stick aboard. */
 function openDoor(g: Game, h: Helicopter, dropX: number) {
-  if (!h.commando && fieldCount(g) >= fieldCeiling(g)) h.dropsDone++;
+  if (!h.commando && liveTroopers(g) >= unitCap(g, 'infantry')) h.dropsDone++;
   else if (!h.commando && !dropColumnClear(g, h)) {
     if (h.x < dropX - 90) h.dropsDone++; // never found clear air below
   } else { h.state = 'dropTell'; h.dropTell = 0.4; }
@@ -111,9 +108,7 @@ function openDoor(g: Game, h: Helicopter, dropX: number) {
 /** The carrier holds over the drop zone until the satchel's impact slot is clear. Returns true while hovering. */
 function dropCommando(g: Game, h: Helicopter, dt: number) {
   const lead = carrierEta(h.x, h.y, 1);
-  g.clock.checkingCarrier = h.id;
   const clear = canLaunch(g, lead, { groundAssault: true });
-  g.clock.checkingCarrier = -1;
   if (clear) {
     h.commandoDone = true; spawnParatrooper(g, h.x, h.y + 18, true);
     g.events.push({ type: 'commandoWarning', x: h.x, y: h.y }); showCaption(g, 'COMMANDO DROP', 'Shoot him before he plants the charge!', 1.8);
@@ -142,7 +137,7 @@ function fireSalvoRound(g: Game, h: Helicopter) {
 }
 function dropStick(g: Game, h: Helicopter) {
   const officer = h.dropXs.length === 3 && h.dropsDone === h.dropXs.length - 1;
-  const stick = h.commando ? 1 : Math.max(1, Math.min(h.stick ?? 1, fieldCeiling(g) - fieldCount(g)));
+  const stick = h.stick ?? 1;
   for (let i = 0; i < stick; i++) spawnParatrooper(g, h.x + i * 12, h.y + 18, false, officer && i === 0, i * 0.22, h.id);
   h.dropsDone++; h.state = 'flying';
 }

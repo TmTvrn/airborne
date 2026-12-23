@@ -2,25 +2,24 @@
 import { BANZAI_FORM, GROUND_Y, RALLY_X } from '../config.js';
 import type { Game } from '../game.js';
 import type { BanzaiGroup, Trooper } from '../types.js';
-import { canLaunch, spendThreat } from './attackClock.js';
+import { canLaunch } from './attackClock.js';
 import { showOnce } from './captions.js';
-import { enemies, phaseOf, strain, tuning } from './difficulty.js';
+import { enemies } from './difficulty.js';
 import { fastestRun, findTrooper } from './estimates.js';
 import { isAirborneTank } from './tankParking.js';
 
-export const isFormingUp = (b: BanzaiGroup) => !b.committed && !b.resolved;
+const isFormingUp = (b: BanzaiGroup) => !b.committed && !b.resolved;
 /** Officers lead, then whoever is closest to the ridge. */
-export const byChargeOrder = (a: Trooper, b: Trooper) => Number(b.officer) - Number(a.officer) || a.x - b.x;
+const byChargeOrder = (a: Trooper, b: Trooper) => Number(b.officer) - Number(a.officer) || a.x - b.x;
 
 /** Wind-up (s) of the raised-rifles telegraph: long enough to read in a crowded frame. */
-export function banzaiWindup(g: Game, officer: boolean) {
+function banzaiWindup(g: Game, officer: boolean) {
   return Math.max(0.6, enemies(g).banzaiWindup - (officer ? 0.15 : 0));
 }
 
-export function formBanzai(g: Game, members: Trooper[], windup: number) {
+function formBanzai(g: Game, members: Trooper[], windup: number) {
   const group: BanzaiGroup = { id: g.takeId(), members: members.map(t => t.id), timer: windup, committed: false, resolved: false };
   g.banzai.push(group);
-  if (g.status === 'active') { spendThreat(g); g.clock.banzaiReadyAt = g.elapsed + tuning(g).banzaiGap * strain(g); }
   // The squad steps out of the crowd onto the jump-off line, spread across the depth lanes.
   const spots = jumpOffSpots(g, members.length);
   [...members].sort((a, b) => a.x - b.x).forEach((t, i) => {
@@ -45,14 +44,12 @@ function jumpOffSpots(g: Game, n: number) {
 
 /** Soldiers ready at the cactus form a charge when the attack clock allows it. */
 function tryFormCharge(g: Game) {
-  // In HEAVY DROP a squad doubling in may form up on the move.
-  const marching = phaseOf(g) === 1;
-  const ready = g.troopers.filter(t => t.alive && t.chargeGroup === null && (t.state === 'rallied' || (marching && t.march && t.state === 'walking'))).sort(byChargeOrder);
+  const ready = g.troopers.filter(t => t.alive && t.chargeGroup === null && t.state === 'rallied').sort(byChargeOrder);
   const officer = ready.some(t => t.officer);
   const size = officer ? Math.max(2, g.banzaiSize() - 1) : g.banzaiSize();
   if (ready.length < size) return;
   const members = ready.slice(0, size), windup = banzaiWindup(g, officer);
-  const open = g.status !== 'active' || (g.elapsed >= g.clock.banzaiReadyAt && canLaunch(g, windup + fastestRun(g, members), { groundAssault: true }));
+  const open = g.status !== 'active' || canLaunch(g, windup + fastestRun(g, members), { groundAssault: true });
   if (open) formBanzai(g, members, windup);
 }
 

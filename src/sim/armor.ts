@@ -3,7 +3,7 @@ import { COLORS, GROUND_Y, PIVOT, TANK_MIN_X, TANK_SLOTS, UNITS } from '../confi
 import { clamp, lerp, turnToward } from '../collision.js';
 import type { Game } from '../game.js';
 import type { Tank } from '../types.js';
-import { canLaunch, spendThreat } from './attackClock.js';
+import { canLaunch } from './attackClock.js';
 import { callOut } from './captions.js';
 import { damageTank } from './damage.js';
 import { enemies, phaseOf, strain, tuning } from './difficulty.js';
@@ -11,25 +11,18 @@ import { addParticle, addTrauma, kickDust } from './effects.js';
 import { fireTankShell, suppressionAllowed } from './enemyFire.js';
 import { shellFlight } from './estimates.js';
 import { chooseTankSlot, clearLandingX, hullAhead, isInFiringArea, skidTarget, slotWithJitter, squadAhead } from './tankParking.js';
-import { fieldIsQuiet } from './threats.js';
 
 const DEFAULT_CRAWL = 24;
 const SKID_SPEED = 75;
-/** Minimum spacing between aimed tank shots across the whole field. */
-const FIRE_STAGGER = 0.9;
 const TRACK_DUST = 'rgba(216,176,122,0.45)';
 
-/** Starts an aimed shot's visible wind-up. `watch` marks one held by the armor watch. */
-export function layGun(g: Game, t: Tank, aim: number, watch = false) {
-  t.state = 'aiming'; t.aimTotal = aim; t.stateTimer = aim; t.vx = 0; t.watch = watch;
+/** Starts an aimed shot's visible wind-up. */
+function layGun(g: Game, t: Tank, aim: number) {
+  t.state = 'aiming'; t.aimTotal = aim; t.stateTimer = aim; t.vx = 0;
   g.events.push({ type: 'tankLock', x: t.x, y: t.y });
 }
-/** Comes off its aim without firing. */
-export function standDown(t: Tank, minCooldown: number) {
-  t.state = 'driving'; t.watch = false; t.shotCooldown = Math.max(t.shotCooldown, minCooldown);
-}
 /** Wind-up (s) a tank wants now: a strained position gets longer, more readable ones. */
-export const aimTime = (g: Game, jitter = 0) => Math.min(UNITS.tankAimTime, tuning(g).aim + (strain(g) - 1) * 0.4 - jitter);
+const aimTime = (g: Game, jitter = 0) => Math.min(UNITS.tankAimTime, tuning(g).aim + (strain(g) - 1) * 0.4 - jitter);
 
 /**
  * Combined fire: a parked, loaded tank lays its gun to land a beat after a gunship salvo or another tank's shell, so
@@ -148,14 +141,10 @@ function replan(g: Game, t: Tank) {
 }
 
 function reloadAndFire(g: Game, t: Tank, dt: number) {
-  const tune = tuning(g);
-  // With nothing telegraphed on the field, armor reloads faster.
-  t.shotCooldown -= dt * (fieldIsQuiet(g) ? tune.idleReload : 1);
-  // (Rolled every tick, not only on firing, so the gameplay rng sequence depends on it.)
-  const windup = aimTime(g, g.rng.range(0, 0.12));
-  if (t.shotCooldown <= 0 && g.elapsed >= g.clock.tankFireReadyAt && canLaunch(g, windup + shellFlight(t))) {
+  t.shotCooldown -= dt;
+  if (t.shotCooldown <= 0 && canLaunch(g, aimTime(g) + shellFlight(t))) {
+    const windup = aimTime(g, g.rng.range(0, 0.12));
     layGun(g, t, windup);
-    spendThreat(g, 0.6); g.clock.tankFireReadyAt = g.elapsed + FIRE_STAGGER;
     // From HEAVY DROP on, a second loaded hull joins: a two-gun battery, one strike on the clock.
     if (phaseOf(g) >= 1 && g.integrity >= 2) { const strike = g.takeId(); t.strike = strike; joinFire(g, strike, windup + shellFlight(t), 1); }
     return;
@@ -172,11 +161,11 @@ function rangingShot(g: Game, t: Tank, dt: number) {
 }
 
 function aim(g: Game, t: Tank, dt: number) {
-  if (g.status !== 'active') { t.state = 'driving'; t.watch = false; delete t.strike; return; }
+  if (g.status !== 'active') { t.state = 'driving'; delete t.strike; return; }
   t.stateTimer -= dt;
   if (t.stateTimer > 0) return;
   fireTankShell(g, t);
-  t.state = 'recovery'; t.watch = false; delete t.strike; t.stateTimer = enemies(g).tankRecovery;
+  t.state = 'recovery'; delete t.strike; t.stateTimer = enemies(g).tankRecovery;
 }
 
 function land(g: Game, t: Tank, hard: boolean) {

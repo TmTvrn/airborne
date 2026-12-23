@@ -23,7 +23,6 @@ export const GROUND_Y = 478;
 export const BUNKER = { x: 140, y: 384 } as const;           // centre of the sandbag ring (hitbox)
 export const PIVOT = { x: 152, y: 364 } as const;            // AA gun pivot, shared by sim + render
 export const MORTAR_ORIGIN = { x: PIVOT.x - 26, y: PIVOT.y + 6 } as const; // mortar tube pivot, shared by sim + render
-export const SANDBAG_OVERLAY = { x: 62, y: 376, w: 160, h: 30 } as const;
 export const BUNKER_RADIUS = 46;
 
 export const UNITS = {
@@ -144,10 +143,9 @@ export const COLORS = {
 } as const;
 
 export const LIMITS = {
-  // enemyProjectiles caps rockets, shells and missiles; strafing tracers have their own cap (tracers) so
-  // suppressive fire can never crowd out an aimed attack. infantry caps every live soldier (chutes included),
-  // which keeps the ground crowd at ~15: late escalation comes from the sky instead.
-  aaShells: 12, mortarShells: 4, enemyProjectiles: 16, tracers: 22, helicopters: 8, transports: 3, jets: 3, infantry: 15, tanks: 5, particles: 400,
+  // enemyProjectiles caps rockets, shells and missiles; strafing tracers have their own cap (per phase, pacing.ts) so
+  // suppressive fire can never crowd out an aimed attack.
+  aaShells: 12, mortarShells: 4, enemyProjectiles: 16, tanks: 5, particles: 400,
   // Ground scars (craters, scorch) stay on the field for minutes and recycle oldest-first past this many.
   decals: 64,
   // Sprite-particle budgets. Smoke, dust and fire puffs are drawn with drawImage, and Chrome's 2D canvas

@@ -18,12 +18,11 @@ export function resolvePendingDamage(g: Game): boolean {
   if (!source) return false;
   g.pendingDamage.length = 0;
   if (g.spawnProtection > 0 || g.damageGrace > 0) { g.events.push({ type: 'impact', x: BUNKER.x, y: BUNKER.y, strength: 0.6 }); return false; }
-  g.integrity--; g.damageVignette = 1; g.clock.lastHitAt = g.elapsed;
+  g.integrity--; g.damageVignette = 1;
   // Mercy is on impacts, not wind-ups: attacks may telegraph again soon, but none can land inside the window.
   // Down to the last sandbag it is longer, so attacks already in flight cannot finish it off at once.
   const mercy = g.integrity === 1 ? MERCY_AFTER_HIT * 1.5 : MERCY_AFTER_HIT;
   g.clock.mercyUntil = g.elapsed + mercy; g.damageGrace = Math.max(MERCY_AFTER_HIT, mercy);
-  g.clock.threatReadyAt = Math.max(g.clock.threatReadyAt, g.elapsed + 1.5);
   callOffAttacks(g);
   g.events.push({ type: 'bunkerHit', x: BUNKER.x, y: BUNKER.y, strength: 4 }); addTrauma(g, 0.78); g.flash = 0.6; g.flashColor = COLORS.critical; g.hitStop = 0.08;
   explode(g, BUNKER.x + 10, BUNKER.y - 10, 1.4, 'big');
@@ -44,7 +43,7 @@ function callOffAttacks(g: Game) {
     else if (a.kind === 'helicopter' && a.variant === 'gunship' && a.state === 'dropTell') { a.state = 'flying'; a.salvoLeft = 0; a.dropsDone = a.dropXs.length; }
   }
   for (const t of g.tanks) {
-    if (t.alive && t.state === 'aiming' && g.elapsed + t.stateTimer + shellFlight(t) < calm) { t.state = 'recovery'; t.stateTimer = 1.0; t.watch = false; delete t.strike; }
+    if (t.alive && t.state === 'aiming' && g.elapsed + t.stateTimer + shellFlight(t) < calm) { t.state = 'recovery'; t.stateTimer = 1.0; delete t.strike; }
   }
   // Armed mines swing off onto the slope.
   for (const m of g.mines) {
