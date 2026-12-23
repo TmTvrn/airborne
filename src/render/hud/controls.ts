@@ -47,7 +47,7 @@ export const CONTROL_ROWS: ReadonlyArray<{ keys: string[]; action: string; coach
  *  tab line. `coach` lights the actions a new player has not tried yet (amber) and ticks the rest. */
 export function controlsModule(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, coach: { aimed: boolean; fired: boolean; switched: boolean } | null, chrome = true) {
   ctx.save();
-  if (chrome) consolePanel(ctx, x, y, w, h, coach ? 'TRAINING' : 'CONTROLS', 0, coach ? UI.amber : UI.brass);
+  if (chrome) consolePanel(ctx, x, y, w, h, coach ? 'TRAINING' : 'CONTROLS', coach ? UI.amber : UI.brass);
   ctx.textBaseline = 'middle';
   infoTab(ctx, x + w - 9, y, [['M', UI.text], [' MUTE · ', UI.label], ['H', UI.text], [' HELP', UI.label]]);
   let ry = y + 17.5;

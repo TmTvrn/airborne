@@ -17,11 +17,11 @@ function lamp(ctx: CanvasRenderingContext2D, x: number, y: number, color: string
   }
 }
 
-interface Tag { label: string; fg: string; bg?: string; line?: string; }
+interface Tag { label: string; fg: string; bg?: string; bgAlpha?: number; line?: string; }
 
 function tag(ctx: CanvasRenderingContext2D, rightX: number, cy: number, t: Tag) {
   const w = measure(ctx, t.label, MIN_TEXT, 800, UI_FONT, 0.6) + 9, h = 12, x = rightX - w;
-  if (t.bg) { ctx.fillStyle = t.bg; rr(ctx, x, cy - h / 2, w, h, 2.5); ctx.fill(); }
+  if (t.bg) { ctx.globalAlpha = Math.min(1, t.bgAlpha ?? 1); ctx.fillStyle = t.bg; rr(ctx, x, cy - h / 2, w, h, 2.5); ctx.fill(); ctx.globalAlpha = 1; }
   if (t.line) { ctx.strokeStyle = t.line; ctx.lineWidth = 1; rr(ctx, x + 0.5, cy - h / 2 + 0.5, w - 1, h - 1, 2.5); ctx.stroke(); }
   text(ctx, t.label, x + w / 2, cy + 0.5, { size: MIN_TEXT, weight: 800, spacing: 0.6, color: t.fg, align: 'center' });
 }
@@ -49,42 +49,55 @@ function heatMeter(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 
 export const CHIP = { y: 12, h: 38 } as const;
 
-function weaponChip(ctx: CanvasRenderingContext2D, g: Game, which: WeaponMode, x: number, y: number, w: number, h: number) {
-  const playing = g.status === 'active';
-  const selected = g.weapon === which, active = selected && playing;
-  const heat = which === 'aa' ? g.aaHeat : g.mortarHeat;
-  const warn = which === 'aa' ? WEAPONS.aa.warn : WEAPONS.mortar.warn;
-  const color = which === 'aa' ? COLORS.friendly : COLORS.mortar;
-  const vent = !selected ? g.ventFlash : 0;
-  if (active) {
-    ctx.globalAlpha = 0.1; ctx.fillStyle = color; rr(ctx, x, y, w, h, 4); ctx.fill(); ctx.globalAlpha = 1;
-    ctx.strokeStyle = heat.overheated ? COLORS.heatHot : color; ctx.lineWidth = 1.5; rr(ctx, x + 0.75, y + 0.75, w - 1.5, h - 1.5, 3.5); ctx.stroke();
+/** The status tag of a weapon chip. */
+function chipTag(g: Game, heat: HeatState, warn: number, color: string, active: boolean, vent: number): Tag {
+  if (g.status === 'relief') return { label: 'SAFE', fg: COLORS.relief, line: 'rgba(125,240,200,0.6)' };
+  if (g.status === 'lost') return { label: 'OFFLINE', fg: COLORS.critical, line: 'rgba(255,61,110,0.6)' };
+  if (heat.overheated) {
+    return blink(16) > 0.5 ? { label: 'VENTING', fg: '#FFFFFF', bg: COLORS.heatHot }
+      : { label: 'VENTING', fg: COLORS.heatHot, bg: 'rgba(255,79,56,0.18)', line: COLORS.heatHot };
+  }
+  if (vent > 0.08) return { label: 'VENTED', fg: UI.ink, bg: '#EBF8FF', bgAlpha: 0.5 + vent * 0.5 };
+  if (active) return heat.value > warn ? { label: 'HOT', fg: UI.ink, bg: COLORS.warning } : { label: 'ARMED', fg: UI.ink, bg: color };
+  return heat.value > 0.03 ? { label: 'COOLING', fg: UI.label, line: 'rgba(220,202,170,0.55)' } : { label: 'READY', fg: UI.label, line: 'rgba(220,202,170,0.4)' };
+}
+
+/** Highlight of the selected weapon, and the frost flash of one that has just vented. */
+function chipFrame(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, edge: string | null, fill: string, vent: number) {
+  if (edge) {
+    ctx.globalAlpha = 0.1; ctx.fillStyle = fill; rr(ctx, x, y, w, h, 4); ctx.fill(); ctx.globalAlpha = 1;
+    ctx.strokeStyle = edge; ctx.lineWidth = 1.5; rr(ctx, x + 0.75, y + 0.75, w - 1.5, h - 1.5, 3.5); ctx.stroke();
   }
   if (vent > 0.02) {
-    ctx.fillStyle = `rgba(235,248,255,${vent * 0.2})`; rr(ctx, x, y, w, h, 4); ctx.fill();
-    ctx.strokeStyle = `rgba(235,248,255,${vent})`; ctx.lineWidth = 1.5; rr(ctx, x + 0.75, y + 0.75, w - 1.5, h - 1.5, 3.5); ctx.stroke();
+    ctx.fillStyle = ctx.strokeStyle = '#EBF8FF';
+    ctx.globalAlpha = vent * 0.2; rr(ctx, x, y, w, h, 4); ctx.fill();
+    ctx.globalAlpha = Math.min(1, vent); ctx.lineWidth = 1.5; rr(ctx, x + 0.75, y + 0.75, w - 1.5, h - 1.5, 3.5); ctx.stroke();
+    ctx.globalAlpha = 1;
   }
-  const r1 = y + 11;
-  lamp(ctx, x + 10, r1, active ? (heat.overheated ? COLORS.heatHot : color) : null);
-  text(ctx, which === 'aa' ? 'AA GUN' : 'MORTAR', x + 19, r1 + 0.5, { size: 11.5, weight: 800, spacing: 0.6, color: active ? UI.text : UI.label, family: UI_DISPLAY });
+}
 
-  let t: Tag;
-  if (g.status === 'relief') t = { label: 'SAFE', fg: COLORS.relief, line: 'rgba(125,240,200,0.6)' };
-  else if (g.status === 'lost') t = { label: 'OFFLINE', fg: COLORS.critical, line: 'rgba(255,61,110,0.6)' };
-  else if (heat.overheated) t = blink(16) > 0.5 ? { label: 'VENTING', fg: '#FFFFFF', bg: COLORS.heatHot } : { label: 'VENTING', fg: COLORS.heatHot, bg: 'rgba(255,79,56,0.18)', line: COLORS.heatHot };
-  else if (vent > 0.08) t = { label: 'VENTED', fg: UI.ink, bg: `rgba(235,248,255,${0.5 + vent * 0.5})` };
-  else if (active) t = heat.value > warn ? { label: 'HOT', fg: UI.ink, bg: COLORS.warning } : { label: 'ARMED', fg: UI.ink, bg: color };
-  else t = heat.value > 0.03 ? { label: 'COOLING', fg: UI.label, line: 'rgba(220,202,170,0.55)' } : { label: 'READY', fg: UI.label, line: 'rgba(220,202,170,0.4)' };
-  tag(ctx, x + w - 6, r1, t);
-
-  // Row 2 reads "HEAT [meter] 37%": the small-caps row label names the gauge and its number.
-  const r2 = y + 27;
+/** Row 2 reads "HEAT [meter] 37%": the small-caps label names the gauge and its number. */
+function chipHeatRow(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, heat: HeatState, warn: number, color: string, active: boolean) {
   const pct = Math.round(clamp(heat.value, 0, 1) * 100);
-  const pc = heat.overheated ? COLORS.heatHot : heat.value > 0.86 ? COLORS.heatHot : heat.value > warn ? COLORS.warning : active ? UI.text : UI.muted;
-  text(ctx, 'HEAT', x + 9, r2 + 0.5, { size: MIN_TEXT, weight: 800, spacing: 0.6, color: active ? UI.label : UI.muted });
+  const numberColor = heat.overheated || heat.value > 0.86 ? COLORS.heatHot : heat.value > warn ? COLORS.warning : active ? UI.text : UI.muted;
+  text(ctx, 'HEAT', x + 9, y + 0.5, { size: MIN_TEXT, weight: 800, spacing: 0.6, color: active ? UI.label : UI.muted });
   const mx = x + 9 + measure(ctx, 'HEAT', MIN_TEXT, 800, UI_FONT, 0.6) + 6, pctW = measure(ctx, '100%', 10.5, 800, UI_NUM);
-  heatMeter(ctx, mx, r2 - 3, x + w - 7 - pctW - 6 - mx, 6, heat, warn, color, active);
-  text(ctx, `${pct}%`, x + w - 7, r2 + 0.5, { size: 10.5, weight: 800, family: UI_NUM, color: pc, align: 'right' });
+  heatMeter(ctx, mx, y - 3, x + w - 7 - pctW - 6 - mx, 6, heat, warn, color, active);
+  text(ctx, `${pct}%`, x + w - 7, y + 0.5, { size: 10.5, weight: 800, family: UI_NUM, color: numberColor, align: 'right' });
+}
+
+function weaponChip(ctx: CanvasRenderingContext2D, g: Game, which: WeaponMode, x: number, y: number, w: number, h: number) {
+  const selected = g.weapon === which, active = selected && g.status === 'active';
+  const heat = which === 'aa' ? g.aaHeat : g.mortarHeat;
+  const warn = WEAPONS[which].warn;
+  const color = which === 'aa' ? COLORS.friendly : COLORS.mortar;
+  const vent = selected ? 0 : g.ventFlash;
+  const hot = heat.overheated ? COLORS.heatHot : color;
+  chipFrame(ctx, x, y, w, h, active ? hot : null, color, vent);
+  lamp(ctx, x + 10, y + 11, active ? hot : null);
+  text(ctx, which === 'aa' ? 'AA GUN' : 'MORTAR', x + 19, y + 11.5, { size: 11.5, weight: 800, spacing: 0.6, color: active ? UI.text : UI.label, family: UI_DISPLAY });
+  tag(ctx, x + w - 6, y + 11, chipTag(g, heat, warn, color, active, vent));
+  chipHeatRow(ctx, x, y + 27, w, heat, warn, color, active);
 }
 
 export function armsChrome(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {

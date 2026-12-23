@@ -54,6 +54,7 @@ function stampSprite(label: string, size: number, color: string, scale: number) 
   x.fillStyle = '#000';
   for (let i = 0; i < Math.round(w * h / 45); i++) { x.beginPath(); x.arc(rnd() * w, rnd() * h, 0.25 + rnd() * rnd() * 1.0, 0, TAU); x.fill(); }
   const out = { canvas, w, h };
+  if (stampSprites.size >= 4) stampSprites.clear(); // two stamps per scale; drop old scales
   stampSprites.set(key, out);
   return out;
 }
@@ -88,14 +89,21 @@ interface DefeatLayout {
 
 const TEL = { padX: 18, gap: 18, stamp: 22, line: 10, ph: 60 } as const;
 
-function defeatLayout(ctx: CanvasRenderingContext2D, g: Game, drop: number): DefeatLayout {
+/** Computed once per fall: the story is fixed the moment the position is lost. */
+let cachedLayout: DefeatLayout | null = null;
+let cachedHeldFor = -1;
+function defeatLayout(ctx: CanvasRenderingContext2D, g: Game): DefeatLayout {
+  if (!cachedLayout || cachedHeldFor !== g.heldFor) { cachedHeldFor = g.heldFor; cachedLayout = computeLayout(ctx, g); }
+  return cachedLayout;
+}
+function computeLayout(ctx: CanvasRenderingContext2D, g: Game): DefeatLayout {
   const st = overrunParts(g);
   const lines = st.by ? [`OVERRUN BY ${st.by.toUpperCase()}.`, `${st.left} SHORT OF RELIEF. STOP.`] : ['THE RIDGE HAS FALLEN.', `${st.left} SHORT OF RELIEF. STOP.`];
   const lineW = Math.max(...lines.map(l => measure(ctx, l, TEL.line, 700, UI_TYPE, 0.2)));
   const stampW = stampSize(ctx, 'POSITION LOST', TEL.stamp).w - 4;
   const ctaW = Math.max(196, measure(ctx, 'CLICK TO TRY AGAIN', 11.5, 800, UI_FONT, 1.6) + 64);
   const pw = Math.round(TEL.padX * 2 + stampW + 14 + lineW + TEL.gap * 2 + ctaW), ph = TEL.ph;
-  const px = Math.round(W / 2 - pw / 2), py = -drop;
+  const px = Math.round(W / 2 - pw / 2), py = 0;
   const stampX = px + TEL.padX + stampW / 2, textX = px + TEL.padX + stampW + 14, divX = textX + lineW + TEL.gap;
   return {
     px, py, pw, ph, stampX, stampY: py + 38, textX, lines, ctaX: divX + TEL.gap + ctaW / 2, ctaW, divX,
@@ -127,16 +135,13 @@ function telegramPlate(c: CanvasRenderingContext2D, L: DefeatLayout) {
 }
 
 function defeatTelegram(ctx: CanvasRenderingContext2D, g: Game, alpha: number, drop: number, stampK: number, progress: number) {
-  const L = defeatLayout(ctx, g, drop);
-  // Opaque paper: anything flying past goes cleanly behind the slip and its shadow.
-  const a = alpha;
-  ctx.globalAlpha = a;
-  // Baked once at its seat; the drop only slides the blit.
-  const S = drop ? defeatLayout(ctx, g, 0) : L;
-  cachedLayer(ctx, 'debrief', `lost|${S.px}|${S.pw}|${S.lines.join('/')}|${S.headerR}`, S.px - 8, 0, S.px + S.pw + 8, S.py + S.ph + 12, c => telegramPlate(c, S), -drop);
-  if (stampK > 0.01) inkStamp(ctx, 'POSITION LOST', L.stampX, L.stampY, TEL.stamp, -0.05, PAPER.stamp, a * Math.min(1, stampK * 1.4), 1 + 0.75 * (1 - stampK));
-  ctx.globalAlpha = a;
-  drawCtaPill(ctx, 'CLICK TO TRY AGAIN', L.ctaX, L.py + 37, COLORS.critical, a, progress, L.ctaW, 30);
+  const L = defeatLayout(ctx, g);
+  // Opaque paper: anything flying past goes cleanly behind the slip. The drop only slides the blit.
+  ctx.globalAlpha = alpha;
+  cachedLayer(ctx, 'debrief', `lost|${L.px}|${L.pw}|${L.lines.join('/')}|${L.headerR}`, L.px - 8, 0, L.px + L.pw + 8, L.py + L.ph + 12, c => telegramPlate(c, L), -drop);
+  if (stampK > 0.01) inkStamp(ctx, 'POSITION LOST', L.stampX, L.stampY - drop, TEL.stamp, -0.05, PAPER.stamp, alpha * Math.min(1, stampK * 1.4), 1 + 0.75 * (1 - stampK));
+  ctx.globalAlpha = alpha;
+  drawCtaPill(ctx, 'CLICK TO TRY AGAIN', L.ctaX, L.py - drop + 37, COLORS.critical, alpha, progress, L.ctaW, 30);
   ctx.globalAlpha = 1;
 }
 
@@ -181,6 +186,8 @@ function ashfall(ctx: CanvasRenderingContext2D, k: number) {
   ctx.globalAlpha = 1;
 }
 
+let vignette: CanvasGradient | null = null;
+
 export function drawDefeat(ctx: CanvasRenderingContext2D, g: Game) {
   const t = g.statusTimer;
   const k = still() ? 1 : ease(t / 0.6);
@@ -189,12 +196,14 @@ export function drawDefeat(ctx: CanvasRenderingContext2D, g: Game) {
   ctx.textBaseline = 'middle';
   // The grade itself lives in drawStatusUnderlay (terrain only). Over the units: a heavier, colder edge
   // vignette that holds the frame still, and ash settling through it.
-  const v = ctx.createRadialGradient(W / 2, 290, 240, W / 2, 300, 640);
-  v.addColorStop(0, 'rgba(24,4,8,0)'); v.addColorStop(1, `rgba(24,4,8,${0.42 * k})`);
-  ctx.fillStyle = v; ctx.fillRect(0, 0, W, CONSOLE_TOP - 10);
+  if (!vignette) {
+    vignette = ctx.createRadialGradient(W / 2, 290, 240, W / 2, 300, 640);
+    vignette.addColorStop(0, 'rgba(24,4,8,0)'); vignette.addColorStop(1, 'rgba(24,4,8,0.42)');
+  }
+  ctx.globalAlpha = k; ctx.fillStyle = vignette; ctx.fillRect(0, 0, W, CONSOLE_TOP - 10); ctx.globalAlpha = 1;
   ashfall(ctx, k);
   defeatTelegram(ctx, g, k, (1 - k) * 30, ease(ks), g.canRestart() ? 1 : clamp(t / 1.2, 0, 0.97));
   ctx.restore();
 }
 
-export function resetStampCache() { stampSprites.clear(); }
+export function resetStampCache() { stampSprites.clear(); cachedLayout = null; }

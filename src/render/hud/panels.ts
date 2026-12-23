@@ -1,5 +1,6 @@
 // Panel furniture: console plates, tabs, wells, floating cards and the call-to-action pill.
 import { clamp } from '../../collision.js';
+import { cachedLayer } from './layer-cache.js';
 import { brassFrame, paintGrain, paintedFace, rivet } from './paint.js';
 import { MIN_TEXT, UI, UI_FONT, blink, measure, rr, text } from './theme.js';
 
@@ -46,7 +47,7 @@ export function infoTab(ctx: CanvasRenderingContext2D, rightX: number, panelY: n
 }
 
 /** A slim gunmetal plate in a thin brass frame, casting a contact shadow onto the rock. */
-export function consolePanel(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, title = '', alert = 0, tint: string = UI.brass) {
+export function consolePanel(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, title = '', tint: string = UI.brass) {
   ctx.save();
   ctx.fillStyle = 'rgba(10,5,3,0.32)'; rr(ctx, x - 1, y + 2, w + 2, h + 3, 7); ctx.fill();
   ctx.fillStyle = 'rgba(8,4,2,0.5)'; rr(ctx, x + 1, y + 2.5, w, h, 6); ctx.fill();
@@ -56,14 +57,17 @@ export function consolePanel(ctx: CanvasRenderingContext2D, x: number, y: number
   rivet(ctx, x + w - 5.5, y + 5.5, 1.6); rivet(ctx, x + 5.5, y + h - 5.5, 1.6); rivet(ctx, x + w - 5.5, y + h - 5.5, 1.6);
   if (title) nameplate(ctx, x + 9, y - TAB.lift, title, tint);
   else rivet(ctx, x + 5.5, y + 5.5, 1.6);
-  panelAlert(ctx, x, y, w, h, alert);
   ctx.restore();
 }
 
-export function panelAlert(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, a: number, title = '') {
-  if (a <= 0.01) return;
-  ctx.strokeStyle = `rgba(255,61,110,${Math.min(1, a)})`; ctx.lineWidth = 2; rr(ctx, x + 1, y + 1, w - 2, h - 2, 5.5); ctx.stroke();
-  if (title) nameplate(ctx, x + 9, y - TAB.lift, title);  // the brass tab stays riveted on top of the alert rim
+/** The live alarm rim round a console plate; \`title\` keeps the brass tab riveted on top of it. */
+export function panelAlert(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, alpha: number, title: string) {
+  if (alpha <= 0.01) return;
+  ctx.globalAlpha = Math.min(1, alpha);
+  ctx.strokeStyle = '#FF3D6E'; ctx.lineWidth = 2; rr(ctx, x + 1, y + 1, w - 2, h - 2, 5.5); ctx.stroke();
+  ctx.globalAlpha = 1;
+  const top = y - TAB.lift;
+  cachedLayer(ctx, `tab:${title}`, title, x + 7, top - 2, x + w, top + TAB.h + 4, c => { nameplate(c, x + 9, top, title); });
 }
 
 /** Recessed well (weapon chips, sandbag slots, stat chips). */

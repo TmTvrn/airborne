@@ -137,7 +137,14 @@ interface VictoryLayout {
 
 const VIC = { padX: 22, gap: 20, title: 29, sub: 11.5, laurel: 25, medalGap: 14 } as const;
 
-function victoryLayout(ctx: CanvasRenderingContext2D, g: Game, drop: number): VictoryLayout {
+/** The layout only depends on which ribbons were earned. */
+let cachedLayout: { key: string; layout: VictoryLayout } | null = null;
+function victoryLayout(ctx: CanvasRenderingContext2D, g: Game): VictoryLayout {
+  const key = g.earnedRibbons.join(',');
+  if (cachedLayout?.key !== key) cachedLayout = { key, layout: computeLayout(ctx, g) };
+  return cachedLayout.layout;
+}
+function computeLayout(ctx: CanvasRenderingContext2D, g: Game): VictoryLayout {
   const title = 'RELIEF ARRIVED', sub = commendation(g.earnedRibbons);
   const titleW = measure(ctx, title, VIC.title, 900, UI_DISPLAY, 1.2);
   const leftW = Math.max(titleW + VIC.laurel * 2, measure(ctx, sub, VIC.sub, 600)) + 8;
@@ -146,7 +153,7 @@ function victoryLayout(ctx: CanvasRenderingContext2D, g: Game, drop: number): Vi
   const medalsW = itemW.reduce((a, b) => a + b, 0) + Math.max(0, earned.length - 1) * VIC.medalGap;
   const ctaW = Math.max(196, measure(ctx, 'CLICK TO PLAY AGAIN', 11.5, 800, UI_FONT, 1.6) + 64);
   const pw = Math.round(VIC.padX * 2 + leftW + (earned.length ? VIC.gap * 2 + medalsW : 0) + VIC.gap * 2 + ctaW);
-  const px = Math.round(W / 2 - pw / 2), py = BANNER.y - drop, ph = BANNER.h;
+  const px = Math.round(W / 2 - pw / 2), py = BANNER.y, ph = BANNER.h;
   const lx = px + VIC.padX + leftW / 2;
   let dx = px + VIC.padX + leftW + VIC.gap;
   const dividers = [dx], medals: Array<{ x: number; r: (typeof RIBBONS)[number] }> = [];
@@ -190,26 +197,20 @@ function victoryPlate(c: CanvasRenderingContext2D, L: VictoryLayout) {
   scrollRibbon(c, lx, py, 'MISSION COMPLETE', COLORS.relief, '#2E9C7C');
 }
 
-function victoryBanner(ctx: CanvasRenderingContext2D, g: Game, alpha: number, medalsIn: number, drop: number, progress: number) {
-  const L = victoryLayout(ctx, g, drop);
-  // Opaque: a relief jet passing the cartouche goes cleanly behind it (no ghosting through the enamel).
-  const a = alpha;
-  ctx.globalAlpha = a;
+function victoryBanner(ctx: CanvasRenderingContext2D, g: Game, medalsIn: number, drop: number, progress: number) {
+  const L = victoryLayout(ctx, g);
   // Baked once at its seat; the roll-down only slides the blit.
-  const S = drop ? victoryLayout(ctx, g, 0) : L;
-  cachedLayer(ctx, 'debrief', `win|${S.px}|${S.pw}|${S.sub}|${S.medals.map(m => m.r.id).join(',')}`, S.px - 26, S.py - 12, S.px + S.pw + 26, S.py + S.ph + 10, c => victoryPlate(c, S), -drop);
-  // Medals are pinned one after another as the second strike lands, each dropping onto its pin.
-  L.medals.forEach((m, i) => {
-    const k = still() ? 1 : ease(clamp(medalsIn * L.medals.length - i, 0, 1));
-    if (k <= 0.01) return;
-    ctx.save(); ctx.globalAlpha = a * Math.min(1, k * 1.6);
-    ctx.translate(0, -9 * (1 - k));
-    medalPendant(ctx, m.x, L.medalTop, m.r.stripes);
-    ctx.restore();
-  });
-  ctx.globalAlpha = a;
-  drawCtaPill(ctx, 'CLICK TO PLAY AGAIN', L.ctaX, L.py + L.ph / 2 + 0.5, COLORS.relief, a, progress, L.ctaW, 30);
+  cachedLayer(ctx, 'debrief', `win|${L.px}|${L.pw}|${g.earnedRibbons.join(',')}`, L.px - 26, L.py - 12, L.px + L.pw + 26, L.py + L.ph + 10, c => victoryPlate(c, L), -drop);
+  // Medals are pinned one after another, each dropping onto its pin.
+  for (let i = 0; i < L.medals.length; i++) {
+    const m = L.medals[i]!, k = still() ? 1 : ease(clamp(medalsIn * L.medals.length - i, 0, 1));
+    if (k <= 0.01) continue;
+    const top = L.medalTop, bottom = top + MEDAL.dh + MEDAL.r * 2 + 8;
+    ctx.globalAlpha = Math.min(1, k * 1.6);
+    cachedLayer(ctx, `medal${i}`, m.r.id, m.x - 13, top - 4, m.x + 13, bottom, c => medalPendant(c, m.x, top, m.r.stripes), -drop - 9 * (1 - k));
+  }
   ctx.globalAlpha = 1;
+  drawCtaPill(ctx, 'CLICK TO PLAY AGAIN', L.ctaX, L.py - drop + L.ph / 2 + 0.5, COLORS.relief, 1, progress, L.ctaW, 30);
 }
 
 /** The opening victory beat: the same gilt-on-teal cartouche cut down to one line and pinned under the
@@ -265,6 +266,8 @@ function commendation(earned: ReadonlyArray<RibbonId>): string {
   return `Cited for ${p.length === 1 ? p[0] : `${p.slice(0, -1).join(', ')} and ${p[p.length - 1]}`}.`;
 }
 
+let vignette: CanvasGradient | null = null;
+
 export function drawVictory(ctx: CanvasRenderingContext2D, g: Game) {
   const t = victoryTime(g);
   const ks = still() ? 1 : ease(t / VICTORY.strip);                               // the slim strip drops in with the banner beat
@@ -276,13 +279,17 @@ export function drawVictory(ctx: CanvasRenderingContext2D, g: Game) {
   ctx.textBaseline = 'middle';
   // A light warm edge vignette only, once the ceremony starts: the strike stays fully visible.
   if (kb > 0.01) {
-    const v = ctx.createRadialGradient(W / 2, 250, 300, W / 2, 250, 660);
-    v.addColorStop(0, 'rgba(20,12,6,0)'); v.addColorStop(1, `rgba(20,12,6,${0.18 * kb})`);
-    ctx.fillStyle = v; ctx.fillRect(0, 0, W, CONSOLE_TOP - 10);
+    if (!vignette) {
+      vignette = ctx.createRadialGradient(W / 2, 250, 300, W / 2, 250, 660);
+      vignette.addColorStop(0, 'rgba(20,12,6,0)'); vignette.addColorStop(1, 'rgba(20,12,6,0.18)');
+    }
+    ctx.globalAlpha = kb; ctx.fillStyle = vignette; ctx.fillRect(0, 0, W, CONSOLE_TOP - 10); ctx.globalAlpha = 1;
   }
   // The full citation is opaque and wider than the strip: it rolls down over it from above the frame.
   if (kb < 1) victoryStrip(ctx, ks, (1 - ks) * 22, progress);
-  if (kb > 0) victoryBanner(ctx, g, 1, km, (1 - kb) * (BANNER.y + BANNER.h + 14), progress);
+  if (kb > 0) victoryBanner(ctx, g, km, (1 - kb) * (BANNER.y + BANNER.h + 14), progress);
   if (kr > 0 && kr < 1) citationReport(ctx, g, (1 - kr) * (H - CONSOLE_TOP + 16));
   ctx.restore();
 }
+
+export function resetVictoryCache() { cachedLayout = null; }

@@ -83,12 +83,12 @@ interface TextOpts {
 export function text(ctx: CanvasRenderingContext2D, s: string, x: number, y: number, o: TextOpts) {
   const sp = o.spacing ?? 0, fam = o.family ?? UI_FONT, wt = o.weight ?? 700;
   let size = o.size;
+  if (o.maxW !== undefined) {
+    const mw = measure(ctx, s, size, wt, fam, sp);
+    if (mw > o.maxW) size = Math.max(Math.min(MIN_TEXT, size), size * o.maxW / mw);
+  }
   ctx.font = font(wt, size, fam);
   ctx.letterSpacing = `${sp}px`;
-  if (o.maxW !== undefined) {
-    const mw = ctx.measureText(s).width - sp;
-    if (mw > o.maxW) { size = Math.max(Math.min(MIN_TEXT, size), size * o.maxW / mw); ctx.font = font(wt, size, fam); }
-  }
   const align = o.align ?? 'left';
   ctx.textAlign = align;
   // Canvas letter-spacing trails the last glyph too; re-centre so spaced labels sit true.
@@ -101,7 +101,21 @@ export function text(ctx: CanvasRenderingContext2D, s: string, x: number, y: num
   ctx.fillStyle = o.color; ctx.fillText(s, x + dx, y);
 }
 
+/** Text widths, so the console does not re-measure the same strings every frame. */
+const widths = new Map<string, number>();
+const MAX_WIDTHS = 512;
+
+/** Width of \`s\` set in the given face (without the trailing letter-spacing). */
 export function measure(ctx: CanvasRenderingContext2D, s: string, size: number, weight = 700, family = UI_FONT, spacing = 0) {
-  ctx.font = font(weight, size, family); ctx.letterSpacing = `${spacing}px`;
-  return ctx.measureText(s).width - spacing;
+  const key = `${weight}|${size}|${spacing}|${family}|${s}`;
+  let width = widths.get(key);
+  if (width === undefined) {
+    ctx.font = font(weight, size, family); ctx.letterSpacing = `${spacing}px`;
+    width = ctx.measureText(s).width - spacing;
+    if (widths.size >= MAX_WIDTHS) widths.clear();
+    widths.set(key, width);
+  }
+  return width;
 }
+
+export function resetTextCache() { widths.clear(); }

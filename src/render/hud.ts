@@ -8,14 +8,14 @@ import { missionChrome, missionModule } from './hud/mission.js';
 import { consolePanel } from './hud/panels.js';
 import { positionModule } from './hud/position.js';
 import { citationReport, formReportChrome, reportModule } from './hud/report.js';
-import { CONSOLE_H, CONSOLE_TOP, LAYOUT, UI } from './hud/theme.js';
+import { CONSOLE_H, CONSOLE_TOP, LAYOUT, UI, resetTextCache } from './hud/theme.js';
 import { reportSlide } from './hud/timeline.js';
-import { drawVictory } from './hud/victory.js';
+import { drawVictory, resetVictoryCache } from './hud/victory.js';
 import { cachedLayer, resetLayerCache } from './hud/layer-cache.js';
 import { drawDefeat, resetStampCache } from './hud/defeat.js';
 import { resetPaintCache } from './hud/paint.js';
 
-export function resetHudCache() { resetLayerCache(); resetStampCache(); resetPaintCache(); }
+export function resetHudCache() { resetLayerCache(); resetStampCache(); resetPaintCache(); resetTextCache(); resetVictoryCache(); }
 
 type HudMode = 'play' | 'relief' | 'won' | 'lost';
 
@@ -56,7 +56,7 @@ export function drawFooter(ctx: CanvasRenderingContext2D, g: Game) {
   ctx.save();
   ctx.textBaseline = 'middle';
   if (tutorialActive(g)) {
-    cachedLayer(ctx, 'footer', 'training', x - 2, y - 6, x + w + 3, y + h + 6, c => consolePanel(c, x, y, w, h, 'TRAINING', 0, UI.amber));
+    cachedLayer(ctx, 'footer', 'training', x - 2, y - 6, x + w + 3, y + h + 6, c => consolePanel(c, x, y, w, h, 'TRAINING', UI.amber));
     controlsModule(ctx, x, y, w, h, { aimed: g.hintAimed, fired: g.hintFired, switched: g.hintSwitched }, false);
   } else {
     // The standing only changes a few times a mission, so the whole panel is baked per state.

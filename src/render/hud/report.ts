@@ -107,40 +107,43 @@ export function formReportChrome(c: CanvasRenderingContext2D, y: number, h: numb
   });
 }
 
+/** Gilt plaque entry: cream numerals (TIME HELD on its teal clock face) beside a gold glyph. */
+function giltEntry(ctx: CanvasRenderingContext2D, s: ReportStat, num: string, zero: boolean, mid: number, y: number) {
+  const cy = y + CHIP.y + 26;
+  const color = s.lcd ? COLORS.relief : zero ? 'rgba(191,169,140,0.55)' : UI.cta;
+  const size = s.lcd ? 20 : num.length > 4 ? 18 : 21;
+  const width = s.lcd ? clockWidth(ctx, num, size) : measure(ctx, num, size, 800, UI_NUM), x = mid - (18 + 7 + width) / 2;
+  statIcon(ctx, s.icon, x + 9, cy, s.lcd ? COLORS.relief : zero ? 'rgba(195,154,86,0.6)' : GILT.mid, 1.08);
+  if (s.lcd) clockDigits(ctx, num, x + 25, cy + 1.5, size, color, 'left', 'rgba(4,14,12,0.6)');
+  else text(ctx, num, x + 25, cy + 1.5, { size, weight: 800, family: UI_NUM, color, outline: 'rgba(4,14,12,0.6)', outlineW: 2.5 });
+}
+
+/** Typewriter entry on the dotted line: ink numerals, the time held in red. */
+function typedEntry(ctx: CanvasRenderingContext2D, s: ReportStat, num: string, zero: boolean, mid: number, y: number) {
+  const cy = y + CHIP.y + 25.5;
+  const size = num.length > 4 ? 17 : 19, color = s.lcd ? PAPER.stamp : zero ? 'rgba(42,30,21,0.45)' : PAPER.ink;
+  const x = mid - (18 + 6 + measure(ctx, num, size, 800, UI_TYPE)) / 2;
+  statIcon(ctx, s.icon, x + 9, cy, s.lcd ? PAPER.stamp : 'rgba(42,30,21,0.62)', 1.02);
+  text(ctx, num, x + 24, cy + 1, { size, weight: 800, family: UI_TYPE, color });
+}
+
 export function reportModule(ctx: CanvasRenderingContext2D, g: Game, won: boolean, y: number) {
   ctx.textBaseline = 'middle';
   // The tally counts up as the verdict lands.
   const t = won ? victoryTime(g) - VICTORY.tally + 0.1 : g.statusTimer;
   const k = still() ? 1 : ease((t - 0.1) / 0.6);
   const cw = reportChipW();
-  REPORT_STATS.forEach((s, i) => {
-    const cx = REPORT.x + 8 + i * (cw + 6), mid = cx + cw / 2;
-    const none = s.none?.(g) ?? false, v = s.value(g) * k;
-    const num = none ? '—' : (s.format ?? (q => String(Math.round(q))))(v);
-    const zero = none || Math.round(s.value(g)) === 0;
-    if (won) {
-      // gilt plaque: cream numerals (TIME HELD on its teal clock face), gold glyphs
-      const cy = y + CHIP.y + 26;
-      const col = s.lcd ? COLORS.relief : zero ? 'rgba(191,169,140,0.55)' : UI.cta;
-      const size = s.lcd ? 20 : num.length > 4 ? 18 : 21;
-      const nw = s.lcd ? clockWidth(ctx, num, size) : measure(ctx, num, size, 800, UI_NUM), total = 18 + 7 + nw, x0 = mid - total / 2;
-      statIcon(ctx, s.icon, x0 + 9, cy, s.lcd ? COLORS.relief : zero ? 'rgba(195,154,86,0.6)' : GILT.mid, 1.08);
-      if (s.lcd) clockDigits(ctx, num, x0 + 25, cy + 1.5, size, col, 'left', 'rgba(4,14,12,0.6)');
-      else text(ctx, num, x0 + 25, cy + 1.5, { size, weight: 800, family: UI_NUM, color: col, outline: 'rgba(4,14,12,0.6)', outlineW: 2.5 });
-    } else {
-      // typewriter entry on the dotted line: ink numerals, the time held in red
-      const cy = y + CHIP.y + 25.5;
-      const size = num.length > 4 ? 17 : 19, col = s.lcd ? PAPER.stamp : zero ? 'rgba(42,30,21,0.45)' : PAPER.ink;
-      const nw = measure(ctx, num, size, 800, UI_TYPE), total = 18 + 6 + nw, x0 = mid - total / 2;
-      statIcon(ctx, s.icon, x0 + 9, cy, s.lcd ? PAPER.stamp : 'rgba(42,30,21,0.62)', 1.02);
-      text(ctx, num, x0 + 24, cy + 1, { size, weight: 800, family: UI_TYPE, color: col });
-    }
-  });
-  if (!won) {
-    // the clerk's stamp, struck once the tally has landed
-    const ks = still() ? 1 : clamp((t - 0.55) / 0.18, 0, 1);
-    if (ks > 0) inkStamp(ctx, 'OVERRUN', REPORT.x + REPORT.w - 52, y + 8, 7.5, -0.05, PAPER.stamp, ks, 1 + 0.6 * (1 - ks));
+  for (let i = 0; i < REPORT_STATS.length; i++) {
+    const s = REPORT_STATS[i]!, mid = REPORT.x + 8 + i * (cw + 6) + cw / 2;
+    const none = s.none?.(g) ?? false, total = s.value(g), shown = total * k;
+    const num = none ? '—' : s.format ? s.format(shown) : String(Math.round(shown));
+    const zero = none || Math.round(total) === 0;
+    (won ? giltEntry : typedEntry)(ctx, s, num, zero, mid, y);
   }
+  if (won) return;
+  // The clerk's stamp, struck once the tally has landed.
+  const struck = still() ? 1 : clamp((t - 0.55) / 0.18, 0, 1);
+  if (struck > 0) inkStamp(ctx, 'OVERRUN', REPORT.x + REPORT.w - 52, y + 8, 7.5, -0.05, PAPER.stamp, struck, 1 + 0.6 * (1 - struck));
 }
 
 /** The victory after-action report (gilt on teal enamel), `dy` px below its seat on the console row. */

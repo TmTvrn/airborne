@@ -54,8 +54,3 @@ export function clockDigits(ctx: CanvasRenderingContext2D, s: string, x: number,
   }
   return total;
 }
-
-/** Clock digits on an LCD well (the mission clock, the title's HOLD FOR): the poster clock face. */
-export function lcdDigits(ctx: CanvasRenderingContext2D, s: string, x: number, y: number, size: number, color: string, align: CanvasTextAlign = 'center') {
-  clockDigits(ctx, s, x, y, size, color, align);
-}
