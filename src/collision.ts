@@ -5,13 +5,13 @@ export function lerp(a: number, b: number, t: number) { return a + (b - a) * t; 
 export function smoothstep(a: number, b: number, x: number) { if (b === a) return x < a ? 0 : 1; const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
 export function dist2(ax: number, ay: number, bx: number, by: number) { const dx = ax - bx, dy = ay - by; return dx * dx + dy * dy; }
 export function norm(x: number, y: number): Vec { const d = Math.hypot(x, y) || 1; return { x: x / d, y: y / d }; }
-export function angleDelta(a: number, b: number) { let d = (b - a + Math.PI) % (Math.PI * 2) - Math.PI; if (d < -Math.PI) d += Math.PI * 2; return d; }
+function angleDelta(a: number, b: number) { let d = (b - a + Math.PI) % (Math.PI * 2) - Math.PI; if (d < -Math.PI) d += Math.PI * 2; return d; }
 export function turnToward(a: number, b: number, maxStep: number) { const d = angleDelta(a, b); return a + clamp(d, -maxStep, maxStep); }
 
 // First contact time t in [0,1] of segment (x0,y0)->(x1,y1) with a circle, or null.
 // A segment that starts inside the circle hits at t=0 (fixes tunnelling when a
 // large target moves over a shell between ticks).
-export function segmentCircle(x0: number, y0: number, x1: number, y1: number, cx: number, cy: number, r: number): number | null {
+function segmentCircle(x0: number, y0: number, x1: number, y1: number, cx: number, cy: number, r: number): number | null {
   const dx = x1 - x0, dy = y1 - y0, fx = x0 - cx, fy = y0 - cy;
   const c = fx * fx + fy * fy - r * r;
   if (c <= 0) return 0;
