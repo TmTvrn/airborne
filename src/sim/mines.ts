@@ -4,7 +4,7 @@ import { clamp, dist2, lerp } from '../collision.js';
 import type { Game } from '../game.js';
 import type { AirMine } from '../types.js';
 import { airBox, isTargetable } from './airspace.js';
-import { canLaunch, spendThreat } from './attackClock.js';
+import { canLaunch } from './attackClock.js';
 import { queueBunkerDamage } from './bunker.js';
 import { callOut, showOnce } from './captions.js';
 import { damageAircraft, damageTank, killTrooper } from './damage.js';
@@ -12,18 +12,20 @@ import { explode, hitMarker } from './effects.js';
 import { interceptProjectile } from './enemyFire.js';
 import { offTheRail, isTracer } from './projectileKinds.js';
 
+/** Mission time from which a mine may steer onto the pit. */
+const FIRST_ARMED_MINE = PHASE_TIME.airAlarm + 30;
+
 export function releaseAirMine(g: Game, x: number, y: number) {
   const rng = g.rng;
   const vy = rng.range(27, 32);
   const fall = (landX: number) => (groundAt(landX) - 10 - y) / vy;
   // Armed mines come down on the front lip of the pit, so interceptions burst over the slope, not the sandbags.
   const armedX = BUNKER.x + rng.range(52, 96);
-  // The first mines of AIR ALARM drift harmlessly (they teach the drop line and the chain blast).
-  const armed = x > armedX + 160 && g.elapsed >= PHASE_TIME.airAlarm + 9 && canLaunch(g, fall(armedX));
+  // The first mines drift harmlessly (they teach the drop line and the chain blast).
+  const armed = x > armedX + 160 && g.elapsed >= FIRST_ARMED_MINE && canLaunch(g, fall(armedX));
   const landX = armed ? armedX : Math.min(x - 30, rng.range(345, 480));
   const vx = Math.min(-12, (landX - x) / fall(landX));
   g.mines.push({ id: g.takeId(), kind: 'airMine', x, y, px: x, py: y, vx, vy, alive: true, pulse: 0, armed, landX, drift: 0 });
-  if (armed) spendThreat(g, 0.5);
   g.events.push({ type: 'airMineDrop', x, y });
   showOnce(g, 'airMine', 'AIR MINE!', 'Shoot it near enemies for a chain blast.', 2.4);
 }

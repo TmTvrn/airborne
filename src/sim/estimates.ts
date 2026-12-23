@@ -70,7 +70,7 @@ export const commandoFallTime = (t: Trooper) => Math.max(0, groundAt(t.x) - UNIT
 export const mineEta = (x: number, y: number, vy: number) => Math.max(0, groundAt(x) - 10 - y) / Math.max(1, vy);
 
 /** Seconds for a charging trooper at x to reach the sandbags. */
-export function runTime(g: Game, x: number) {
+function runTime(g: Game, x: number) {
   const e = enemies(g);
   return Math.max(0, x - KNOLL_FOOT_X) / e.chargeSpeed + Math.max(0, Math.min(x, KNOLL_FOOT_X) - SANDBAG_EDGE_X) / e.climbSpeed;
 }

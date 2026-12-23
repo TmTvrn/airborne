@@ -1,3 +1,5 @@
+import type { UnitSpec } from './sim/timeline.js';
+
 export type WeaponMode = 'aa' | 'mortar';
 export interface Vec { x: number; y: number; }
 export interface Kinematic { id: number; x: number; y: number; px: number; py: number; vx: number; vy: number; alive: boolean; }
@@ -40,18 +42,15 @@ export interface Decal {
    */
   hold?: number;
 }
+/** One unit of the schedule waiting to arrive. */
 export interface SpawnEventState {
-  time: number; due: number; kind: 'helicopter' | 'transport' | 'jet'; drops: number; phaseEnd: number; commando: boolean; lane: 0 | 1 | 2 | undefined;
-  variant: 'troop' | 'gunship'; done: boolean;
-  /** Formation size: helicopters fly in echelon, jets in pairs. */
-  count: number;
-  /** Tanks carried by a transport. */
-  cargo: number;
-  caption: string; captionSub: string; force: boolean;
-  /** Air mines a scheduled transport carries (overrides the phase default). */
-  mines?: number;
-  /** Jet pair: seconds the wingman enters behind the lead (default 0.32). */
-  wingDelay?: number;
+  unit: UnitSpec;
+  /** Mission time it arrives, and when it is dropped if the field stays full. */
+  due: number; expires: number;
+  /** Index into WAVES. */
+  wave: number;
+  caption?: { title: string; sub: string };
+  done: boolean;
 }
 
 interface AirBase extends Kinematic {
@@ -69,7 +68,7 @@ interface AirBase extends Kinematic {
   egress?: number;
   /**
    * Coordinated strike id: airframes that attack together (a gunship pair rippling its salvos at once, a jet pair firing
-   * twin missiles) share it. The attack clock counts the strike as one attack with one impact slot, and the sandbags'
+   * twin missiles) share it. The attack clock counts the strike as one attack, and the sandbags'
    * post-hit grace means one strike costs at most one sandbag, however many of its rounds get through.
    */
   strike?: number;
@@ -155,11 +154,6 @@ export interface Tank extends Kinematic {
    * is on the ground (y = GROUND_Y - UNITS.tankH + depth): renderers use it for scale and haze, never add it to y.
    */
   depth: number;
-  /**
-   * The current aimed wind-up was started by the armor watch (HOLD THE LINE keeps a gun laid on the pit, wound up to the
-   * next free impact slot): it keeps its impact gap to every other attack but does not take one of the concurrent-attack slots.
-   */
-  watch?: boolean;
 }
 export interface AirMine extends Kinematic {
   kind: 'airMine'; pulse: number;

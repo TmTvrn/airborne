@@ -5,7 +5,7 @@ import type { Game } from '../game.js';
 import type { EnemyProjectile, GunshipRocket, Helicopter, Tank } from '../types.js';
 import { predictImpacts } from './attackClock.js';
 import { queueBunkerDamage } from './bunker.js';
-import { enemies, tuning, unitCap } from './difficulty.js';
+import { enemies, tuning } from './difficulty.js';
 import { addParticle, explode, flashAt } from './effects.js';
 import { ROCKET_DROP, ROCKET_SPEED, TANK_SHELL_SPEED, tankMuzzle } from './estimates.js';
 import { deg, pushTrail } from './math.js';
@@ -94,7 +94,7 @@ export function spawnGunshipRocket(g: Game, x: number, y: number, offsetY: numbe
 function spawnTracer(g: Game, x: number, y: number, tx: number, ty: number) {
   let n = 0;
   for (const p of g.enemyProjectiles) if (p.alive && isTracer(p)) n++;
-  if (n >= Math.min(unitCap(g, 'tracers'), tuning(g).tracers)) return;
+  if (n >= tuning(g).tracers) return;
   const d = norm(tx - x, ty - y), sp = TRACER_SPEED * g.cosmeticRng.range(0.92, 1.08);
   g.enemyProjectiles.push({
     id: g.takeId(), kind: 'rocket', x, y, px: x, py: y, vx: d.x * sp, vy: d.y * sp, alive: true, radius: 2.5, angle: Math.atan2(d.y, d.x), trail: [],

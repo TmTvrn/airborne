@@ -1,10 +1,10 @@
 // Everything entering the battlefield.
-import { AIRSPACE, EGRESS, GROUND_Y, INFANTRY_GAP, LIMITS, PHASE_TIME, SKY, UNITS, W } from '../config.js';
+import { AIRSPACE, EGRESS, GROUND_Y, INFANTRY_GAP, LIMITS, SKY, UNITS, W } from '../config.js';
 import type { Game } from '../game.js';
 import type { Helicopter, Jet, Tank, Trooper } from '../types.js';
 import { countGunships, gunshipStation, isFlying, laneEntryX } from './airspace.js';
 import { showOnce } from './captions.js';
-import { enemies, surging, unitCap } from './difficulty.js';
+import { enemies, unitCap } from './difficulty.js';
 import { JET_WARNING_SECONDS } from './estimates.js';
 import { TAU, deg } from './math.js';
 import { laneDepth, pickLane } from './groundLanes.js';
@@ -23,20 +23,28 @@ export const atCap = (g: Game, kind: 'helicopter' | 'transport' | 'jet') => live
 
 // ---- helicopters -----------------------------------------------------------
 
-/**
- * Helicopters fly in echelon: distinct lanes, staggered entry. A gunship pair is a coordinated strike whose ships reach
- * station together and ripple their salvos at once.
- */
-export function spawnHeliFormation(g: Game, count: number, drops: number, commando: boolean, lane: 0 | 1 | 2 | undefined, variant: 'troop' | 'gunship') {
+/** Helicopters fly in echelon: distinct lanes, staggered entry. */
+export function spawnTroopShips(g: Game, count: number, drops: number, stick: number, lane?: 0 | 1 | 2) {
   const first = lane ?? Math.min(2, Math.floor(g.rng.next() * 3));
-  const strike = variant === 'gunship' && count > 1 ? g.takeId() : undefined;
+  let xOff = 0;
+  for (let i = 0; i < count; i++) {
+    if (i > 0 && atCap(g, 'helicopter')) break;
+    if (!spawnTroopShip(g, drops, stick, false, ((first + i) % 3) as 0 | 1 | 2, xOff, i)) break;
+    xOff += g.rng.range(96, 122);
+  }
+}
+
+export function spawnCommandoShip(g: Game) {
+  spawnTroopShip(g, 1, 1, true, Math.min(2, Math.floor(g.rng.next() * 3)) as 0 | 1 | 2, 0, 0);
+}
+
+/** A gunship pair is a coordinated strike whose ships reach station together and ripple their salvos at once. */
+export function spawnGunships(g: Game, count: number) {
+  const strike = count > 1 ? g.takeId() : undefined;
   let xOff = 0, leader: Helicopter | undefined;
   for (let i = 0; i < count; i++) {
     if (i > 0 && atCap(g, 'helicopter')) break;
-    const shipLane = ((first + i % 3) % 3) as 0 | 1 | 2;
-    const h = variant === 'gunship'
-      ? spawnGunship(g, xOff, i, strike !== undefined ? leader : undefined)
-      : spawnTroopShip(g, drops, commando && i === 0, shipLane, xOff, i);
+    const h = spawnGunship(g, xOff, i, leader);
     if (!h) break;
     if (strike !== undefined) { h.strike = strike; leader ??= h; }
     xOff += g.rng.range(96, 122);
@@ -74,7 +82,7 @@ function spawnGunship(g: Game, xOff: number, wing: number, pairOf: Helicopter | 
  * A troop ship, or none when the queue waiting to enter its band already reaches far past the right edge (a commando
  * carrier always comes).
  */
-function spawnTroopShip(g: Game, drops: number, commando: boolean, laneIdx: 0 | 1 | 2, xOff: number, wing: number) {
+function spawnTroopShip(g: Game, drops: number, stick: number, commando: boolean, laneIdx: 0 | 1 | 2, xOff: number, wing: number) {
   const x = W + 60 + xOff, rng = g.rng, stats = enemies(g);
   const lane = SKY.heli[laneIdx] + rng.range(-5, 5);
   const speed = rng.range(stats.heliSpeed[0], stats.heliSpeed[1]);
@@ -82,27 +90,18 @@ function spawnTroopShip(g: Game, drops: number, commando: boolean, laneIdx: 0 | 
   const dropXs: number[] = [];
   const first = rng.range(872, 930) - wing * 34;
   for (let i = 0; i < drops; i++) dropXs.push(first - i * rng.range(96, 124));
-  const stick = stickSize(g);
   const entryX = laneEntryX(g, lane, x);
   if (!commando && entryX > W + 300 + xOff) return undefined;
-  const h: Helicopter = { ...newHelicopter(g, entryX, lane, speed, 1), variant: 'troop', dropXs, commando, stick: commando ? 1 : stick };
+  const h: Helicopter = { ...newHelicopter(g, entryX, lane, speed, 1), variant: 'troop', dropXs, commando, stick };
   g.aircraft.push(h);
   return h;
-}
-/** Paratroopers per drop point: the opening single, then more pairs as the mission goes, full sticks in the crescendo. */
-function stickSize(g: Game) {
-  if (surging(g)) return 3;
-  const chance = enemies(g).doubleStickChance;
-  if (chance === null) return 2;
-  if (g.elapsed < 6) return 1;
-  return g.rng.next() < chance ? 2 : 1;
 }
 
 // ---- transports and jets ---------------------------------------------------
 
 const TRANSPORT_SPACING = 250;
 
-export function spawnTransport(g: Game, cargo = 1, mines?: number) {
+export function spawnTransport(g: Game, cargo: number, mines: number) {
   const rng = g.rng, [highAlt, lowAlt] = SKY.transport;
   let x = W + 130, y: number = rng.pick(SKY.transport) + rng.range(-7, 7);
   // Never stack two: a second one enters a full airframe behind, on the other altitude.
@@ -116,29 +115,29 @@ export function spawnTransport(g: Game, cargo = 1, mines?: number) {
   g.aircraft.push({
     id: g.takeId(), kind: 'transport', hp, maxHp: hp, x, y, px: x, py: y, vx: -speed, vy: 0, alive: true, speed, releaseX: rng.range(850, 920),
     tell: 0, cargoReleased: false, state: 'flying', spin: 0, tilt: 0, hitFlash: 0, smokeTimer: 0,
-    burn: 0, secondaries: 0, secondaryTimer: 0, cargo, cargoDropped: 0, alt: y, mines: mines ?? enemies(g).transportMines
+    burn: 0, secondaries: 0, secondaryTimer: 0, cargo, cargoDropped: 0, alt: y, mines
   });
   showOnce(g, 'transport', 'HEAVY TRANSPORT', 'Down it before the tank drops.', 2.4);
 }
 
-export function spawnJetFlight(g: Game, count = 1, wingDelay = 0.32) {
+export function spawnJetFlight(g: Game, count: number, wingDelay: number) {
   const rng = g.rng, lead = Math.min(2, Math.floor(rng.next() * 3));
-  // From AIR ALARM a pair is a coordinated strike: both fire, one attack on the clock.
-  const twin = count > 1 && g.elapsed >= PHASE_TIME.airAlarm - 2, strike = twin ? g.takeId() : undefined;
+  // A pair is a coordinated strike: both fire, one attack on the clock.
+  const strike = count > 1 ? g.takeId() : undefined;
   // With a transport in the sky the pair streaks across the top band, clear over its fin.
   const high = g.aircraft.some(a => isFlying(a) && a.kind === 'transport' && a.egress === undefined && a.x < W + 320 && (a.alt ?? a.y) < 165);
   for (let i = 0; i < count; i++) {
     if (i > 0 && atCap(g, 'jet')) break;
     const altitude = high ? SKY.jet[0] - 2 + rng.range(-2, 2) + (i === 0 ? 0 : 5)
       : SKY.jet[i === 0 ? lead : (lead + 2) % 3]! + rng.range(-4, 4) + (i === 0 ? 0 : 6);
-    const jet = spawnJet(g, altitude, i * wingDelay, i === 0 || twin);
+    const jet = spawnJet(g, altitude, i * wingDelay);
     if (strike !== undefined) jet.strike = strike;
   }
 }
-function spawnJet(g: Game, altitude: number, delay: number, armed: boolean) {
+function spawnJet(g: Game, altitude: number, delay: number) {
   const j: Jet = {
     id: g.takeId(), kind: 'jet', hp: 2, maxHp: 2, x: W + 140, y: altitude, px: W + 140, py: altitude, vx: -480, vy: 0, alive: true, altitude,
-    state: 'warning', warning: JET_WARNING_SECONDS + delay, lock: 0, lockStarted: false, fired: !armed, spin: 0, tilt: 0, hitFlash: 0, smokeTimer: 0,
+    state: 'warning', warning: JET_WARNING_SECONDS + delay, lock: 0, lockStarted: false, fired: false, spin: 0, tilt: 0, hitFlash: 0, smokeTimer: 0,
     burn: 0, secondaries: 0, secondaryTimer: 0, dive: 0
   };
   g.aircraft.push(j); g.events.push({ type: 'jetWarning', x: W - 20, y: altitude });

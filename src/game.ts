@@ -1,6 +1,6 @@
 // The simulation's state and public face. Behaviour lives in ./sim/: each tick `update` runs the modules in a fixed
 // order (the order and the rng call sequence are part of the game's determinism).
-import { COLORS, FIXED_DT, GAMEPLAY_SEED, MISSION_SECONDS, SCHEDULE, SETPIECE } from './config.js';
+import { COLORS, FIXED_DT, GAMEPLAY_SEED, MISSION_SECONDS, SETPIECE } from './config.js';
 import { clamp } from './collision.js';
 import { Rng } from './rng.js';
 import type {
@@ -13,8 +13,8 @@ import { updateBanzai } from './sim/banzai.js';
 import { resolvePendingDamage, type DamageSource } from './sim/bunker.js';
 import { hideTutorialUnderThreat, updatePhaseCaption, updateTutorials } from './sim/captions.js';
 import { updateDefeat } from './sim/defeat.js';
-import { deficit, enemies } from './sim/difficulty.js';
-import { processSchedule, updateDirector } from './sim/director.js';
+import { enemies } from './sim/difficulty.js';
+import { buildSchedule, updateDirector } from './sim/director.js';
 import { updateEffects } from './sim/effects.js';
 import { updateEnemyProjectiles } from './sim/enemyFire.js';
 import { updateTroopers } from './sim/infantry.js';
@@ -25,7 +25,6 @@ import { isSuppressive, isTracer } from './sim/projectileKinds.js';
 import { beginRelief, updateRelief } from './sim/relief.js';
 import { loadRibbons } from './sim/ribbons.js';
 import { newClock, newDirector, newFinale, newScratch } from './sim/state.js';
-import { keepArmorWatch, keepTelegraph } from './sim/telegraphKeeper.js';
 import { nextThreats } from './sim/threats.js';
 import { mortarSolution, toggleWeapon, tryFire, updateAim, updateHeat } from './sim/weapons.js';
 
@@ -166,12 +165,7 @@ export class Game {
 
     this.clock = newClock(); this.director = newDirector(); this.finale = newFinale();
     const today = new Date(); this.christmas = today.getMonth() === 11 && today.getDate() >= 24 && today.getDate() <= 26;
-    this.schedule = SCHEDULE.map(s => ({
-      time: s.time, due: s.time + (s.exact ? 0 : this.rng.range(-1.5, 1.5)), kind: s.kind, drops: s.drops ?? 1,
-      phaseEnd: s.phaseEnd, commando: s.commando ?? false, lane: s.lane, variant: s.variant ?? 'troop', done: false,
-      count: s.count ?? 1, cargo: s.cargo ?? 1, caption: s.caption ?? '', captionSub: s.captionSub ?? '', force: s.force ?? false,
-      ...(s.mines !== undefined ? { mines: s.mines } : {}), ...(s.wingDelay !== undefined ? { wingDelay: s.wingDelay } : {})
-    })).sort((a, b) => a.due - b.due);
+    this.schedule = buildSchedule(this.rng);
   }
 
   // ---- commands and queries -----------------------------------------------------
@@ -231,12 +225,9 @@ export class Game {
     updatePhaseCaption(this);
     if (this.elapsed >= MISSION_SECONDS) { beginRelief(this); return; }
 
-    if (deficit(this) >= 0) this.clock.aheadSince = -1;
-    else if (this.clock.aheadSince < 0) this.clock.aheadSince = this.elapsed;
     updateHeat(this, input, dt);
     if ((input.fireHeld || this.fireBuffer > 0) && tryFire(this)) this.fireBuffer = 0;
 
-    processSchedule(this);
     if (!this.director.armorPushed && this.elapsed >= SETPIECE.start) { this.director.armorPushed = true; armoredPush(this); }
     updateDirector(this, dt);
 
@@ -252,8 +243,6 @@ export class Game {
     updateEffects(this, dt);
     this.cleanup();
 
-    keepTelegraph(this, dt);
-    keepArmorWatch(this);
     updateTutorials(this);
     hideTutorialUnderThreat(this);
   }

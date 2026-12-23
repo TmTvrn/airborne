@@ -52,23 +52,12 @@ export function telegraphing(g: Game, approachingJets: boolean) {
   return false;
 }
 
-/** Nothing telegraphed this tick (memoised per tick). */
-export function fieldIsQuiet(g: Game) {
-  const s = g.scratch;
-  if (s.idleTick !== s.tick) { s.idleTick = s.tick; s.idle = !telegraphing(g, true); }
-  return s.idle;
+/** Nothing left to engage: no live airframe on task, soldier, tank, mine or aimed round. */
+export function fieldIsClear(g: Game) {
+  for (const a of g.aircraft) if (a.alive && a.state !== 'dying' && a.egress === undefined) return false;
+  for (const t of g.troopers) if (t.alive) return false;
+  for (const t of g.tanks) if (t.alive) return false;
+  for (const m of g.mines) if (m.alive) return false;
+  for (const p of g.enemyProjectiles) if (p.alive && !isSuppressive(p)) return false;
+  return true;
 }
-
-/** Everything hostile on the field, burning wrecks and chutes included. */
-export const fieldCount = (g: Game) => g.aircraft.length + g.troopers.length + g.tanks.length + g.mines.length;
-
-/** Hostiles the player can see and must answer (falling wrecks and jets still off-screen excluded). */
-export function liveHostiles(g: Game) {
-  let n = 0;
-  for (const a of g.aircraft) if (a.alive && a.state !== 'dying' && !(a.kind === 'jet' && a.state === 'warning')) n++;
-  for (const t of g.troopers) if (t.alive) n++;
-  for (const t of g.tanks) if (t.alive) n++;
-  for (const m of g.mines) if (m.alive) n++;
-  return n;
-}
-
