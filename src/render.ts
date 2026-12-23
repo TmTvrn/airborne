@@ -1,11 +1,19 @@
 // Frame compositor: draws every layer in order. Layers live in src/render/*.ts.
 import type { Game } from './game.js';
 import { advanceClock, reducedMotion, duskAmount } from './render/common.js';
-import { drawBackdrop, drawDecals, drawCactus, drawShadows, drawGrade, drawPlateGrade } from './render/world.js';
+import { drawBackdrop } from './render/world/plate.js';
+import { drawDecals } from './render/world/decals.js';
+import { drawCactus, drawShadows } from './render/world/scenery.js';
+import { drawPlateGrade } from './render/world/live-grade.js';
+import { drawStatusUnderlay } from './render/world/defeat-grade.js';
+import { drawGrade } from './render/world/frame-grade.js';
 import { drawRallyMarker, drawAircraft, drawFriendlies, drawTanks, drawTroopers, drawMines, drawWarnings } from './render/units.js';
 import { drawProjectiles, drawExplosions, drawParticles } from './render/fx.js';
-import { drawBunker, drawAimAids, drawCursor } from './render/bunker.js';
-import { drawHud, drawCaption, drawFooter, drawStatus, drawStatusUnderlay } from './render/hud.js';
+import { drawBunker } from './render/pit/gun-pit.js';
+import { drawAimAids } from './render/pit/mortar-preview.js';
+import { drawCursor } from './render/pit/crosshair.js';
+import { drawHud, drawFooter, drawStatus } from './render/hud.js';
+import { drawCaption } from './render/hud/caption.js';
 
 export function render(ctx: CanvasRenderingContext2D, g: Game, alpha: number, scaleX: number, scaleY: number, dt: number, showCursor = true, showHud = true) {
   advanceClock(dt);
@@ -47,4 +55,4 @@ export function render(ctx: CanvasRenderingContext2D, g: Game, alpha: number, sc
   if (showCursor) drawCursor(ctx, g);
 }
 
-export { resetRenderCaches, drawRibbonBar } from './render/common.js';
+export { resetRenderCaches } from './render/common.js';

@@ -3,16 +3,15 @@
 import { COLORS, GROUND_Y, H, MISSION_SECONDS, RIBBONS, W } from '../config.js';
 import type { Game } from '../game.js';
 import { clock, reducedMotion } from './common.js';
-import {
-  CONSOLE_H, CONSOLE_TOP, CONTROL_ROWS, MIN_TEXT, UI, UI_DISPLAY, UI_FONT,
-  TAB_DIVIDER, cachedLayer, consolePanel, controlsModule, drawCtaPill, floatingCard, infoTab, keyRow, lcd, lcdDigits, lockedRibbon, measure, medalRibbon, paintGrain, rr, text
-} from './hud.js';
+import { cachedLayer } from './hud/layer-cache.js';
+import { lcdDigits } from './hud/clock.js';
+import { CONTROL_ROWS, controlsModule, keyRow } from './hud/controls.js';
+import { paintGrain } from './hud/paint.js';
+import { TAB_DIVIDER, consolePanel, drawCtaPill, floatingCard, infoTab, lcd } from './hud/panels.js';
+import { lockedRibbon, medalRibbon } from './hud/ribbons.js';
+import { CONSOLE_H, CONSOLE_TOP, MIN_TEXT, UI, UI_DISPLAY, UI_FONT, measure, rr, text } from './hud/theme.js';
 
 const blink = (rate: number) => reducedMotion?.matches ? 1 : 0.5 + 0.5 * Math.sin(clock * rate);
-
-export function roundedRect(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
-  rr(c, x, y, w, h, r);
-}
 
 /** The game logo: heavy display type with a bevel under-layer and a round-joined outline. */
 function logo(ctx: CanvasRenderingContext2D, cx: number, cy: number, size: number) {
