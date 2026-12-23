@@ -93,7 +93,7 @@ function drawKnollFallback(ctx: CanvasRenderingContext2D) {
 }
 
 /** Static world grade (baked into the plate): dusk mute + sky multiply, relief wash, world vignette. */
-export function paintStaticGrade(ctx: CanvasRenderingContext2D, dusk: number, relief: number) {
+function paintStaticGrade(ctx: CanvasRenderingContext2D, dusk: number, relief: number) {
   const X = -PLATE_PAD, Y = -PLATE_PAD, PW = W + PLATE_PAD * 2, PH = H + PLATE_PAD * 2; // covers the shake margin
   ctx.save();
   if (dusk > 0.05 && relief < 1) {

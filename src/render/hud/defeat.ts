@@ -17,7 +17,7 @@ function seeded(seed: number) {
 
 /** Rubber-stamp impression baked once per device scale: a double-ruled box and heavy caps in stamp
  *  ink, knocked back unevenly (grain, speckle and a lighter edge) so it reads as ink pressed on paper. */
-export const stampSprites = new Map<string, { canvas: HTMLCanvasElement; w: number; h: number }>();
+const stampSprites = new Map<string, { canvas: HTMLCanvasElement; w: number; h: number }>();
 
 /** Logical size of a stamp impression (box plus a 3 px margin for the stroke). */
 function stampSize(ctx: CanvasRenderingContext2D, label: string, size: number) {

@@ -22,6 +22,71 @@ const filterOK = typeof CanvasRenderingContext2D !== 'undefined' && 'filter' in 
  */
 const CHAR_PAD = 5;
 
+/** Paints the burnt-out copy of the (sx, sy, sw, sh) crop of \`img\` into \`x\`, padded by CHAR_PAD. */
+function paintCharred(x: CanvasRenderingContext2D, img: HTMLImageElement, sx: number, sy: number, sw: number, sh: number) {
+  const cw = x.canvas.width, chh = x.canvas.height;
+  paintOutline(x, img, sx, sy, sw, sh);
+  // The scorched body: camo kept, darkened ~50% and desaturated toward ash and rust.
+  if (filterOK) x.filter = 'saturate(0.5) brightness(0.5) contrast(1.18) sepia(0.32)';
+  x.drawImage(img, sx, sy, sw, sh, CHAR_PAD, CHAR_PAD, sw, sh);
+  x.filter = 'none';
+  x.globalCompositeOperation = 'source-atop';
+  if (!filterOK) { x.fillStyle = 'rgba(30,22,16,0.5)'; x.fillRect(0, 0, cw, chh); }
+  // Soot climbing from the bottom, and blotches of burn and heat-rust.
+  const up = x.createLinearGradient(0, chh, 0, chh * 0.25);
+  up.addColorStop(0, 'rgba(14,10,8,0.72)'); up.addColorStop(1, 'rgba(14,10,8,0)');
+  x.fillStyle = up; x.fillRect(0, 0, cw, chh);
+  for (let i = 0; i < 7; i++) {
+    const bx = hash01(i * 3.1 + sw) * cw, by = hash01(i * 5.7 + sh) * chh, br = (0.1 + 0.16 * hash01(i * 9.3)) * Math.max(cw, chh) * 0.5;
+    const gr = x.createRadialGradient(bx, by, 0, bx, by, br), rust = i % 3 === 0;
+    gr.addColorStop(0, rust ? 'rgba(132,58,24,0.42)' : 'rgba(10,7,5,0.55)'); gr.addColorStop(1, rust ? 'rgba(132,58,24,0)' : 'rgba(10,7,5,0)');
+    x.fillStyle = gr; x.fillRect(0, 0, cw, chh);
+  }
+}
+
+/** Neutral ink outline: the silhouette in dark umber, stamped round the body. */
+function paintOutline(x: CanvasRenderingContext2D, img: HTMLImageElement, sx: number, sy: number, sw: number, sh: number) {
+  const tmp = document.createElement('canvas'); tmp.width = x.canvas.width; tmp.height = x.canvas.height;
+  const t = tmp.getContext('2d');
+  if (!t) return;
+  t.drawImage(img, sx, sy, sw, sh, CHAR_PAD, CHAR_PAD, sw, sh);
+  t.globalCompositeOperation = 'source-in'; t.fillStyle = '#1B130E'; t.fillRect(0, 0, tmp.width, tmp.height);
+  for (let a = 0; a < 8; a++) x.drawImage(tmp, Math.cos(a * Math.PI / 4) * 2.6, Math.sin(a * Math.PI / 4) * 2.6);
+}
+
+/** Ragged dark holes torn into the upper body, each with a lit torn-metal lip and fire inside. */
+function paintTornHoles(x: CanvasRenderingContext2D, sw: number, sh: number, holes: number) {
+  for (let i = 0; i < holes; i++) {
+    const hx = CHAR_PAD + sw * (0.18 + 0.64 * hash01(i * 7.7 + sw * 0.13)), hy = CHAR_PAD + sh * (0.28 + 0.3 * hash01(i * 4.1 + sh * 0.7)), hr = Math.min(sw, sh) * (0.1 + 0.06 * hash01(i * 2.3));
+    x.beginPath();
+    for (let k = 0; k < 9; k++) {
+      const a = (k / 9) * Math.PI * 2, reach = hr * (0.55 + 0.6 * hash01(i * 13 + k * 1.7));
+      if (k) x.lineTo(hx + Math.cos(a) * reach * 1.3, hy + Math.sin(a) * reach * 0.8); else x.moveTo(hx + Math.cos(a) * reach * 1.3, hy + Math.sin(a) * reach * 0.8);
+    }
+    x.closePath();
+    x.fillStyle = '#120C09'; x.fill();
+    x.strokeStyle = 'rgba(206,176,140,0.7)'; x.lineWidth = 1.6; x.stroke();
+    // the fire inside glowing through the hole
+    const eg = x.createRadialGradient(hx, hy + hr * 0.3, 0, hx, hy + hr * 0.3, hr * 0.9);
+    eg.addColorStop(0, 'rgba(255,128,40,0.85)'); eg.addColorStop(1, 'rgba(255,90,20,0)');
+    x.fillStyle = eg; x.fillRect(hx - hr * 1.4, hy - hr, hr * 2.8, hr * 2);
+  }
+}
+
+/** Hot flecks in the scorched paint and a thin ash highlight that holds the shape against smoke. */
+function paintEmberFlecks(x: CanvasRenderingContext2D, sw: number, sh: number) {
+  const cw = x.canvas.width, chh = x.canvas.height;
+  for (let i = 0; i < 26; i++) {
+    const ex = CHAR_PAD + hash01(i * 1.93 + sw * 0.37) * sw, ey = CHAR_PAD + sh * (0.3 + 0.65 * hash01(i * 3.71 + sh * 0.11)), er = 1 + 1.6 * hash01(i * 5.3);
+    x.fillStyle = i % 3 ? 'rgba(255,118,36,0.85)' : 'rgba(255,214,120,0.9)';
+    x.fillRect(ex, ey, er, er * 0.8);
+  }
+  // A thin ash highlight along the top edges so the shape holds against dark smoke.
+  const hl = x.createLinearGradient(0, 0, 0, chh * 0.3);
+  hl.addColorStop(0, 'rgba(196,172,146,0.4)'); hl.addColorStop(1, 'rgba(180,156,130,0)');
+  x.fillStyle = hl; x.fillRect(0, 0, cw, chh);
+}
+
 export function charred(name: 'tank' | 'heli' | 'transport', part: 'hull' | 'turret' | 'all'): { c: HTMLCanvasElement; w: number; h: number } | null {
   const s = assets.sprites[name];
   if (!s) return null;
@@ -31,61 +96,15 @@ export function charred(name: 'tank' | 'heli' | 'transport', part: 'hull' | 'tur
   const rx = part === 'turret' ? 0.2 : 0, rw = part === 'turret' ? 0.6 : 1;
   const ry = part === 'hull' ? 0.35 : 0, rh = part === 'hull' ? 0.65 : part === 'turret' ? 0.4 : 1;
   const sx = Math.round(iw * rx), sy = Math.round(ih * ry), sw = Math.max(1, Math.round(iw * rw)), sh = Math.max(1, Math.round(ih * rh));
-  const scale = s.w / iw, P = CHAR_PAD, cw = sw + P * 2, chh = sh + P * 2;
+  const scale = s.w / iw, cw = sw + CHAR_PAD * 2, chh = sh + CHAR_PAD * 2;
   let c = puffCache.get(key);
   if (!c) {
     c = document.createElement('canvas'); c.width = cw; c.height = chh;
     const x = c.getContext('2d');
-    const tmp = document.createElement('canvas'); tmp.width = cw; tmp.height = chh;
-    const t = tmp.getContext('2d');
-    if (x && t) {
-      // Neutral ink outline: the silhouette in dark umber, stamped round the body.
-      t.drawImage(s.img, sx, sy, sw, sh, P, P, sw, sh);
-      t.globalCompositeOperation = 'source-in'; t.fillStyle = '#1B130E'; t.fillRect(0, 0, cw, chh);
-      for (let a = 0; a < 8; a++) x.drawImage(tmp, Math.cos(a * Math.PI / 4) * 2.6, Math.sin(a * Math.PI / 4) * 2.6);
-      // The scorched body: camo kept, darkened ~50% and desaturated toward ash and rust.
-      if (filterOK) x.filter = 'saturate(0.5) brightness(0.5) contrast(1.18) sepia(0.32)';
-      x.drawImage(s.img, sx, sy, sw, sh, P, P, sw, sh);
-      x.filter = 'none';
-      x.globalCompositeOperation = 'source-atop';
-      if (!filterOK) { x.fillStyle = 'rgba(30,22,16,0.5)'; x.fillRect(0, 0, cw, chh); }
-      // Soot climbing from the bottom, and blotches of burn and heat-rust.
-      const up = x.createLinearGradient(0, chh, 0, chh * 0.25);
-      up.addColorStop(0, 'rgba(14,10,8,0.72)'); up.addColorStop(1, 'rgba(14,10,8,0)');
-      x.fillStyle = up; x.fillRect(0, 0, cw, chh);
-      for (let i = 0; i < 7; i++) {
-        const bx = hash01(i * 3.1 + sw) * cw, by = hash01(i * 5.7 + sh) * chh, br = (0.1 + 0.16 * hash01(i * 9.3)) * Math.max(cw, chh) * 0.5;
-        const gr = x.createRadialGradient(bx, by, 0, bx, by, br), rust = i % 3 === 0;
-        gr.addColorStop(0, rust ? 'rgba(132,58,24,0.42)' : 'rgba(10,7,5,0.55)'); gr.addColorStop(1, rust ? 'rgba(132,58,24,0)' : 'rgba(10,7,5,0)');
-        x.fillStyle = gr; x.fillRect(0, 0, cw, chh);
-      }
-      // Torn panels: ragged dark holes punched into the upper body, each with a lit torn-metal lip.
-      const holes = part === 'turret' ? 1 : 3;
-      for (let i = 0; i < holes; i++) {
-        const hx = P + sw * (0.18 + 0.64 * hash01(i * 7.7 + sw * 0.13)), hy = P + sh * (0.28 + 0.3 * hash01(i * 4.1 + sh * 0.7)), hr = Math.min(sw, sh) * (0.1 + 0.06 * hash01(i * 2.3));
-        x.beginPath();
-        for (let k = 0; k < 9; k++) {
-          const a = (k / 9) * Math.PI * 2, rr = hr * (0.55 + 0.6 * hash01(i * 13 + k * 1.7));
-          if (k) x.lineTo(hx + Math.cos(a) * rr * 1.3, hy + Math.sin(a) * rr * 0.8); else x.moveTo(hx + Math.cos(a) * rr * 1.3, hy + Math.sin(a) * rr * 0.8);
-        }
-        x.closePath();
-        x.fillStyle = '#120C09'; x.fill();
-        x.strokeStyle = 'rgba(206,176,140,0.7)'; x.lineWidth = 1.6; x.stroke();
-        // the fire inside glowing through the hole
-        const eg = x.createRadialGradient(hx, hy + hr * 0.3, 0, hx, hy + hr * 0.3, hr * 0.9);
-        eg.addColorStop(0, 'rgba(255,128,40,0.85)'); eg.addColorStop(1, 'rgba(255,90,20,0)');
-        x.fillStyle = eg; x.fillRect(hx - hr * 1.4, hy - hr, hr * 2.8, hr * 2);
-      }
-      // Ember speckles: hot flecks in the scorched paint.
-      for (let i = 0; i < 26; i++) {
-        const ex = P + hash01(i * 1.93 + sw * 0.37) * sw, ey = P + sh * (0.3 + 0.65 * hash01(i * 3.71 + sh * 0.11)), er = 1 + 1.6 * hash01(i * 5.3);
-        x.fillStyle = i % 3 ? 'rgba(255,118,36,0.85)' : 'rgba(255,214,120,0.9)';
-        x.fillRect(ex, ey, er, er * 0.8);
-      }
-      // A thin ash highlight along the top edges so the shape holds against dark smoke.
-      const hl = x.createLinearGradient(0, 0, 0, chh * 0.3);
-      hl.addColorStop(0, 'rgba(196,172,146,0.4)'); hl.addColorStop(1, 'rgba(180,156,130,0)');
-      x.fillStyle = hl; x.fillRect(0, 0, cw, chh);
+    if (x) {
+      paintCharred(x, s.img, sx, sy, sw, sh);
+      paintTornHoles(x, sw, sh, part === 'turret' ? 1 : 3);
+      paintEmberFlecks(x, sw, sh);
       x.globalCompositeOperation = 'source-over';
     }
     puffCache.set(key, c);
@@ -104,33 +123,18 @@ function drawBentBarrel(ctx: CanvasRenderingContext2D, pts: ReadonlyArray<readon
   ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
 }
 
-/**
- * A killed tank: the turret is gone (the sim throws it as a burning 'turret' chunk), the charred,
- * blackened hull is broken-backed (both halves sag into the sand about a glowing tear), a fender
- * plate is peeled up and a track run lies unspooled beside it. Once the thrown turret has come
- * down and vanished from the sim, it lies upside-down in the sand nearby.
- */
-export function drawTankWreck(ctx: CanvasRenderingContext2D, d: Decal, burn: number, remnant: boolean) {
-  const s = d.seed;
-  const flip = hash01(s * 1.3) < 0.5 ? 1 : -1;
-  const hull = charred('tank', 'hull'), turret = charred('tank', 'turret');
-  ctx.save();
-  ctx.scale(flip, 1);
-  if (remnant) {
-    // An older hulk under a newer one: just scattered plates and track links, never a second hull.
-    ctx.fillStyle = '#30271F';
-    for (let i = 0; i < 6; i++) {
-      const px = -30 + hash01(s + i * 3.3) * 60, w = 4 + hash01(s + i * 5.1) * 7;
-      ctx.save(); ctx.translate(px, -1.5); ctx.rotate((hash01(s + i) - 0.5) * 1.2);
-      ctx.fillRect(-w / 2, -1.6, w, 3.2); ctx.restore();
-    }
-    ctx.restore();
-    return;
+/** An older hulk under a newer one: just scattered plates and track links, never a second hull. */
+function drawDebris(ctx: CanvasRenderingContext2D, s: number) {
+  ctx.fillStyle = '#30271F';
+  for (let i = 0; i < 6; i++) {
+    const px = -30 + hash01(s + i * 3.3) * 60, w = 4 + hash01(s + i * 5.1) * 7;
+    ctx.save(); ctx.translate(px, -1.5); ctx.rotate((hash01(s + i) - 0.5) * 1.2);
+    ctx.fillRect(-w / 2, -1.6, w, 3.2); ctx.restore();
   }
-  const age = WRECK_LIFE - d.life;
-  const hw = hull ? hull.w : 60, hh = hull ? hull.h : 18;
-  const split = (hash01(s * 6.3) - 0.5) * hw * 0.2, bend = 0.1 + 0.06 * hash01(s * 7.1), tilt = (hash01(s * 3.9) - 0.5) * 0.08;
-  // Unspooled track run lying on the sand off one end (drawn first, under the hull, as one path).
+}
+
+/** The track run lying unspooled off one end (under the hull, as one path). */
+function drawLooseTrack(ctx: CanvasRenderingContext2D, s: number, hw: number) {
   const tside = hash01(s * 4.1) < 0.5 ? -1 : 1;
   ctx.beginPath();
   for (let i = 0; i < 6; i++) {
@@ -139,10 +143,13 @@ export function drawTankWreck(ctx: CanvasRenderingContext2D, d: Decal, burn: num
     ctx.lineTo(lx + 2.4 * c - 1.4 * sn, ly + 2.4 * sn + 1.4 * c); ctx.lineTo(lx - 2.4 * c - 1.4 * sn, ly - 2.4 * sn + 1.4 * c); ctx.closePath();
   }
   ctx.fillStyle = '#30281F'; ctx.strokeStyle = '#120C09'; ctx.lineWidth = 0.8; ctx.fill(); ctx.stroke();
-  ctx.save();
-  ctx.rotate(tilt);
-  // Broken back: each half of the hull pivots on its outer foot, so the ends stay in the sand and
-  // the middle buckles up over a torn gap. (Sub-rect blits: no clip masks, which are costly here.)
+}
+
+/** Each half of the hull pivots on its outer foot, so the ends stay in the sand and the middle buckles. */
+function drawBrokenHull(ctx: CanvasRenderingContext2D, s: number, hw: number, hh: number, split: number) {
+  const hull = charred('tank', 'hull');
+  const bend = 0.1 + 0.06 * hash01(s * 7.1);
+  // Sub-rect blits rather than clip masks, which are costly here.
   const top = -hh + 4, sw = hull ? hull.c.width : 1, cut = (split + hw / 2) / hw;
   for (const side of [-1, 1] as const) {
     const px = side * hw / 2, u0 = side < 0 ? 0 : cut, u1 = side < 0 ? cut : 1;
@@ -152,8 +159,11 @@ export function drawTankWreck(ctx: CanvasRenderingContext2D, d: Decal, burn: num
     else { ctx.fillStyle = '#1C1512'; ctx.fillRect(-hw / 2 + u0 * hw, -12, (u1 - u0) * hw, 14); }
     ctx.restore();
   }
-  // The tear where the hull broke: a dark gash glowing from the fire inside.
-  const ringY = -hh + 5, ep = 0.6 + 0.4 * Math.sin(clock * 11 + s * 5);
+}
+
+/** The tear where the hull broke and the open turret ring, glowing from the fire inside. */
+function drawHullTear(ctx: CanvasRenderingContext2D, s: number, hw: number, ringY: number, split: number, burn: number) {
+  const ep = 0.6 + 0.4 * Math.sin(clock * 11 + s * 5);
   ctx.fillStyle = '#0A0605';
   ctx.beginPath(); ctx.moveTo(split - 6, ringY - 2); ctx.lineTo(split + 6, ringY - 2); ctx.lineTo(split + 1.5, 2); ctx.lineTo(split - 1.5, 2); ctx.closePath(); ctx.fill();
   // The open turret ring (the turret was blown off): a black hole with a molten rim.
@@ -165,21 +175,49 @@ export function drawTankWreck(ctx: CanvasRenderingContext2D, d: Decal, burn: num
   ctx.beginPath(); ctx.ellipse(split * 0.4 + 2, ringY + 1, 9, 2.2, 0, Math.PI * 0.05, Math.PI * 0.95); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(-hw * 0.3, ringY + 8); ctx.lineTo(-hw * 0.22, ringY + 10); ctx.lineTo(-hw * 0.14, ringY + 9); ctx.stroke();
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
-  // A fender plate peeled up off the front, buckled.
+}
+
+/** A fender plate peeled up off the front, buckled. */
+function drawPeeledFender(ctx: CanvasRenderingContext2D, hw: number, ringY: number) {
   ctx.fillStyle = '#4A3B2E'; ctx.strokeStyle = '#140D09'; ctx.lineWidth = 1;
   const fx = -hw * 0.38;
   ctx.beginPath(); ctx.moveTo(fx, ringY + 6); ctx.lineTo(fx - 5, ringY - 3); ctx.lineTo(fx - 2, ringY - 6); ctx.lineTo(fx + 5, ringY + 4); ctx.closePath(); ctx.fill(); ctx.stroke();
+}
+
+/** The blown-off turret once it has landed: upside down, half buried beside the hull, its gun bent. */
+function drawFallenTurret(ctx: CanvasRenderingContext2D, s: number) {
+  const turret = charred('tank', 'turret');
+  if (!turret) return;
+  const side = hash01(s * 5.3) < 0.5 ? 1 : -1;
+  ctx.save();
+  ctx.translate(side * (42 + hash01(s * 6.1) * 12), -turret.h * 0.22);
+  ctx.rotate(side * (2.75 + hash01(s * 7.7) * 0.3));
+  ctx.drawImage(turret.c, -turret.w / 2, -turret.h / 2, turret.w, turret.h);
+  drawBentBarrel(ctx, [[-turret.w * 0.42, turret.h * 0.05], [-turret.w * 0.42 - 9, turret.h * 0.1], [-turret.w * 0.42 - 15, turret.h * 0.1 - 7 * side]], 3);
   ctx.restore();
-  // The thrown turret, once it has landed (the sim's flying chunk is gone by then): upside down,
-  // half buried in the sand beside the hull, its gun bent.
-  if (turret && age > 2.4) {
-    const side = hash01(s * 5.3) < 0.5 ? 1 : -1;
+}
+
+/**
+ * A killed tank: the charred hull is broken-backed, a fender is peeled up and a track run lies beside
+ * it. The sim throws the turret as a flying chunk; once that is gone it lies in the sand nearby.
+ */
+export function drawTankWreck(ctx: CanvasRenderingContext2D, d: Decal, burn: number, remnant: boolean) {
+  const s = d.seed;
+  ctx.save();
+  ctx.scale(hash01(s * 1.3) < 0.5 ? 1 : -1, 1);
+  if (remnant) drawDebris(ctx, s);
+  else {
+    const hull = charred('tank', 'hull');
+    const hw = hull ? hull.w : 60, hh = hull ? hull.h : 18;
+    const split = (hash01(s * 6.3) - 0.5) * hw * 0.2;
+    drawLooseTrack(ctx, s, hw);
     ctx.save();
-    ctx.translate(side * (42 + hash01(s * 6.1) * 12), -turret.h * 0.22);
-    ctx.rotate(side * (2.75 + hash01(s * 7.7) * 0.3));
-    ctx.drawImage(turret.c, -turret.w / 2, -turret.h / 2, turret.w, turret.h);
-    drawBentBarrel(ctx, [[-turret.w * 0.42, turret.h * 0.05], [-turret.w * 0.42 - 9, turret.h * 0.1], [-turret.w * 0.42 - 15, turret.h * 0.1 - 7 * side]], 3);
+    ctx.rotate((hash01(s * 3.9) - 0.5) * 0.08);
+    drawBrokenHull(ctx, s, hw, hh, split);
+    drawHullTear(ctx, s, hw, -hh + 5, split, burn);
+    drawPeeledFender(ctx, hw, -hh + 5);
     ctx.restore();
+    if (WRECK_LIFE - d.life > 2.4) drawFallenTurret(ctx, s);
   }
   ctx.restore();
 }

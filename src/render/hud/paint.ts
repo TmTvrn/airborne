@@ -8,7 +8,7 @@ import { TAU, UI, rr } from './theme.js';
 // texture costs nothing per frame; floating plates (captions, debrief) add one small pattern fill.
 const GRAIN_N = 128;
 
-export let grainSrc: HTMLCanvasElement | null | undefined;
+let grainSrc: HTMLCanvasElement | null | undefined;
 
 export function grainTexture(): HTMLCanvasElement | null {
   if (grainSrc !== undefined) return grainSrc;
@@ -45,7 +45,7 @@ export function grainTexture(): HTMLCanvasElement | null {
   return c;
 }
 
-export let grainPatterns = new WeakMap<CanvasRenderingContext2D, CanvasPattern | null>();
+let grainPatterns = new WeakMap<CanvasRenderingContext2D, CanvasPattern | null>();
 
 /** Lay the painted texture over the current path (already built by the caller) at `alpha`. `seed`
  *  shifts the tile so neighbouring plates never show the same brushwork. */
