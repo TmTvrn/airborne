@@ -1,20 +1,17 @@
-// Per-frame world light under the units: fire light and blast flash.
-import { clamp, smoothstep } from '../../collision.js';
+// Per-frame world light under the units: fire light and the blast flash.
+import { smoothstep, clamp } from '../../collision.js';
 import { BUNKER, H, W } from '../../config.js';
 import type { Game } from '../../game.js';
 import { BEDROCK_Y, clock, getGlow, reducedMotion, spend } from '../common.js';
 import { blitOverlay } from './frame-grade.js';
-import { paintStaticGrade, plateNow, reliefOf } from './plate.js';
+import { blitPlate, reliefOf } from './plate.js';
 import { WRECK_LIFE } from './wrecks.js';
 
-// True while the live grade is replayed inside a clip (drawPlateClip / regradePlateRect): the replay
-// redraws the same fire-light sprites without spending the frame's sprite budget again.
-let fireReplay = false;
-
-function fireGlow(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, alpha: number) {
+/** A soft glow sprite. \`billed\` is false when a clipped patch replays light already paid for this frame. */
+function fireGlow(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, alpha: number, billed: boolean) {
   if (alpha <= 0.004) return;
   // Always the soft sprite: big banded discs would show hard edges on the sky.
-  if (!fireReplay) spend('glow');
+  if (billed) spend('glow');
   ctx.globalAlpha = Math.min(1, alpha); ctx.drawImage(getGlow('warm'), x - r, y - r, r * 2, r * 2);
 }
 
@@ -23,7 +20,7 @@ function fireGlow(ctx: CanvasRenderingContext2D, x: number, y: number, r: number
  * the scene behind the units (ground pools: drawGroundLight). Kept compact (raster cost is area):
  * the three newest blasts and the burning hulks, each a ~2.5x-radius glow.
  */
-function drawFireLight(ctx: CanvasRenderingContext2D, g: Game, dusk: number) {
+function drawFireLight(ctx: CanvasRenderingContext2D, g: Game, dusk: number, billed: boolean) {
   const gain = (0.16 + 0.28 * dusk) * (g.status === 'relief' ? 0.85 : 1);
   ctx.save();
   ctx.beginPath(); ctx.rect(0, 0, W, BEDROCK_Y); ctx.clip();
@@ -43,7 +40,7 @@ function drawFireLight(ctx: CanvasRenderingContext2D, g: Game, dusk: number) {
     lights++;
     const a = Math.min(budget, (1 - k) ** 1.2 * gain * (e.kind === 'big' ? 1.25 : e.kind === 'air' ? 0.8 : 1) * (relief ? 1.15 : 1));
     budget -= a;
-    fireGlow(ctx, e.x, e.y - e.radius * (relief ? 0.8 : 0.3), relief ? Math.min(120, e.radius * 1.7) : Math.min(124, e.radius * 2.25), a * 1.12);
+    fireGlow(ctx, e.x, e.y - e.radius * (relief ? 0.8 : 0.3), relief ? Math.min(120, e.radius * 1.7) : Math.min(124, e.radius * 2.25), a * 1.12, billed);
   }
   let hulks = 0;
   for (let i = g.decals.length - 1; i >= 0 && hulks < 3; i--) {
@@ -53,91 +50,44 @@ function drawFireLight(ctx: CanvasRenderingContext2D, g: Game, dusk: number) {
     if (burn <= 0.02) continue;
     hulks++;
     const fl = 0.8 + 0.2 * Math.sin(clock * 13 + d.seed * 3) * Math.sin(clock * 5.3 + d.seed);
-    fireGlow(ctx, d.x, d.y - 18, 46 + d.r * 0.8, gain * 0.8 * burn * fl);
+    fireGlow(ctx, d.x, d.y - 18, 46 + d.r * 0.8, gain * 0.8 * burn * fl, billed);
   }
   // The pit burns on its last sandbag (or once lost); in the relief it is down to embers.
   const pit = g.status === 'lost' ? 0.6 : g.status === 'active' && g.integrity <= 1 ? 0.55 : 0;
   if (pit > 0) {
     const fl = 0.82 + 0.18 * Math.sin(clock * 11) * Math.sin(clock * 4.1 + 1);
-    fireGlow(ctx, BUNKER.x + 4, BUNKER.y - 18, 96 * (0.6 + 0.4 * pit), (0.16 + 0.26 * dusk) * pit * fl);
+    fireGlow(ctx, BUNKER.x + 4, BUNKER.y - 18, 96 * (0.6 + 0.4 * pit), (0.16 + 0.26 * dusk) * pit * fl, billed);
   }
   ctx.restore();
 }
 
-/**
- * Colour grade for the painted world only (plate, decals, cactus): called by the compositor right
- * after those layers and BEFORE any unit, so dusk, relief, fire light and alarm tints never wash
- * out hostile outlines and rims. The static part (dusk mute, sky multiply, relief wash, vignette)
- * is baked into the plate blit; this adds the live part (fire light, last-sandbag pulse, flash).
- */
-export function drawPlateGrade(ctx: CanvasRenderingContext2D, g: Game, dusk: number) {
-  fireReplay = false;
-  if (plateNow.a) applyLiveGrade(ctx, g, dusk);
-  else applyPlateGrade(ctx, g, dusk);
-  // Golden-hour sun bloom (baked), under the units: over them it washed tanks and soldiers to pale pink.
-  const relief = reliefOf(g);
-  if (relief > 0) blitOverlay(ctx, 'bloom', relief, 'lighter');
-  gradeG = g; gradeDusk = dusk;
-}
-
-let gradeG: Game | null = null, gradeDusk = 0;
-
-/**
- * The front sandbags of the pit, redrawn over the gun bases and crew: the same baked, graded
- * plate pixels inside `clip`, plus this frame's live world light (fire light, alarm pulse, flash).
- * Returns false when no baked plate is available (caller falls back to its own patch).
- */
-export function drawPlateClip(ctx: CanvasRenderingContext2D, clip: Path2D): boolean {
-  const a = plateNow.a;
-  if (!a) return false;
-  ctx.save();
-  ctx.clip(clip);
-  ctx.save();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
-  ctx.drawImage(a, plateNow.ox, plateNow.oy);
-  if (plateNow.b) { ctx.globalAlpha = plateNow.bF; ctx.drawImage(plateNow.b, plateNow.ox, plateNow.oy); }
-  ctx.restore();
-  if (gradeG) { fireReplay = true; applyLiveGrade(ctx, gradeG, gradeDusk); fireReplay = false; }
-  ctx.restore();
-  return true;
-}
-
-/** As regradePlateRect, inside an arbitrary clip path. */
-export function regradePlateClip(ctx: CanvasRenderingContext2D, clip: Path2D) {
-  if (!gradeG) return;
-  ctx.save();
-  ctx.clip(clip);
-  fireReplay = true;
-  if (plateNow.a) applyLiveGrade(ctx, gradeG, gradeDusk);
-  else applyPlateGrade(ctx, gradeG, gradeDusk);
-  fireReplay = false;
-  ctx.restore();
-}
-
-/** Live (per-frame) world light: fire light, last-sandbag alarm pulse, blast flash. */
-function applyLiveGrade(ctx: CanvasRenderingContext2D, g: Game, dusk: number) {
-  drawFireLight(ctx, g, dusk);
-  // (The last-sandbag alarm is the red edge band over the frame: drawGrade.)
-  // Blast flash lights the world behind the units: they silhouette against it.
-  const fl = g.flash * (reducedMotion?.matches ? 0.4 : 1);
-  if (fl > 0.01) {
+function applyLiveGrade(ctx: CanvasRenderingContext2D, g: Game, dusk: number, billed: boolean) {
+  drawFireLight(ctx, g, dusk, billed);
+  // The blast flash lights the world behind the units, so they silhouette against it.
+  const flash = g.flash * (reducedMotion?.matches ? 0.4 : 1);
+  if (flash > 0.01) {
     ctx.save();
-    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = fl * 0.3; ctx.fillStyle = g.flashColor; ctx.fillRect(-16, -16, W + 32, H + 32);
+    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = flash * 0.3; ctx.fillStyle = g.flashColor; ctx.fillRect(-16, -16, W + 32, H + 32);
     ctx.restore();
   }
 }
 
-/** Fallback (no baked plate: skewed transform or no plate art): the whole grade live. */
-function applyPlateGrade(ctx: CanvasRenderingContext2D, g: Game, dusk: number) {
+/**
+ * Live light on the painted world only: called right after the world layers and before any unit, so
+ * fire light and flashes never wash out hostile outlines and rims.
+ */
+export function drawPlateGrade(ctx: CanvasRenderingContext2D, g: Game, dusk: number) {
+  applyLiveGrade(ctx, g, dusk, true);
+  // Golden-hour sun bloom, under the units: over them it washed tanks and soldiers to pale pink.
   const relief = reliefOf(g);
-  paintStaticGrade(ctx, dusk, relief);
-  drawFireLight(ctx, g, dusk);
-  if (g.integrity === 1 && g.status === 'active') {
-    const k = 0.5 + 0.5 * Math.sin(clock * 5);
-    const r = ctx.createRadialGradient(W / 2, H / 2, H * 0.45, W / 2, H / 2, H * 0.9);
-    r.addColorStop(0, 'rgba(255,40,70,0)'); r.addColorStop(1, `rgba(255,40,70,${0.14 + 0.1 * k})`); ctx.fillStyle = r; ctx.fillRect(-16, -16, W + 32, H + 32);
-  }
-  const fl = g.flash * (reducedMotion?.matches ? 0.4 : 1);
-  if (fl > 0.01) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = fl * 0.3; ctx.fillStyle = g.flashColor; ctx.fillRect(-16, -16, W + 32, H + 32); ctx.restore(); }
+  if (relief > 0) blitOverlay(ctx, 'bloom', relief, 'lighter');
+}
+
+/** Redraws the graded, lit plate inside \`clip\` (the front sandbags, over the gun bases and crew). */
+export function drawPlateClip(ctx: CanvasRenderingContext2D, clip: Path2D, g: Game, dusk: number) {
+  ctx.save();
+  ctx.clip(clip);
+  blitPlate(ctx);
+  applyLiveGrade(ctx, g, dusk, false);
+  ctx.restore();
 }

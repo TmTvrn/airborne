@@ -3,9 +3,9 @@ import { clamp } from '../../collision.js';
 import { groundAt } from '../../config.js';
 import type { Game } from '../../game.js';
 import type { Decal } from '../../types.js';
-import { duskAmount, hash01, puffCache, sootHalo, sootStain } from '../common.js';
+import { duskAmount, hash01, sootHalo, sootStain } from '../common.js';
 import { TAU } from '../hud/theme.js';
-import { devGeom } from './device.js';
+import { devGeom, type DevGeom } from './device.js';
 import { wreckKind } from './wrecks.js';
 
 /** The sim's decal lifetime in seconds. */
@@ -62,82 +62,94 @@ function scorchBurn(ctx: CanvasRenderingContext2D, x: number, y: number, r: numb
   ctx.globalAlpha = fade;
 }
 
-/** Craters render in passes (0 halo, 1 berm, 2 bowl) so overlapping impacts merge into one trench. */
+/** A crater's shape, all derived from its seed so a run of hits never reads as a row of identical ovals. */
+function craterShape(d: Decal) {
+  const s = d.seed;
+  const size = 0.72 + 0.62 * hash01(s * 1.37), slope = Math.atan2(groundAt(d.x + 8) - groundAt(d.x - 8), 16);
+  const radius = d.r * size;
+  return {
+    radius, slope,
+    aspect: 0.78 + 0.5 * hash01(s * 2.11),
+    tilt: slope * 0.85 + (hash01(s * 3.3) - 0.5) * 0.14,
+    offset: (hash01(s * 4.4) - 0.5) * radius * 0.36,
+    jag: 0.12 + 0.16 * hash01(s * 5.9),
+    /** < 0.4 deep hole, < 0.72 shallow scoop, otherwise a scorched scar. */
+    type: hash01(s * 11.7)
+  };
+}
+type CraterShape = ReturnType<typeof craterShape>;
+
+/** Soft brown blast stain around the crater, sootier near the hole. */
+function craterStain(ctx: CanvasRenderingContext2D, s: number, { radius, aspect, offset }: CraterShape) {
+  sootStain(ctx, offset * 0.5, 0, radius * (2.1 + 0.8 * hash01(s * 7.7)), radius * 0.62 * aspect, 0.6, 'burn');
+  sootStain(ctx, offset * 0.6, 0, radius * 1.3, radius * 0.36 * aspect, 0.32, 'soot');
+}
+
+/** The raised rim, with sand thrown downhill in a ragged spray. */
+function craterBerm(ctx: CanvasRenderingContext2D, s: number, { radius, aspect, jag, slope }: CraterShape) {
+  const side = slope > 0.05 ? 1 : slope < -0.05 ? -1 : hash01(s * 6.6) < 0.5 ? -1 : 1;
+  ctx.globalAlpha = 1;
+  blob(ctx, side * radius * 0.12, -radius * 0.08, radius * (1.28 + 0.2 * hash01(s * 8.1)), radius * 0.44 * aspect, s, jag, markCol.berm);
+  ctx.globalAlpha = 0.8;
+  blob(ctx, side * radius * 0.08, -radius * 0.16, radius * 1.12, radius * 0.3 * aspect, s + 2, jag * 0.9, markCol.lit, true);
+  ctx.globalAlpha = 0.55;
+  ctx.fillStyle = markCol.berm;
+  ctx.beginPath();
+  for (let i = 0; i < 5; i++) {
+    const a0 = (hash01(s + i * 2.9) - 0.5) * 0.9, len = radius * (1.5 + 1.1 * hash01(s + i * 3.7)), w = radius * (0.08 + 0.08 * hash01(s + i * 4.3));
+    const ex = side * Math.cos(a0) * len, ey = Math.sin(a0) * len * 0.22 * aspect;
+    ctx.moveTo(side * radius * 0.8, -w); ctx.quadraticCurveTo(ex * 0.7, ey - w * 2, ex, ey); ctx.quadraticCurveTo(ex * 0.7, ey + w, side * radius * 0.8, w);
+  }
+  ctx.fill();
+}
+
+/** The hole itself. Sand slumps back in as the crater ages, so an old barrage fades into ragged scars. */
+function craterBowl(ctx: CanvasRenderingContext2D, s: number, { radius, aspect, offset, jag, slope, type }: CraterShape, slump: number) {
+  const side = slope > 0.05 ? 1 : slope < -0.05 ? -1 : hash01(s * 6.6) < 0.5 ? -1 : 1;
+  const settle = slump * 0.5, bowlAlpha = 1 - 0.62 * settle;
+  if (type < 0.72) {
+    const deep = type < 0.4, width = deep ? 0.92 : 0.66;
+    ctx.globalAlpha = bowlAlpha;
+    blob(ctx, offset, -radius * 0.03, radius * (width + 0.16 * hash01(s * 9.2)), radius * (deep ? 0.25 : 0.18) * aspect, s + 4, jag * 0.8, '#24170F');
+    blob(ctx, offset, -radius * 0.1, radius * width * 0.84, radius * 0.14 * aspect, s + 6, 0.1, markCol.wall, true);
+    ctx.globalAlpha = bowlAlpha * 0.8;
+    if (deep) blob(ctx, offset + radius * 0.1, -radius * 0.02, radius * 0.52, radius * 0.12 * aspect, s + 8, 0.1, '#0E0907');
+    if (settle < 0.6) {
+      ctx.globalAlpha = 0.3 * (1 - settle);
+      ctx.strokeStyle = markCol.lip; ctx.lineWidth = 1.1;
+      ctx.beginPath(); ctx.ellipse(offset, -radius * 0.02, radius * width, radius * 0.27 * aspect, 0, 0.25 * Math.PI, 0.75 * Math.PI); ctx.stroke();
+    }
+  } else {
+    // Scorched scar: a soft burn with a shallow scoop, no bowl.
+    scorchBurn(ctx, offset, 0, radius * 0.8, s + 3, bowlAlpha);
+    ctx.globalAlpha = bowlAlpha * 0.45;
+    blob(ctx, offset, -radius * 0.04, radius * 0.55, radius * 0.1 * aspect, s + 4, 0.12, markCol.wall);
+  }
+  // Thrown clods: sand-dark (not black), so a run of craters reads as churned ground, not noise.
+  ctx.globalAlpha = 0.75;
+  ctx.fillStyle = markCol.wall;
+  const clods = 3 + Math.floor(hash01(s * 10.3) * 5);
+  for (let i = 0; i < clods; i++) {
+    const ang = hash01(s + i * 1.7) * TAU, dist = radius * (1.3 + hash01(s + i * 2.3) * 1.4), size = 1 + hash01(s + i * 4.1) * 2.4;
+    ctx.fillRect(Math.cos(ang) * dist - size / 2 + side * radius * 0.2, Math.sin(ang) * dist * 0.28 * aspect - size / 2, size, size * 0.75);
+  }
+}
+
+/** Craters render in passes (0 stain, 1 berm, 2 bowl) so overlapping impacts merge into one trench. */
 function drawGroundMark(ctx: CanvasRenderingContext2D, d: Decal, pass = 2, slump = 0) {
-  const fade = 1;
-  const r = d.r, s = d.seed;
   ctx.save();
   ctx.translate(d.x, d.y + 1);
   if (d.kind === 'crater') {
-    // Every crater is its own shape: size, aspect, tilt (following the slope it sits on), bowl
-    // offset, berm raggedness and thrown-sand spray all come from the seed, so a series of hits
-    // never reads as a stamped row of identical ovals.
-    const sz = 0.72 + 0.62 * hash01(s * 1.37), asp = 0.78 + 0.5 * hash01(s * 2.11);
-    const slope = Math.atan2(groundAt(d.x + 8) - groundAt(d.x - 8), 16);
-    ctx.rotate(slope * 0.85 + (hash01(s * 3.3) - 0.5) * 0.14);
-    const rr = r * sz, off = (hash01(s * 4.4) - 0.5) * rr * 0.36, jag = 0.12 + 0.16 * hash01(s * 5.9);
-    const side = slope > 0.05 ? 1 : slope < -0.05 ? -1 : hash01(s * 6.6) < 0.5 ? -1 : 1;
-    if (pass === 0) {
-      // Soft brown blast stain around the crater (feathered into the sand), sootier near the hole.
-      sootStain(ctx, off * 0.5, 0, rr * (2.1 + 0.8 * hash01(s * 7.7)), rr * 0.62 * asp, 0.6 * fade, 'burn');
-      sootStain(ctx, off * 0.6, 0, rr * 1.3, rr * 0.36 * asp, 0.32 * fade, 'soot');
-      ctx.restore(); return;
-    }
-    ctx.globalAlpha = fade;
-    if (pass === 1) {
-      blob(ctx, side * rr * 0.12, -rr * 0.08, rr * (1.28 + 0.2 * hash01(s * 8.1)), rr * 0.44 * asp, s, jag, markCol.berm);
-      ctx.globalAlpha = fade * 0.8;
-      blob(ctx, side * rr * 0.08, -rr * 0.16, rr * 1.12, rr * 0.3 * asp, s + 2, jag * 0.9, markCol.lit, true);
-      // Sand thrown downhill / to one side in a ragged spray.
-      ctx.globalAlpha = fade * 0.55;
-      ctx.fillStyle = markCol.berm;
-      ctx.beginPath();
-      for (let i = 0; i < 5; i++) {
-        const a0 = (hash01(s + i * 2.9) - 0.5) * 0.9, len = rr * (1.5 + 1.1 * hash01(s + i * 3.7)), w = rr * (0.08 + 0.08 * hash01(s + i * 4.3));
-        const ex = side * Math.cos(a0) * len, ey = Math.sin(a0) * len * 0.22 * asp;
-        ctx.moveTo(side * rr * 0.8, -w); ctx.quadraticCurveTo(ex * 0.7, ey - w * 2, ex, ey); ctx.quadraticCurveTo(ex * 0.7, ey + w, side * rr * 0.8, w);
-      }
-      ctx.fill();
-      ctx.restore(); return;
-    }
-    // Bowl: three kinds (deep hole, shallow scoop, scorched scar), and sand slumps back in as the
-    // crater ages, so an old walking barrage fades into a ragged scar instead of a row of ovals.
-    const type = hash01(s * 11.7), settle = slump * 0.5;
-    const bowlA = fade * (1 - 0.62 * settle);
-    if (type < 0.72) {
-      const deep = type < 0.4, bw = deep ? 0.92 : 0.66;
-      ctx.globalAlpha = bowlA;
-      blob(ctx, off, -rr * 0.03, rr * (bw + 0.16 * hash01(s * 9.2)), rr * (deep ? 0.25 : 0.18) * asp, s + 4, jag * 0.8, '#24170F');
-      blob(ctx, off, -rr * 0.1, rr * bw * 0.84, rr * 0.14 * asp, s + 6, 0.1, markCol.wall, true);
-      ctx.globalAlpha = bowlA * 0.8;
-      if (deep) blob(ctx, off + rr * 0.1, -rr * 0.02, rr * 0.52, rr * 0.12 * asp, s + 8, 0.1, '#0E0907');
-      if (settle < 0.6) {
-        ctx.globalAlpha = fade * 0.3 * (1 - settle);
-        ctx.strokeStyle = markCol.lip; ctx.lineWidth = 1.1;
-        ctx.beginPath(); ctx.ellipse(off, -rr * 0.02, rr * bw, rr * 0.27 * asp, 0, 0.25 * Math.PI, 0.75 * Math.PI); ctx.stroke();
-      }
-    } else {
-      // Scorched scar: a soft burn with a shallow scoop, no bowl.
-      scorchBurn(ctx, off, 0, rr * 0.8, s + 3, bowlA);
-      ctx.globalAlpha = bowlA * 0.45;
-      blob(ctx, off, -rr * 0.04, rr * 0.55, rr * 0.1 * asp, s + 4, 0.12, markCol.wall);
-    }
-    // Thrown clods: sand-dark (not black), so a run of craters reads as churned ground, not noise.
-    ctx.globalAlpha = fade * 0.75;
-    ctx.fillStyle = markCol.wall;
-    const clods = 3 + Math.floor(hash01(s * 10.3) * 5);
-    for (let i = 0; i < clods; i++) {
-      const ang = hash01(s + i * 1.7) * TAU, dd = rr * (1.3 + hash01(s + i * 2.3) * 1.4), cs = 1 + hash01(s + i * 4.1) * 2.4;
-      ctx.fillRect(Math.cos(ang) * dd - cs / 2 + side * rr * 0.2, Math.sin(ang) * dd * 0.28 * asp - cs / 2, cs, cs * 0.75);
-    }
+    const shape = craterShape(d);
+    ctx.rotate(shape.tilt);
+    if (pass === 0) craterStain(ctx, d.seed, shape);
+    else if (pass === 1) craterBerm(ctx, d.seed, shape);
+    else craterBowl(ctx, d.seed, shape, slump);
   } else if (d.kind === 'scorch') {
-    // Blast burn: a soft, sooty radial stain that is brown and feathered into the sand at the edge,
-    // darker at the heart, with a few short irregular soot streaks (no black spikes).
-    scorchBurn(ctx, 0, 0, r, s, fade);
+    scorchBurn(ctx, 0, 0, d.r, d.seed, 1);
   } else {
-    // Wreck bed: wide soot stain the hulk sits in.
-    const w = wreckKind(r) === 'transport' ? r * 2.6 : r * 2.2;
-    sootHalo(ctx, 0, 0, w, r * 0.42, fade * 1.2);
+    // Wreck bed: the wide soot stain the hulk sits in.
+    sootHalo(ctx, 0, 0, d.r * (wreckKind(d.r) === 'transport' ? 2.6 : 2.2), d.r * 0.42, 1.2);
   }
   ctx.restore();
 }
@@ -148,17 +160,15 @@ function drawGroundMark(ctx: CanvasRenderingContext2D, d: Decal, pass = 2, slump
  */
 function slumpMark(ctx: CanvasRenderingContext2D, d: Decal) {
   if (d.kind !== 'crater') return;
-  const s = d.seed, sz = 0.72 + 0.62 * hash01(s * 1.37), asp = 0.78 + 0.5 * hash01(s * 2.11);
-  const slope = Math.atan2(groundAt(d.x + 8) - groundAt(d.x - 8), 16);
-  const rr = d.r * sz, off = (hash01(s * 4.4) - 0.5) * rr * 0.36, jag = 0.12 + 0.16 * hash01(s * 5.9);
-  const type = hash01(s * 11.7), bw = type < 0.4 ? 0.92 : type < 0.72 ? 0.66 : 0.9;
+  const { radius, aspect, offset, jag, tilt, type } = craterShape(d);
+  const width = type < 0.4 ? 0.92 : type < 0.72 ? 0.66 : 0.9;
   ctx.save();
   ctx.translate(d.x, d.y + 1);
-  ctx.rotate(slope * 0.85 + (hash01(s * 3.3) - 0.5) * 0.14);
+  ctx.rotate(tilt);
   ctx.globalAlpha = 0.34;
-  blob(ctx, off, -rr * 0.04, rr * (bw + 0.12), rr * 0.27 * asp, s + 4, jag * 0.8, markCol.berm);
+  blob(ctx, offset, -radius * 0.04, radius * (width + 0.12), radius * 0.27 * aspect, d.seed + 4, jag * 0.8, markCol.berm);
   ctx.globalAlpha = 0.18;
-  blob(ctx, off, -rr * 0.1, rr * bw * 0.8, rr * 0.13 * asp, s + 6, 0.1, markCol.lit, true);
+  blob(ctx, offset, -radius * 0.1, radius * width * 0.8, radius * 0.13 * aspect, d.seed + 6, 0.1, markCol.lit, true);
   ctx.restore();
 }
 
@@ -169,7 +179,7 @@ function slumpMark(ctx: CanvasRenderingContext2D, d: Decal) {
 // re-render per frame. Marks linger up to GEN_SPAN s past their sim life and fade gracefully as a
 // group instead of popping when the decal cap evicts them. Full rebuilds happen only on a time
 // jump (QA stepping, restart), a status change or a dusk-palette step.
-const MARKS = { x0: -40, y0: 330, w: 1040, h: 176, s: 1.5 } as const;
+const MARKS = { x0: -40, y0: 330, w: 1040, h: 176 } as const;
 
 const GEN_SPAN = 15, GEN_FADE = 5, GEN_MAX = 4;
 
@@ -188,7 +198,12 @@ let gens: MarkGen[] = [];
 
 let markInfo = new WeakMap<Decal, MarkInfo>();
 
-let marksEpoch = '', marksT = -1e9;
+/** What the layers were last rebuilt for: any change (or a time jump) repaints them. */
+const baked = { lost: false, dusk: -1, sx: 0, sy: 0, time: -1e9 };
+/** One reusable canvas per layer slot. */
+const layerCanvases: HTMLCanvasElement[] = [];
+
+export function resetMarkCache() { layerCanvases.length = 0; gens = []; markInfo = new WeakMap(); baked.dusk = -1; }
 
 /** Monotonic sim time (elapsed freezes once the mission ends; statusTimer runs on). */
 const markClock = (g: Game) => g.elapsed + (g.status === 'active' ? 0 : g.statusTimer);
@@ -197,15 +212,18 @@ const markClock = (g: Game) => g.elapsed + (g.status === 'active' ? 0 : g.status
 export function markAge(g: Game, d: Decal) { const m = markInfo.get(d); return m ? markClock(g) - m.born : MARK_LIFE - d.life; }
 
 /** Device scale the mark layers are baked at (so they blit pixel-aligned; see the plate bake). */
-const markScale: { sx: number; sy: number } = { sx: MARKS.s, sy: MARKS.s };
+const markScale = { sx: 1, sy: 1 };
 
 function genCanvas(slot: number): HTMLCanvasElement {
-  const key = `marks:gen${slot}`;
-  let c = puffCache.get(key);
-  if (!c) { c = document.createElement('canvas'); puffCache.set(key, c); }
+  const c = layerCanvases[slot] ??= document.createElement('canvas');
   const w = Math.ceil(MARKS.w * markScale.sx), h = Math.ceil(MARKS.h * markScale.sy);
   if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
   return c;
+}
+
+function clearLayer(c: HTMLCanvasElement) {
+  const x = c.getContext('2d');
+  if (x) { x.restore(); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, c.width, c.height); }
 }
 
 function genCtx(gen: MarkGen) {
@@ -242,8 +260,7 @@ function genFor(bucket: number, expiry: number): MarkGen {
     let slot = 0;
     while (gens.some(q => q.slot === slot)) slot++;
     gen = { slot, c: genCanvas(slot), bucket, expiry, x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
-    const x = gen.c.getContext('2d');
-    if (x) { x.restore(); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, gen.c.width, gen.c.height); }
+    clearLayer(gen.c);
     gens.push(gen);
     gens.sort((a, b) => a.bucket - b.bucket);
   }
@@ -268,7 +285,7 @@ function appendMark(g: Game, d: Decal, now: number, born: number) {
 }
 
 function rebuildMarks(g: Game, now: number) {
-  for (const gen of gens) { const x = gen.c.getContext('2d'); if (x) { x.restore(); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, gen.c.width, gen.c.height); } }
+  for (const gen of gens) clearLayer(gen.c);
   gens = []; markInfo = new WeakMap();
   // Group by expiry bucket, then bake each layer pass by pass so overlapping impacts merge into one trench.
   const groups = new Map<MarkGen, Decal[]>();
@@ -290,48 +307,43 @@ function rebuildMarks(g: Game, now: number) {
   }
 }
 
-export function drawGroundMarks(ctx: CanvasRenderingContext2D, g: Game) {
-  const now = markClock(g), dq = Math.round(duskAmount(g) * 4) / 4;
-  const gm = devGeom(ctx);
-  if (gm) { markScale.sx = gm.sx; markScale.sy = gm.sy; } else { markScale.sx = markScale.sy = MARKS.s; }
-  const epoch = (g.status === 'lost' ? 'L' : 'A') + dq + ':' + markScale.sx.toFixed(4) + 'x' + markScale.sy.toFixed(4);
-  const jumped = now < marksT - 0.01 || now > marksT + 2.5;
-  setMarkPalette(dq);
-  if (!puffCache.has('marks:token') || epoch !== marksEpoch || jumped) {
-    puffCache.set('marks:token', document.createElement('canvas'));
-    marksEpoch = epoch;
-    rebuildMarks(g, now);
-  } else {
-    for (const d of g.decals) {
-      const m = markInfo.get(d);
-      // New mark, or an old one deepened by a repeat hit (bigger radius / refreshed life): bake it (again).
-      if (!m || d.r > m.r + 0.9 || now + d.life > m.expiry + 2) { appendMark(g, d, now, m && d.r <= m.r + 0.9 ? m.born : now); continue; }
-      const st = slumpSteps(now - m.born);
-      if (st > m.slump) {
-        m.slump = st;
-        const x = genCtx(m.gen);
-        if (x && markVisible(g, d)) { slumpMark(x, d); x.globalAlpha = 1; }
-      }
-    }
+/** Brings the layers up to date: a full rebuild on a jump or palette change, else only new and ageing marks. */
+function updateMarks(g: Game, now: number, gm: DevGeom) {
+  const lost = g.status === 'lost', dusk = Math.round(duskAmount(g) * 4) / 4;
+  const jumped = now < baked.time - 0.01 || now > baked.time + 2.5;
+  const stale = jumped || lost !== baked.lost || dusk !== baked.dusk || gm.sx !== baked.sx || gm.sy !== baked.sy;
+  markScale.sx = gm.sx; markScale.sy = gm.sy;
+  if (dusk !== baked.dusk) setMarkPalette(dusk);
+  baked.lost = lost; baked.dusk = dusk; baked.sx = gm.sx; baked.sy = gm.sy; baked.time = now;
+  if (stale) { rebuildMarks(g, now); return; }
+  for (const d of g.decals) {
+    const m = markInfo.get(d);
+    // New mark, or an old one deepened by a repeat hit (bigger radius / refreshed life): bake it (again).
+    if (!m || d.r > m.r + 0.9 || now + d.life > m.expiry + 2) { appendMark(g, d, now, m && d.r <= m.r + 0.9 ? m.born : now); continue; }
+    const slump = slumpSteps(now - m.born);
+    if (slump <= m.slump) continue;
+    m.slump = slump;
+    const x = genCtx(m.gen);
+    if (x && markVisible(g, d)) { slumpMark(x, d); x.globalAlpha = 1; }
   }
-  marksT = now;
+}
+
+/** Each generation is one pixel-aligned blit of the part of its layer that holds marks. */
+export function drawGroundMarks(ctx: CanvasRenderingContext2D, g: Game) {
+  const now = markClock(g), gm = devGeom(ctx);
+  updateMarks(g, now, gm);
   if (gens.some(q => q.expiry <= now)) gens = gens.filter(q => q.expiry > now);
-  // Each generation is one pixel-aligned blit of its device-resolution layer.
   ctx.save();
-  if (gm) ctx.setTransform(1, 0, 0, 1, 0, 0);
-  const bx = gm ? Math.round(gm.ox + MARKS.x0 * gm.sx) : 0, by = gm ? Math.round(gm.oy + MARKS.y0 * gm.sy) : 0;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const bx = Math.round(gm.ox + MARKS.x0 * gm.sx), by = Math.round(gm.oy + MARKS.y0 * gm.sy);
   for (const gen of gens) {
     const a = clamp((gen.expiry - now) / GEN_FADE, 0, 1);
-    if (a <= 0.01) continue;
+    if (a <= 0.01 || gen.x1 <= gen.x0) continue;
+    const sx0 = clamp(Math.floor((gen.x0 - MARKS.x0) * gm.sx), 0, gen.c.width), sy0 = clamp(Math.floor((gen.y0 - MARKS.y0) * gm.sy), 0, gen.c.height);
+    const sx1 = clamp(Math.ceil((gen.x1 - MARKS.x0) * gm.sx), 0, gen.c.width), sy1 = clamp(Math.ceil((gen.y1 - MARKS.y0) * gm.sy), 0, gen.c.height);
+    if (sx1 - sx0 < 1 || sy1 - sy0 < 1) continue;
     ctx.globalAlpha = a;
-    if (gm) {
-      // Only the part of the layer that holds marks (a full-width strip would blend ~0.4 MP per layer).
-      if (gen.x1 <= gen.x0) continue;
-      const sx0 = clamp(Math.floor((gen.x0 - MARKS.x0) * gm.sx), 0, gen.c.width), sy0 = clamp(Math.floor((gen.y0 - MARKS.y0) * gm.sy), 0, gen.c.height);
-      const sx1 = clamp(Math.ceil((gen.x1 - MARKS.x0) * gm.sx), 0, gen.c.width), sy1 = clamp(Math.ceil((gen.y1 - MARKS.y0) * gm.sy), 0, gen.c.height);
-      if (sx1 - sx0 < 1 || sy1 - sy0 < 1) continue;
-      ctx.drawImage(gen.c, sx0, sy0, sx1 - sx0, sy1 - sy0, bx + sx0, by + sy0, sx1 - sx0, sy1 - sy0);
-    } else ctx.drawImage(gen.c, MARKS.x0, MARKS.y0, MARKS.w, MARKS.h);
+    ctx.drawImage(gen.c, sx0, sy0, sx1 - sx0, sy1 - sy0, bx + sx0, by + sy0, sx1 - sx0, sy1 - sy0);
   }
   ctx.restore();
   ctx.globalAlpha = 1;

@@ -130,14 +130,15 @@ export function drawTankWreck(ctx: CanvasRenderingContext2D, d: Decal, burn: num
   const age = WRECK_LIFE - d.life;
   const hw = hull ? hull.w : 60, hh = hull ? hull.h : 18;
   const split = (hash01(s * 6.3) - 0.5) * hw * 0.2, bend = 0.1 + 0.06 * hash01(s * 7.1), tilt = (hash01(s * 3.9) - 0.5) * 0.08;
-  // Unspooled track run lying on the sand off one end (drawn first: under the hull; one path, no clips).
-  const tside = hash01(s * 4.1) < 0.5 ? -1 : 1, links = new Path2D();
+  // Unspooled track run lying on the sand off one end (drawn first, under the hull, as one path).
+  const tside = hash01(s * 4.1) < 0.5 ? -1 : 1;
+  ctx.beginPath();
   for (let i = 0; i < 6; i++) {
     const lx = tside * (hw * 0.42 + i * 5.2), ly = 1.5 - Math.sin(i * 0.9) * 1.2, r = (hash01(s + i * 2.7) - 0.5) * 0.5, c = Math.cos(r), sn = Math.sin(r);
-    links.moveTo(lx - 2.4 * c + 1.4 * sn, ly - 2.4 * sn - 1.4 * c); links.lineTo(lx + 2.4 * c + 1.4 * sn, ly + 2.4 * sn - 1.4 * c);
-    links.lineTo(lx + 2.4 * c - 1.4 * sn, ly + 2.4 * sn + 1.4 * c); links.lineTo(lx - 2.4 * c - 1.4 * sn, ly - 2.4 * sn + 1.4 * c); links.closePath();
+    ctx.moveTo(lx - 2.4 * c + 1.4 * sn, ly - 2.4 * sn - 1.4 * c); ctx.lineTo(lx + 2.4 * c + 1.4 * sn, ly + 2.4 * sn - 1.4 * c);
+    ctx.lineTo(lx + 2.4 * c - 1.4 * sn, ly + 2.4 * sn + 1.4 * c); ctx.lineTo(lx - 2.4 * c - 1.4 * sn, ly - 2.4 * sn + 1.4 * c); ctx.closePath();
   }
-  ctx.fillStyle = '#30281F'; ctx.strokeStyle = '#120C09'; ctx.lineWidth = 0.8; ctx.fill(links); ctx.stroke(links);
+  ctx.fillStyle = '#30281F'; ctx.strokeStyle = '#120C09'; ctx.lineWidth = 0.8; ctx.fill(); ctx.stroke();
   ctx.save();
   ctx.rotate(tilt);
   // Broken back: each half of the hull pivots on its outer foot, so the ends stay in the sand and
