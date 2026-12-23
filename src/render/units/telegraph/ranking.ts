@@ -1,7 +1,7 @@
 // Threat priority: which attacks on the pit get the long line, and whether the pit alert shows.
 import { smoothstep } from '../../../collision.js';
 import type { Game, ThreatKind } from '../../../game.js';
-import { frame } from '../hud.js';
+import { frame } from '../frameFlags.js';
 import { cursorShown } from './warnings.js';
 
 // Game.nextThreats() lists every live attack on the pit, soonest first. Each threat keeps a

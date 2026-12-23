@@ -1,5 +1,5 @@
 // Final grade over everything: relief god rays, blast flash, hit vignette and the last-sandbag edge
-// pulse. World-wide tints live under the units (plate.ts, live-grade.ts) so sprites keep contrast.
+// pulse. World-wide tints live under the units (plate.ts, liveGrade.ts) so sprites keep contrast.
 import { H, W } from '../../config.js';
 import type { Game } from '../../game.js';
 import { clock, hash01, reducedMotion } from '../common.js';

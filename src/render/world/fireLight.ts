@@ -4,7 +4,7 @@ import { smoothstep } from '../../collision.js';
 import { W, groundAt } from '../../config.js';
 import type { Game } from '../../game.js';
 import { BEDROCK_Y, clock, drawLightPool, duskAmount, poolSprite, type FillBatch } from '../common.js';
-import { markAge } from './ground-marks.js';
+import { markAge } from './groundMarks.js';
 import { WRECK_LIFE } from './wrecks.js';
 
 /** Most pools drawn in a frame, strongest sources first. */

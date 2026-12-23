@@ -3,7 +3,7 @@ import { clamp } from '../../collision.js';
 import { COLORS } from '../../config.js';
 import type { Game } from '../../game.js';
 import { CHIP } from './armament.js';
-import { cachedLayer } from './layer-cache.js';
+import { cachedLayer } from './layerCache.js';
 import { infoTab, panelAlert } from './panels.js';
 import { MIN_TEXT, TAU, UI, blink, rr, text } from './theme.js';
 

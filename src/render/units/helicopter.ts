@@ -8,7 +8,7 @@ import { gunFlashOf, gunMuzzleX, gunMuzzleY } from './gunFire.js';
 import { GUNSHIP_H, GUNSHIP_W, gunshipSrc } from './airframeArt.js';
 import { drawSplit, drawUnit } from './drawUnit.js';
 import { damageLeak, muzzleFlash, strobe } from './glyphs.js';
-import { frame } from './hud.js';
+import { frame } from './frameFlags.js';
 import { TEL, INK, blink, pulse, still } from './palette.js';
 import type { Src } from './spriteLayers.js';
 import type { BaseUnit } from './unitNames.js';

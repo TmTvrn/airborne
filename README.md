@@ -13,8 +13,13 @@ npm run dev
 
 Then open <http://localhost:4173/>. The dev server rebuilds on save and includes the QA bridge (`window.__airborne`).
 
+Each run is different. Add `?seed=N` to the address to replay one, or `?daily` for a run everyone shares that UTC day.
+
 | Command | What it does |
 | --- | --- |
+| `npm run dev` | Dev server on port 4173, with the QA bridge |
+| `npm run typecheck` / `npm run lint` | TypeScript only / with the unused-code and fall-through checks |
+| `npm test` | Headless simulation and production-build tests |
 | `npm run check` | Typecheck, strict unused-code checks and the headless tests (simulation and production build) |
 | `npm run build` | Minified, content-hashed static site in `dist/`, without the QA bridge |
 | `npm run qa:capture` | Builds with the QA bridge and writes a fixed set of screenshots to `qa-out/` |
@@ -29,14 +34,16 @@ The GitHub Pages workflow builds `dist/` in CI, so it is not committed.
 | Mouse | Aim. AA shells in flight steer toward the cursor (bounded, never backwards). |
 | Click / hold | Fire |
 | Space or right-click | Switch between the **AA gun** and the **mortar** |
-| R | Restart now |
+| R | Restart the mission |
 | P or Esc | Pause |
 | M | Mute (remembered) |
 | H | Show controls again |
 
 The game pauses when the window loses focus. Click to resume.
 
-On a touch screen, touch to aim and hold to fire; the **SWAP** and pause buttons sit in the bottom-right corner.
+On a touch screen, drag to aim and hold to fire; the **SWAP** and pause buttons sit in the bottom-right corner. Only one finger works the gun at a time.
+
+After a win or a loss, click or tap to play again. The next mission never starts on its own.
 
 ## How a run plays
 
@@ -77,16 +84,17 @@ Each weapon has its own heat bar. The stowed weapon cools 25% faster, which rewa
 
 ## Code map
 
-| File | Role |
+| Path | Role |
 | --- | --- |
-| `src/config.ts` | Layout measured against the painted plate (ground line, knoll profile, gun pivot), and tuning; the waves are in `src/sim/timeline.ts`, difficulty in `src/sim/pacing.ts` |
-| `src/game.ts` | Fixed 60 Hz simulation: weapons, units, banzai groups, damage, pacing director, relief finale, particles and decals |
-| `src/render.ts`, `src/render/` | Canvas 2D renderer, one module per layer: world, units, effects, gun pit, HUD and screens |
-| `src/main.ts`, `src/app/` | Bootstrap and app shell: session state and loop, input, title demo, canvas resolution, QA bridge |
+| `src/config.ts` | Layout measured against the painted plate (ground line, knoll profile, gun pivot), limits and unit tuning |
+| `src/game.ts` | The simulation's state and public face; `update` runs one fixed 60 Hz tick |
+| `src/sim/` | Simulation behaviour: weapons, units, damage, the wave director and attack clock, relief finale, effects. The authored waves are in `timeline.ts`, difficulty in `pacing.ts` |
+| `src/render.ts`, `src/render/` | Canvas 2D renderer: `world/`, `units/` (with `telegraph/` warnings), `fx/`, `pit/` (gun pit and aim aids), `hud/` and shared `common/` |
+| `src/main.ts`, `src/app/` | Bootstrap and app shell: session state and loop, input, title demo, canvas resolution, seeds, QA bridge |
 | `src/audio.ts`, `src/audio/` | Fully procedural Web Audio: mix and mute, per-event sounds, voice synthesis, engine and wind loops |
 | `src/assets.ts` | Image loading; every sprite is optional and falls back to procedural shapes |
-| `src/collision.ts` | Swept circle tests in the target's frame, so fast jets and big transports can't tunnel |
-| `src/qa.ts` | "Skilled human" autopilot for the title demo, screenshot captures and sim tests |
+| `src/collision.ts`, `src/rng.ts`, `src/types.ts` | Swept circle tests (so fast jets and big transports can't tunnel), the seeded generator, shared types |
+| `src/autopilot.ts` | "Skilled human" player for the title demo, screenshot captures and sim tests |
 | `scripts/build.mjs` | esbuild production build and dev server |
 | `scripts/qa-capture.mjs` | Headless screenshot capture |
 | `test/` | Full-mission simulation tests (determinism, NaN checks, victory and defeat) and a production-build check |

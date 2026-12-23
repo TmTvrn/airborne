@@ -4,7 +4,7 @@ import { lerp } from '../../collision.js';
 import type { Game } from '../../game.js';
 import { TAU, clock, duskAmount, getPuff, pos } from '../common.js';
 import { atlasSprite, bakeAtlasSprite, drawAtlasSpriteRotated } from './atlas.js';
-import { frame } from './hud.js';
+import { frame } from './frameFlags.js';
 import { HAIRLINE, HAIR_DAY, HAIR_DUSK, HOSTILE_RIM, INK, INSIGNIA, blink, still } from './palette.js';
 import { LOST_RIM } from './spriteLayers.js';
 

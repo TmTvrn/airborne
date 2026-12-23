@@ -1,6 +1,6 @@
 // Panel furniture: console plates, tabs, wells, floating cards and the call-to-action pill.
 import { clamp } from '../../collision.js';
-import { cachedLayer } from './layer-cache.js';
+import { cachedLayer } from './layerCache.js';
 import { brassFrame, paintGrain, paintedFace, rivet } from './paint.js';
 import { MIN_TEXT, UI, UI_FONT, blink, measure, rr, text } from './theme.js';
 

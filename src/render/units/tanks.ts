@@ -4,7 +4,7 @@ import { GROUND_Y, UNITS, W } from '../../config.js';
 import type { Game } from '../../game.js';
 import type { Tank, Trooper } from '../../types.js';
 import { pos } from '../common.js';
-import { frame } from './hud.js';
+import { frame } from './frameFlags.js';
 import { drawTank } from './tankHull.js';
 import { isAirborne, laneDepthR } from './trooperLook.js';
 import { drawTrooper } from './troopers.js';

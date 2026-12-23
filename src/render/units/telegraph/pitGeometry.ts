@@ -1,7 +1,7 @@
 // The pit target box and the stand-off ellipse every incoming line stops at.
 import { BUNKER } from '../../../config.js';
 
-/** Where an aimed tank shell lands (mirrors Game.spawnTankShell's default target and lob). */
+/** Where an aimed tank shell lands (mirrors spawnTankShell's default target and lob). */
 export const SHELL_TARGET = { x: BUNKER.x + 6, y: BUNKER.y - 4 } as const;
 export const SHELL_SPEED = 210, SHELL_GRAVITY = 70;
 /**

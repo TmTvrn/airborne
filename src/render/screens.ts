@@ -1,7 +1,7 @@
 // Full-screen overlays over the live battlefield: the pause plate, and the title card (hud/title.ts).
 import { COLORS, GROUND_Y, W } from '../config.js';
 import { pressVerb } from './common.js';
-import { cachedLayer } from './hud/layer-cache.js';
+import { cachedLayer } from './hud/layerCache.js';
 import { controlRows, keyRow } from './hud/controls.js';
 import { consolePanel, drawCtaPill, floatingCard } from './hud/panels.js';
 import { CONSOLE_TOP, UI, UI_DISPLAY, rr, text } from './hud/theme.js';

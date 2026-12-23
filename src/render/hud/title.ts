@@ -4,7 +4,7 @@ import type { Game } from '../../game.js';
 import type { RibbonId } from '../../types.js';
 import { clockDigits } from './clock.js';
 import { controlsModule } from './controls.js';
-import { cachedLayer } from './layer-cache.js';
+import { cachedLayer } from './layerCache.js';
 import { paintGrain, rivet } from './paint.js';
 import { TAB_DIVIDER, consolePanel, drawCtaPill, floatingCard, infoTab, lcd } from './panels.js';
 import { lockedRibbon, medalRibbon } from './ribbons.js';
@@ -35,7 +35,7 @@ function logo(ctx: CanvasRenderingContext2D, cx: number, cy: number, size: numbe
  *  keyline, floating over the live demo. A deep feathered edge (FEATHER) darkens the sky toward the plate,
  *  so an airframe or telegraph crossing behind it sinks into its shadow and passes under the glass
  *  instead of being cut by a hard edge. Bottom edge y 134 (feather to 154): the attract demo's top
- *  helicopter lane (y 186, see main.ts) passes fully below it. */
+ *  helicopter lane (y 186, see app/attract.ts) passes fully below it. */
 const LOGO_PLATE = { w: 492, h: 120, y: 14 } as const;
 const FEATHER = { side: 40, bottom: 20, top: 30, alpha: 0.9 } as const;
 /** Title console: the HUD's four-plate row, re-proportioned so the ribbon rack can show all four ribbons

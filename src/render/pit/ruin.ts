@@ -5,7 +5,7 @@ import type { RuinPiece } from '../../types.js';
 import { FillBatch, clock, drawGlow, hash01, puffCache, sootHalo } from '../common.js';
 import { drawRagdoll } from './crew.js';
 
-/** When each secondary blast goes off (s after the position falls); also used by ruin-blast.ts. */
+/** When each secondary blast goes off (s after the position falls); also used by ruinBlast.ts. */
 export const RUIN_WAVES = [0, 0.85, 1.7, 2.55, 3.4];
 const GRAVITY = 700;
 

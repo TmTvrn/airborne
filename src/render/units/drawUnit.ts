@@ -1,7 +1,7 @@
 // Blits one unit from its baked layers: dusk, haze, wreck, drop shadow and hit flash; and splits a wreck in two.
 import { clamp } from '../../collision.js';
 import { TAU, puffCache } from '../common.js';
-import { frame } from './hud.js';
+import { frame } from './frameFlags.js';
 import { still } from './palette.js';
 import { PAD, SS, type Src, layerCanvas, unitLayer } from './spriteLayers.js';
 import { type BaseUnit, type UnitName, baseUnit, wreckName, BASE_UNITS } from './unitNames.js';

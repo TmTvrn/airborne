@@ -13,7 +13,7 @@ import { isTouch } from '../common.js';
 // line for instead: woven in as they qualify, padlocked while open, scorched once forfeited.
 interface CitationState { p: number; lost: boolean; }
 
-/** Live standing of one ribbon, mirroring Game.awardRibbons: p is progress (1 = qualifying now). */
+/** Live standing of one ribbon, mirroring awardRibbons: p is progress (1 = qualifying now). */
 function citationState(g: Game, id: RibbonId): CitationState {
   switch (id) {
     case 'ironRidge': return { p: g.integrity >= 3 ? 1 : 0, lost: g.integrity < 3 };
@@ -29,7 +29,7 @@ type CiteMark = 'earned' | 'track' | 'partial' | 'open' | 'lost';
 
 interface CiteView { mark: CiteMark; p: number; status: string; }
 
-/** Steps behind each partly met citation (Game.awardRibbons): three hot-swap vents; a transport and a missile. */
+/** Steps behind each partly met citation (awardRibbons): three hot-swap vents; a transport and a missile. */
 const CITE_STEPS: Readonly<Partial<Record<RibbonId, number>>> = { coldSteel: 3, interceptor: 2 };
 
 export function citationView(g: Game, id: RibbonId): CiteView {

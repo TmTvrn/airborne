@@ -3,7 +3,7 @@ import { clamp } from '../../../collision.js';
 import { W } from '../../../config.js';
 import { FONT_DISPLAY, drawAlertDiamond } from '../../common.js';
 import { tag } from '../glyphs.js';
-import { HUD_TOP, frame } from '../hud.js';
+import { HUD_TOP, frame } from '../frameFlags.js';
 import { TEL } from '../palette.js';
 import { type SquadMode, banzaiTag } from './banzaiTag.js';
 import { BoxList } from './boxList.js';

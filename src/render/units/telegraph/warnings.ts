@@ -2,7 +2,7 @@
 import { clamp, smoothstep } from '../../../collision.js';
 import { UNITS, groundAt } from '../../../config.js';
 import type { Game } from '../../../game.js';
-import { frame } from '../hud.js';
+import { frame } from '../frameFlags.js';
 import { daggerChip } from '../icons.js';
 import { drawGunshipLock, drawIncoming, drawJetThreat } from './airThreats.js';
 import { drawShellArc, drawTankAim } from './armourThreats.js';

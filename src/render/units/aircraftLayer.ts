@@ -9,7 +9,7 @@ import { drawDamagePips } from './damagePips.js';
 import { unitStyle } from './drawUnit.js';
 import { scanGunFire } from './gunFire.js';
 import { drawHeli } from './helicopter.js';
-import { frame } from './hud.js';
+import { frame } from './frameFlags.js';
 import { drawJet } from './jet.js';
 import { drawMinesOnTop } from './mines.js';
 import { still } from './palette.js';

@@ -1,7 +1,7 @@
 // Deterministic QA and playtest bridge on `window.__airborne`. Only dev and capture builds include it.
 import { FIXED_DT, GAMEPLAY_SEED, PHASES } from '../config.js';
 import type { Game } from '../game.js';
-import { autopilot, resetAutopilot } from '../qa.js';
+import { autopilot, resetAutopilot } from '../autopilot.js';
 import type { WeaponMode } from '../types.js';
 import { jumpToMissionTime } from './missionJump.js';
 import type { Session } from './session.js';

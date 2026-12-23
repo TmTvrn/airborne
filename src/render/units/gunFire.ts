@@ -12,7 +12,7 @@ interface Flash { id: number; k: number; angle: number }
 const pool: Flash[] = [];
 let firing = 0;
 
-/** Local muzzle of a helicopter's strafing gun (matches Game.updateStrafe). */
+/** Local muzzle of a helicopter's strafing gun (matches updateStrafe in sim/enemyFire.ts). */
 export const gunMuzzleX = (h: Helicopter) => h.variant === 'gunship' ? -24 : -4;
 export const gunMuzzleY = (h: Helicopter) => h.variant === 'gunship' ? 9 : 12;
 
@@ -28,7 +28,7 @@ function flash(id: number, k: number, angle: number) {
   f.id = id; f.k = k; f.angle = angle;
 }
 
-/** Mid-burst (and still allowed to fire, as in Game.updateStrafe): the gun hammers even between two rounds. */
+/** Mid-burst (and still allowed to fire, as updateStrafe allows): the gun hammers even between two rounds. */
 function scanBursts(g: Game) {
   for (const c of g.aircraft) {
     if (c.kind !== 'helicopter' || !c.alive || c.state === 'dying') continue;

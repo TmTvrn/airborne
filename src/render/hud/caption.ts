@@ -2,7 +2,7 @@
 import { clamp } from '../../collision.js';
 import { COLORS, PHASES, W } from '../../config.js';
 import type { Game } from '../../game.js';
-import { cachedLayer } from './layer-cache.js';
+import { cachedLayer } from './layerCache.js';
 import { brassFrame, paintedFace } from './paint.js';
 import { floatingCard } from './panels.js';
 import { UI, UI_DISPLAY, UI_FONT, ease, measure, rr, still, text } from './theme.js';

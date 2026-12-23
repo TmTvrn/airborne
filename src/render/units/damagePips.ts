@@ -7,7 +7,7 @@ import type { Aircraft, Vec } from '../../types.js';
 import { pos } from '../common.js';
 import { TRANSPORT_SCALE, airHalf } from './airGeometry.js';
 import { GUNSHIP_H } from './airframeArt.js';
-import { HUD_TOP } from './hud.js';
+import { HUD_TOP } from './frameFlags.js';
 import { AMBER, TEL } from './palette.js';
 
 /** Compact pips (no word) on a small dark bar. */

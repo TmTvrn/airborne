@@ -3,7 +3,7 @@ import { clamp } from '../../collision.js';
 import { COLORS, GROUND_Y, UNITS, WEAPONS, groundAt } from '../../config.js';
 import type { Game } from '../../game.js';
 import { TAU, clock } from '../common.js';
-import { anchorDist, collectThreatAnchors } from './threat-anchors.js';
+import { anchorDist, collectThreatAnchors } from './threatAnchors.js';
 
 /** True while the mortar reticle sits on a hostile telegraph (the cursor then shows only a pip). */
 export let reticleQuiet = false;

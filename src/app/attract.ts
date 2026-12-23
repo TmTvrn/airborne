@@ -3,7 +3,7 @@
 // every sim event (no audio) and hides captions.
 import { FIXED_DT, GAMEPLAY_SEED, MISSION_SECONDS, W } from '../config.js';
 import type { Game } from '../game.js';
-import { autopilot, resetAutopilot } from '../qa.js';
+import { autopilot, resetAutopilot } from '../autopilot.js';
 import type { InputState } from '../types.js';
 import { jumpToMissionTime } from './missionJump.js';
 

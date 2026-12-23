@@ -5,10 +5,10 @@ import type { Game } from '../../game.js';
 import { CHIP } from './armament.js';
 import { clockDigits, clockWidth } from './clock.js';
 import { inkStamp } from './defeat.js';
-import { cachedLayer } from './layer-cache.js';
+import { cachedLayer } from './layerCache.js';
 import { brassFrame, paintGrain, paintedFace, rivet } from './paint.js';
 import { TAB, infoTab, nameplate, well } from './panels.js';
-import { StatIcon, statIcon } from './stat-icons.js';
+import { StatIcon, statIcon } from './statIcons.js';
 import { CONSOLE_H, CONSOLE_TOP, ENAMEL, GILT, MIN_TEXT, PAPER, REPORT, UI, UI_NUM, UI_TYPE, ease, fmt, measure, rr, still, text } from './theme.js';
 import { VICTORY, victoryTime } from './timeline.js';
 

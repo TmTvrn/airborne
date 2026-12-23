@@ -11,7 +11,7 @@ import { citationReport, formReportChrome, reportModule } from './hud/report.js'
 import { CONSOLE_H, CONSOLE_TOP, LAYOUT, UI, resetTextCache } from './hud/theme.js';
 import { reportSlide } from './hud/timeline.js';
 import { drawVictory, resetVictoryCache } from './hud/victory.js';
-import { cachedLayer, resetLayerCache } from './hud/layer-cache.js';
+import { cachedLayer, resetLayerCache } from './hud/layerCache.js';
 import { drawDefeat, resetStampCache } from './hud/defeat.js';
 import { resetPaintCache } from './hud/paint.js';
 

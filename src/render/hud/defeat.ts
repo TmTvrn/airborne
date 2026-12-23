@@ -3,7 +3,7 @@ import { clamp } from '../../collision.js';
 import { COLORS, MISSION_SECONDS, W } from '../../config.js';
 import type { Game } from '../../game.js';
 import { clock } from '../common.js';
-import { cachedLayer } from './layer-cache.js';
+import { cachedLayer } from './layerCache.js';
 import { grainTexture } from './paint.js';
 import { drawCtaPill } from './panels.js';
 import { paperFace } from './report.js';

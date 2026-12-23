@@ -7,7 +7,7 @@ import { FONT_DISPLAY, clock } from '../../common.js';
 import { JET_HALF, airHalf } from '../airGeometry.js';
 import { hazard } from '../glyphs.js';
 import { GUN_GEO } from '../helicopter.js';
-import { HUD_TOP, frame } from '../hud.js';
+import { HUD_TOP, frame } from '../frameFlags.js';
 import { type IconId, iconGlyph } from '../icons.js';
 import { AMBER, INK, PLATE, TEL, TEL_HOT, blink, still } from '../palette.js';
 import { markerAlpha, telA, telW } from './ranking.js';

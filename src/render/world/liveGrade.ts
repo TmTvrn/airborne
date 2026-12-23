@@ -3,7 +3,7 @@ import { smoothstep, clamp } from '../../collision.js';
 import { BUNKER, H, W } from '../../config.js';
 import type { Game } from '../../game.js';
 import { BEDROCK_Y, clock, getGlow, reducedMotion, spend } from '../common.js';
-import { blitOverlay } from './frame-grade.js';
+import { blitOverlay } from './frameGrade.js';
 import { blitPlate, reliefOf } from './plate.js';
 import { WRECK_LIFE } from './wrecks.js';
 

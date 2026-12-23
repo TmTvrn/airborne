@@ -3,12 +3,12 @@ import { clamp, lerp, smoothstep } from '../../collision.js';
 import { BUNKER, MORTAR_ORIGIN, PIVOT, W } from '../../config.js';
 import type { Game } from '../../game.js';
 import { BEDROCK_Y, SMOKE, clock, drawFlame, drawGlow, drawLightPool, drawSmokeColumn, reducedMotion } from '../common.js';
-import { drawStatusUnderlay } from '../world/defeat-grade.js';
-import { drawPlateClip } from '../world/live-grade.js';
+import { drawStatusUnderlay } from '../world/defeatGrade.js';
+import { drawPlateClip } from '../world/liveGrade.js';
 import { drawAlarmBeacon } from './beacon.js';
 import { drawCrewman } from './crew.js';
 import { aaFireState, drawAaGun, drawMortar, type AaFire } from './guns.js';
-import { drawHeroBeat, drawRuinBlasts } from './ruin-blast.js';
+import { drawHeroBeat, drawRuinBlasts } from './ruinBlast.js';
 import { drawRuin } from './ruin.js';
 import { bagFrontPath, drawEmbers, drawTornBags } from './sandbags.js';
 

@@ -3,7 +3,7 @@ import { clamp } from '../../collision.js';
 import { COLORS } from '../../config.js';
 import type { Game } from '../../game.js';
 import { TAU, clock, reducedMotion } from '../common.js';
-import { reticleQuiet } from './mortar-preview.js';
+import { reticleQuiet } from './aimAids.js';
 
 const OUTLINE = 'rgba(6,10,12,0.88)';
 

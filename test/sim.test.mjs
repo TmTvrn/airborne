@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../build/tsc/game.js';
 import { FIXED_DT, LIMITS, MISSION_SECONDS } from '../build/tsc/config.js';
-import { autopilot, resetAutopilot } from '../build/tsc/qa.js';
+import { autopilot, resetAutopilot } from '../build/tsc/autopilot.js';
 
 /** The largest headroom any must-show particle asks of addParticle. */
 const PARTICLE_RESERVE = 24;

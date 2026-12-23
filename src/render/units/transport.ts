@@ -5,7 +5,7 @@ import type { Transport } from '../../types.js';
 import { TAU, clock, getPuff } from '../common.js';
 import { drawSplit, drawUnit } from './drawUnit.js';
 import { damageLeak, strobe } from './glyphs.js';
-import { frame } from './hud.js';
+import { frame } from './frameFlags.js';
 import { INK, pulse, still } from './palette.js';
 import type { Src } from './spriteLayers.js';
 

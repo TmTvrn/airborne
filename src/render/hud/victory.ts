@@ -3,7 +3,7 @@ import { clamp } from '../../collision.js';
 import { COLORS, H, RIBBONS, W } from '../../config.js';
 import type { Game } from '../../game.js';
 import type { RibbonId } from '../../types.js';
-import { cachedLayer } from './layer-cache.js';
+import { cachedLayer } from './layerCache.js';
 import { brassFrame, paintedFace, rivet } from './paint.js';
 import { TAB, drawCtaPill, floatingCard, nameplate } from './panels.js';
 import { citationReport } from './report.js';

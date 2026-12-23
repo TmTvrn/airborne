@@ -2,7 +2,7 @@
 import { clamp } from '../../../collision.js';
 import { PIVOT } from '../../../config.js';
 import { TAU } from '../../common.js';
-import { frame } from '../hud.js';
+import { frame } from '../frameFlags.js';
 import { ICON_OF, iconGlyph } from '../icons.js';
 import { AMBER, CREAM, INK, PLATE, TEL, TEL_HOT, blink, pulse, still } from '../palette.js';
 import { keepOut } from './labels.js';

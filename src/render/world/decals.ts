@@ -3,8 +3,8 @@ import { assets } from '../../assets.js';
 import { smoothstep } from '../../collision.js';
 import type { Game } from '../../game.js';
 import { FillBatch, SMOKE, clock, drawSmokeColumn, hash01 } from '../common.js';
-import { drawGroundLight } from './fire-light.js';
-import { drawGroundMarks, markAge } from './ground-marks.js';
+import { drawGroundLight } from './fireLight.js';
+import { drawGroundMarks, markAge } from './groundMarks.js';
 import { WRECK_LIFE, charred, drawAirWreck, drawTankWreck, wreckFlames, wreckKind, wreckLane, wreckY } from './wrecks.js';
 
 let wrecksWarm = false;
