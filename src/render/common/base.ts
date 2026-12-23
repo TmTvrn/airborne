@@ -30,3 +30,8 @@ export function duskFilter(dusk: number, extra = ''): string {
 /** Deterministic hash of a number to [0,1). */
 export function hash01(n: number) { const s = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return s - Math.floor(s); }
 export const fract = (v: number) => v - Math.floor(v);
+
+/** The player is on a touch screen (set by the input bindings on the first touch): hints and prompts follow. */
+export const isTouch = () => typeof document !== 'undefined' && document.body?.classList.contains('touch') === true;
+/** The verb of every "press to continue" prompt. */
+export const pressVerb = () => isTouch() ? 'TAP' : 'CLICK';

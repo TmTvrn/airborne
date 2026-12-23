@@ -14,9 +14,9 @@ const PUFF_LOBES: ReadonlyArray<ReadonlyArray<readonly [number, number, number]>
 /**
  * Two nested, offset lumpy lobe clusters (a faint wide skirt, a denser body pulled toward the lit
  * top) over a darker underside, so a crowd of them reads as billows rather than stacked discs.
- * Puffs sharing a batch merge into one billow. `_soft` is accepted for call-site compatibility.
+ * Puffs sharing a batch merge into one billow.
  */
-export function puffInto(b: FillBatch, color: string, x: number, y: number, r: number, alpha: number, seed: number, fireLit = false, density = 1, _soft = false) {
+export function puffInto(b: FillBatch, color: string, x: number, y: number, r: number, alpha: number, seed: number, fireLit = false, density = 1) {
   if (alpha <= 0.05 || r < 0.6) return;
   // Opacity snaps to sixths so a busy frame's puffs share a handful of union fills per tone.
   const t = toneOf(color), tc = toneColors(t), al = Math.max(1 / 6, Math.min(1, Math.round(alpha * 6) / 6));

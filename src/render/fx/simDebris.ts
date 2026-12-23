@@ -43,6 +43,9 @@ export function pushDebris(p: Particle, x: number, y: number, k: number) {
   pushShard(x, y, p.vx, p.vy, p.size * (cls === 2 ? 0.85 : big) * (shape === Chunk.Turret ? 1 : 0.76) * Math.min(1, k * 3), p.angle, hot, cls, shape);
 }
 
+/** The same pull as the simulated debris. */
+const DEBRIS_GRAVITY = 520;
+
 type Family = 'air' | 'armour' | 'ground';
 /** Air bursts shed blades and skin panels; a tank kill throws track runs, road wheels and plates; other ground blasts mostly sand. */
 function thrownShape(family: Family, h: number): Chunk {
@@ -62,16 +65,17 @@ export function blastDebris(b: Blast, family: Family) {
   const { e, k } = b;
   if (k > 0.97) return;
   const age = e.maxLife - e.life, R = e.radius, grounded = family !== 'air', sc = R / 56;
-  const t = age + 0.02, shrink = 1 - smoothstep(0.75, 1, k) * 0.6, y0 = grounded ? baseOf(e) - 4 : e.y;
+  // Fragments shrink away to nothing as the blast ends, so none blinks out.
+  const t = age + 0.02, shrink = 1 - smoothstep(0.65, 1, k), y0 = grounded ? baseOf(e) - 4 : e.y;
   const n = family === 'armour' ? 9 : family === 'air' ? 5 : 6;
   for (let i = 0; i < n; i++) {
     const ang = grounded ? -Math.PI * (0.1 + 0.8 * rnd(b, i + 20)) : rnd(b, i + 20) * TAU;
     const sp = R * (2.8 + 3.4 * rnd(b, i + 30));
-    const x = e.x + Math.cos(ang) * sp * t, y = y0 + Math.sin(ang) * sp * t + 380 * t * t;
-    if (grounded && y > y0 + 6) continue;
+    const x = e.x + Math.cos(ang) * sp * t, fall = y0 + Math.sin(ang) * sp * t + DEBRIS_GRAVITY / 2 * t * t;
+    const landed = grounded && fall > y0 + 4, y = landed ? y0 + 4 : fall;
     const shape = thrownShape(family, rnd(b, i + 50)), cls = thrownClass(family, shape, rnd(b, i + 55));
     const size = (1.5 + 2.3 * rnd(b, i + 40)) * Math.max(0.75, sc) * shrink * (shape === Chunk.Blade || shape === Chunk.Wheel ? 0.9 : 1);
-    const vx = Math.cos(ang) * sp, vy = Math.sin(ang) * sp + 760 * t;
-    pushShard(x, y, vx, vy, size * 0.8, age * (5 + 8 * rnd(b, i + 45)) + rnd(b, i + 46) * TAU, i % 4 === 0 && shape !== Chunk.Clod, cls, shape);
+    const vx = landed ? 0 : Math.cos(ang) * sp, vy = landed ? 0 : Math.sin(ang) * sp + DEBRIS_GRAVITY * t;
+    pushShard(x, y, vx, vy, size * 0.8, (landed ? 0 : age * (5 + 8 * rnd(b, i + 45))) + rnd(b, i + 46) * TAU, i % 4 === 0 && shape !== Chunk.Clod, cls, shape);
   }
 }

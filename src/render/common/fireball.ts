@@ -2,8 +2,9 @@
 // boils out into a temperature-graded ball, soot creeps in from the rim, and it ends as a rolling
 // smoke billow lit from the upper right. Alpha follows density, so the rim is wispy.
 import { clamp, smoothstep } from '../../collision.js';
-import { puffCache } from './cache.js';
-import { FIRE_LUT, flatLobes, lambert, lobeExtent, noise, ns, putCanvas, scratchFor, type Lobes, type NoiseSet } from './noise.js';
+import { onCacheReset } from './cache.js';
+import { SpriteSheet, drawCell, type Cell } from './sheet.js';
+import { FIRE_LUT, flatLobes, lambert, lobeExtent, noise, ns, scratchFor, type Lobes, type NoiseSet } from './noise.js';
 import { spend } from './budget.js';
 
 export const FIRE_FRAMES = 13, FIRE_VARIANTS = 4;
@@ -63,7 +64,7 @@ function ballPixel(B: BallShape, pu: number, pw: number, rr: number, i: number, 
   T[i] = Math.max(hot, heat * Math.max(0, 1.1 - d) * (0.22 + 0.7 * b1 + 0.4 * b2) * (0.4 + 1.2 * pocket) * (1 + 0.32 * clamp(qw, -1, 1)));
 }
 /** Colours the fields: soot lit from the upper right, with the fire showing through where it is hot. */
-function shadeBall(t: number, D: Float32Array, H: Float32Array, T: Float32Array): HTMLCanvasElement {
+function shadeBall(t: number, D: Float32Array, H: Float32Array, T: Float32Array): ImageData {
   const S = FIRE_S, img = new ImageData(S, S), px = img.data;
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
     const i = y * S + x, a = D[i]!;
@@ -79,9 +80,9 @@ function shadeBall(t: number, D: Float32Array, H: Float32Array, T: Float32Array)
     const o = i * 4;
     px[o] = r; px[o + 1] = gg; px[o + 2] = b; px[o + 3] = 255 * a * (1 - 0.1 * t * (1 - em));
   }
-  return putCanvas(S, S, img);
+  return img;
 }
-function bakeFireFrame(v: number, f: number): HTMLCanvasElement {
+function bakeFireFrame(v: number, f: number): ImageData {
   const S = FIRE_S, half = S / 2, n = S * S, { D, H, T } = scratchFor(n), B = ballShape(v, f);
   D.fill(0, 0, n); H.fill(0, 0, n); T.fill(0, 0, n);
   for (let y = 0; y < S; y++) {
@@ -95,15 +96,14 @@ function bakeFireFrame(v: number, f: number): HTMLCanvasElement {
   }
   return shadeBall(B.t, D, H, T);
 }
-/** Cache key of a flipbook frame. */
-const fireKeys = Array.from({ length: FIRE_VARIANTS * FIRE_FRAMES }, (_, i) => `fbk:${i}`);
+let sheet: SpriteSheet | null = null;
+onCacheReset(() => { sheet = null; });
 /** Fireball flipbook frame (any integer variant, frame 0..FIRE_FRAMES-1). Drawn source-over: opaque where dense. */
-export function getFireFrame(variant: number, frame: number): HTMLCanvasElement {
+export function getFireFrame(variant: number, frame: number): Cell {
   const v = ((Math.floor(variant) % FIRE_VARIANTS) + FIRE_VARIANTS) % FIRE_VARIANTS;
-  const f = clamp(Math.floor(frame), 0, FIRE_FRAMES - 1), key = fireKeys[v * FIRE_FRAMES + f]!;
-  let c = puffCache.get(key);
-  if (!c) { c = bakeFireFrame(v, f); puffCache.set(key, c); }
-  return c;
+  const f = clamp(Math.floor(frame), 0, FIRE_FRAMES - 1);
+  sheet ??= new SpriteSheet(FIRE_S, FIRE_S, 8, FIRE_VARIANTS * FIRE_FRAMES);
+  return sheet.cell(v * FIRE_FRAMES + f, () => bakeFireFrame(v, f));
 }
 /**
  * Draws flipbook time t (0..1) of a fireball variant centred at (x, y), with sprite half-size s
@@ -113,9 +113,9 @@ export function drawFireFrame(ctx: CanvasRenderingContext2D, variant: number, t:
   if (alpha <= 0.01 || s < 1) return;
   const img = getFireFrame(variant, clamp(t, 0, 1) * (FIRE_FRAMES - 0.01));
   ctx.globalAlpha = Math.min(1, alpha);
-  if (rot === 0 && sx === 1 && sy === 1 && flip > 0) { ctx.drawImage(img, x - s, y - s, s * 2, s * 2); return; }
+  if (rot === 0 && sx === 1 && sy === 1 && flip > 0) { drawCell(ctx, img, x - s, y - s, s * 2, s * 2); return; }
   ctx.save(); ctx.translate(x, y); if (rot) ctx.rotate(rot); ctx.scale(flip < 0 ? -sx : sx, sy);
-  ctx.drawImage(img, -s, -s, s * 2, s * 2);
+  drawCell(ctx, img, -s, -s, s * 2, s * 2);
   ctx.restore();
 }
 
@@ -126,7 +126,7 @@ const heatTime = (heat: number) => clamp(heat / 3, 0, 1) * 0.94;
  * mirrors it.
  */
 export function drawFireball(ctx: CanvasRenderingContext2D, x: number, y: number, F: number, heat: number, variant: number, alpha = 1) {
-  if (F < 0.5 || alpha <= 0.01 || !spend('fire')) return;
+  if (F < 0.5 || alpha <= 0.01 || !spend()) return;
   const t = heatTime(heat);
   ctx.globalCompositeOperation = 'source-over';
   drawFireFrame(ctx, variant, t, x, y, F / fireBallR(t) * 0.92, alpha, 0, 1, 1, Math.floor(variant) & 4 ? -1 : 1);

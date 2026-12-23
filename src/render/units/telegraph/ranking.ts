@@ -9,7 +9,7 @@ import { cursorShown } from './warnings.js';
 // after, 0 for the rest), so a rank change cross-fades instead of popping. Every rank keeps its
 // class shape on the unit or round; ranks 0 and 1 add the long line or arc (the candy stripe, rank 1
 // a touch thinner and softer). The
-// ranking is refreshed once per frame by drawRallyMarker (the first units layer the compositor calls).
+// ranking is refreshed once per frame by refreshThreatRanking, before any units layer is drawn.
 export interface ThreatView {
   id: number; rank: number; s: number; target: number; eta: number; kind: ThreatKind; x: number; y: number; seen: boolean;
   /** This frame's long line or arc (flat x,y list; laid out by layoutLine for the next two hits) and whether it has one. */
@@ -94,7 +94,7 @@ export const markerAlpha = (s: number) => s < 0 ? 0 : 0.9 * (1 - smoothstep(0.05
 export const labelAlpha = (s: number) => smoothstep(0.5, 0.74, s);
 
 /** Refreshes the threat ranking for this frame (every telegraph is drawn later, in drawWarnings). */
-export function drawRallyMarker(_ctx: CanvasRenderingContext2D, g: Game) {
+export function refreshThreatRanking(g: Game) {
   frame.lost = g.status === 'lost';
   rankThreats(g);
 }

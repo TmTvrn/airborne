@@ -49,7 +49,7 @@ export function updateTutorials(g: Game) {
   }
   if (g.tanks.some(t => t.state === 'aiming')) showOnce(g, 'tankAim', 'TANK AIMING', 'A mortar hit spoils its shot.', 2);
   const aa = g.weapon === 'aa', heat = aa ? g.aaHeat : g.mortarHeat;
-  if (!heat.overheated && heat.value >= (aa ? WEAPONS.aa.warn : WEAPONS.mortar.warn)) showOnce(g, 'hotswap', 'HOT SWAP', 'SPACE vents heat as you swap.');
+  if (!heat.overheated && heat.value >= (aa ? WEAPONS.aa.warn : WEAPONS.mortar.warn)) showOnce(g, 'hotswap', 'HOT SWAP', 'Swapping guns vents heat.');
 }
 
 /** A tutorial never sits over a live wind-up: the telegraph is the message. */

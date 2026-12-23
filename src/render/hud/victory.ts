@@ -10,6 +10,7 @@ import { citationReport } from './report.js';
 import { RIBBON_BANDS } from './ribbons.js';
 import { CONSOLE_TOP, ENAMEL, GILT, TAU, UI, UI_DISPLAY, UI_FONT, ease, font, measure, rr, still, text } from './theme.js';
 import { VICTORY, reportSlide, victoryTime } from './timeline.js';
+import { pressVerb } from '../common.js';
 
 /** Both verdicts are opaque documents at the top edge. Victory opens on a slim strip (y 0-34) and later
  *  rolls down the full citation (y 8-64, its medals hanging to about y 74); the defeat telegram is pinned
@@ -151,7 +152,7 @@ function computeLayout(ctx: CanvasRenderingContext2D, g: Game): VictoryLayout {
   const earned = RIBBONS.filter(r => g.earnedRibbons.includes(r.id));
   const itemW = earned.map(r => Math.max(MEDAL.dw + 12, measure(ctx, r.label, 7.5, 800, UI_FONT, 0.5)));
   const medalsW = itemW.reduce((a, b) => a + b, 0) + Math.max(0, earned.length - 1) * VIC.medalGap;
-  const ctaW = Math.max(196, measure(ctx, 'CLICK TO PLAY AGAIN', 11.5, 800, UI_FONT, 1.6) + 64);
+  const ctaW = Math.max(196, measure(ctx, `${pressVerb()} TO PLAY AGAIN`, 11.5, 800, UI_FONT, 1.6) + 64);
   const pw = Math.round(VIC.padX * 2 + leftW + (earned.length ? VIC.gap * 2 + medalsW : 0) + VIC.gap * 2 + ctaW);
   const px = Math.round(W / 2 - pw / 2), py = BANNER.y, ph = BANNER.h;
   const lx = px + VIC.padX + leftW / 2;
@@ -210,7 +211,7 @@ function victoryBanner(ctx: CanvasRenderingContext2D, g: Game, medalsIn: number,
     cachedLayer(ctx, `medal${i}`, m.r.id, m.x - 13, top - 4, m.x + 13, bottom, c => medalPendant(c, m.x, top, m.r.stripes), -drop - 9 * (1 - k));
   }
   ctx.globalAlpha = 1;
-  drawCtaPill(ctx, 'CLICK TO PLAY AGAIN', L.ctaX, L.py - drop + L.ph / 2 + 0.5, COLORS.relief, 1, progress, L.ctaW, 30);
+  drawCtaPill(ctx, `${pressVerb()} TO PLAY AGAIN`, L.ctaX, L.py - drop + L.ph / 2 + 0.5, COLORS.relief, 1, progress, L.ctaW, 30);
 }
 
 /** The opening victory beat: the same gilt-on-teal cartouche cut down to one line and pinned under the
@@ -222,7 +223,7 @@ interface StripLayout { px: number; pw: number; ph: number; lx: number; titleW: 
 function stripLayout(ctx: CanvasRenderingContext2D): StripLayout {
   const titleW = measure(ctx, 'RELIEF ARRIVED', STRIP.title, 900, UI_DISPLAY, 1);
   const leftW = titleW + STRIP.laurel * 2;
-  const ctaW = Math.max(176, measure(ctx, 'CLICK TO PLAY AGAIN', 11.5, 800, UI_FONT, 1.6) + 56);
+  const ctaW = Math.max(176, measure(ctx, `${pressVerb()} TO PLAY AGAIN`, 11.5, 800, UI_FONT, 1.6) + 56);
   const pw = Math.round(STRIP.padX * 2 + leftW + STRIP.gap * 2 + ctaW);
   const px = Math.round(W / 2 - pw / 2), lx = px + STRIP.padX + leftW / 2, divX = Math.round(px + STRIP.padX + leftW + STRIP.gap);
   return { px, pw, ph: STRIP.h, lx, titleW, ctaX: divX + STRIP.gap + ctaW / 2, ctaW, divX };
@@ -249,7 +250,7 @@ function victoryStrip(ctx: CanvasRenderingContext2D, alpha: number, drop: number
   const L = stripLayout(ctx);
   ctx.globalAlpha = alpha;
   cachedLayer(ctx, 'strip', `${L.px}|${L.pw}`, L.px - 12, 0, L.px + L.pw + 12, L.ph + 10, c => stripPlate(c, L), -drop);
-  drawCtaPill(ctx, 'CLICK TO PLAY AGAIN', L.ctaX, L.ph / 2 + 0.5 - drop, COLORS.relief, alpha, progress, L.ctaW, STRIP.ctaH);
+  drawCtaPill(ctx, `${pressVerb()} TO PLAY AGAIN`, L.ctaX, L.ph / 2 + 0.5 - drop, COLORS.relief, alpha, progress, L.ctaW, STRIP.ctaH);
   ctx.globalAlpha = 1;
 }
 

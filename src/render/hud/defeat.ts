@@ -8,6 +8,7 @@ import { grainTexture } from './paint.js';
 import { drawCtaPill } from './panels.js';
 import { paperFace } from './report.js';
 import { CONSOLE_TOP, PAPER, TAU, UI_DISPLAY, UI_FONT, UI_TYPE, ease, fmt, measure, rr, still, text } from './theme.js';
+import { pressVerb } from '../common.js';
 
 /** Tiny seeded generator for torn edges and ink distress (stable per seed, frame to frame). */
 function seeded(seed: number) {
@@ -101,7 +102,7 @@ function computeLayout(ctx: CanvasRenderingContext2D, g: Game): DefeatLayout {
   const lines = st.by ? [`OVERRUN BY ${st.by.toUpperCase()}.`, `${st.left} SHORT OF RELIEF. STOP.`] : ['THE RIDGE HAS FALLEN.', `${st.left} SHORT OF RELIEF. STOP.`];
   const lineW = Math.max(...lines.map(l => measure(ctx, l, TEL.line, 700, UI_TYPE, 0.2)));
   const stampW = stampSize(ctx, 'POSITION LOST', TEL.stamp).w - 4;
-  const ctaW = Math.max(196, measure(ctx, 'CLICK TO TRY AGAIN', 11.5, 800, UI_FONT, 1.6) + 64);
+  const ctaW = Math.max(196, measure(ctx, `${pressVerb()} TO TRY AGAIN`, 11.5, 800, UI_FONT, 1.6) + 64);
   const pw = Math.round(TEL.padX * 2 + stampW + 14 + lineW + TEL.gap * 2 + ctaW), ph = TEL.ph;
   const px = Math.round(W / 2 - pw / 2), py = 0;
   const stampX = px + TEL.padX + stampW / 2, textX = px + TEL.padX + stampW + 14, divX = textX + lineW + TEL.gap;
@@ -141,7 +142,7 @@ function defeatTelegram(ctx: CanvasRenderingContext2D, g: Game, alpha: number, d
   cachedLayer(ctx, 'debrief', `lost|${L.px}|${L.pw}|${L.lines.join('/')}|${L.headerR}`, L.px - 8, 0, L.px + L.pw + 8, L.py + L.ph + 12, c => telegramPlate(c, L), -drop);
   if (stampK > 0.01) inkStamp(ctx, 'POSITION LOST', L.stampX, L.stampY - drop, TEL.stamp, -0.05, PAPER.stamp, alpha * Math.min(1, stampK * 1.4), 1 + 0.75 * (1 - stampK));
   ctx.globalAlpha = alpha;
-  drawCtaPill(ctx, 'CLICK TO TRY AGAIN', L.ctaX, L.py - drop + 37, COLORS.critical, alpha, progress, L.ctaW, 30);
+  drawCtaPill(ctx, `${pressVerb()} TO TRY AGAIN`, L.ctaX, L.py - drop + 37, COLORS.critical, alpha, progress, L.ctaW, 30);
   ctx.globalAlpha = 1;
 }
 

@@ -133,7 +133,7 @@ function resolveAAHit(g: Game, s: AAShell) {
     case 'tankCanopy': cutTankCanopy(g, found.target); break;
     case 'armor':
       g.events.push({ type: 'ricochet', x: s.x, y: s.y }); addBurst(g, s.x, s.y, 'spark', 6, 160, COLORS.fireCore);
-      showOnce(g, 'ricochet', 'ARMOR!', 'Bullets bounce off. Use the mortar (SPACE).');
+      showOnce(g, 'ricochet', 'ARMOR!', 'Bullets bounce off. Swap to the mortar.');
       break;
   }
 }

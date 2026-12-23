@@ -1,3 +1,4 @@
+import { isTouch } from '../common.js';
 // Static chrome is painted once per device scale into an offscreen canvas and blitted pixel-exact,
 // so it adds almost nothing to per-frame raster cost.
 interface Layer { key: string; a: number; d: number; e: number; f: number; canvas: HTMLCanvasElement; dx: number; dy: number; }
@@ -13,6 +14,7 @@ export function resetLayerCache() { layers.clear(); }
  */
 export function cachedLayer(ctx: CanvasRenderingContext2D, id: string, key: string, x0: number, y0: number, x1: number, y1: number, paint: (c: CanvasRenderingContext2D) => void, offsetY = 0) {
   const m = ctx.getTransform();
+  if (isTouch()) key += '|touch'; // prompts and keycaps differ
   let layer = layers.get(id);
   if (!layer || layer.key !== key || layer.a !== m.a || layer.d !== m.d || layer.e !== m.e || layer.f !== m.f) {
     const dx = Math.floor(x0 * m.a + m.e), dy = Math.floor(y0 * m.d + m.f);

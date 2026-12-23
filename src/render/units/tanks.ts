@@ -10,29 +10,20 @@ import { isAirborne, laneDepthR } from './trooperLook.js';
 import { drawTrooper } from './troopers.js';
 
 const tankOrder: Tank[] = [];
-/** Draw-order key (the sim's y already includes the lane depth; adding it again separates the lanes further). */
-const tankDepth = (t: Tank) => t.y + t.depth;
-/** Hull centre height of a parked tank on the middle lane. */
-const TANK_FLOOR = GROUND_Y - UNITS.tankH;
 export const isAirTank = (t: Tank) => t.state === 'descending' || t.state === 'hardFall';
 export const isOnGround = (t: Tank) => t.alive && !isAirTank(t);
-const clampLane = (d: number) => clamp(d, -12, 8);
-/** Lane depth (px, negative = further back) each tank was last drawn at (an airborne tank uses the lane it will land on). */
-const tankLaneOf = new WeakMap<Tank, number>();
+/** Depth lane (px, negative = further back); an airborne tank uses the lane it will land on. */
+export const tankLane = (t: Tank) => clamp(t.depth, -12, 8);
 /** Draw scale of a tank by depth lane: the far lane about 0.9x, the near lane a touch larger. */
 export const laneScale = (d: number) => 1 + d * 0.01;
-export function tankScale(t: Tank) { return laneScale(tankLaneOf.get(t) ?? (isAirTank(t) ? 0 : clampLane(t.y - TANK_FLOOR))); }
+export const tankScale = (t: Tank) => laneScale(tankLane(t));
 
 export function drawTanks(ctx: CanvasRenderingContext2D, g: Game, a: number, dusk: number) {
   // Back to front by depth (the far lane behind); on one lane the right-hand hull goes behind its left neighbour.
   tankOrder.length = 0;
-  for (const t of g.tanks) {
-    if (!t.alive) continue;
-    tankOrder.push(t);
-    tankLaneOf.set(t, clampLane(isAirTank(t) ? t.depth : t.y - TANK_FLOOR + t.depth));
-  }
-  tankOrder.sort((p, q) => tankDepth(p) - tankDepth(q) || q.x - p.x || p.id - q.id);
-  for (const t of tankOrder) drawTank(ctx, t, pos(t, a), dusk, tankLaneOf.get(t) ?? 0);
+  for (const t of g.tanks) if (t.alive) tankOrder.push(t);
+  tankOrder.sort((p, q) => p.y - q.y || q.x - p.x || p.id - q.id);
+  for (const t of tankOrder) drawTank(ctx, t, pos(t, a), dusk, tankLane(t));
   // Infantry draws before armour (a crowd never hides a hull on its own lane), but a soldier standing
   // clearly nearer than a far-lane hull is drawn again over it, so depth never reads backwards.
   for (const s of g.troopers) {
@@ -44,7 +35,7 @@ export function drawTanks(ctx: CanvasRenderingContext2D, g: Game, a: number, dus
 export function inFrontOfFarTank(s: Trooper) {
   const feet = s.y + laneDepthR(s.depth) + UNITS.trooperH;
   for (const t of tankOrder) {
-    if (isAirTank(t) || (tankLaneOf.get(t) ?? 0) > -3 || Math.abs(t.x - s.x) > 36) continue;
+    if (isAirTank(t) || tankLane(t) > -3 || Math.abs(t.x - s.x) > 36) continue;
     if (feet > t.y + UNITS.tankH + 4) return true;
   }
   return false;

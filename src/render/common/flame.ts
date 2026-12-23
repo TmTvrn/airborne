@@ -3,8 +3,9 @@
 // The noise scrolls up one full tile per loop, so the cycle is seamless.
 import { smoothstep } from '../../collision.js';
 import { clock, hash01 } from './base.js';
-import { puffCache } from './cache.js';
-import { FIRE_LUT, NT, noise, ns, putCanvas, type NoiseSet } from './noise.js';
+import { onCacheReset } from './cache.js';
+import { SpriteSheet, drawCell, type Cell } from './sheet.js';
+import { FIRE_LUT, NT, noise, ns, type NoiseSet } from './noise.js';
 import { softHalo } from './sprites.js';
 import { spend } from './budget.js';
 
@@ -38,7 +39,7 @@ function flamePixel(N: NoiseSet, tongues: (typeof FLAME_TONGUES)[number], u: num
   pixelTemp = temp;
   return dens * smoothstep(0.0, 0.07, h);
 }
-function bakeFlameFrame(v: number, f: number): HTMLCanvasElement {
+function bakeFlameFrame(v: number, f: number): ImageData {
   const N = noise(), W = FLAME_W, Hh = FLAME_H, img = new ImageData(W, Hh), px = img.data;
   const flow = (f / FLAME_FRAMES) * NT, ox = 11 + v * 47, tongues = FLAME_TONGUES[v]!;
   for (let y = 0; y < Hh; y++) {
@@ -51,16 +52,15 @@ function bakeFlameFrame(v: number, f: number): HTMLCanvasElement {
       px[o] = FIRE_LUT[li * 3]!; px[o + 1] = FIRE_LUT[li * 3 + 1]!; px[o + 2] = FIRE_LUT[li * 3 + 2]!; px[o + 3] = 255 * dens;
     }
   }
-  return putCanvas(W, Hh, img);
+  return img;
 }
+let sheet: SpriteSheet | null = null;
+onCacheReset(() => { sheet = null; });
 /** Flame patch flipbook frame (variants alternate every FLAME_FRAMES frames). */
-const flameKeys = Array.from({ length: FLAME_LOOP }, (_, i) => `flame:${i}`);
-/** Flame patch flipbook frame (variants alternate every FLAME_FRAMES frames). */
-export function getFlameFrame(frame: number): HTMLCanvasElement {
-  const i = ((Math.floor(frame) % FLAME_LOOP) + FLAME_LOOP) % FLAME_LOOP, key = flameKeys[i]!;
-  let c = puffCache.get(key);
-  if (!c) { c = bakeFlameFrame(Math.floor(i / FLAME_FRAMES), i % FLAME_FRAMES); puffCache.set(key, c); }
-  return c;
+export function getFlameFrame(frame: number): Cell {
+  const i = ((Math.floor(frame) % FLAME_LOOP) + FLAME_LOOP) % FLAME_LOOP;
+  sheet ??= new SpriteSheet(FLAME_W, FLAME_H, FLAME_FRAMES, FLAME_LOOP);
+  return sheet.cell(i, () => bakeFlameFrame(Math.floor(i / FLAME_FRAMES), i % FLAME_FRAMES));
 }
 /** Licking fire patch rooted at (x, by), w wide and h tall, over a compact warm halo. seed decorrelates fires. */
 export function drawFlame(ctx: CanvasRenderingContext2D, x: number, by: number, w: number, h: number, seed: number, alpha = 1) {
@@ -68,12 +68,12 @@ export function drawFlame(ctx: CanvasRenderingContext2D, x: number, by: number, 
   const t = clock * 8.5 + seed * 7.3;
   const hr = Math.max(w, h) * 0.52;
   softHalo(ctx, x, by - h * 0.32, hr, hr, alpha);
-  if (!spend('flame')) return;
+  if (!spend()) return;
   const kh = h * (0.9 + 0.08 * Math.sin(t * 1.37) + 0.06 * Math.sin(t * 3.3 + seed));
   const v = hash01(seed * 3.3) < 0.5 ? 0 : 1, fr = Math.floor(clock * 13 + seed * 5.3) % FLAME_FRAMES + v * FLAME_FRAMES;
   const dw = w * 1.7, dh = kh * 1.12;
   ctx.globalAlpha = Math.min(1, alpha);
-  if (hash01(seed * 5.7) < 0.5) ctx.drawImage(getFlameFrame(fr), x - dw / 2, by - dh * 0.97, dw, dh);
-  else { ctx.save(); ctx.translate(x, by); ctx.scale(-1, 1); ctx.drawImage(getFlameFrame(fr), -dw / 2, -dh * 0.97, dw, dh); ctx.restore(); }
+  if (hash01(seed * 5.7) < 0.5) drawCell(ctx, getFlameFrame(fr), x - dw / 2, by - dh * 0.97, dw, dh);
+  else { ctx.save(); ctx.translate(x, by); ctx.scale(-1, 1); drawCell(ctx, getFlameFrame(fr), -dw / 2, -dh * 0.97, dw, dh); ctx.restore(); }
   ctx.globalAlpha = 1;
 }

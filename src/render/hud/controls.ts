@@ -1,5 +1,6 @@
 // The controls placard and the opening tutorial.
 import { COLORS } from '../../config.js';
+import { isTouch } from '../common.js';
 import type { Game } from '../../game.js';
 import { consolePanel, infoTab } from './panels.js';
 import { MIN_TEXT, UI, UI_FONT, blink, measure, rr, text } from './theme.js';
@@ -36,12 +37,21 @@ export function keyRow(ctx: CanvasRenderingContext2D, x: number, cy: number, r: 
   }
 }
 
-export const CONTROL_ROWS: ReadonlyArray<{ keys: string[]; action: string; coach?: 'aimed' | 'fired' | 'switched' }> = [
+interface ControlRow { keys: string[]; action: string; coach?: 'aimed' | 'fired' | 'switched'; }
+const DESK_ROWS: readonly ControlRow[] = [
   { keys: ['MOUSE'], action: 'AIM', coach: 'aimed' },
   { keys: ['CLICK'], action: 'FIRE · HOLD', coach: 'fired' },
   { keys: ['SPACE', 'R-CLICK'], action: 'SWAP', coach: 'switched' },
-  { keys: ['M', 'H'], action: 'MUTE · HELP' }
+  { keys: ['P', 'M'], action: 'PAUSE · MUTE' }
 ];
+const TOUCH_ROWS: readonly ControlRow[] = [
+  { keys: ['DRAG'], action: 'AIM', coach: 'aimed' },
+  { keys: ['HOLD'], action: 'FIRE', coach: 'fired' },
+  { keys: ['SWAP'], action: 'CHANGE GUN', coach: 'switched' },
+  { keys: ['II'], action: 'PAUSE' }
+];
+/** The three core actions first, then the housekeeping row. */
+export const controlRows = () => isTouch() ? TOUCH_ROWS : DESK_ROWS;
 
 /** Controls placard for the right console slot: the three core actions, with mute / help on the
  *  tab line. `coach` lights the actions a new player has not tried yet (amber) and ticks the rest. */
@@ -49,9 +59,9 @@ export function controlsModule(ctx: CanvasRenderingContext2D, x: number, y: numb
   ctx.save();
   if (chrome) consolePanel(ctx, x, y, w, h, coach ? 'TRAINING' : 'CONTROLS', coach ? UI.amber : UI.brass);
   ctx.textBaseline = 'middle';
-  infoTab(ctx, x + w - 9, y, [['M', UI.text], [' MUTE · ', UI.label], ['H', UI.text], [' HELP', UI.label]]);
+  if (!isTouch()) infoTab(ctx, x + w - 9, y, [['P', UI.text], [' PAUSE · ', UI.label], ['M', UI.text], [' MUTE · ', UI.label], ['H', UI.text], [' HELP', UI.label]]);
   let ry = y + 17.5;
-  for (const r of CONTROL_ROWS.slice(0, 3)) {
+  for (const r of controlRows().slice(0, 3)) {
     keyRow(ctx, x + 10, ry, { keys: r.keys, action: r.action, done: coach && r.coach ? coach[r.coach] : null }, x + w - 10);
     ry += 14;
   }

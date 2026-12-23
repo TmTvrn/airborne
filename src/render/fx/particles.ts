@@ -4,6 +4,7 @@ import { clamp, lerp, smoothstep } from '../../collision.js';
 import type { Game } from '../../game.js';
 import type { Particle } from '../../types.js';
 import { TAU, FillBatch, clock, glowInto } from '../common.js';
+import { bodyInto } from './bodies.js';
 import { flushShards } from './debris.js';
 import { pushDebris } from './simDebris.js';
 import { drawSmokeParticles } from './smokeParticles.js';
@@ -133,7 +134,7 @@ export function drawParticles(ctx: CanvasRenderingContext2D, g: Game, a: number,
     switch (p.kind) {
       case 'brass': brassInto(batch, p, x, y, k); break;
       case 'rag': drawRag(ctx, p, x, y, k); break;
-      case 'debris': pushDebris(p, x, y, k); break;
+      case 'debris': if (p.chunk === 'body') bodyInto(batch, p, x, y, p.life); else pushDebris(p, x, y, k); break;
       case 'fire': fireInto(batch, p, x, y, k); break;
       case 'spark': sparkInto(batch, p, x, y, k); break;
     }

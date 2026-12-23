@@ -1,7 +1,8 @@
 // Full-screen overlays over the live battlefield: the pause plate, and the title card (hud/title.ts).
 import { COLORS, GROUND_Y, W } from '../config.js';
+import { pressVerb } from './common.js';
 import { cachedLayer } from './hud/layer-cache.js';
-import { CONTROL_ROWS, keyRow } from './hud/controls.js';
+import { controlRows, keyRow } from './hud/controls.js';
 import { consolePanel, drawCtaPill, floatingCard } from './hud/panels.js';
 import { CONSOLE_TOP, UI, UI_DISPLAY, rr, text } from './hud/theme.js';
 
@@ -16,12 +17,12 @@ function paintPauseCard(ctx: CanvasRenderingContext2D) {
   floatingCard(ctx, px, py, pw, ph, 6);
   consolePanel(ctx, px, py, pw, ph, 'STANDBY');
   text(ctx, 'PAUSED', W / 2, py + 34, { size: 32, weight: 900, family: UI_DISPLAY, spacing: 2, color: UI.text, align: 'center', outline: 'rgba(10,5,3,0.85)', outlineW: 4 });
-  text(ctx, 'The battle holds while the window is away.', W / 2, py + 59, { size: 11, weight: 600, color: UI.label, align: 'center' });
+  text(ctx, 'The battle waits for you.', W / 2, py + 59, { size: 11, weight: 600, color: UI.label, align: 'center' });
   // Controls reminder: two columns of keycaps in a recessed well.
   const wx = px + 12, ww = pw - 24, wy = py + 72, wh = 44;
   ctx.fillStyle = UI.well; rr(ctx, wx, wy, ww, wh, 4); ctx.fill();
   ctx.strokeStyle = 'rgba(255,236,205,0.13)'; ctx.lineWidth = 1; rr(ctx, wx + 0.5, wy + 0.5, ww - 1, wh - 1, 3.5); ctx.stroke();
-  CONTROL_ROWS.forEach((r, i) => {
+  controlRows().forEach((r, i) => {
     const col = i % 2, row = Math.floor(i / 2);
     const cx = wx + 10 + col * (ww / 2), cy = wy + 13 + row * 18;
     keyRow(ctx, col === 0 ? cx : cx + 4, cy, { keys: r.keys, action: r.action, done: null }, cx + ww / 2 - 18);
@@ -42,6 +43,6 @@ export function drawPaused(ctx: CanvasRenderingContext2D) {
   const x = W / 2 - CARD.w / 2;
   cachedLayer(ctx, 'paused', 'card', x - 10, CARD.y - 10, x + CARD.w + 10, CARD.y + CARD.h + 14, paintPauseCard);
   ctx.textBaseline = 'middle';
-  drawCtaPill(ctx, 'CLICK TO RESUME', W / 2, CARD.y + 138, COLORS.friendly, 1, 1, 200);
+  drawCtaPill(ctx, `${pressVerb()} TO RESUME`, W / 2, CARD.y + 138, COLORS.friendly, 1, 1, 200);
   ctx.restore();
 }

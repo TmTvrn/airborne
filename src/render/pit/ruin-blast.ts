@@ -7,7 +7,7 @@ import { RUIN_WAVES } from './ruin.js';
 /** Stretched volumetric flipbook fireball for the hero beat (the pit's own sprites: never a flat vector ball). */
 function heroBall(ctx: CanvasRenderingContext2D, x: number, y: number, F: number, heat: number, v: number, a: number, sx: number, sy: number) {
   if (a <= 0.02) return;
-  spend('fire');
+  spend();
   const t = clamp(heat / 3, 0, 1) * 0.94;
   ctx.globalCompositeOperation = 'source-over';
   drawFireFrame(ctx, v, t, x, y, (F / fireBallR(t)) * 0.92, a, 0, sx, sy, v & 1 ? -1 : 1);
@@ -41,8 +41,8 @@ export function drawHeroBeat(ctx: CanvasRenderingContext2D, t: number) {
       const px = lerp(HERO.x, capX, tt) + wob, py = lerp(HERO.y - 4, capY + F * 0.55, tt);
       const r = (17 - 7 * tt) * (0.8 + 0.4 * hash01(j * 5.1)) * (0.55 + 0.45 * grow);
       // Rolling flipbook billows (the odd ones a vector puff under them, to keep the draw count down).
-      if (j % 2 === 0 && spend('pit')) drawSmokeFrame(ctx, SMOKE.black, j + 1, 0.15 + 0.4 * tt + 0.1 * t, px, py, r * 1.15, 0.94 * sk, (hash01(j * 2.7) - 0.5) * 2 + t * 0.6, tt < 0.4, j & 2 ? -1 : 1);
-      else puffInto(heroBatch, SMOKE.black, px, py, r, 0.8 * sk, j * 1.7 + 3, tt < 0.4, 1, true);
+      if (j % 2 === 0 && spend()) drawSmokeFrame(ctx, SMOKE.black, j + 1, 0.15 + 0.4 * tt + 0.1 * t, px, py, r * 1.15, 0.94 * sk, (hash01(j * 2.7) - 0.5) * 2 + t * 0.6, tt < 0.4, j & 2 ? -1 : 1);
+      else puffInto(heroBatch, SMOKE.black, px, py, r, 0.8 * sk, j * 1.7 + 3, tt < 0.4);
     }
     heroBatch.flush(ctx);
     ctx.globalAlpha = 1;
@@ -56,8 +56,8 @@ export function drawHeroBeat(ctx: CanvasRenderingContext2D, t: number) {
     for (let j = 0; j < 4; j++) {
       const u = (j / 3 - 0.5) * 2;
       const px = capX + u * F * 1.4, py = capY + F * (0.62 + 0.1 * Math.abs(u)), r = F * (0.34 - 0.06 * Math.abs(u));
-      if ((j === 1 || j === 2) && spend('pit')) drawSmokeFrame(ctx, SMOKE.black, j + 5, 0.3 + 0.15 * t, px, py, r * 1.2, 0.9 * sk, 0, true, j === 1 ? -1 : 1);
-      else puffInto(heroBatch, SMOKE.black, px, py, r, 0.6 * sk, j * 2.9 + 1, false, 1, true);
+      if ((j === 1 || j === 2) && spend()) drawSmokeFrame(ctx, SMOKE.black, j + 5, 0.3 + 0.15 * t, px, py, r * 1.2, 0.9 * sk, 0, true, j === 1 ? -1 : 1);
+      else puffInto(heroBatch, SMOKE.black, px, py, r, 0.6 * sk, j * 2.9 + 1, false);
     }
     heroBatch.flush(ctx);
     ctx.globalAlpha = 1;

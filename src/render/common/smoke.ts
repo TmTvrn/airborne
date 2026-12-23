@@ -5,9 +5,10 @@ import { clamp, lerp, smoothstep } from '../../collision.js';
 import { hash01 } from './base.js';
 import { onCacheReset } from './cache.js';
 import { toneOf, toneRgb, luminance } from './color.js';
-import { flatLobes, lambert, lobeExtent, noise, ns, putCanvas, scratchFor, type Lobes } from './noise.js';
+import { flatLobes, lambert, lobeExtent, noise, ns, scratchFor, type Lobes } from './noise.js';
 import { lobeDistance } from './fireball.js';
-import { spend, type BudgetKey } from './budget.js';
+import { spend } from './budget.js';
+import { SpriteSheet, drawCell, type Cell } from './sheet.js';
 
 /** Puffs bigger than this (radius, px) never turn at draw time. */
 const ROT_MAX_R = 22;
@@ -20,9 +21,9 @@ const SMK_LOBES: ReadonlyArray<Lobes> = [
   [[0, 0.04, 0.86], [0.5, -0.12, 0.44], [-0.4, -0.3, 0.46]]
 ];
 interface SmokeField { a: Float32Array; s: Float32Array; u: Float32Array; }
-/** Baked frames by packed (tone, shape, frame, lit) index: looked up hundreds of times a frame. */
-const frames: Array<HTMLCanvasElement | undefined> = [];
-onCacheReset(() => { frames.length = 0; });
+/** One sheet per smoke tone (every shape x frame x lit variant), made when the tone is first drawn. */
+const sheets: Array<SpriteSheet | undefined> = [];
+onCacheReset(() => { sheets.length = 0; });
 const smokeFields: Array<SmokeField | undefined> = [];
 function smokeField(sh: number, f: number): SmokeField {
   const key = sh * SMOKE_FRAMES + f;
@@ -66,7 +67,7 @@ function lightSmokeField(a: Float32Array, s: Float32Array, u: Float32Array, H: F
     u[i] = u[i]! * (1 - 0.75 * s[i]!);
   }
 }
-function bakeSmokeFrame(tone: number, sh: number, f: number, fireLit: boolean): HTMLCanvasElement {
+function bakeSmokeFrame(tone: number, sh: number, f: number, fireLit: boolean): ImageData {
   const F = smokeField(sh, f), S = SMK_S, img = new ImageData(S, S), px = img.data;
   const [r, g, b] = toneRgb(tone), lum = luminance(r, g, b), dark = lum < 110;
   const lk = dark ? 0.36 : lum < 170 ? 0.4 : 0.44, shk = dark ? 0.42 : 0.5;
@@ -82,16 +83,13 @@ function bakeSmokeFrame(tone: number, sh: number, f: number, fireLit: boolean): 
     const o = i * 4;
     px[o] = cr; px[o + 1] = cg; px[o + 2] = cb; px[o + 3] = 255 * al;
   }
-  return putCanvas(S, S, img);
+  return img;
 }
-/** Smoke flipbook frame for a tone family (any colour; snapped), shape 0..3, frame 0..7, optionally underlit by fire. */
-function getSmokeFrame(color: string, shape: number, frame: number, fireLit = false): HTMLCanvasElement {
-  return smokeFrameTone(toneOf(color), shape, frame, fireLit);
-}
-export function smokeFrameTone(tone: number, shape: number, frame: number, fireLit: boolean): HTMLCanvasElement {
+/** Smoke flipbook frame for a tone family, shape 0..3, frame 0..7, optionally underlit by fire. */
+export function smokeFrameTone(tone: number, shape: number, frame: number, fireLit: boolean): Cell {
   const sh = ((Math.floor(shape) % SMOKE_SHAPES) + SMOKE_SHAPES) % SMOKE_SHAPES, f = clamp(Math.floor(frame), 0, SMOKE_FRAMES - 1);
-  const key = ((tone * SMOKE_SHAPES + sh) * SMOKE_FRAMES + f) * 2 + (fireLit ? 1 : 0);
-  return frames[key] ??= bakeSmokeFrame(tone, sh, f, fireLit);
+  const sheet = sheets[tone] ??= new SpriteSheet(SMK_S, SMK_S, SMOKE_FRAMES, SMOKE_SHAPES * SMOKE_FRAMES * 2);
+  return sheet.cell((sh * SMOKE_FRAMES + f) * 2 + (fireLit ? 1 : 0), () => bakeSmokeFrame(tone, sh, f, fireLit));
 }
 /**
  * Draws smoke flipbook time t (0..1) as a puff of radius r at (x, y): rotated (rolling), mirrored,
@@ -99,25 +97,25 @@ export function smokeFrameTone(tone: number, shape: number, frame: number, fireL
  */
 export function drawSmokeFrame(ctx: CanvasRenderingContext2D, color: string, shape: number, t: number, x: number, y: number, r: number, alpha: number, rot = 0, fireLit = false, flip = 1, sy = 1) {
   if (alpha <= 0.008 || r < 0.5) return;
-  const img = getSmokeFrame(color, shape, clamp(t, 0, 1) * (SMOKE_FRAMES - 0.01), fireLit);
+  const img = smokeFrameTone(toneOf(color), shape, clamp(t, 0, 1) * (SMOKE_FRAMES - 0.01), fireLit);
   const s = r * 1.32; // the puff body fills ~3/4 of its sprite
   // (A rotated blit rasters about twice as slow as an axis-aligned stretch: big puffs roll through
   // their flipbook frames and mirror instead of turning.)
   if (r > ROT_MAX_R) rot = 0;
   ctx.globalAlpha = Math.min(1, alpha);
-  if (Math.abs(rot) < 0.04 && flip > 0 && sy === 1) { ctx.drawImage(img, x - s, y - s, s * 2, s * 2); return; }
+  if (Math.abs(rot) < 0.04 && flip > 0 && sy === 1) { drawCell(ctx, img, x - s, y - s, s * 2, s * 2); return; }
   ctx.save(); ctx.translate(x, y); if (Math.abs(rot) >= 0.04) ctx.rotate(rot); ctx.scale(flip < 0 ? -1 : 1, sy);
-  ctx.drawImage(img, -s, -s, s * 2, s * 2);
+  drawCell(ctx, img, -s, -s, s * 2, s * 2);
   ctx.restore();
 }
 
 /** Per-variant aspect ratio so stamped puffs never repeat exactly. */
 const puffAspect = (variant: number) => 0.9 + 0.24 * hash01(Math.floor(variant) * 3.71 + 0.5);
 /** A still smoke puff (opaque core): variant 0..7 picks silhouette, frame and aspect. */
-export function smokePuff(ctx: CanvasRenderingContext2D, budget: BudgetKey, color: string, variant: number, x: number, y: number, r: number, alpha: number) {
-  if (alpha <= 0.01 || r <= 0.4 || !spend(budget)) return;
+export function smokePuff(ctx: CanvasRenderingContext2D, color: string, variant: number, x: number, y: number, r: number, alpha: number) {
+  if (alpha <= 0.01 || r <= 0.4 || !spend()) return;
   const v = ((Math.floor(variant) % 8) + 8) % 8, asp = puffAspect(variant);
   const img = smokeFrameTone(toneOf(color), v % SMOKE_SHAPES, 1 + (v >> 2) * 2, false);
   ctx.globalAlpha = Math.min(1, alpha);
-  ctx.drawImage(img, x - r * asp, y - r / asp, r * 2 * asp, (r * 2) / asp);
+  drawCell(ctx, img, x - r * asp, y - r / asp, r * 2 * asp, (r * 2) / asp);
 }

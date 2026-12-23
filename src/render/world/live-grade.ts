@@ -11,7 +11,7 @@ import { WRECK_LIFE } from './wrecks.js';
 function fireGlow(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, alpha: number, billed: boolean) {
   if (alpha <= 0.004) return;
   // Always the soft sprite: big banded discs would show hard edges on the sky.
-  if (billed) spend('glow');
+  if (billed) spend();
   ctx.globalAlpha = Math.min(1, alpha); ctx.drawImage(getGlow('warm'), x - r, y - r, r * 2, r * 2);
 }
 

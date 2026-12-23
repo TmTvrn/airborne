@@ -2,7 +2,7 @@
 import { assets } from '../../assets.js';
 import { smoothstep } from '../../collision.js';
 import type { Game } from '../../game.js';
-import { FillBatch, SMOKE, clock, drawSmokeColumn, extendFxBudget, hash01, ruinFxBudget } from '../common.js';
+import { FillBatch, SMOKE, clock, drawSmokeColumn, hash01 } from '../common.js';
 import { drawGroundLight } from './fire-light.js';
 import { drawGroundMarks, markAge } from './ground-marks.js';
 import { WRECK_LIFE, charred, drawAirWreck, drawTankWreck, wreckFlames, wreckKind, wreckLane, wreckY } from './wrecks.js';
@@ -52,12 +52,12 @@ function drawHulks(ctx: CanvasRenderingContext2D, g: Game) {
 }
 
 /**
- * Dense black columns off burning hulks, short plumes off the newest craters. The newest hulk gets
- * the full rolling column; older ones the cached plume; craters only while sprite budget remains.
+ * Dense black columns off burning hulks, short plumes off the newest craters. At most three crater
+ * plumes at once.
  */
-function drawWreckSmoke(ctx: CanvasRenderingContext2D, g: Game, crowded: boolean) {
+function drawWreckSmoke(ctx: CanvasRenderingContext2D, g: Game) {
   const ds = g.decals;
-  let plumes = 0, columns = 0;
+  let plumes = 0;
   for (let i = ds.length - 1; i >= 0; i--) {
     const d = ds[i]!;
     const fade = Math.min(1, d.life / 6);
@@ -66,12 +66,12 @@ function drawWreckSmoke(ctx: CanvasRenderingContext2D, g: Game, crowded: boolean
       const dense = 1 - smoothstep(22, 40, age);
       const w = kind === 'transport' ? 20 : 14;
       drawSmokeColumn(ctx, d.x + 3, wreckY(d) - 2 - (kind === 'tank' ? 20 : 12), d.seed, {
-        height: 130 + 100 * dense, width: w * (0.55 + 0.45 * dense), count: 7, color: SMOKE.black, topColor: SMOKE.dark,
-        alpha: (0.35 + 0.6 * dense) * fade, speed: 0.22, drift: 0.32, fireLit: age < 20, cheap: crowded || columns++ > 0
+        height: 130 + 100 * dense, width: w * (0.55 + 0.45 * dense), color: SMOKE.black, topColor: SMOKE.dark,
+        alpha: (0.3 + 0.5 * dense) * fade, speed: 0.22, drift: 0.32, fireLit: age < 20
       });
     } else if (plumes < 3 && (d.kind === 'crater' || (d.kind === 'scorch' && d.r <= 30))) {
       const age = markAge(g, d), k = 1 - smoothstep(0.5, 4.5, age);
-      if (k > 0.02 && ++plumes) drawSmokeColumn(ctx, d.x, d.y - 4, d.seed, { height: 60 + d.r * 2.4, width: 7 + d.r * 0.45, count: 3, color: SMOKE.dark, topColor: SMOKE.grey, alpha: 0.8 * k, speed: 0.45, drift: 0.3, optional: true }, 'decal');
+      if (k > 0.02 && ++plumes) drawSmokeColumn(ctx, d.x, d.y - 4, d.seed, { height: 60 + d.r * 2.4, width: 7 + d.r * 0.45, color: SMOKE.dark, topColor: SMOKE.grey, alpha: 0.8 * k, speed: 0.45, drift: 0.3 });
     }
   }
 }
@@ -80,15 +80,11 @@ export function drawDecals(ctx: CanvasRenderingContext2D, g: Game) {
   // Bake the burnt-out hulks with the rest of the FX on the first frame, never mid-fight.
   if (!wrecksWarm && assets.sprites.tank) { wrecksWarm = true; charred('tank', 'hull'); charred('tank', 'turret'); }
   ctx.imageSmoothingQuality = 'medium'; // soft FX sprites (glows, flames, smoke) raster at half the bicubic cost
-  // A sky crowded with airframes (each several image draws) leaves fewer sprites for the smoke plumes.
-  const crowded = g.status !== 'lost' && g.aircraft.length > 12;
-  if (g.status === 'lost') ruinFxBudget();
-  else if (crowded) extendFxBudget('decal', -6);
   drawGroundMarks(ctx, g);
   queueCraterEmbers(g);
   drawGroundLight(ctx, g, emberBatch);
   drawHulks(ctx, g);
-  drawWreckSmoke(ctx, g, crowded);
+  drawWreckSmoke(ctx, g);
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   ctx.imageSmoothingQuality = 'high';
 }

@@ -87,7 +87,7 @@ function drawLights(ctx: CanvasRenderingContext2D) {
   picked.sort((p, q) => lights.at(q).a - lights.at(p).a);
   ctx.globalCompositeOperation = 'lighter';
   const img = getFireLight(), dim = reducedMotion?.matches ? 0.6 : 1;
-  for (let i = 0; i < picked.length && i < MAX_LIGHTS && spend('glow'); i++) {
+  for (let i = 0; i < picked.length && i < MAX_LIGHTS && spend(); i++) {
     const L = lights.at(picked[i]!);
     ctx.globalAlpha = Math.min(0.7, L.a) * dim;
     ctx.drawImage(img, L.x - L.r, L.y - L.r * 0.82, L.r * 2, L.r * 1.64);
@@ -96,7 +96,7 @@ function drawLights(ctx: CanvasRenderingContext2D) {
   lights.length = 0;
 }
 function drawSmokes(ctx: CanvasRenderingContext2D) {
-  for (let i = 0; i < smokes.length && spend('expl'); i++) {
+  for (let i = 0; i < smokes.length && spend(); i++) {
     const q = smokes.at(i);
     drawSmokeFrame(ctx, q.col, q.variant, q.t, q.x, q.y, q.r, q.a, q.rot, q.lit, q.variant & 1 ? -1 : 1);
   }
@@ -105,7 +105,7 @@ function drawSmokes(ctx: CanvasRenderingContext2D) {
 }
 function drawFires(ctx: CanvasRenderingContext2D) {
   ctx.globalCompositeOperation = 'source-over';
-  for (let i = 0; i < fires.length && spend('fire'); i++) {
+  for (let i = 0; i < fires.length && spend(); i++) {
     const f = fires.at(i);
     drawFireFrame(ctx, f.variant, f.t, f.x, f.y, f.s, f.a, f.rot, f.sx, f.sy, f.flip);
   }
@@ -116,7 +116,7 @@ function drawGroundGlows(ctx: CanvasRenderingContext2D) {
   if (!groundGlows.length) return;
   ctx.globalCompositeOperation = 'lighter';
   const img = getGlow('warm');
-  for (let i = 0; i < groundGlows.length && spend('glow'); i++) {
+  for (let i = 0; i < groundGlows.length && spend(); i++) {
     const s = groundGlows.at(i);
     ctx.globalAlpha = Math.min(1, s.a);
     ctx.drawImage(img, s.x - s.r, s.y - s.r, s.r * 2, s.r * 2);
@@ -128,7 +128,7 @@ function drawFlashes(ctx: CanvasRenderingContext2D) {
   if (!flashes.length) return;
   ctx.globalCompositeOperation = 'lighter';
   const img = getFlash();
-  for (let i = 0; i < flashes.length && spend('glow'); i++) {
+  for (let i = 0; i < flashes.length && spend(); i++) {
     const s = flashes.at(i);
     ctx.globalAlpha = Math.min(1, s.a);
     ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.rot);

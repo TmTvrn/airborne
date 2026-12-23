@@ -5,6 +5,7 @@ import type { Game } from '../../game.js';
 import type { HeatState, WeaponMode } from '../../types.js';
 import { consolePanel, infoTab, well } from './panels.js';
 import { MIN_TEXT, TAU, UI, UI_DISPLAY, UI_FONT, UI_NUM, blink, measure, rr, text } from './theme.js';
+import { isTouch } from '../common.js';
 
 function lamp(ctx: CanvasRenderingContext2D, x: number, y: number, color: string | null) {
   ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.beginPath(); ctx.arc(x, y, 4, 0, TAU); ctx.fill();
@@ -103,7 +104,7 @@ function weaponChip(ctx: CanvasRenderingContext2D, g: Game, which: WeaponMode, x
 export function armsChrome(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
   consolePanel(c, x, y, w, h, 'ARMAMENT');
   c.textBaseline = 'middle';
-  infoTab(c, x + w - 9, y, [['SPACE', UI.text], [' · SWAP', UI.label]]);
+  infoTab(c, x + w - 9, y, [[isTouch() ? 'SWAP BUTTON' : 'SPACE', UI.text], [isTouch() ? '' : ' · SWAP', UI.label]]);
   const cw = (w - 22) / 2;
   for (const cx of [x + 8, x + 14 + cw]) well(c, cx, y + CHIP.y, cw, CHIP.h);
 }

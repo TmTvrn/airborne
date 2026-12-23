@@ -56,7 +56,7 @@ function drawSmoke(ctx: CanvasRenderingContext2D, p: Particle, a: number, relief
   if (q.alpha < 0.07) return;
   const y = q.y - q.r * 0.06, seed = p.spin + 8;
   if (q.r < SPRITE_MIN_R) { puffInto(dots, q.col, q.x, y, q.r, q.alpha, seed * 7.21, q.fireLit); return; }
-  if (!spend('part')) return;
+  if (!spend()) return;
   // A puff rolls (turns slowly) and plays from a dense billow into wisps over its life.
   const t = clamp(1 - p.life / p.maxLife, 0, 1) * 0.85 + 0.08;
   drawSmokeFrame(ctx, q.col, Math.floor(seed * 5.3), t, q.x, y, q.r, q.alpha, q.r < 14 ? p.angle * 0.12 : 0, q.fireLit, p.spin > 0 ? 1 : -1);

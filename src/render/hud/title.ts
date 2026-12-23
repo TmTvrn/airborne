@@ -9,6 +9,7 @@ import { paintGrain, rivet } from './paint.js';
 import { TAB_DIVIDER, consolePanel, drawCtaPill, floatingCard, infoTab, lcd } from './panels.js';
 import { lockedRibbon, medalRibbon } from './ribbons.js';
 import { CONSOLE_H, CONSOLE_TOP, MIN_TEXT, TAU, UI, UI_DISPLAY, UI_FONT, blink, measure, rr, text } from './theme.js';
+import { pressVerb } from '../common.js';
 
 /** The game logo: heavy display type with a bevel under-layer and a round-joined outline. */
 function logo(ctx: CanvasRenderingContext2D, cx: number, cy: number, size: number) {
@@ -97,7 +98,7 @@ export function drawTitle(ctx: CanvasRenderingContext2D, game: Game) {
   ctx.globalAlpha = 0.35 + 0.65 * blink(4);
   ctx.fillStyle = '#FF3D6E'; ctx.beginPath(); ctx.arc(DEMO.lampX, DEMO.h / 2, 3, 0, TAU); ctx.fill();
   const a = TITLE.arms;
-  drawCtaPill(ctx, 'CLICK TO MAN THE GUN', a.x + a.w / 2, CONSOLE_TOP + 31, COLORS.friendly, 0.78 + 0.22 * blink(3.2), 1, a.w - 24, 30);
+  drawCtaPill(ctx, `${pressVerb()} TO MAN THE GUN`, a.x + a.w / 2, CONSOLE_TOP + 31, COLORS.friendly, 0.78 + 0.22 * blink(3.2), 1, a.w - 24, 30);
   ctx.restore();
 }
 

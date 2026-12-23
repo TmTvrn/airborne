@@ -15,7 +15,7 @@ function shardPaths(b: FillBatch) {
   const heavy = b.path('rgb(46,40,37)', 0.5, 'source-over', 5);
   const wisp = b.path('rgb(104,96,90)', 0.28, 'source-over', 2.8);
   const ghost = b.path('#2A2522', 0.24);
-  const outline = b.path(OUTLINE, 1, 'source-over', 1.7);
+  const outline = b.path(OUTLINE, 0.7, 'source-over', 1.4);
   const bodies = SHARD_BODY.map(c => b.path(c, 1)), faces = PANEL_FACE.map(c => b.path(c, 1));
   const tur = b.path('#5A5638', 1), turDark = b.path('#3A3726', 1), steel = b.path('#3C3E38', 1);
   const hub = b.path('#16120F', 1), hubLit = b.path('#77705A', 1), scorch = b.path('#1E1713', 0.62);

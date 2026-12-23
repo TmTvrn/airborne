@@ -6,6 +6,7 @@ import type { RibbonId } from '../../types.js';
 import { consolePanel, infoTab, well } from './panels.js';
 import { checkBadge, forfeitRibbon, lockedRibbon, medalRibbon, provisionalRibbon } from './ribbons.js';
 import { MIN_TEXT, UI, UI_FONT, measure, text } from './theme.js';
+import { isTouch } from '../common.js';
 
 // The right slot does not run a body count during play (that reads as a shooting gallery; the full
 // tally waits for the after-action report). It tracks the four service ribbons this run is still in
@@ -47,7 +48,7 @@ const CITE = { rbW: 21, rbH: 10, pad: 6, gap: 8 } as const;
 export function citationsChrome(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
   consolePanel(c, x, y, w, h, 'CITATIONS');
   c.textBaseline = 'middle';
-  infoTab(c, x + w - 9, y, [['H', UI.text], [' CONTROLS', UI.label]]);  // the collapsed placard
+  if (!isTouch()) infoTab(c, x + w - 9, y, [['H', UI.text], [' CONTROLS', UI.label]]);  // the collapsed placard
   const wx = x + 8, wy = y + 11, ww = w - 16, wh = h - 18;
   well(c, wx, wy, ww, wh);
   c.fillStyle = 'rgba(255,236,205,0.08)';

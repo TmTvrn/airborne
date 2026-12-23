@@ -22,7 +22,7 @@ export interface GameEvent { type: GameEventType; x?: number; y?: number; streng
  * Undefined on sand clods (light, earth-coloured debris) and on non-debris particles. `size` stays the piece's
  * half-length in px (blades and panels are 5-9.5, tracks ~3.5-5, shards 1.6-4).
  */
-export type DebrisChunk = 'blade' | 'panel' | 'track' | 'shard' | 'turret' | 'wheel';
+export type DebrisChunk = 'blade' | 'panel' | 'track' | 'shard' | 'turret' | 'wheel' | 'body';
 export interface Particle extends Kinematic {
   life: number; maxLife: number; size: number; grow: number; color: string; gravity: number; drag: number;
   kind: 'spark' | 'smoke' | 'fire' | 'debris' | 'dust' | 'brass' | 'rag';

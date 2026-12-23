@@ -171,7 +171,6 @@ export function sootStain(ctx: CanvasRenderingContext2D, x: number, y: number, r
   ctx.drawImage(radialSprite(`soot:${tone}`, 64, SOOT_STOPS[tone]), x - rx, y - ry, rx * 2, ry * 2);
   ctx.globalAlpha = a;
 }
-/** Soft soot halo (a feathered sprite stain; kept for callers of the old stacked-ellipse halo). */
 /** A lighter soot stain, for halos round craters and the ruin. */
 export function sootHalo(ctx: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number, alpha: number) {
   sootStain(ctx, x, y, rx, ry, alpha * 0.62, 'soot');

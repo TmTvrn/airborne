@@ -64,7 +64,7 @@ function drawMortarSmoke(ctx: CanvasRenderingContext2D, g: Game, angle: number) 
   const tx = MORTAR_ORIGIN.x + cos * 26, ty = MORTAR_ORIGIN.y + sin * 26;
   for (let i = 0; i < 4; i++) {
     const age = clamp(t - i * 0.08, 0, 1);
-    if (age > 0) smokePuff(ctx, 'pit', SMOKE.light, i, tx + cos * age * 20 + i * 3, ty + sin * age * 14 - age * 18 - i * 4, 5 + age * 14 + i * 2, 0.7 * (1 - age));
+    if (age > 0) smokePuff(ctx, SMOKE.light, i, tx + cos * age * 20 + i * 3, ty + sin * age * 14 - age * 18 - i * 4, 5 + age * 14 + i * 2, 0.7 * (1 - age));
   }
   ctx.globalAlpha = 1;
 }
@@ -78,7 +78,7 @@ export function drawMortar(ctx: CanvasRenderingContext2D, g: Game) {
   const recoil = g.mortarRecoil, kickBack = (recoil > 0.5 ? 1 : recoil * 2) * 4.5;
   if (recoil > 0.05) {
     // Dust slapped off the baseplate.
-    for (let i = 0; i < 2; i++) smokePuff(ctx, 'pit', SMOKE.dust, i + 3, mx - 6 + i * 12 + (1 - recoil) * (i ? 8 : -8), my + 12 - (1 - recoil) * 6, 4 + (1 - recoil) * 7, 0.55 * recoil);
+    for (let i = 0; i < 2; i++) smokePuff(ctx, SMOKE.dust, i + 3, mx - 6 + i * 12 + (1 - recoil) * (i ? 8 : -8), my + 12 - (1 - recoil) * 6, 4 + (1 - recoil) * 7, 0.55 * recoil);
     ctx.globalAlpha = 1;
   }
   ctx.save(); ctx.translate(mx - Math.cos(angle) * kickBack, my - Math.sin(angle) * kickBack + recoil * 2.4); ctx.rotate(angle);
@@ -184,7 +184,7 @@ function drawGunSmoke(ctx: CanvasRenderingContext2D, angle: number) {
   const x = PIVOT.x + cos * 38, y = PIVOT.y - sin * 38;
   for (let i = 0; i < 3; i++) {
     const t = fract(clock * 2.2 + i / 3);
-    smokePuff(ctx, 'pit', SMOKE.light, i, x + cos * t * 16 - 4 * t, y - sin * t * 16 - t * 20, 4 + t * 10, 0.42 * (1 - t) * Math.min(1, t * 6));
+    smokePuff(ctx, SMOKE.light, i, x + cos * t * 16 - 4 * t, y - sin * t * 16 - t * 20, 4 + t * 10, 0.42 * (1 - t) * Math.min(1, t * 6));
   }
   ctx.globalAlpha = 1;
 }

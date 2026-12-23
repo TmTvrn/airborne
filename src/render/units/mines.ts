@@ -8,9 +8,6 @@ import { frame } from './hud.js';
 import { HAIRLINE, HAIR_DAY, HAIR_DUSK, HOSTILE_RIM, INK, INSIGNIA, blink, still } from './palette.js';
 import { LOST_RIM } from './spriteLayers.js';
 
-/** Mines are drawn on top of the airframes by the aircraft layer (drawMinesOnTop), so this layer is empty. */
-export function drawMines(_ctx: CanvasRenderingContext2D, _g: Game, _a: number) {}
-
 const GAP_INK = 'rgba(14,6,6,0.62)';
 /** Canopy half width, dome height and rigging length. */
 const CHUTE_R = 21, CHUTE_H = 12, CHUTE_LINES = 17;

@@ -5,14 +5,11 @@ import { makeCanvas, onCacheReset } from './cache.js';
 import { toneOf } from './color.js';
 import { drawSmokeFrame, smokeFrameTone, SMOKE_FRAMES } from './smoke.js';
 import { softHalo } from './sprites.js';
-import { spend, type BudgetKey } from './budget.js';
+import { spend } from './budget.js';
+import { drawCell } from './sheet.js';
 
 export interface SmokeColumnOpts {
-  height: number; width: number; count: number; color: string; topColor?: string; alpha: number; speed?: number; drift?: number; fireLit?: boolean;
-  /** Ignored: every column is the cached plume with young puffs over it. */
-  cheap?: boolean;
-  /** Marks a short-lived plume. */
-  optional?: boolean;
+  height: number; width: number; color: string; topColor?: string; alpha: number; speed?: number; drift?: number; fireLit?: boolean;
 }
 /** Deterministic random stream for the plume bake. */
 function rng(seed: number) { let s = 0; return () => { s += 1; return hash01(seed * 0.618 + s * 1.733); }; }
@@ -45,7 +42,7 @@ export function getColumnSprite(color: string, topColor: string, variant: number
       const s = r * 1.32, img = smokeFrameTone(t > 0.5 + rnd() * 0.15 ? t1 : t0, i + v, Math.min(SMOKE_FRAMES - 1, t * 3.5 + rnd()), false);
       x.save(); x.translate(px, py); x.rotate((rnd() - 0.5) * 3); if (rnd() < 0.5) x.scale(-1, 1);
       x.globalAlpha = (0.95 - 0.3 * t) * (t > 0.75 ? 1 - (t - 0.75) / 0.25 * 0.6 : 1);
-      x.drawImage(img, -s, -s, s * 2, s * 2);
+      drawCell(x, img, -s, -s, s * 2, s * 2);
       x.restore();
     }
   }
@@ -72,11 +69,11 @@ function drawPlumeBody(ctx: CanvasRenderingContext2D, x: number, y: number, seed
  * Rising smoke column: the cached plume carries the mass (continuous at any height), and young puffs
  * born dense and dark at the source (underlit by fire when `fireLit`) roll up into it.
  */
-export function drawSmokeColumn(ctx: CanvasRenderingContext2D, x: number, y: number, seed: number, o: SmokeColumnOpts, budget: BudgetKey = 'decal') {
+export function drawSmokeColumn(ctx: CanvasRenderingContext2D, x: number, y: number, seed: number, o: SmokeColumnOpts) {
   if (o.alpha <= 0.01) return;
   const speed = o.speed ?? 0.28, drift = o.drift ?? 0.35, top = o.topColor ?? o.color;
   const n = clamp(Math.round(o.height / (o.width * 1.6)), 4, 6);
-  if (spend(budget)) drawPlumeBody(ctx, x, y, seed, o);
+  if (spend()) drawPlumeBody(ctx, x, y, seed, o);
   const base = fract(clock * speed + seed * 0.137), dir = hash01(seed * 1.7) < 0.5 ? -1 : 1;
   const j0 = (Math.ceil((1 - base) * n) - 1 + n) % n; // index with the oldest (highest) puff: drawn first
   for (let m = 0; m < n; m++) {
@@ -89,7 +86,7 @@ export function drawSmokeColumn(ctx: CanvasRenderingContext2D, x: number, y: num
     const a = o.alpha * smoothstep(0, 0.09, t) * (1 - smoothstep(0.55, 1, t)) * 0.8;
     if (a <= 0.03) continue;
     const col = hk < 0.62 ? o.color : top, lit = !!o.fireLit && t < 0.25;
-    if (spend(budget)) drawSmokeFrame(ctx, col, j + Math.floor(seed * 13), 0.04 + t * 0.62, px, py, r, a, (hj - 0.5) * 2.6 + t * 1.5 * dir, lit, j & 1 ? -1 : 1);
+    if (spend()) drawSmokeFrame(ctx, col, j + Math.floor(seed * 13), 0.04 + t * 0.62, px, py, r, a, (hj - 0.5) * 2.6 + t * 1.5 * dir, lit, j & 1 ? -1 : 1);
   }
   ctx.globalAlpha = 1;
   if (o.fireLit) softHalo(ctx, x, y - o.width * 0.6, o.width * 2.2, o.width * 2.6, 0.7 * o.alpha);

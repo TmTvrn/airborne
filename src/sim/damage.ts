@@ -51,7 +51,9 @@ function shootDown(g: Game, a: Aircraft) {
   else if (g.status === 'active' && a.x < 236 && a.y < 230) {
     a.alive = false; explode(g, a.x + rng.range(-12, 12), a.y + rng.range(-8, 8), big, 'air', 0.6);
   }
-  if (g.status === 'active') g.hitStop = a.kind === 'helicopter' ? 0.03 : 0.06;
+  // Hit-stop is saved for the big ones; routine helicopter kills flow straight through.
+  const gunship = a.kind === 'helicopter' && a.variant === 'gunship';
+  if (g.status === 'active' && (a.kind !== 'helicopter' || gunship)) g.hitStop = a.kind === 'transport' ? 0.07 : 0.045;
   if (a.kind === 'transport' && !a.cargoReleased) {
     if (g.status === 'active') g.downedLoadedTransport = true;
     showOnce(g, 'cargo', 'CARGO DESTROYED', 'The tank went down with its transport.', 1.6);
@@ -119,8 +121,17 @@ export function killTrooper(g: Game, t: Trooper, how: 'shot' | 'blast' | 'splat'
   }
   if (t.officer && g.status === 'active') stunSquad(g, t);
   g.events.push({ type: 'trooperDown', x: t.x, y: t.y });
-  addBurst(g, t.x, t.y, 'debris', how === 'blast' ? 6 : 3, 110, COLORS.infantryDark);
+  // Crushed men are flattened and splats burst on impact; the shot and the blasted are thrown.
+  if (how === 'shot' || how === 'blast') { if (!selfDestruct) throwBody(g, t, how === 'blast'); }
+  else addBurst(g, t.x, t.y, 'debris', 4, 110, COLORS.infantryDark);
   if (t.canopy > 0.3 && how === 'shot') addParticle(g, t.x, t.y - 24, 'rag', g.cosmeticRng.range(-10, 10), -10, 1.6, 10, 0, COLORS.canopy);
+}
+/** The dead man goes down: knocked back off his feet by a round, flung and tumbling by a blast. */
+function throwBody(g: Game, t: Trooper, blasted: boolean) {
+  const rng = g.cosmeticRng;
+  const vx = blasted ? rng.range(-130, 150) : t.vx * 0.5 + rng.range(20, 70), vy = blasted ? -rng.range(170, 290) : -rng.range(60, 130);
+  const body = addDebris(g, t.x, t.y + UNITS.trooperH / 2, vx, vy, rng.range(1.5, 2), 4.5, COLORS.infantryDark, 'body');
+  if (body) { body.spin = (rng.next() < 0.5 ? -1 : 1) * (blasted ? rng.range(7, 12) : rng.range(3, 5)); body.angle = 0; }
 }
 function stunSquad(g: Game, officer: Trooper) {
   for (const o of g.troopers) {

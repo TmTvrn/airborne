@@ -8,7 +8,7 @@ import { INK, mixHex } from './palette.js';
 // and softer-edged, the near lane larger, deeper-toned and bolder-outlined, so a crowd of 10+ is countable.
 /**
  * Infantry draw scale: a ground soldier stands about 39 px tall on the middle lane (far lane ~33, near ~44;
- * the friendly crew is drawn ~30 px in bunker.ts).
+ * the friendly crew is drawn ~30 px in pit/crew.ts).
  */
 const TROOPER_SCALE = 1.4;
 /** Head-top height above the feet, in local (unscaled) units. */

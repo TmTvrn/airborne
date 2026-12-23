@@ -32,15 +32,3 @@ export async function loadAssets(base: string) {
     const w = SPRITE_SIZE[n]; assets.sprites[n] = { img, w, h: img.naturalHeight * w / img.naturalWidth };
   });
 }
-
-// Canvas filters are widely supported; where they aren't, the effect simply degrades.
-const filterOK = typeof CanvasRenderingContext2D !== 'undefined' && 'filter' in CanvasRenderingContext2D.prototype;
-
-export function drawSpriteAt(ctx: CanvasRenderingContext2D, s: Sprite, x: number, y: number, flash = 0, flip = false, filter = '') {
-  ctx.save();
-  ctx.translate(x, y); if (flip) ctx.scale(-1, 1);
-  if (filter && filterOK) ctx.filter = filter;
-  ctx.drawImage(s.img, -s.w / 2, -s.h / 2, s.w, s.h);
-  if (flash > 0.02 && filterOK) { ctx.filter = 'brightness(0) invert(1)'; ctx.globalAlpha = flash * 0.75; ctx.drawImage(s.img, -s.w / 2, -s.h / 2, s.w, s.h); }
-  ctx.restore();
-}

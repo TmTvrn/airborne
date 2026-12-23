@@ -117,7 +117,7 @@ export function drawGrade(ctx: CanvasRenderingContext2D, g: Game) {
   // Last sandbag: the screen edges pulse red like a slow heartbeat.
   if (g.status === 'active' && g.integrity === 1) {
     const beat = reducedMotion?.matches ? 0.5 : 0.5 + 0.5 * Math.sin(clock * 4.2);
-    blitCrit(ctx, 0.3 + 0.2 * beat);
+    blitCrit(ctx, 0.2 + 0.18 * beat);
   }
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
 }

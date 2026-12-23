@@ -8,8 +8,13 @@ import { TAU } from './math.js';
 /** A settled ground scar's `life` while it is held on the field (renderers read it as an old, opaque mark). */
 const SCAR_SETTLED = 8;
 const DUST_COLOR = 'rgba(216,176,122,0.5)';
+/** Falling speed below which a fragment, casing or body stops bouncing and comes to rest. */
+const REST_SPEED = 70;
+/** Only blasts at least this big flash the whole screen: routine kills stay local. */
+const SCREEN_FLASH_SIZE = 1.2;
 
-export function addTrauma(g: Game, amount: number) { g.shake = clamp(Math.max(g.shake, amount), 0, 1); }
+/** Screen shake: the biggest recent jolt, pushed a little further by whatever lands on top of it. */
+export function addTrauma(g: Game, amount: number) { g.shake = clamp(Math.max(g.shake, amount) + Math.min(g.shake, amount) * 0.35, 0, 1); }
 export function hitMarker(g: Game, color: string) { g.hitMarker = 0.11; g.hitMarkerColor = color; }
 export function flashAt(g: Game, k: number) { if (k > g.flash) { g.flash = k; g.flashColor = COLORS.fireCore; } }
 
@@ -52,7 +57,8 @@ export function addChunk(g: Game, x: number, y: number, vx: number, vy: number, 
 /** Multi-stage explosion. `particles` scales the particle budget (scripted carpets use less per blast). */
 export function explode(g: Game, x: number, y: number, size: number, kind: Explosion['kind'], particles = 1) {
   g.explosions.push({ x, y, life: 0.42 + size * 0.12, maxLife: 0.42 + size * 0.12, radius: 30 + size * 26, kind });
-  addTrauma(g, Math.min(0.45, 0.10 + size * 0.14)); flashAt(g, Math.min(0.5, 0.12 + size * 0.1));
+  addTrauma(g, Math.min(0.45, 0.10 + size * 0.14));
+  if (size >= SCREEN_FLASH_SIZE) flashAt(g, Math.min(0.5, 0.12 + size * 0.1));
   const grounded = kind === 'ground' || kind === 'big';
   if (grounded && size >= 0.5 && y >= groundAt(x) - 18 && (x > 236 || g.status === 'lost')) groundMark(g, x, size);
   const n = Math.max(3, Math.round((6 + size * 7) * particles));
@@ -199,6 +205,16 @@ function smoulder(g: Game, dt: number) {
     }
   }
 }
+/** A hard landing bounces and loses spin; a soft one settles flat and stays put. */
+function land(p: Particle, dt: number) {
+  p.y = groundAt(p.x);
+  if (p.vy > REST_SPEED) { p.vy *= -0.3; p.vx *= 0.6; p.spin *= 0.5; return; }
+  p.vy = 0; p.spin = 0; p.vx *= Math.max(0, 1 - 12 * dt);
+  // A body lies on its back or front; everything else lies flat.
+  const lying = p.chunk === 'body' ? Math.PI / 2 : 0;
+  const flat = lying + Math.PI * Math.round((p.angle - lying) / Math.PI);
+  p.angle += (flat - p.angle) * Math.min(1, 14 * dt);
+}
 function updateParticles(g: Game, dt: number) {
   let puffs = 0, fires = 0, trails = 0;
   for (const p of g.particles) {
@@ -208,7 +224,7 @@ function updateParticles(g: Game, dt: number) {
     else if (p.kind === 'fire') fires++;
     p.vy += p.gravity * dt; const k = Math.max(0, 1 - p.drag * dt); p.vx *= k; p.vy *= k;
     p.x += p.vx * dt; p.y += p.vy * dt; p.size += p.grow * dt; p.angle += p.spin * dt;
-    if ((p.kind === 'debris' || p.kind === 'brass') && p.y > groundAt(p.x)) { p.y = groundAt(p.x); p.vy *= -0.3; p.vx *= 0.6; }
+    if ((p.kind === 'debris' || p.kind === 'brass') && p.y > groundAt(p.x)) land(p, dt);
     // Big airframe chunks trail thin smoke while they tumble (a few at a time).
     if (p.kind === 'debris' && p.size >= 5 && trails < 6 && p.y < groundAt(p.x) - 12 && p.life > 0.4) {
       trails++;
