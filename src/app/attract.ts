@@ -8,10 +8,10 @@ import type { InputState } from '../types.js';
 import { jumpToMissionTime } from './missionJump.js';
 
 /**
- * Mission times the demo cycles through. It opens on late HEAVY DROP: lively and readable, with the
+ * Mission times the demo cycles through, each just before a wave. It opens on AIR ALARM: lively and readable, with the
  * action clear of the title cartouche and cheap to draw. The busier segments come later in the loop.
  */
-const SEGMENT_STARTS = [80, 180, 110, 300] as const;
+const SEGMENT_STARTS = [119, 194, 298, 308] as const;
 const SEGMENT_SECONDS = 30;
 const PREROLL_SECONDS = 7;   // simulated up front so the sky is already busy
 const FADE_IN_SECONDS = 0.6; // fade up from black on each cut

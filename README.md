@@ -48,14 +48,16 @@ The layout follows the original game:
 
 | Time | Phase | What's new |
 | --- | --- | --- |
-| 0:00 | Contact | Helicopters drop paratroopers. A quiet opening to learn the gun |
-| 0:36 | Heavy Drop | Transports parachute tanks, gunships arrive, troops rally at the cactus and charge |
+| 0:00 | Contact | Troop helicopters drop paratroopers. Learn to lead a target and cut chutes |
+| 0:36 | Heavy Drop | A transport parachutes the first tank (mortar), troops rally at the cactus and charge, then the first gunship |
 | 1:25 | Air Alarm | Jets announce themselves at the right edge, then fire homing missiles; air mines drift down |
-| 2:30 | Combined Arms | Everything together, with a combined assault around 3:12 |
-| 4:15 | Hold the Line | The sky fills; commandos drop onto the ridge |
+| 2:30 | Combined Arms | Commandos drop onto the ridge; everything in combination, with the Combined Assault at 3:16 |
+| 4:15 | Hold the Line | Bigger, closer waves, and the All-Out Assault from 5:22 |
 | 6:00 | Relief | A friendly strike wing sweeps in and clears the field |
 
-The position takes three hits. Missiles, tank shells, a banzai charge that reaches the sandbags, or a commando landing in the pit each cost one.
+The mission is a fixed list of waves. Clear the field quickly and, after a short breather, the next wave comes early.
+
+The position takes three hits. Missiles, tank shells, a banzai charge that reaches the sandbags, or a commando landing in the pit each cost one. After a hit there is a breather before anything can land again, and with fewer sandbags left the enemy's attacks come further apart.
 
 ### Two weapons, one decision
 
@@ -77,7 +79,7 @@ Each weapon has its own heat bar. The stowed weapon cools 25% faster, which rewa
 
 | File | Role |
 | --- | --- |
-| `src/config.ts` | Layout measured against the painted plate (ground line, knoll profile, gun pivot), tuning, and the authored spawn schedule |
+| `src/config.ts` | Layout measured against the painted plate (ground line, knoll profile, gun pivot), and tuning; the waves are in `src/sim/timeline.ts`, difficulty in `src/sim/pacing.ts` |
 | `src/game.ts` | Fixed 60 Hz simulation: weapons, units, banzai groups, damage, pacing director, relief finale, particles and decals |
 | `src/render.ts`, `src/render/` | Canvas 2D renderer, one module per layer: world, units, effects, gun pit, HUD and screens |
 | `src/main.ts`, `src/app/` | Bootstrap and app shell: session state and loop, input, title demo, canvas resolution, QA bridge |
