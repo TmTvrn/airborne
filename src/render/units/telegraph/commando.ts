@@ -6,7 +6,7 @@ import { FONT_DISPLAY, TAU, clock, drawAlertDiamond } from '../../common.js';
 import { heliGeo } from '../helicopter.js';
 import { daggerChip } from '../icons.js';
 import { TEL, TEL_HOT, TEL_UNDER, blink, pulse, still } from '../palette.js';
-import { laneDepthR } from '../trooperFigure.js';
+import { laneDepthR } from '../trooperLook.js';
 import { queueLabel, queueTag } from './labels.js';
 import { DROP_X } from './layout.js';
 import { yieldLine } from './lineGaps.js';

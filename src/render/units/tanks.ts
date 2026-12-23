@@ -12,7 +12,7 @@ import { frame } from './hud.js';
 import { INK, INSIGNIA, pulse, still } from './palette.js';
 import { drawSnappedChute, tankSrc } from './tankArt.js';
 import { markerAlpha, strength } from './telegraph/ranking.js';
-import { isAirborne, laneDepthR } from './trooperFigure.js';
+import { isAirborne, laneDepthR } from './trooperLook.js';
 import { drawTrooper } from './troopers.js';
 import { DIRT_Y } from './wreckGround.js';
 
@@ -89,7 +89,7 @@ function drawTank(ctx: CanvasRenderingContext2D, t: Tank, p: { x: number; y: num
   // top of the bedrock strip, never drawn into it (a cheap axis-aligned rectangle clip, only when needed)
   if (!air && p.y + UNITS.tankH + 6 * S > DIRT_Y) { ctx.beginPath(); ctx.rect(p.x - 90, p.y - 140, 180, DIRT_Y + 0.5 - (p.y - 140)); ctx.clip(); }
   if (S !== 1) { ctx.translate(p.x, p.y + UNITS.tankH); ctx.scale(S, S); ctx.translate(-p.x, -(p.y + UNITS.tankH)); }
-  if (air && t.canopy) drawCanopy(ctx, p.x, p.y - h * 0.45, 1, 46, 30, Math.sin(clock * 1.6 + t.id) * 0.06, true);
+  if (air && t.canopy) drawCanopy(ctx, 'cargo', p.x, p.y - h * 0.45, 1, 46, 30, Math.sin(clock * 1.6 + t.id) * 0.06);
   else if (air) drawSnappedChute(ctx, t, p.x, p.y - h * 0.45);
   if (!air) {
     // contact shadow: a tight dark pool under the tracks pins the hull to the sand

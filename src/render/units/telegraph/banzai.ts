@@ -6,7 +6,7 @@ import type { Tank, Trooper } from '../../../types.js';
 import { FONT_DISPLAY, TAU, clock } from '../../common.js';
 import { AMBER, CREAM, INK, PLATE, TEL, TEL_HOT, TEL_UNDER, blink, still } from '../palette.js';
 import { inFrontOfFarTank, tankScale } from '../tanks.js';
-import { HEAD_TOP, laneDepthR, trooperScale } from '../trooperFigure.js';
+import { HEAD_TOP, laneDepthR, trooperScale } from '../trooperLook.js';
 import { type Box, hits, queueLabel } from './labels.js';
 import { scratch } from './layout.js';
 import { PIT_BOX, inStandoff } from './pitGeometry.js';
