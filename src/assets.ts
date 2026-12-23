@@ -8,7 +8,7 @@
 export type SpriteName = 'heli' | 'transport' | 'jet' | 'tank' | 'cactus';
 export interface Sprite { img: HTMLImageElement; w: number; h: number; }
 
-export const SPRITE_SIZE: Record<SpriteName, number> = { heli: 84, transport: 168, jet: 82, tank: 64, cactus: 46 };
+const SPRITE_SIZE: Record<SpriteName, number> = { heli: 84, transport: 168, jet: 82, tank: 64, cactus: 46 };
 
 export const assets: {
   plateDay: HTMLImageElement | null; plateDusk: HTMLImageElement | null;

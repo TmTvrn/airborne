@@ -47,12 +47,12 @@ export class Display {
     return true;
   }
 
-  /** Call before drawing: applies a quality change decided during an earlier frame. */
+  /** Call before drawing: applies a quality change decided earlier. Returns true if the canvas was cleared by it. */
   applyPendingQuality() {
-    if (this.pendingStep === null) return;
+    if (this.pendingStep === null) return false;
     this.step = this.pendingStep;
     this.pendingStep = null;
-    this.resize();
+    return this.resize();
   }
 
   /** Feed the interval of each live animation frame. */
@@ -63,11 +63,11 @@ export class Display {
     if (intervalMs > SLOW_FRAME_MS) this.slow++;
     if (intervalMs < FAST_FRAME_MS) this.fast++;
     if (this.frames < WINDOW_FRAMES) return;
-    this.judgeWindow(this.totalMs / this.frames);
+    this.adaptQuality(this.totalMs / this.frames);
     this.frames = this.slow = this.fast = this.totalMs = 0;
   }
 
-  private judgeWindow(meanMs: number) {
+  private adaptQuality(meanMs: number) {
     const before = this.meanBeforeDrop;
     this.meanBeforeDrop = null;
     if (before !== null && meanMs > before * MIN_GAIN) {

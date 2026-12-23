@@ -16,6 +16,8 @@ import { liveTroopers, spawnParatrooper } from './spawn.js';
 const MAX_WAIT_FOR_WINGMAN = 3.5, MAX_WAIT_FOR_SLOT = 7, MAX_WAIT_TO_DROP = 5;
 /** Ripple offsets (px) by rockets still to come: the last rocket of every salvo flies straight at the pit. */
 const SALVO_SPREAD = [0, -12, 10] as const;
+/** Gap (px) between a stick's paratroopers: most of a canopy, so each chute reads on its own. */
+const STICK_SPACING = 22;
 
 export function updateHelicopter(g: Game, h: Helicopter, dt: number) {
   const active = g.status === 'active';
@@ -138,7 +140,7 @@ function fireSalvoRound(g: Game, h: Helicopter) {
 function dropStick(g: Game, h: Helicopter) {
   const officer = h.dropXs.length === 3 && h.dropsDone === h.dropXs.length - 1;
   const stick = h.stick ?? 1;
-  for (let i = 0; i < stick; i++) spawnParatrooper(g, h.x + i * 12, h.y + 18, false, officer && i === 0, i * 0.22, h.id);
+  for (let i = 0; i < stick; i++) spawnParatrooper(g, h.x + (i - (stick - 1) / 2) * STICK_SPACING, h.y + 18, false, officer && i === 0, i * 0.22, h.id);
   h.dropsDone++; h.state = 'flying';
 }
 

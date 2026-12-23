@@ -19,6 +19,8 @@ const CREW_REST_X = 332;
 const LEDGE_X = KNOLL_FOOT_X - 120;
 const OVERRUN_RUSH_SPEED = 230, OVERRUN_CLIMB_SPEED = 165, SATCHEL_CRAWL_SPEED = 12;
 const DOUBLE_TIME = 1.9;
+/** A falling body this close (px, sideways) to a canopy tears through it: wider than the gap within a stick. */
+const DOMINO_REACH = 24;
 
 const standOnGround = (t: Trooper) => { t.y = groundAt(t.x) - UNITS.trooperH; };
 const startLedge = (t: Trooper) => { t.state = 'ledge'; t.stateTimer = UNITS.commandoLedgeTime; };
@@ -64,7 +66,7 @@ function drift(g: Game, t: Trooper, floor: number, dt: number) {
 function plummet(g: Game, t: Trooper, floor: number, dt: number) {
   t.vy += 520 * dt; t.y += t.vy * dt; t.x += t.vx * dt; t.swing += dt * 9;
   for (const o of g.troopers) {
-    if (o !== t && o.alive && o.state === 'parachute' && o.canopy > 0.35 && Math.abs(o.x - t.x) < 18 && Math.abs((o.y - 22) - t.y) < 22) {
+    if (o !== t && o.alive && o.state === 'parachute' && o.canopy > 0.35 && Math.abs(o.x - t.x) < DOMINO_REACH && Math.abs((o.y - 22) - t.y) < 22) {
       cutCanopy(g, o);
       if (g.status === 'active') g.didDominoOrCrush = true;
       callOut(g, 'DOMINO CUT!', 'A falling body cut the chute below.');

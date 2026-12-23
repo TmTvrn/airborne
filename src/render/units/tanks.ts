@@ -13,7 +13,7 @@ const tankOrder: Tank[] = [];
 export const isAirTank = (t: Tank) => t.state === 'descending' || t.state === 'hardFall';
 export const isOnGround = (t: Tank) => t.alive && !isAirTank(t);
 /** Depth lane (px, negative = further back); an airborne tank uses the lane it will land on. */
-export const tankLane = (t: Tank) => clamp(t.depth, -12, 8);
+const tankLane = (t: Tank) => clamp(t.depth, -12, 8);
 /** Draw scale of a tank by depth lane: the far lane about 0.9x, the near lane a touch larger. */
 export const laneScale = (d: number) => 1 + d * 0.01;
 export const tankScale = (t: Tank) => laneScale(tankLane(t));

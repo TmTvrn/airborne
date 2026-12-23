@@ -78,7 +78,7 @@ export class Session {
 
   /** Runs one animation frame. Returns false when the screen is frozen and nothing was drawn. */
   advance(delta: number) {
-    this.display.applyPendingQuality();
+    if (this.display.applyPendingQuality()) this.stale = true;
     if (!this.started) {
       this.draw(this.attract.advance(delta), delta);
       return true;

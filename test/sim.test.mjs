@@ -3,8 +3,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../build/tsc/game.js';
-import { FIXED_DT, MISSION_SECONDS } from '../build/tsc/config.js';
+import { FIXED_DT, LIMITS, MISSION_SECONDS } from '../build/tsc/config.js';
 import { autopilot, resetAutopilot } from '../build/tsc/qa.js';
+
+/** The largest headroom any must-show particle asks of addParticle. */
+const PARTICLE_RESERVE = 24;
 
 const finite = g => {
   const v = [g.elapsed, g.aaHeat.value, g.mortarHeat.value, g.aimAngle, g.shake];
@@ -28,7 +31,7 @@ function run(seed, drive, maxSeconds = MISSION_SECONDS + 20) {
     maxHostiles = Math.max(maxHostiles, g.aircraft.length + g.troopers.length + g.tanks.length);
     if (i % 60 === 0) assert.ok(finite(g), `non-finite state at t=${g.elapsed.toFixed(2)} seed=${seed}`);
     if (g.status === 'lost' || (g.status === 'relief' && g.reliefPhase >= 3)) break;
-    assert.ok(g.particles.length <= 1400 + 200, 'particle cap exceeded');
+    assert.ok(g.particles.length <= LIMITS.particles + PARTICLE_RESERVE, 'particle cap exceeded');
   }
   return { g, ticks, sawRelief, maxHostiles };
 }
@@ -62,4 +65,24 @@ test('relief finale reaches the victory banner and awards ribbons array', () => 
   assert.equal(g.status, 'relief');
   assert.ok(g.reliefPhase >= 2);
   assert.ok(Array.isArray(g.earnedRibbons));
+});
+
+test('the victory debrief stays until the player starts another run', () => {
+  const g = new Game(() => 5);
+  const input = { mouse: { x: 560, y: 220 }, fireHeld: false, focused: true };
+  g.elapsed = MISSION_SECONDS - 0.05;
+  for (const s of g.schedule) s.done = true;
+  for (let i = 0; i < 60 * 60; i++) { g.update(input, FIXED_DT); g.consumeEvents(); }
+  assert.equal(g.status, 'relief');
+  assert.ok(g.canRestart());
+});
+
+test('a stick of paratroopers opens side by side, not in one column', () => {
+  const g = new Game(() => 1984);
+  const input = { mouse: { x: 560, y: 220 }, fireHeld: false, focused: true };
+  for (let i = 0; i < 60 * 12 && g.troopers.length < 2; i++) { g.update(input, FIXED_DT); g.consumeEvents(); }
+  assert.ok(g.troopers.length >= 2);
+  const [a, b] = g.troopers;
+  assert.equal(a.carrier, b.carrier);
+  assert.ok(Math.abs(a.x - b.x) > 16, `stick spread was only ${Math.abs(a.x - b.x).toFixed(1)} px`);
 });

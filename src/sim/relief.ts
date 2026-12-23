@@ -29,7 +29,6 @@ import { spawnReserveTank, spawnReserveTrooper } from './spawn.js';
 /** Armor the relief finds on the field (a reserve rolls in to make it up) and its stand-offs at the right edge. */
 const RESERVE_TANKS = 3, RESERVE_EDGE = 890, RESERVE_GAP = 98;
 const RESERVE_SQUAD = 5;
-const RESTART_AFTER = 14;
 /** Carpet bombs are released this far (px) ahead of their mark. */
 const BOMB_LEAD = 260;
 
@@ -73,7 +72,6 @@ export function updateRelief(g: Game, dt: number) {
   updateEffects(g, dt);
   g.cleanup();
   advanceTimeline(g);
-  if (g.statusTimer > RESTART_AFTER) g.reset();
 }
 
 function clearEnemyRounds(g: Game) {

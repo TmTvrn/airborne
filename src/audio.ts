@@ -80,7 +80,7 @@ export class AudioManager {
     if (this.suspendTimer !== null) window.clearTimeout(this.suspendTimer);
     this.suspendTimer = null;
     if (!audible) this.suspendTimer = window.setTimeout(() => { void ctx.suspend(); }, 200);
-    else if (ctx.state !== 'running') ctx.resume().catch(() => undefined); // retried on the next gesture
+    else ctx.resume().catch(() => undefined); // even if 'running': a suspend() may still be in flight. Retried on the next gesture
   }
 
   private live() {

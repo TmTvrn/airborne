@@ -181,8 +181,6 @@ export class Game {
   isSuppressive(p: EnemyProjectile) { return isSuppressive(p); }
   isTracer(p: EnemyProjectile) { return isTracer(p); }
   nextThreats() { return nextThreats(this); }
-  /** Depth offset (px) of a tank's lane, already included in its y once landed. */
-  tankDepth(t: Tank) { return t.depth; }
 
   // ---- tick ---------------------------------------------------------------------
 

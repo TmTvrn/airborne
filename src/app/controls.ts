@@ -43,6 +43,8 @@ export function bindControls(session: Session, audio: AudioManager) {
     lastPointerType = ev.pointerType;
     if (ev.pointerType !== 'mouse') document.body.classList.add('touch');
     if (ev.button !== 0) return;
+    // While one finger is firing, another neither re-aims the gun nor takes over the trigger.
+    if (input.fireHeld && ev.pointerId !== firingPointer) return;
     aimAt(ev);
     canvas.focus();
     void audio.unlock();

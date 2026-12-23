@@ -6,11 +6,25 @@ import { isSuppressive } from './projectileKinds.js';
 
 export interface Threat { id: number; kind: ThreatKind; x: number; y: number; eta: number; }
 
-/** Every live attack with the entity delivering it and its estimated time to impact (s), soonest first. */
-export function nextThreats(g: Game): Threat[] {
-  const out: Threat[] = [];
-  if (g.status !== 'active') return out;
-  const push = (e: { id: number; x: number; y: number }, kind: ThreatKind, eta: number) => out.push({ id: e.id, kind, x: e.x, y: e.y, eta });
+/** Recycled entries: the renderer asks several times a frame. */
+const pool: Threat[] = [];
+const list: Threat[] = [];
+
+function add(id: number, x: number, y: number, kind: ThreatKind, eta: number) {
+  const t = pool[list.length] ?? (pool[list.length] = { id, kind, x, y, eta });
+  t.id = id; t.kind = kind; t.x = x; t.y = y; t.eta = eta;
+  list.push(t);
+}
+const push = (e: { id: number; x: number; y: number }, kind: ThreatKind, eta: number) => add(e.id, e.x, e.y, kind, eta);
+const sooner = (a: Threat, b: Threat) => a.eta - b.eta;
+
+/**
+ * Every live attack with the entity delivering it and its estimated time to impact (s), soonest first.
+ * The list and its entries are reused: read it before the next call.
+ */
+export function nextThreats(g: Game): readonly Threat[] {
+  list.length = 0;
+  if (g.status !== 'active') return list;
   for (const a of g.aircraft) {
     if (!a.alive || a.state === 'dying') continue;
     if (a.kind === 'jet') { if (!a.fired) push(a, 'jet', jetEta(g, a)); }
@@ -27,7 +41,7 @@ export function nextThreats(g: Game): Threat[] {
   for (const group of g.banzai) {
     if (group.resolved) continue;
     const lead = frontRunner(g, group);
-    if (lead) out.push({ id: group.id, kind: 'banzai', x: lead.x, y: lead.y, eta: (group.committed ? 0 : Math.max(0, group.timer)) + chargeEta(g, lead) });
+    if (lead) add(group.id, lead.x, lead.y, 'banzai', (group.committed ? 0 : Math.max(0, group.timer)) + chargeEta(g, lead));
   }
   for (const t of g.troopers) {
     if (!t.alive || !t.commando) continue;
@@ -35,7 +49,7 @@ export function nextThreats(g: Game): Threat[] {
     else if (t.state === 'falling' || t.state === 'parachute') push(t, 'commando', commandoFallTime(t) + UNITS.commandoLedgeTime);
   }
   for (const m of g.mines) if (m.alive && m.armed) push(m, 'mine', mineEta(m.x, m.y, m.vy));
-  return out.sort((a, b) => a.eta - b.eta);
+  return list.sort(sooner);
 }
 
 /**

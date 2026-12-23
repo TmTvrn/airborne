@@ -2,7 +2,6 @@
 // and the fire colour ramp. A sprite bake reads a handful of bilinear noise samples per pixel.
 import { clamp, lerp } from '../../collision.js';
 import { hash01 } from './base.js';
-import { makeCanvas } from './cache.js';
 
 export const NT = 128, NTM = NT - 1;
 function noiseTile(seed: number, p0: number, oct: number, billow: boolean): Float32Array {
@@ -71,11 +70,6 @@ export const FIRE_LUT = (() => {
   }
   return lut;
 })();
-export function putCanvas(w: number, h: number, img: ImageData): HTMLCanvasElement {
-  const made = makeCanvas(w, h);
-  made.x?.putImageData(img, 0, 0);
-  return made.c;
-}
 /** Lobe layouts: [x, y, r] in units of the ball radius; the distance field is the min over lobes. */
 export type Lobes = ReadonlyArray<readonly [number, number, number]>;
 export const lobeExtent = (L: Lobes) => L.reduce((m, [x, y, r]) => Math.max(m, Math.hypot(x, y) + r), 0);
