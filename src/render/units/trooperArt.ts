@@ -3,7 +3,7 @@
 // red headband and carry a fixed bayonet.
 import { COLORS } from '../../config.js';
 import { TAU, getPuff } from '../common.js';
-import { DANGER, INSIGNIA } from './palette.js';
+import { TEL, INSIGNIA } from './palette.js';
 import type { TrooperPalette } from './trooperLook.js';
 import { HEAD_R, HEAD_X, HEAD_Y, HELM_R, HELM_Y, type Pose } from './trooperPose.js';
 
@@ -64,7 +64,7 @@ function paintTorso(ctx: CanvasRenderingContext2D, f: Figure) {
   ctx.fillStyle = palette.pack; ctx.strokeStyle = outline; ctx.lineWidth = 1.1;
   ctx.beginPath(); ctx.roundRect(1.8, -5.2, 3.8, 6.4, 1.2); ctx.fill(); ctx.stroke();
   if (f.commando) {
-    ctx.fillStyle = f.lampOn ? '#FFE2E6' : DANGER; ctx.beginPath(); ctx.arc(3.7, -2.2, 1.1, 0, TAU); ctx.fill();
+    ctx.fillStyle = f.lampOn ? '#FFE2E6' : TEL; ctx.beginPath(); ctx.arc(3.7, -2.2, 1.1, 0, TAU); ctx.fill();
     if (f.lampOn) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(getPuff('rgba(255,50,70,0.9)'), -2.3, -8.2, 12, 12); ctx.restore(); }
   }
   // shaded chunky torso

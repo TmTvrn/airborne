@@ -21,7 +21,6 @@ export const HAIR_DAY = 0.42, HAIR_DUSK = 1;
 export const TEL = '#FF3A22';
 export const TEL_HOT = '#FFF4EC';
 export const TEL_UNDER = 'rgba(14,4,6,0.8)';
-export const DANGER = TEL;
 
 export const still = () => reducedMotion?.matches === true;
 /** Smooth 0..1 pulse; steady when the player prefers reduced motion. */

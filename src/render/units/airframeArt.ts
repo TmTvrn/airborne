@@ -5,19 +5,21 @@ import { INK, INSIGNIA } from './palette.js';
 import { buildRim, cachedSrc, composeLayers, layerCanvas, paintSrc, procSrc } from './spriteLayers.js';
 
 export const GUNSHIP_W = 116, GUNSHIP_H = 40;
-/**
- * Attack gunship (nose left), built to read apart from the bulbous troop ship by silhouette alone:
- * a narrow tandem body (gunner low in front, pilot stepped up behind), stub wings carrying two
- * rocket pods, a long thin tail boom with a tall swept fin, skids, a chin gun and a shark mouth.
- * Painted dark: charcoal olive drab with near-black camo.
- */
-function paintGunship(x: CanvasRenderingContext2D) {
-  const ink = (w = 1.1) => { x.strokeStyle = INK; x.lineWidth = w; x.stroke(); };
+const inkStroke = (x: CanvasRenderingContext2D, width: number) => { x.strokeStyle = INK; x.lineWidth = width; x.stroke(); };
+
+/** Tall swept tail fin with a red tip. */
+function paintGunshipFin(x: CanvasRenderingContext2D) {
+  const ink = (width = 1.1) => inkStroke(x, width);
   // tail fin (tall, swept) with a red tip
   const fin = () => { x.beginPath(); x.moveTo(45, -4); x.lineTo(51, -19.5); x.lineTo(57.5, -19.5); x.lineTo(56.5, -2.5); x.closePath(); };
   fin(); x.fillStyle = '#34372A'; x.fill(); ink();
   x.save(); fin(); x.clip(); x.fillStyle = INSIGNIA; x.fillRect(48, -21, 12, 5.4); x.restore();
   fin(); ink();
+}
+
+/** Far rocket pod, then the narrow tandem fuselage and long thin boom with its camo. */
+function paintGunshipFuselage(x: CanvasRenderingContext2D) {
+  const ink = (width = 1.1) => inkStroke(x, width);
   // far rocket pod (behind the stub wing)
   x.beginPath(); x.roundRect(-8, 6.6, 15, 5, 2.4); x.fillStyle = '#1E1D1B'; x.fill(); ink(0.9);
   // narrow fuselage + long thin boom
@@ -42,6 +44,11 @@ function paintGunship(x: CanvasRenderingContext2D) {
   x.beginPath(); x.moveTo(-12, -10); x.lineTo(-13, 6.4); x.moveTo(9, -10); x.lineTo(9, 5); x.moveTo(16, -5.6); x.lineTo(16, 1.2); x.stroke();
   x.restore();
   body(); ink(1.2);
+}
+
+/** Engine hump intake and exhausts, and the two canopies. */
+function paintGunshipTopside(x: CanvasRenderingContext2D) {
+  const ink = (width = 1.1) => inkStroke(x, width);
   // engine intake + exhaust on the hump
   x.fillStyle = '#16140F'; x.beginPath(); x.ellipse(-5, -9.2, 2.2, 1.6, 0, 0, TAU); x.fill();
   x.fillStyle = '#211D1B'; x.beginPath(); x.ellipse(11, -8.6, 2.6, 1.8, 0.5, 0, TAU); x.fill();
@@ -52,6 +59,11 @@ function paintGunship(x: CanvasRenderingContext2D) {
   glass([-30.6, -5.2, -25.6, -11.6, -16.8, -11.8, -14.4, -9.2, -16.8, -6.4]);
   x.strokeStyle = 'rgba(190,240,250,0.7)'; x.lineWidth = 0.9;
   x.beginPath(); x.moveTo(-43, -5); x.lineTo(-40, -7); x.moveTo(-27, -9.6); x.lineTo(-24, -10.8); x.stroke();
+}
+
+/** Stub wing, near rocket pod, pylon and chin gun. */
+function paintGunshipArms(x: CanvasRenderingContext2D) {
+  const ink = (width = 1.1) => inkStroke(x, width);
   // stub wing (a swept plate across the body) + near rocket pod with red warhead tips
   x.beginPath(); x.moveTo(-17, 0.6); x.lineTo(7, -0.6); x.lineTo(12, 4); x.lineTo(-13, 6); x.closePath();
   x.fillStyle = '#2F3225'; x.fill(); ink(1);
@@ -65,6 +77,10 @@ function paintGunship(x: CanvasRenderingContext2D) {
   x.strokeStyle = INK; x.lineWidth = 2.6; x.beginPath(); x.moveTo(-41, 7.6); x.lineTo(-52, 10.6); x.stroke();
   x.strokeStyle = '#4B4D52'; x.lineWidth = 1.2; x.beginPath(); x.moveTo(-42, 7.6); x.lineTo(-51.4, 10.3); x.stroke();
   x.beginPath(); x.arc(-40, 7, 3.2, 0, TAU); x.fillStyle = '#232325'; x.fill(); ink(1);
+}
+
+/** Skids and the shark mouth on the nose. */
+function paintGunshipUnderside(x: CanvasRenderingContext2D) {
   // skids (thin, well below the slim body)
   x.strokeStyle = INK; x.lineWidth = 1.6;
   x.beginPath(); x.moveTo(-27, 6.2); x.lineTo(-29, 15.6); x.moveTo(3, 5.4); x.lineTo(5, 15.6);
@@ -76,12 +92,32 @@ function paintGunship(x: CanvasRenderingContext2D) {
   for (let i = 0; i <= 6; i++) x.lineTo(-53.6 + i * 1.4, i % 2 ? 5.3 : 3.8);
   x.stroke();
   x.fillStyle = '#FFF4E6'; x.beginPath(); x.arc(-49.6, 0.9, 0.9, 0, TAU); x.fill();
+}
+
+/** Boom band, roundel and horizontal stabiliser. */
+function paintGunshipTailMarks(x: CanvasRenderingContext2D) {
+  const ink = (width = 1.1) => inkStroke(x, width);
   // boom band + roundel
   x.fillStyle = INK; x.fillRect(22.6, -5.6, 3.4, 6.4); x.fillStyle = INSIGNIA; x.fillRect(23.2, -5.4, 2.2, 6);
   roundel(x, 33, -2.4, 2.4, false);
   // horizontal stabiliser
   x.beginPath(); x.moveTo(40, -0.6); x.lineTo(48, -2); x.lineTo(49.4, 0.6); x.lineTo(41, 1.8); x.closePath();
   x.fillStyle = '#34372A'; x.fill(); ink(0.9);
+}
+
+/**
+ * Attack gunship (nose left), built to read apart from the bulbous troop ship by silhouette alone:
+ * a narrow tandem body (gunner low in front, pilot stepped up behind), stub wings carrying two
+ * rocket pods, a long thin tail boom with a tall swept fin, skids, a chin gun and a shark mouth.
+ * Painted dark: charcoal olive drab with near-black camo.
+ */
+function paintGunship(x: CanvasRenderingContext2D) {
+  paintGunshipFin(x);
+  paintGunshipFuselage(x);
+  paintGunshipTopside(x);
+  paintGunshipArms(x);
+  paintGunshipUnderside(x);
+  paintGunshipTailMarks(x);
 }
 
 export const FJET_W = 92, FJET_H = 34;

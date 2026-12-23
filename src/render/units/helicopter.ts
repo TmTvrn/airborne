@@ -9,7 +9,7 @@ import { GUNSHIP_H, GUNSHIP_W, gunshipSrc } from './airframeArt.js';
 import { drawSplit, drawUnit } from './drawUnit.js';
 import { damageLeak, muzzleFlash, strobe } from './glyphs.js';
 import { frame } from './hud.js';
-import { DANGER, INK, blink, pulse, still } from './palette.js';
+import { TEL, INK, blink, pulse, still } from './palette.js';
 import type { Src } from './spriteLayers.js';
 import type { BaseUnit } from './unitNames.js';
 import { strength } from './telegraph/ranking.js';
@@ -151,5 +151,5 @@ function drawJumpLamp(ctx: CanvasRenderingContext2D, h: Helicopter, G: HeliGeo) 
     ctx.restore();
   }
   ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(x, y, 2.7, 0, TAU); ctx.fill();
-  ctx.fillStyle = on ? '#FFE2E6' : DANGER; ctx.beginPath(); ctx.arc(x, y, 1.8, 0, TAU); ctx.fill();
+  ctx.fillStyle = on ? '#FFE2E6' : TEL; ctx.beginPath(); ctx.arc(x, y, 1.8, 0, TAU); ctx.fill();
 }

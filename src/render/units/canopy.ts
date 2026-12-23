@@ -3,7 +3,7 @@ import { TAU } from '../common.js';
 import { atlasSprite, bakeAtlasSprite, drawAtlasSpriteRotated } from './atlas.js';
 import { INK, INSIGNIA } from './palette.js';
 
-export type CanopyKind = 'trooper' | 'officer' | 'commando' | 'cargo';
+type CanopyKind = 'trooper' | 'officer' | 'commando' | 'cargo';
 interface CanopyColors { cloth: string; panel: string; shade: string; index: number; }
 const COLOURS: Record<CanopyKind, CanopyColors> = {
   trooper: { cloth: '#F4EEE2', panel: INSIGNIA, shade: '#D9CFBD', index: 0 },

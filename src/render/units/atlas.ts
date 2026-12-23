@@ -8,7 +8,7 @@ export interface AtlasSprite {
   readonly sx: number; readonly sy: number; readonly w: number; readonly h: number; readonly ox: number; readonly oy: number;
 }
 
-const MAX_SHEETS = 3;
+const MAX_SHEETS = 2;
 /** puffCache entry that disappears when the render caches are reset (context restore). */
 const TOKEN = 'atlas:token';
 
@@ -30,7 +30,9 @@ export function syncAtlas(ctx: CanvasRenderingContext2D) {
   const m = ctx.getTransform();
   if (m.a !== view.a || m.d !== view.d || !puffCache.has(TOKEN)) {
     clear(); sheets.length = 0;
-    puffCache.set(TOKEN, document.createElement('canvas'));
+    const token = document.createElement('canvas');
+    token.width = token.height = 1;
+    puffCache.set(TOKEN, token);
   }
   view.a = m.a; view.d = m.d; view.e = m.e; view.f = m.f;
 }

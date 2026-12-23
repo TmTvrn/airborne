@@ -9,13 +9,12 @@ type Points = ReadonlyArray<readonly [x: number, y: number]>;
 const JET_FIRES: Points = [[42, 3], [8, 2]];
 const TRANSPORT_FIRES: Points = [[-39, -5], [-32, 14], [35, -2]];
 /** The first helicopter fire sits at the break, which depends on the model. */
-const TROOP_FIRES: [number, number][] = [[0, -1], [-4, -12]], GUNSHIP_FIRES: [number, number][] = [[0, -1], [-4, -12]];
+const HELI_FIRES: [number, number][] = [[0, -1], [-4, -12]];
 function fires(c: Aircraft): Points {
   if (c.kind === 'jet') return JET_FIRES;
   if (c.kind === 'transport') return TRANSPORT_FIRES;
-  const gunship = c.variant === 'gunship', pts = gunship ? GUNSHIP_FIRES : TROOP_FIRES;
-  pts[0]![0] = heliGeo(gunship).brk - 3;
-  return pts;
+  HELI_FIRES[0]![0] = heliGeo(c.variant === 'gunship').brk - 3;
+  return HELI_FIRES;
 }
 
 export function drawAirframeFire(ctx: CanvasRenderingContext2D, c: Aircraft, x: number, y: number, rot: number) {

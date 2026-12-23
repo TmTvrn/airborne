@@ -5,7 +5,7 @@ import { TAU, clock, getPuff } from '../common.js';
 import { JET_STRETCH_X, JET_STRETCH_Y } from './airGeometry.js';
 import { drawUnit } from './drawUnit.js';
 import { damageLeak, flameCone, strobe } from './glyphs.js';
-import { DANGER, INK, blink, still } from './palette.js';
+import { TEL, INK, blink, still } from './palette.js';
 import { type Src, cachedSrc, procSrc } from './spriteLayers.js';
 import { strength } from './telegraph/ranking.js';
 
@@ -67,5 +67,5 @@ function drawSeeker(ctx: CanvasRenderingContext2D, j: Jet) {
   ctx.globalAlpha = 0.45 + 0.55 * Math.min(1, s * 1.6);
   ctx.drawImage(getPuff('rgba(255,50,80,0.95)'), X(0.34) - 11, Y(0.84) - 11, 22, 22);
   ctx.restore();
-  ctx.fillStyle = blink(14, 0.5) ? '#FFF2F4' : DANGER; ctx.beginPath(); ctx.arc(X(0.34), Y(0.84), 3.2, 0, TAU); ctx.fill();
+  ctx.fillStyle = blink(14, 0.5) ? '#FFF2F4' : TEL; ctx.beginPath(); ctx.arc(X(0.34), Y(0.84), 3.2, 0, TAU); ctx.fill();
 }
