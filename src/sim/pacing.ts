@@ -81,4 +81,4 @@ export const PRESSURE_BY_SANDBAGS: Readonly<Record<1 | 2 | 3, number>> = { 3: 1,
 export const GROUND_ASSAULT_GAP = 4.2;
 
 /** The one dead-air rule: after the field has been clear this long, the next wave (or a filler wave) arrives. */
-export const BREATHER_SECONDS = 3.5;
+export const BREATHER_SECONDS = 2.2;

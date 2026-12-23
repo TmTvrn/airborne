@@ -59,10 +59,11 @@ const wave = (at: number, ...units: UnitSpec[]): Wave => ({ at, units });
 
 export const WAVES: readonly Wave[] = [
   // CONTACT: troop ships only. Learn to lead a target and cut chutes.
-  wave(2, troops(1, 2, 1, 0, 1)),
-  wave(11, troops(1, 2, 2)),
-  wave(20, troops(2, 2, 1)),
-  wave(29, troops(2, 2, 2)),
+  wave(1, troops(1, 2, 2, 0, 1)),
+  wave(7, troops(2, 2, 1)),
+  wave(14, troops(1, 3, 2), troops(1, 2, 1, 2.5)),
+  wave(22, troops(2, 2, 2)),
+  wave(29, troops(3, 2, 1)),
   // HEAVY DROP: first armor (the mortar), then a charge, then the first gunship.
   wave(37, transport(1), troops(1, 2, 1, 4)),
   wave(49, squad(3), troops(1, 2, 2, 2)),
