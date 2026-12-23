@@ -5,13 +5,24 @@ import { TAU, clock, fract } from '../../common.js';
 import { TEL, blink, pulse, still } from '../palette.js';
 import { queueTag } from './labels.js';
 import { mineLanding, scratch } from './layout.js';
-import { yieldLine } from './lineGaps.js';
+import { yieldingPath } from './lineGaps.js';
 import { PIT_CX, PIT_CY, PIT_RX, PIT_RY, inStandoff, trimToStandoff } from './pitGeometry.js';
 import { type ThreatView, labelAlpha, lineA, telA, telW } from './ranking.js';
 import { candy, lineArrow } from './shapes.js';
 
 /** An armed mine shows its blast radius only in its last moments before impact. */
 export const MINE_RING_ETA = 1.25;
+
+/** A circle of radius `r` about the mine as a path, broken where it would cross the pit. */
+function ringClearOfPit(ctx: CanvasRenderingContext2D, m: AirMine, r: number) {
+  ctx.beginPath();
+  let down = false;
+  for (let i = 0; i <= 72; i++) {
+    const t = i / 72 * TAU, x = m.x + Math.cos(t) * r, y = m.y + Math.sin(t) * r;
+    if (((x - PIT_CX) / (PIT_RX + 10)) ** 2 + ((y - PIT_CY) / (PIT_RY + 10)) ** 2 <= 1) { down = false; continue; }
+    if (down) ctx.lineTo(x, y); else { ctx.moveTo(x, y); down = true; }
+  }
+}
 
 /**
  * Armed mine drifting onto the pit, marked from the moment it drops (mine class): a vertical drop
@@ -25,18 +36,9 @@ export function drawMineThreat(ctx: CanvasRenderingContext2D, m: AirMine, v: Thr
     // blast radius in its last moments, broken where it would cross the pit (never drawn over the gun or crew)
     const R = UNITS.airMineRadius, q = still() ? 0.35 : fract(clock * 1.4 + m.id * 0.31);
     ctx.globalAlpha = 0.95 * ring;
-    const clearOfPit = (r: number) => {
-      ctx.beginPath();
-      let down = false;
-      for (let i = 0; i <= 72; i++) {
-        const t = i / 72 * TAU, x = m.x + Math.cos(t) * r, y = m.y + Math.sin(t) * r;
-        if (((x - PIT_CX) / (PIT_RX + 10)) ** 2 + ((y - PIT_CY) / (PIT_RY + 10)) ** 2 <= 1) { down = false; continue; }
-        if (down) ctx.lineTo(x, y); else { ctx.moveTo(x, y); down = true; }
-      }
-    };
-    clearOfPit(R); candy(ctx, 2.4, -24, blink(8, 0.5), 14);
+    ringClearOfPit(ctx, m, R); candy(ctx, 2.4, -24, blink(8, 0.5), 14);
     ctx.strokeStyle = `rgba(255,120,90,${0.6 * (1 - q)})`; ctx.lineWidth = 2;
-    clearOfPit(R * (1 - q * 0.8)); ctx.stroke();
+    ringClearOfPit(ctx, m, R * (1 - q * 0.8)); ctx.stroke();
   }
   const [lx, ly] = mineLanding(m);
   const pk = pulse(8, m.id);
@@ -49,7 +51,7 @@ export function drawMineThreat(ctx: CanvasRenderingContext2D, m: AirMine, v: Thr
     if (!v.hasLine) { scratch.length = 0; scratch.push(x0, y0, lx, y1); trimToStandoff(scratch); P = scratch; }
     if (P.length >= 4) {
       ctx.globalAlpha = Math.max(lineA(s), 0.8);
-      yieldLine(ctx, P, v.hasLine ? v.rank : 99, () => candy(ctx, top ? telW(s, 2.8) : 1.9, 70, false, 9));
+      yieldingPath(ctx, P, v.hasLine ? v.rank : 99); candy(ctx, top ? telW(s, 2.8) : 1.9, 70, false, 9);
       if (inStandoff(lx, ly - 8)) lineArrow(ctx, P, top ? 11 : 8, false);
     }
     ctx.globalAlpha = Math.max(a, 0.85);

@@ -8,7 +8,7 @@ import { GUN_GEO } from '../helicopter.js';
 import { TEL, blink, pulse, still } from '../palette.js';
 import { edgeSource, jetSource } from './inbound.js';
 import { scratch } from './layout.js';
-import { yieldLine } from './lineGaps.js';
+import { yieldingPath } from './lineGaps.js';
 import { chevronRing, jetBrackets, missileRing } from './marks.js';
 import { inPit, inStandoff, standoffEdge } from './pitGeometry.js';
 import { type ThreatView, lineA, ranked, telA, telW } from './ranking.js';
@@ -38,7 +38,7 @@ export function drawJetThreat(ctx: CanvasRenderingContext2D, j: Jet, v: ThreatVi
   if (nose + 12 > W - 30) edgeSource(ctx, j.y, 'jet', hot, Math.max(a, 0.9));
   if (v.hasLine) {
     ctx.globalAlpha = lineA(s);
-    yieldLine(ctx, v.pts, v.rank, () => candy(ctx, telW(s, lock ? 3.4 : 3), lock ? 280 : 170, hot, lock ? 8 : 11));
+    yieldingPath(ctx, v.pts, v.rank); candy(ctx, telW(s, lock ? 3.4 : 3), lock ? 280 : 170, hot, lock ? 8 : 11);
     lineArrow(ctx, v.pts, lock ? 13 : 11, hot);
   } else if (a > 0.03) {
     // still crossing the edge: no seek line yet, its inbound lane runs on ahead of the nose
@@ -52,6 +52,12 @@ export function drawJetThreat(ctx: CanvasRenderingContext2D, j: Jet, v: ThreatVi
     inked(ctx, TEL, 3);
   }
   ctx.restore();
+}
+
+/** True if a sooner missile flies close by (it takes the full lock ring). */
+function nearerMissileBeside(pr: EnemyProjectile, eta: number) {
+  for (const o of ranked) if (o.kind === 'missile' && o.id !== pr.id && o.eta < eta && Math.hypot(o.x - pr.x, o.y - pr.y) < 52) return true;
+  return false;
 }
 
 /**
@@ -69,19 +75,19 @@ export function drawIncoming(ctx: CanvasRenderingContext2D, pr: EnemyProjectile,
   ctx.save();
   if (v.hasLine) {
     ctx.globalAlpha = lineA(s);
-    yieldLine(ctx, v.pts, v.rank, () => candy(ctx, telW(s, missile ? 3.2 : 2.6), 240, hot, 9));
+    yieldingPath(ctx, v.pts, v.rank); candy(ctx, telW(s, missile ? 3.2 : 2.6), 240, hot, 9);
     lineArrow(ctx, v.pts, missile ? 12 : 10, hot);
   }
   ctx.globalAlpha = Math.max(a, 0.9);
   // Two missiles flying together get one full lock ring (on the nearer one), not a knot of two.
-  const crowded = missile && ranked.some(o => o.kind === 'missile' && o.id !== pr.id && o.eta < v.eta && Math.hypot(o.x - pr.x, o.y - pr.y) < 52);
+  const crowded = missile && nearerMissileBeside(pr, v.eta);
   if (crowded) chevronRing(ctx, pr.x, pr.y, 13, 5, 1.8, pr.id, hot);
   else if (missile) missileRing(ctx, pr.x, pr.y, (s >= 0.5 ? 27 : 23) + pulse(12, pr.id) * 3, s >= 0.5 ? 2.6 : 2.2, pr.id, hot, etaFill(v));
   else {
     if (!(v.hasLine && a > 0.5) && !inStandoff(pr.x, pr.y)) {
       // short lead: where the rocket is heading
       const sp = Math.hypot(pr.vx, pr.vy) || 1, ux = pr.vx / sp, uy = pr.vy / sp, l = Math.min(74, d);
-      if (l > 34) { scratch.length = 0; scratch.push(pr.x + ux * 22, pr.y + uy * 22, pr.x + ux * l, pr.y + uy * l); yieldLine(ctx, scratch, 99, () => candy(ctx, 1.8, 120)); }
+      if (l > 34) { scratch.length = 0; scratch.push(pr.x + ux * 22, pr.y + uy * 22, pr.x + ux * l, pr.y + uy * l); yieldingPath(ctx, scratch, 99); candy(ctx, 1.8, 120); }
     }
     chevronRing(ctx, pr.x, pr.y, 17, 6.5, s >= 0.5 ? 2.4 : 2.1, pr.id, hot);
   }
@@ -96,7 +102,7 @@ export function drawGunshipLock(ctx: CanvasRenderingContext2D, h: Aircraft, v: T
   if (px - 8 > W - 30) edgeSource(ctx, py + 2, 'gunship', hot, Math.max(a, 0.9));
   if (v.hasLine) {
     ctx.globalAlpha = lineA(s);
-    yieldLine(ctx, v.pts, v.rank, () => candy(ctx, telW(s, 3), 160, hot, 8));
+    yieldingPath(ctx, v.pts, v.rank); candy(ctx, telW(s, 3), 160, hot, 8);
     lineArrow(ctx, v.pts, 11, hot);
   }
   ctx.globalAlpha = Math.max(a, 0.9);

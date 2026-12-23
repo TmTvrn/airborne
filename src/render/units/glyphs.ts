@@ -1,6 +1,7 @@
 // Small shared effects drawn on units: strobes, flame cones, warning plates, label plates, damage leaks, muzzle flashes.
 import { FONT_DISPLAY, TAU, clock, fract, getPuff } from '../common.js';
 import { CREAM, INK, PLATE, TEL, blink, still } from './palette.js';
+import { labelWidth } from './telegraph/textWidth.js';
 
 /** Blinking navigation strobe: a solid lamp that flares on a short duty cycle. */
 // (A small halo: big ones read as lens flares pasted over every airframe.)
@@ -74,8 +75,9 @@ export function hazard(ctx: CanvasRenderingContext2D, x: number, y: number, r: n
 
 /** Small stencilled label on a dark plate (telegraph captions such as "AIR MINE"). */
 export function tag(ctx: CanvasRenderingContext2D, x: number, y: number, text: string, edge: string = TEL, size = 10, ink: string = CREAM) {
-  ctx.font = `900 ${size}px ${FONT_DISPLAY}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  const w = ctx.measureText(text).width + 10, h = size + 6;
+  const font = `900 ${size}px ${FONT_DISPLAY}`;
+  const w = labelWidth(ctx, font, text) + 10, h = size + 6;
+  ctx.font = font; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillStyle = PLATE;
   ctx.beginPath(); ctx.roundRect(x - w / 2, y - h / 2, w, h, 3); ctx.fill();
   ctx.strokeStyle = edge; ctx.lineWidth = 1.5; ctx.stroke();

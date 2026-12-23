@@ -18,11 +18,14 @@ export function chevron(ctx: CanvasRenderingContext2D, x: number, y: number, siz
 /** Four L-shaped corner brackets around (x,y), rotated by `rot` (adds to the current path). */
 export function brackets(ctx: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number, rot: number, arm: number) {
   const c = Math.cos(rot), s = Math.sin(rot);
-  const P = (px: number, py: number): [number, number] => [x + px * c - py * s, y + px * s + py * c];
   ctx.beginPath();
-  for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) {
-    const a = P(sx * rx, sy * ry - sy * arm), b = P(sx * rx, sy * ry), d = P(sx * rx - sx * arm, sy * ry);
-    ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(d[0], d[1]);
+  for (let i = 0; i < 4; i++) {
+    const sx = i === 1 || i === 2 ? 1 : -1, sy = i < 2 ? -1 : 1;
+    // the corner, then a point one arm-length back along each edge
+    const px = sx * rx, py = sy * ry, ax = py - sy * arm, bx = px - sx * arm;
+    ctx.moveTo(x + px * c - ax * s, y + px * s + ax * c);
+    ctx.lineTo(x + px * c - py * s, y + px * s + py * c);
+    ctx.lineTo(x + bx * c - py * s, y + bx * s + py * c);
   }
 }
 
@@ -30,6 +33,14 @@ export function brackets(ctx: CanvasRenderingContext2D, x: number, y: number, rx
 export function inked(ctx: CanvasRenderingContext2D, col: string, width: number, under = 3) {
   ctx.strokeStyle = TEL_UNDER; ctx.lineWidth = width + under; ctx.stroke();
   ctx.strokeStyle = col; ctx.lineWidth = width; ctx.stroke();
+}
+
+export const NO_DASH: number[] = [];
+const candyDashes = new Map<number, number[]>();
+function candyDash(seg: number) {
+  let d = candyDashes.get(seg);
+  if (!d) candyDashes.set(seg, d = [seg, seg * 0.72]);
+  return d;
 }
 
 /**
@@ -40,13 +51,13 @@ export function inked(ctx: CanvasRenderingContext2D, col: string, width: number,
  */
 export function candy(ctx: CanvasRenderingContext2D, width: number, speed = 90, flash = false, seg = 9) {
   const cap = ctx.lineCap;
-  ctx.setLineDash([]);
+  ctx.setLineDash(NO_DASH);
   ctx.strokeStyle = TEL_UNDER; ctx.lineWidth = width + 2.4; ctx.stroke();
   ctx.strokeStyle = flash ? TEL : TEL_HOT; ctx.lineWidth = width; ctx.stroke();
   ctx.lineCap = 'butt';
-  ctx.setLineDash([seg, seg * 0.72]); ctx.lineDashOffset = still() ? 0 : -clock * speed;
+  ctx.setLineDash(candyDash(seg)); ctx.lineDashOffset = still() ? 0 : -clock * speed;
   ctx.strokeStyle = flash ? TEL_HOT : TEL; ctx.lineWidth = Math.max(1.3, width * 0.74); ctx.stroke();
-  ctx.setLineDash([]); ctx.lineDashOffset = 0;
+  ctx.setLineDash(NO_DASH); ctx.lineDashOffset = 0;
   ctx.lineCap = cap;
 }
 
@@ -69,7 +80,6 @@ export function lineArrow(ctx: CanvasRenderingContext2D, p: ArrayLike<number>, s
   ctx.lineJoin = 'round';
   ctx.strokeStyle = TEL_UNDER; ctx.lineWidth = 3.4; ctx.stroke();
   ctx.fillStyle = hot ? TEL_HOT : TEL; ctx.fill();
-  ctx.lineJoin = 'round';
 }
 /**
  * Countdown ring on the threat itself (time to impact or to firing): a dark track, a faint full ring and a

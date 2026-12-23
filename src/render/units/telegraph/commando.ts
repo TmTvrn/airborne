@@ -2,16 +2,19 @@
 import { clamp } from '../../../collision.js';
 import { UNITS, W, groundAt } from '../../../config.js';
 import type { Aircraft, Trooper } from '../../../types.js';
-import { FONT_DISPLAY, TAU, clock, drawAlertDiamond } from '../../common.js';
+import { FONT_DISPLAY, TAU, clock } from '../../common.js';
 import { heliGeo } from '../helicopter.js';
 import { daggerChip } from '../icons.js';
 import { TEL, TEL_HOT, TEL_UNDER, blink, pulse, still } from '../palette.js';
 import { laneDepthR } from '../trooperLook.js';
-import { queueLabel, queueTag } from './labels.js';
+import { queueDiamond, queueTag } from './labels.js';
+import { labelWidth } from './textWidth.js';
 import { DROP_X } from './layout.js';
-import { yieldLine } from './lineGaps.js';
+import { yieldingPath } from './lineGaps.js';
 import { type ThreatView, labelAlpha, lineA, telA, telW } from './ranking.js';
-import { candy, chevron, inked } from './shapes.js';
+import { NO_DASH, candy, chevron, inked } from './shapes.js';
+
+const FUSE_DASH = [5, 4];
 
 /** Commando drop zone: a ground ring on the knoll with a drop chevron. */
 export function drawDropZone(ctx: CanvasRenderingContext2D, x: number, a: number) {
@@ -39,7 +42,7 @@ export function drawCommandoCarrier(ctx: CanvasRenderingContext2D, h: Aircraft &
     if (v.hasLine) {
       ctx.save(); ctx.globalAlpha = lineA(s);
       ctx.lineCap = 'round';
-      yieldLine(ctx, v.pts, v.rank, () => candy(ctx, telW(s, 2.6), 90, false, 8));
+      yieldingPath(ctx, v.pts, v.rank); candy(ctx, telW(s, 2.6), 90, false, 8);
       ctx.restore();
     }
     if (h.x < W + 20) drawDropZone(ctx, dz, a);
@@ -47,7 +50,7 @@ export function drawCommandoCarrier(ctx: CanvasRenderingContext2D, h: Aircraft &
   // inbound to the drop: the "!" diamond rides just above the rotor (nudged clear of other labels)
   if (h.x > dz - 10 && h.x < W - 6) {
     const k = pulse(7), sc = 0.82 + k * 0.06, top = h.y + G.my - 4;
-    queueLabel(h.x + G.mx, top - 14, 26, 26, Math.max(0.8, a), (lx, ly) => drawAlertDiamond(ctx, lx, ly, TEL, '!', sc));
+    queueDiamond(h.x + G.mx, top - 14, Math.max(0.8, a), sc);
   }
 }
 
@@ -61,7 +64,7 @@ export function drawLedgeDanger(ctx: CanvasRenderingContext2D, t: Trooper, s: nu
     ctx.save(); ctx.globalAlpha = a;
     ctx.lineCap = 'round';
     ctx.beginPath(); ctx.arc(t.x, cy, 26, 0, TAU); ctx.strokeStyle = TEL_UNDER; ctx.lineWidth = 8; ctx.stroke();
-    ctx.setLineDash([5, 4]); ctx.strokeStyle = 'rgba(255,58,34,0.45)'; ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]);
+    ctx.setLineDash(FUSE_DASH); ctx.strokeStyle = 'rgba(255,58,34,0.45)'; ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash(NO_DASH);
     ctx.beginPath(); ctx.arc(t.x, cy, 26, -Math.PI / 2, -Math.PI / 2 + TAU * (1 - k));
     ctx.strokeStyle = on ? TEL_HOT : TEL; ctx.lineWidth = 4; ctx.stroke();
     // fuse spark at the burning end of the ring
@@ -69,8 +72,7 @@ export function drawLedgeDanger(ctx: CanvasRenderingContext2D, t: Trooper, s: nu
     ctx.fillStyle = '#FFF4C0'; ctx.beginPath(); ctx.arc(fx, fy, 3.2, 0, TAU); ctx.fill();
     ctx.restore();
     // label to the right of the fuse ring (away from the gun and the pit bracket corners)
-    ctx.font = `900 9px ${FONT_DISPLAY}`;
-    const w = ctx.measureText('SATCHEL CHARGE').width + 10;
+    const w = labelWidth(ctx, `900 9px ${FONT_DISPLAY}`, 'SATCHEL CHARGE') + 10;
     queueTag(ctx, t.x + 34 + w / 2, cy - 6, 'SATCHEL CHARGE', on ? TEL_HOT : TEL, labelAlpha(s), 9);
   }
   // later ranks: the dagger chip rides above the saboteur instead (one label per threat)

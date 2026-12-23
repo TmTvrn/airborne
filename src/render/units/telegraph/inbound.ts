@@ -14,8 +14,10 @@ import { markerAlpha, telA, telW } from './ranking.js';
 import { candy, chevron, inked } from './shapes.js';
 
 /** Colour per inbound type: jet red, gunship orange, troop helicopter amber, transport sand (a commando carrier: red dagger). */
-const EDGE_COL: Record<'jet' | 'gunship' | 'heli' | 'transport', string> = { jet: TEL, gunship: '#FF8A2A', heli: AMBER, transport: '#F2DDB0' };
-const edgeSlots: Array<[number, number]> = [];
+type Inbound = 'jet' | 'gunship' | 'heli' | 'transport';
+const EDGE_COL: Record<Inbound, string> = { jet: TEL, gunship: '#FF8A2A', heli: AMBER, transport: '#F2DDB0' };
+/** Altitude bands (flat y0, y1 pairs) already taken at the right edge this frame. */
+const taken: number[] = [];
 const edgeList: Aircraft[] = [];
 
 /** Small pointed chip on the right edge at an inbound hostile's altitude: chevron + type glyph. */
@@ -34,35 +36,53 @@ function edgeChip(ctx: CanvasRenderingContext2D, y: number, id: IconId, col: str
   chevron(ctx, x - 25 - slide, y, 7, Math.PI); inked(ctx, col, 2, 2.6);
 }
 
-/** Inbound hostiles about to enter from the right: an edge chip at their altitude, colour-coded by type. */
-export function drawInboundEdge(ctx: CanvasRenderingContext2D, g: Game) {
-  edgeSlots.length = 0; edgeList.length = 0;
+function bandFree(y0: number, y1: number) {
+  for (let i = 0; i < taken.length; i += 2) if (y1 > taken[i]! && y0 < taken[i + 1]!) return false;
+  return true;
+}
+/** The nearest free chip altitude to `y0` (above or below anything already at the edge), or NaN. */
+function freeAltitude(y0: number) {
+  for (let d = 0; d <= 60; d += 4) {
+    if (bandFree(y0 - d - 11, y0 - d + 11) && y0 - d >= 20) return y0 - d;
+    if (bandFree(y0 + d - 11, y0 + d + 11) && y0 + d <= 486) return y0 + d;
+  }
+  return NaN;
+}
+
+/** Reserves the bands of what already shows at the edge and collects the airframes still to enter. */
+function surveyEdge(g: Game) {
+  taken.length = 0; edgeList.length = 0;
   for (const c of g.aircraft) {
     if (!c.alive) continue;
     // a jet's own warning (hazard plate, lane, JET label) owns its altitude band
-    if (c.kind === 'jet' && c.state === 'warning') { edgeSlots.push([c.altitude - 26, c.altitude + 30]); continue; }
+    if (c.kind === 'jet' && c.state === 'warning') { taken.push(c.altitude - 26, c.altitude + 30); continue; }
     const [hw, hh] = airHalf(c);
     const nose = c.x - hw;
     // an airframe already on screen at the edge keeps its own altitude band clear of chips
-    if (nose <= W - 8) { if (c.x + hw > W - 50) edgeSlots.push([c.y - hh - 4, c.y + hh + 4]); continue; }
+    if (nose <= W - 8) { if (c.x + hw > W - 50) taken.push(c.y - hh - 4, c.y + hh + 4); continue; }
     if (c.state !== 'dying' && nose < W + 240) edgeList.push(c);
   }
+}
+
+function inboundChip(ctx: CanvasRenderingContext2D, c: Aircraft, y: number) {
+  const commando = c.kind === 'helicopter' && c.commando && !c.commandoDone;
+  const type: Inbound = c.kind === 'transport' ? 'transport' : c.kind === 'jet' ? 'jet' : c.variant === 'gunship' ? 'gunship' : 'heli';
+  const half = c.kind === 'transport' ? 92 : c.kind === 'jet' ? JET_HALF : 42;
+  const near = 1 - clamp((c.x - half - W) / 240, 0, 1);
+  edgeChip(ctx, y, commando ? 'commando' : type, commando ? TEL : EDGE_COL[type], 0.62 + 0.38 * near);
+}
+
+/** Inbound hostiles about to enter from the right: an edge chip at their altitude, colour-coded by type. */
+export function drawInboundEdge(ctx: CanvasRenderingContext2D, g: Game) {
+  surveyEdge(g);
   if (!edgeList.length) return;
   edgeList.sort((p, q) => p.y - q.y);
   ctx.save();
   for (const c of edgeList) {
-    // nearest free y to the inbound's altitude (above or below anything already at the edge)
-    const y0 = clamp(c.y, 24, 470);
-    const free = (y: number) => !edgeSlots.some(([a, b]) => y + 11 > a && y - 11 < b);
-    let y = NaN;
-    for (let d = 0; d <= 60; d += 4) { if (free(y0 - d) && y0 - d >= 20) { y = y0 - d; break; } if (free(y0 + d) && y0 + d <= 486) { y = y0 + d; break; } }
+    const y = freeAltitude(clamp(c.y, 24, 470));
     if (Number.isNaN(y)) continue;
-    edgeSlots.push([y - 11, y + 11]);
-    const commando = c.kind === 'helicopter' && c.commando && !c.commandoDone;
-    const id: IconId = commando ? 'commando' : c.kind === 'transport' ? 'transport' : c.kind === 'jet' ? 'jet' : c.variant === 'gunship' ? 'gunship' : 'heli';
-    const half = c.kind === 'transport' ? 92 : c.kind === 'jet' ? JET_HALF : 42;
-    const near = 1 - clamp((c.x - half - W) / 240, 0, 1);
-    edgeChip(ctx, y, id, commando ? TEL : EDGE_COL[id as keyof typeof EDGE_COL], 0.62 + 0.38 * near);
+    taken.push(y - 11, y + 11);
+    inboundChip(ctx, c, y);
   }
   ctx.restore();
 }

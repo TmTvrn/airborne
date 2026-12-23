@@ -5,11 +5,11 @@ import type { EnemyProjectile, Tank } from '../../../types.js';
 import { clock, fract } from '../../common.js';
 import { TEL, TEL_HOT, blink, pulse, still } from '../palette.js';
 import { scratch, shellEnd, shellPath, tankMuzzle } from './layout.js';
-import { alongPolyline, yieldLine } from './lineGaps.js';
+import { alongPolyline, yieldingPath } from './lineGaps.js';
 import { impactCross } from './marks.js';
 import { inPit, inStandoff, trimToStandoff } from './pitGeometry.js';
 import { type ThreatView, lineA, telA, telW } from './ranking.js';
-import { candy, chevron, countdownRing, inked, lineArrow } from './shapes.js';
+import { NO_DASH, candy, chevron, countdownRing, inked, lineArrow } from './shapes.js';
 
 /**
  * Tank shell in flight (shell class): its ballistic arc (mirrors the sim's shell gravity), traced
@@ -28,7 +28,7 @@ export function drawShellArc(ctx: CanvasRenderingContext2D, pr: EnemyProjectile,
   ctx.save();
   if (P.length >= 4) {
     ctx.globalAlpha = v.hasLine ? lineA(s) : 0.85;
-    yieldLine(ctx, P, v.hasLine ? v.rank : 99, () => candy(ctx, v.hasLine ? telW(s, 3) : 1.8, 200, false, 8));
+    yieldingPath(ctx, P, v.hasLine ? v.rank : 99); candy(ctx, v.hasLine ? telW(s, 3) : 1.8, 200, false, 8);
     if (cut) lineArrow(ctx, P, v.hasLine ? 11 : 8, hot);
   }
   // impact cross where it comes down short of the pit (a round bound for the pit ends in the arrowhead instead)
@@ -52,7 +52,7 @@ export function drawTankAim(ctx: CanvasRenderingContext2D, t: Tank, v: ThreatVie
   ctx.save();
   ctx.globalAlpha = lineA(s);
   // a heavy gun: the arc is drawn bold (above every explosion, on its dark underlay), fading only across the reticle
-  yieldLine(ctx, P, v.rank, () => candy(ctx, telW(s, 3.2 + 1 * k), 70 + 170 * k, flash, 10));
+  yieldingPath(ctx, P, v.rank); candy(ctx, telW(s, 3.2 + 1 * k), 70 + 170 * k, flash, 10);
   // a white-hot chevron running down the arc shows the direction of fire (a chevron, never a
   // round shape, so it cannot be mistaken for a real shell in flight)
   const [cx, cy, ang] = alongPolyline(P, still() ? 0.5 : 0.12 + 0.76 * fract(clock * 0.9 + t.id * 0.37));
@@ -64,12 +64,15 @@ export function drawTankAim(ctx: CanvasRenderingContext2D, t: Tank, v: ThreatVie
   ctx.restore();
 }
 
+const BEAM_CUTS = [0.45, 0.75, 1] as const, BEAM_FADE = [1, 0.55, 0.22] as const;
+const SIGHT_DASH = [1.6, 4.2];
+
 /**
  * Laser sight: a thin red line from the barrel along the gun's lay toward the pit (60-90 px, fading
  * out), on every loaded tank in range. `k` is how loaded it is; an aiming tank below the top two ranks
  * (`aiming`) burns brighter, longer and gets its muzzle ring, so every tank that can fire is marked.
  */
-function drawTankLaser(ctx: CanvasRenderingContext2D, t: Tank, k: number, aiming = false) {
+function drawTankLaser(ctx: CanvasRenderingContext2D, t: Tank, k: number, aiming: boolean) {
   if (k <= 0.02) return;
   const [mx, my] = tankMuzzle(t), c = Math.cos(t.barrel), sn = Math.sin(t.barrel);
   const len = aiming ? 92 : 58 + 26 * k;
@@ -77,20 +80,18 @@ function drawTankLaser(ctx: CanvasRenderingContext2D, t: Tank, k: number, aiming
   ctx.save();
   ctx.lineCap = 'round';
   // three fading lengths: the beam thins out away from the barrel
-  const cuts3 = [0.45, 0.75, 1] as const, fade = [1, 0.55, 0.22] as const;
   let from = 0.04;
   for (let i = 0; i < 3; i++) {
-    const to = cuts3[i]!;
+    const to = BEAM_CUTS[i]!;
     scratch.length = 0; scratch.push(mx + c * len * from, my + sn * len * from, mx + c * len * to, my + sn * len * to);
-    ctx.globalAlpha = k * fade[i]! * (aiming ? 0.95 : 0.74 + 0.2 * pk);
-    yieldLine(ctx, scratch, 99, () => {
-      // A loaded-but-idle sight is a dotted amber range-finder line, so it can never be read as a
-      // round in flight; only a gun actually being laid burns as a solid red line.
-      if (!aiming) ctx.setLineDash([1.6, 4.2]);
-      ctx.strokeStyle = 'rgba(16,4,4,0.5)'; ctx.lineWidth = aiming ? 3.6 : 3.1; ctx.stroke();
-      ctx.strokeStyle = aiming ? TEL : '#FFC550'; ctx.lineWidth = aiming ? 1.7 : 1.4; ctx.stroke();
-      ctx.setLineDash([]);
-    });
+    ctx.globalAlpha = k * BEAM_FADE[i]! * (aiming ? 0.95 : 0.74 + 0.2 * pk);
+    yieldingPath(ctx, scratch, 99);
+    // A loaded-but-idle sight is a dotted amber range-finder line, so it can never be read as a
+    // round in flight; only a gun actually being laid burns as a solid red line.
+    if (!aiming) ctx.setLineDash(SIGHT_DASH);
+    ctx.strokeStyle = 'rgba(16,4,4,0.5)'; ctx.lineWidth = aiming ? 3.6 : 3.1; ctx.stroke();
+    ctx.strokeStyle = aiming ? TEL : '#FFC550'; ctx.lineWidth = aiming ? 1.7 : 1.4; ctx.stroke();
+    ctx.setLineDash(NO_DASH);
     from = to;
   }
   if (aiming) {
