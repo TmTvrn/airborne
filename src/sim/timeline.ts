@@ -14,6 +14,9 @@ export const PHASES = [
   { start: PHASE_TIME.holdLine, name: 'HOLD THE LINE', subtitle: 'Everything they have left.' }
 ] as const;
 
+/** No charge forms before this: the opening teaches the guns, and early landers wait at the cactus. */
+export const FIRST_CHARGE_AT = PHASE_TIME.heavyDrop + 8;
+
 /** Countdown call-outs near the end, latest first (only the latest one reached is shown). */
 export const COUNTDOWN = [
   { at: 350, key: 'cd10', title: '10 SECONDS', sub: "Final push\u2014don't give an inch!" },

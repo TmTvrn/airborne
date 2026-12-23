@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../build/tsc/game.js';
-import { FIXED_DT, LIMITS, MISSION_SECONDS } from '../build/tsc/config.js';
+import { FIRST_CHARGE_AT, FIXED_DT, LIMITS, MISSION_SECONDS } from '../build/tsc/config.js';
 import { autopilot, resetAutopilot } from '../build/tsc/autopilot.js';
 
 /** The largest headroom any must-show particle asks of addParticle. */
@@ -85,4 +85,17 @@ test('a stick of paratroopers opens side by side, not in one column', () => {
   const [a, b] = g.troopers;
   assert.equal(a.carrier, b.carrier);
   assert.ok(Math.abs(a.x - b.x) > 16, `stick spread was only ${Math.abs(a.x - b.x).toFixed(1)} px`);
+});
+
+test('nobody charges the ridge while the player is still learning the guns', () => {
+  const input = { mouse: { x: 560, y: 120 }, fireHeld: false, focused: true };
+  for (const seed of [1, 7, 1984, 424242]) {
+    const g = new Game(() => seed);
+    let firstCharge = Infinity;
+    for (let i = 0; i < 60 * 90 && firstCharge === Infinity && g.status === 'active'; i++) {
+      g.update(input, FIXED_DT); g.consumeEvents();
+      if (g.banzai.length) firstCharge = g.elapsed;
+    }
+    assert.ok(firstCharge >= FIRST_CHARGE_AT, `seed ${seed}: a charge formed at ${firstCharge.toFixed(1)} s`);
+  }
 });

@@ -1,5 +1,5 @@
 // Banzai charges: soldiers at the cactus form a squad, wind up (the telegraph), then rush the knoll.
-import { BANZAI_FORM, GROUND_Y, RALLY_X } from '../config.js';
+import { BANZAI_FORM, FIRST_CHARGE_AT, GROUND_Y, RALLY_X } from '../config.js';
 import type { Game } from '../game.js';
 import type { BanzaiGroup, Trooper } from '../types.js';
 import { canLaunch } from './attackClock.js';
@@ -44,6 +44,7 @@ function jumpOffSpots(g: Game, n: number) {
 
 /** Soldiers ready at the cactus form a charge when the attack clock allows it. */
 function tryFormCharge(g: Game) {
+  if (g.elapsed < FIRST_CHARGE_AT) return;
   const ready = g.troopers.filter(t => t.alive && t.chargeGroup === null && t.state === 'rallied').sort(byChargeOrder);
   const officer = ready.some(t => t.officer);
   const size = officer ? Math.max(2, g.banzaiSize() - 1) : g.banzaiSize();
