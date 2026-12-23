@@ -3,7 +3,8 @@ import { clamp } from '../../collision.js';
 import { TAU, puffCache } from '../common.js';
 import { frame } from './hud.js';
 import { still } from './palette.js';
-import { type BaseUnit, type Layer, type Livery, PAD, SS, type Src, type UnitName, baseUnit, layerCanvas, unitLayer } from './spriteLayers.js';
+import { PAD, SS, type Src, layerCanvas, unitLayer } from './spriteLayers.js';
+import { type BaseUnit, type UnitName, baseUnit, wreckName, BASE_UNITS } from './unitNames.js';
 import { wreckSrc } from './wreckArt.js';
 
 /**
@@ -38,35 +39,36 @@ export const unitStyle = {
   /** Local y of the ground under a landed hull: its hit flash and sparks never go below it. */
   ground: Infinity
 };
+/** Lays a cached layer over the unit at `alpha` (of the incoming `base` alpha). */
+function blitOver(ctx: CanvasRenderingContext2D, c: HTMLCanvasElement | null, x0: number, y0: number, base: number, alpha: number) {
+  if (!c || alpha <= 0.01) return;
+  ctx.globalAlpha = base * clamp(alpha, 0, 1); ctx.drawImage(c, x0, y0, c.width / SS, c.height / SS);
+}
+
 /** Draws a cached unit centred at the origin: outlined base, dusk variant, far-lane haze, wreck and hit flash. */
-export function drawUnit(ctx: CanvasRenderingContext2D, name: UnitName, s: Src, livery: Livery, flash: number, dusk: number, haze = 0) {
-  const lost = frame.lost && livery === 'hostile';
-  const base0 = unitLayer(name, s, livery, lost ? 'lost' : 'base', unitStyle.tint);
+export function drawUnit(ctx: CanvasRenderingContext2D, name: UnitName, s: Src, flash: number, dusk: number, haze = 0) {
+  const lost = frame.lost, tint = unitStyle.tint;
+  const base0 = unitLayer(name, s, lost ? 'lost' : 'base', tint);
   if (!base0) return;
   const x0 = -(s.w / 2 + PAD), y0 = -(s.h / 2 + PAD), cw = base0.width / SS, ch = base0.height / SS;
   const base = ctx.globalAlpha;
   if (unitStyle.shadow > 0) {
     // slight drop shadow onto the airframe below (an overlap reads as intentional layering)
-    const sh = unitLayer(name, s, livery, 'shadow');
+    const sh = unitLayer(name, s, 'shadow');
     if (sh) { ctx.globalAlpha = base * unitStyle.shadow; ctx.drawImage(sh, x0 + 2.5, y0 + 4, cw, ch); ctx.globalAlpha = base; }
     unitStyle.shadow = 0;
   }
-  const over = (layer: Layer, k: number) => {
-    const c = unitLayer(name, s, livery, layer, unitStyle.tint);
-    if (!c || k <= 0.01) return;
-    ctx.globalAlpha = base * clamp(k, 0, 1); ctx.drawImage(c, x0, y0, cw, ch);
-  };
-  const wk = livery === 'hostile' ? clamp(unitStyle.wreck, 0, 1) : 0;
+  const wk = clamp(unitStyle.wreck, 0, 1);
   if (wk < 0.999) {
     // At full dusk the dusk layer covers the base completely: draw only it.
     if (dusk < 0.97) ctx.drawImage(base0, x0, y0, cw, ch);
-    if (dusk > 0.05) over(lost ? 'lostDusk' : 'dusk', dusk >= 0.97 ? 1 : dusk);
-    if (haze > 0.01) over(dusk > 0.5 ? 'hazeDusk' : 'haze', haze);
+    if (dusk > 0.05) blitOver(ctx, unitLayer(name, s, lost ? 'lostDusk' : 'dusk', tint), x0, y0, base, dusk >= 0.97 ? 1 : dusk);
+    if (haze > 0.01) blitOver(ctx, unitLayer(name, s, dusk > 0.5 ? 'hazeDusk' : 'haze'), x0, y0, base, haze);
   }
   if (wk > 0.001) {
     // the wreck: torn silhouette, dim ember rim, burnt body
     const bn = baseUnit(name), ws = wreckSrc(bn, s);
-    const wl = ws ? unitLayer(`w:${bn}`, ws, 'hostile', 'wreck') : null;
+    const wl = ws ? unitLayer(wreckName(bn), ws, 'wreck') : null;
     if (wl) { ctx.globalAlpha = base * wk; ctx.drawImage(wl, x0, y0, cw, ch); }
   }
   if (flash > 0.02) {
@@ -78,11 +80,10 @@ export function drawUnit(ctx: CanvasRenderingContext2D, name: UnitName, s: Src, 
     if (clipped) { ctx.save(); ctx.beginPath(); ctx.rect(x0 - 60, y0 - 60, cw + 120, unitStyle.ground - y0 + 60); ctx.clip(); }
     const prev = ctx.globalCompositeOperation;
     ctx.globalCompositeOperation = 'lighter';
-    // Capped at 55%: a full-strength additive tint drove big airframes to flat RGB 255 and erased
-    // their line art (Round 7 judge); the white ring + sparks carry the "hit" read.
-    over('tint', still() ? 0.3 : 0.4);
+    // Kept low: a full-strength additive tint drives big airframes to flat white and erases their line art.
+    blitOver(ctx, unitLayer(name, s, 'tint'), x0, y0, base, still() ? 0.3 : 0.4);
     ctx.globalCompositeOperation = prev;
-    over('ring', 0.6);
+    blitOver(ctx, unitLayer(name, s, 'ring'), x0, y0, base, 0.6);
     ctx.globalAlpha = base;
     if (!still()) hitSparks(ctx, Math.min(50, s.w * 0.56), Math.min(30, s.h * 0.7), flash, Math.round(s.w), unitStyle.ground < Infinity);
     if (clipped) ctx.restore();
@@ -90,9 +91,10 @@ export function drawUnit(ctx: CanvasRenderingContext2D, name: UnitName, s: Src, 
   ctx.globalAlpha = base;
 }
 
+const BREAK_TEETH = [[2, -0.5], [-2.4, -0.28], [2.2, -0.08], [-1.8, 0.12], [2.6, 0.3], [-1, 0.5]] as const;
 /** Jagged break line at x = bx from top to bottom (adds to the current path). */
 function breakEdge(ctx: CanvasRenderingContext2D, bx: number, top: number, bot: number, down: boolean) {
-  const teeth = [[2, -0.5], [-2.4, -0.28], [2.2, -0.08], [-1.8, 0.12], [2.6, 0.3], [-1, 0.5]] as const;
+  const teeth = BREAK_TEETH;
   const span = bot - top;
   if (down) { ctx.lineTo(bx + 2, top); for (const [dx, f] of teeth) ctx.lineTo(bx + dx, top + span * (f + 0.5)); ctx.lineTo(bx - 1, bot); }
   else { ctx.lineTo(bx - 1, bot); for (let i = teeth.length - 1; i >= 0; i--) { const [dx, f] = teeth[i]!; ctx.lineTo(bx + dx, top + span * (f + 0.5)); } ctx.lineTo(bx + 2, top); }
@@ -103,12 +105,14 @@ function piecePath(ctx: CanvasRenderingContext2D, s: Src, bx: number, tail: bool
   const hw = s.w / 2 + PAD + 3, top = -s.h / 2 - PAD - 3, bot = s.h / 2 + PAD + 3;
   ctx.beginPath(); ctx.moveTo(tail ? hw + 2 : -hw, top); breakEdge(ctx, bx, top, bot, true); ctx.lineTo(tail ? hw + 2 : -hw, bot); ctx.closePath();
 }
+const pieceKeys = (end: string) => Object.fromEntries(BASE_UNITS.map(n => [n, `unit:w:${n}:${end}`])) as Record<BaseUnit, string>;
+const FRONT_KEYS = pieceKeys('front'), TAIL_KEYS = pieceKeys('tail');
 /** The burnt-out wreck of a unit cut into its front or tail piece, baked once (no clip mask at draw time). */
 function wreckPiece(name: BaseUnit, s: Src, bx: number, tail: boolean): HTMLCanvasElement | null {
-  const key = `unit:w:${name}:piece${tail ? 1 : 0}`;
+  const key = (tail ? TAIL_KEYS : FRONT_KEYS)[name];
   const hit = puffCache.get(key);
   if (hit) return hit;
-  const ws = wreckSrc(name, s), whole = ws ? unitLayer(`w:${name}`, ws, 'hostile', 'wreck') : null;
+  const ws = wreckSrc(name, s), whole = ws ? unitLayer(wreckName(name), ws, 'wreck') : null;
   if (!whole) return null;
   const [c, x] = layerCanvas(s);
   if (x) {
@@ -127,12 +131,13 @@ function wreckPiece(name: BaseUnit, s: Src, bx: number, tail: boolean): HTMLCanv
 export function drawSplit(ctx: CanvasRenderingContext2D, name: BaseUnit, src: Src, bx: number, dx: number, dy: number, rot: number, flash: number, dusk: number) {
   const baked = unitStyle.wreck >= 0.999 && flash < 0.02;
   const x0 = -(src.w / 2 + PAD), y0 = -(src.h / 2 + PAD);
-  for (const tail of [true, false]) {
+  for (let piece = 0; piece < 2; piece++) {
+    const tail = piece === 0;
     ctx.save();
     if (tail) { ctx.translate(bx + dx, dy); ctx.rotate(rot); ctx.translate(-bx, 0); }
     const c = baked ? wreckPiece(name, src, bx, tail) : null;
     if (c) ctx.drawImage(c, x0, y0, c.width / SS, c.height / SS);
-    else { piecePath(ctx, src, bx, tail); ctx.clip(); drawUnit(ctx, name, src, 'hostile', tail ? 0 : flash, dusk); }
+    else { piecePath(ctx, src, bx, tail); ctx.clip(); drawUnit(ctx, name, src, tail ? 0 : flash, dusk); }
     ctx.restore();
   }
 }

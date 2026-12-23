@@ -1,13 +1,15 @@
 // The torn, burnt-out copy of an airframe that a shot-down unit turns into.
 import { TAU } from '../common.js';
-import { type BaseUnit, PAD, SS, type Src, type UnitName, baseUnit, layerCanvas, procSrc, unitLayer } from './spriteLayers.js';
+import { PAD, SS, type Src, layerCanvas, procSrc, unitLayer, cachedSrc } from './spriteLayers.js';
+import { type BaseUnit, type UnitName, baseUnit, BASE_UNITS } from './unitNames.js';
 
+const WRECK_SRC = Object.fromEntries(BASE_UNITS.map(n => [n, `wreck:${n}`])) as Record<BaseUnit, string>;
 /**
  * The burnt-out copy of an airframe: the sprite with jagged bites torn out of its edges and a few panels
  * burnt through (seeded per unit, so a wreck never changes shape while it falls). Built once, cached.
  */
 export function wreckSrc(name: BaseUnit, s: Src): Src | null {
-  return procSrc(`wreck:${name}`, s.w, s.h, x => {
+  return cachedSrc(WRECK_SRC[name]) ?? procSrc(WRECK_SRC[name], s.w, s.h, x => {
     x.drawImage(s.img, -s.w / 2, -s.h / 2, s.w, s.h);
     x.globalCompositeOperation = 'destination-out';
     let seed = name.length * 977 + Math.round(s.w * 13 + s.h * 7);
@@ -38,7 +40,7 @@ export function wreckSrc(name: BaseUnit, s: Src): Src | null {
  * burnt umber, with soot blotches, glowing seams and ember speckles: a broken machine, not a cut-out.
  */
 export function buildWreckBody(name: UnitName, s: Src): HTMLCanvasElement {
-  const body = unitLayer(name, s, 'hostile', 'body');
+  const body = unitLayer(name, s, 'body');
   const [c, x] = layerCanvas(s);
   if (!x || !body) return c;
   x.setTransform(1, 0, 0, 1, 0, 0);

@@ -10,7 +10,8 @@ import { drawSplit, drawUnit } from './drawUnit.js';
 import { damageLeak, muzzleFlash, strobe } from './glyphs.js';
 import { frame } from './hud.js';
 import { DANGER, INK, blink, pulse, still } from './palette.js';
-import type { BaseUnit, Src } from './spriteLayers.js';
+import { Src } from './spriteLayers.js';
+import type { BaseUnit } from './unitNames.js';
 import { strength } from './telegraph/ranking.js';
 
 /** Rotor, tail rotor, lights and break-up geometry per helicopter model (local px, nose left). */
@@ -58,7 +59,7 @@ export function drawHeli(ctx: CanvasRenderingContext2D, h: Aircraft & { kind: 'h
   const hh = G.h;
   const live = frame.telegraphs && g.status === 'active';
   if (src && dying) drawBrokenHeli(ctx, h, name, src, G, dusk);
-  else if (src) drawUnit(ctx, name, src, 'hostile', h.hitFlash, dusk);
+  else if (src) drawUnit(ctx, name, src, h.hitFlash, dusk);
   else {
     ctx.fillStyle = gunship ? '#4A423D' : '#B88A55'; ctx.strokeStyle = INK; ctx.lineWidth = 1.6;
     ctx.beginPath(); ctx.ellipse(-8, 0, 26, 13, 0, 0, TAU); ctx.fill(); ctx.stroke(); ctx.fillRect(10, -5, 32, 6);

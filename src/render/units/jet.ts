@@ -6,7 +6,7 @@ import { JET_STRETCH_X, JET_STRETCH_Y } from './airGeometry.js';
 import { drawUnit } from './drawUnit.js';
 import { damageLeak, flameCone, strobe } from './glyphs.js';
 import { DANGER, INK, blink, still } from './palette.js';
-import { type Src, procSrc } from './spriteLayers.js';
+import { type Src, cachedSrc, procSrc } from './spriteLayers.js';
 import { strength } from './telegraph/ranking.js';
 
 /** The jet sprite re-drawn longer and slimmer once (outline and rim are then built on the new shape). */
@@ -14,7 +14,7 @@ function jetSrc(): Src | null {
   const s = assets.sprites.jet;
   if (!s) return null;
   const w = s.w * JET_STRETCH_X, h = s.h * JET_STRETCH_Y;
-  return procSrc('jetlong', w, h, x => x.drawImage(s.img, -w / 2, -h / 2, w, h));
+  return cachedSrc('jetlong') ?? procSrc('jetlong', w, h, x => x.drawImage(s.img, -w / 2, -h / 2, w, h));
 }
 
 export function drawJet(ctx: CanvasRenderingContext2D, j: Aircraft & { kind: 'jet' }, dusk: number) {
@@ -31,7 +31,7 @@ export function drawJet(ctx: CanvasRenderingContext2D, j: Aircraft & { kind: 'je
     ctx.globalCompositeOperation = prev;
     flameCone(ctx, nx - 2, ny, 30 * fl, 4.8, 'rgba(255,96,40,0.9)', '#FFB347', '#FFF6D8');
   }
-  if (s) drawUnit(ctx, 'jet', s, 'hostile', j.hitFlash, dusk);
+  if (s) drawUnit(ctx, 'jet', s, j.hitFlash, dusk);
   else { ctx.fillStyle = '#B88A55'; ctx.strokeStyle = INK; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(-40, 0); ctx.lineTo(30, -8); ctx.lineTo(30, 8); ctx.closePath(); ctx.fill(); ctx.stroke(); }
   if (dying) {
     // fire glowing through the torn spine of the burnt-out airframe

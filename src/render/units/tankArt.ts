@@ -4,7 +4,7 @@ import { clamp, smoothstep } from '../../collision.js';
 import type { Tank } from '../../types.js';
 import { TAU, clock } from '../common.js';
 import { INK, INSIGNIA, still } from './palette.js';
-import { type Src, procSrc } from './spriteLayers.js';
+import { type Src, cachedSrc, procSrc } from './spriteLayers.js';
 
 /**
  * Hull variants painted over the tank sprite once: 1 = side skirts over the road wheels and a
@@ -55,7 +55,8 @@ export function tankSrc(v: number): Src | null {
   const s = assets.sprites.tank;
   if (!s) return null;
   if (v === 0) return s;
-  return procSrc(`tank${v}`, s.w, s.h, x => paintTankVariant(x, s, v));
+  const name = v === 1 ? 'tank1' : 'tank2';
+  return cachedSrc(name) ?? procSrc(name, s.w, s.h, x => paintTankVariant(x, s, v));
 }
 
 /**

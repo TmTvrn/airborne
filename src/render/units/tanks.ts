@@ -152,7 +152,7 @@ function drawTank(ctx: CanvasRenderingContext2D, t: Tank, p: { x: number; y: num
   const src = tankSrc(v);
   // a landed hull's hit flash stops at its track bottoms and its sparks fly up and sideways (never into the dirt)
   unitStyle.ground = air ? Infinity : h / 2 + 0.3;
-  if (src) drawUnit(ctx, v === 0 ? 'tank' : v === 1 ? 'tank1' : 'tank2', src, 'hostile', t.hitFlash, dusk, haze);
+  if (src) drawUnit(ctx, v === 0 ? 'tank' : v === 1 ? 'tank1' : 'tank2', src, t.hitFlash, dusk, haze);
   else { ctx.fillStyle = '#B48A5A'; ctx.strokeStyle = INK; ctx.lineWidth = 1.6; ctx.fillRect(-28, -6, 56, 14); ctx.strokeRect(-28, -6, 56, 14); ctx.fillRect(-14, -16, 26, 11); }
   unitStyle.ground = Infinity;
 

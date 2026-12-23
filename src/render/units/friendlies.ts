@@ -4,10 +4,10 @@ import { COLORS } from '../../config.js';
 import type { Game } from '../../game.js';
 import type { FriendlyJet, ReliefRocket } from '../../types.js';
 import { clock, getPuff, pos } from '../common.js';
-import { FJET_W, fjetCode, strikeJetSrc } from './airframeArt.js';
-import { drawUnit } from './drawUnit.js';
+import { FJET_H, FJET_W, type StrikeJetSprites, fjetCode, strikeJetSprites } from './airframeArt.js';
+import { PAD, SS } from './spriteLayers.js';
 import { flameCone, strobe } from './glyphs.js';
-import { INK, alphaRamp, still } from './palette.js';
+import { alphaRamp, still } from './palette.js';
 
 /** Nozzle position in the local (nose-left) airframe. */
 const NOZZLE_X = 43.5, NOZZLE_Y = 0.9;
@@ -27,7 +27,7 @@ export function drawFriendlies(ctx: CanvasRenderingContext2D, g: Game, a: number
 
 function drawStrikeJet(ctx: CanvasRenderingContext2D, f: FriendlyJet, i: number, a: number, dusk: number) {
   const p = pos(f, a);
-  const code = fjetCode(f.id), src = strikeJetSrc(code);
+  const sprites = strikeJetSprites(fjetCode(f.id));
   // The sim's bank (+ = nose up) already steers vy, so the climb angle carries it; only the
   // index-derived fallback bank is added on top. The sim's per-jet scale wins when present.
   const bank = clamp(f.bank ?? ((i * 3 + 2) % 5 - 2) * 0.1, -0.35, 0.35);
@@ -47,16 +47,19 @@ function drawStrikeJet(ctx: CanvasRenderingContext2D, f: FriendlyJet, i: number,
   ctx.drawImage(getPuff('rgba(90,226,246,0.7)'), NOZZLE_X - 4, NOZZLE_Y - 9, 26, 18);
   ctx.restore();
   flameCone(ctx, NOZZLE_X - 1, NOZZLE_Y, 34 * fl, 5, 'rgba(70,206,236,0.9)', '#BFF7FF', '#FFFFFF');
-  if (src) drawUnit(ctx, `fjet${code}`, src, 'friendly', 0, dusk * 0.5);
-  else drawPlaceholderJet(ctx);
+  if (sprites) blitStrikeJet(ctx, sprites, dusk * 0.5);
   strobe(ctx, 32, -16, f.id * 0.3, '#7FE3F0', 'rgba(120,236,250,0.95)');
   strobe(ctx, 24, 12, f.id * 0.3 + 0.5, '#7DF0C8', 'rgba(125,240,200,0.95)');
   ctx.restore();
 }
 
-function drawPlaceholderJet(ctx: CanvasRenderingContext2D) {
-  ctx.fillStyle = '#4FA9C8'; ctx.strokeStyle = INK; ctx.lineWidth = 1.6;
-  ctx.beginPath(); ctx.moveTo(-FJET_W / 2, 0); ctx.lineTo(30, -8); ctx.lineTo(30, 8); ctx.closePath(); ctx.fill(); ctx.stroke();
+function blitStrikeJet(ctx: CanvasRenderingContext2D, sprites: StrikeJetSprites, dusk: number) {
+  const x = -(FJET_W / 2 + PAD), y = -(FJET_H / 2 + PAD), w = sprites.day.width / SS, h = sprites.day.height / SS;
+  ctx.drawImage(sprites.day, x, y, w, h);
+  if (dusk <= 0.05) return;
+  const alpha = ctx.globalAlpha;
+  ctx.globalAlpha = alpha * dusk; ctx.drawImage(sprites.dusk, x, y, w, h);
+  ctx.globalAlpha = alpha;
 }
 
 /** Tapered vapour contrail behind the nozzle: each jet's own length and lazy wobble. (cr, sr) is its heading. */

@@ -19,7 +19,7 @@ export function drawTransport(ctx: CanvasRenderingContext2D, t: Aircraft & { kin
     ctx.fillStyle = '#1E1612'; ctx.beginPath(); ctx.moveTo(w * 0.18, hh * 0.18); ctx.lineTo(w * 0.36, hh * 0.18); ctx.lineTo(w * 0.32, hh * 0.42); ctx.closePath(); ctx.fill();
   }
   if (s && dying) drawBrokenTransport(ctx, t, s, dusk);
-  else if (s) drawUnit(ctx, 'transport', s, 'hostile', t.hitFlash, dusk);
+  else if (s) drawUnit(ctx, 'transport', s, t.hitFlash, dusk);
   else { ctx.fillStyle = '#B88A55'; ctx.strokeStyle = INK; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.ellipse(0, 4, 80, 14, 0, 0, TAU); ctx.fill(); ctx.stroke(); }
   // propellers (side-on discs at the nacelle fronts); a wreck's props are stopped, bent stubs
   for (const [px, py] of [[-w * 0.2, hh * 0.05], [-w * 0.165, hh * 0.19]] as const) {

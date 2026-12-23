@@ -1,8 +1,8 @@
 // Procedural airframe paint jobs: the attack gunship and the friendly strike jet.
-import { FONT_DISPLAY, TAU } from '../common.js';
+import { FONT_DISPLAY, TAU, puffCache } from '../common.js';
 import { roundel } from './markings.js';
 import { INK, INSIGNIA } from './palette.js';
-import { procSrc } from './spriteLayers.js';
+import { buildRim, cachedSrc, composeLayers, layerCanvas, paintSrc, procSrc } from './spriteLayers.js';
 
 export const GUNSHIP_W = 116, GUNSHIP_H = 40;
 /**
@@ -138,7 +138,7 @@ function paintStrikeJet(x: CanvasRenderingContext2D, stripe: string, code: strin
   x.strokeStyle = INK; x.lineWidth = 0.9; x.beginPath(); x.moveTo(-46, 1.6); x.lineTo(-49, 1.6); x.stroke();
 }
 
-export const gunshipSrc = () => procSrc('gunship', GUNSHIP_W, GUNSHIP_H, paintGunship);
+export const gunshipSrc = () => cachedSrc('gunship') ?? procSrc('gunship', GUNSHIP_W, GUNSHIP_H, paintGunship);
 /** Relief-wing liveries: every jet wears its own friendly stripe colour and tail code. */
 const FJET_STRIPE = ['#2FD2EA', '#7DF0C8', '#E6F8FF', '#5DBBFF', '#3BE3C2'] as const;
 /**
@@ -146,4 +146,29 @@ const FJET_STRIPE = ['#2FD2EA', '#7DF0C8', '#E6F8FF', '#5DBBFF', '#3BE3C2'] as c
  * 90 of each other, and id*7 mod 90 never repeats inside 90 consecutive ids). Its stripe follows the code.
  */
 export const fjetCode = (id: number) => 10 + ((id * 7) % 90 + 90) % 90;
-export const strikeJetSrc = (code: number) => procSrc(`fjet${code}`, FJET_W, FJET_H, x => paintStrikeJet(x, FJET_STRIPE[code % FJET_STRIPE.length]!, String(code)));
+
+/** A relief jet's finished day and dusk sprites (rim, then airframe). */
+export interface StrikeJetSprites { day: HTMLCanvasElement; dusk: HTMLCanvasElement }
+const jetKeys = new Map<number, { day: string; dusk: string }>();
+/**
+ * Every jet has its own tail code, so only the finished sprites are cached per code: the airframe painting
+ * and graded body are temporaries, and the rim (same silhouette for all) is shared by the whole wing.
+ */
+export function strikeJetSprites(code: number): StrikeJetSprites | null {
+  if (typeof document === 'undefined') return null;
+  let keys = jetKeys.get(code);
+  if (!keys) jetKeys.set(code, keys = { day: `fjet:${code}:day`, dusk: `fjet:${code}:dusk` });
+  const day = puffCache.get(keys.day), dusk = puffCache.get(keys.dusk);
+  if (day && dusk) return { day, dusk };
+  const src = paintSrc(FJET_W, FJET_H, x => paintStrikeJet(x, FJET_STRIPE[code % FJET_STRIPE.length]!, String(code)));
+  const [body, x] = layerCanvas(src);
+  if (x) { x.filter = 'contrast(1.06) saturate(1.05)'; x.drawImage(src.img, -FJET_W / 2, -FJET_H / 2, FJET_W, FJET_H); }
+  const rim = (key: string, color: string) => {
+    let c = puffCache.get(key);
+    if (!c) puffCache.set(key, c = buildRim(src, color));
+    return c;
+  };
+  const made = { day: composeLayers(src, rim('fjet:rim:day', '#6FE6F5'), body, false), dusk: composeLayers(src, rim('fjet:rim:dusk', '#B4F5FF'), body, true) };
+  puffCache.set(keys.day, made.day); puffCache.set(keys.dusk, made.dusk);
+  return made;
+}

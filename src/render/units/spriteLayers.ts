@@ -1,34 +1,32 @@
 // Sprite layer baking: each airframe or hull is composited once into outlined, rimmed, graded and flash layers.
 import { TAU, duskFilter, puffCache } from '../common.js';
 import { paintMarkings } from './markings.js';
+import { type UnitName, baseUnit } from './unitNames.js';
 import { HAIRLINE, HAIR_DAY, HAIR_DUSK, HOSTILE_RIM, INK } from './palette.js';
 import { buildWreckBody } from './wreckArt.js';
 
-// Each airframe or hull is pre-composited once into offscreen layers (stored in the shared
-// puffCache so a context restore rebuilds them): the base (ink outline + coloured under-rim +
-// body with painted insignia), a dusk variant (pale rim + dusk-graded body), the wreck a shot-down
-// airframe turns into (torn silhouette, dim ember rim, burnt body), a cream-rimmed defeat variant,
-// and the hit flash pair: a bright outer outline ring and a tinted body that is added on top.
-// Painted sprites (heli, transport, jet, tank) and procedural airframes (gunship, relief jet,
-// tank variants) share the pipeline, so every silhouette gets the same outline and rim.
-export type BaseUnit = 'heli' | 'gunship' | 'transport' | 'jet' | `fjet${number}` | 'tank' | 'tank1' | 'tank2';
-/** `w:<unit>` is the torn, burnt-out copy of a unit that a shot-down airframe turns into (see wreckSrc). */
-export type UnitName = BaseUnit | `w:${BaseUnit}`;
-export type Livery = 'hostile' | 'friendly';
+// Each airframe or hull is composited once into offscreen layers, kept in the shared puffCache so a
+// context restore rebuilds them. Painted sprites (heli, transport, jet, tank) and procedural airframes
+// (gunship, tank variants) share the pipeline, so every silhouette gets the same outline and rim.
 /**
- * 'wreck' / 'wrim' / 'wbody': a shot-down airframe (neutral ember rim, body ~50% darker with ember speckles and soot).
- * 'lost' / 'lostDusk' / 'rimLost': hostiles once the position is lost (a pale cream rim that holds on the red defeat sky).
+ * 'wreck' / 'wrim' / 'wbody': a shot-down airframe (ember rim, burnt body).
+ * 'lost' / 'lostDusk' / 'rimLost': once the position is lost (a pale cream rim that holds on the red defeat sky).
  */
 export type Layer = 'base' | 'body' | 'dusk' | 'rim' | 'rimDusk' | 'ring' | 'tint' | 'shadow' | 'haze' | 'hazeDusk'
   | 'wreck' | 'wrim' | 'wbody' | 'lost' | 'lostDusk' | 'rimLost';
-export const baseUnit = (n: UnitName): BaseUnit => (n.startsWith('w:') ? n.slice(2) : n) as BaseUnit;
 /** Any image source with its logical draw size (painted sprites or procedural canvases). */
 export interface Src { img: CanvasImageSource; w: number; h: number; }
 export const SS = 2, PAD = 4;
-const LIVERY_FILTER: Record<Livery, string> = {
-  hostile: 'contrast(1.12) saturate(1.08) brightness(0.93)',
-  friendly: 'contrast(1.06) saturate(1.05)'
-};
+const BODY_FILTER = 'contrast(1.12) saturate(1.08) brightness(0.93)';
+/** Wreck rim: a dim burnt-ember edge (never the live hostile red), lower contrast than any live airframe. */
+const WRECK_RIM = '#6A3017';
+/** Defeat rim: pale cream, so hostiles hold their outline against the red/maroon defeat sky. */
+export const LOST_RIM = '#E8B48C';
+/**
+ * Per-airframe paint variation (baked, never a per-draw filter): 0 = as painted,
+ * 1 = sun-bleached and warmer, 2 = darker and more olive. Two ships of one type never look stamped.
+ */
+const TINT_FILTER = ['', 'sepia(0.3) saturate(1.12) brightness(1.09)', 'brightness(0.82) saturate(0.88) hue-rotate(-12deg)'] as const;
 
 export function layerCanvas(s: Src): [HTMLCanvasElement, CanvasRenderingContext2D | null] {
   const c = document.createElement('canvas');
@@ -38,137 +36,175 @@ export function layerCanvas(s: Src): [HTMLCanvasElement, CanvasRenderingContext2
   return [c, x];
 }
 
-function silhouette(s: Src, color: string) {
-  const [c, x] = layerCanvas(s);
+/** Reused working canvases for silhouettes and outline passes, so baking creates no throwaway canvases. */
+const scratch: HTMLCanvasElement[] = [];
+function scratchCanvas(slot: number, s: Src) {
+  const c = scratch[slot] ??= document.createElement('canvas');
+  // (assigning the size also clears the canvas and resets its context state)
+  c.width = Math.ceil((s.w + PAD * 2) * SS); c.height = Math.ceil((s.h + PAD * 2) * SS);
+  return c;
+}
+
+/** The source drawn flat in one colour into `into` (layer sized). */
+function silhouette(s: Src, color: string, into: HTMLCanvasElement) {
+  const x = into.getContext('2d');
   if (x) {
+    x.setTransform(SS, 0, 0, SS, (s.w / 2 + PAD) * SS, (s.h / 2 + PAD) * SS);
     x.drawImage(s.img, -s.w / 2, -s.h / 2, s.w, s.h);
     x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-in';
-    x.fillStyle = color; x.fillRect(0, 0, c.width, c.height);
+    x.fillStyle = color; x.fillRect(0, 0, into.width, into.height);
   }
-  return c;
+  return into;
+}
+
+/** Stamps `img` sixteen times around a circle of radius `r` (logical px), dropped by `drop`. */
+function stampRing(to: CanvasRenderingContext2D, img: HTMLCanvasElement, r: number, drop = 0) {
+  for (let i = 0; i < 16; i++) { const a = i / 16 * TAU; to.drawImage(img, Math.cos(a) * r * SS, (Math.sin(a) * r + drop) * SS); }
 }
 
 /**
- * Outline stack. Friendly: a cyan rim biased downward, then a crisp ink outline. Hostile (`hair`
- * > 0): a thin pale outer hairline at `hair` opacity, a red-orange rim that runs all the way
- * round (heavier underneath, lit from the burning desert below), then the ink outline.
+ * Outline stack. With `hair` 0: a rim of radius `rimR` biased downward, then a crisp ink outline. Hostile
+ * (`hair` > 0): a thin pale outer hairline at that opacity, the rim all the way round (heavier underneath,
+ * lit from the burning desert below), then the ink outline.
  */
-function buildRim(s: Src, rimColor: string, hair = 0, rimR = 2.1, bias = 1.1) {
+export function buildRim(s: Src, rimColor: string, hair = 0, rimR = 2.1, bias = 1.1) {
   const [c, x] = layerCanvas(s);
   if (!x) return c;
-  const rim = silhouette(s, rimColor), ink = silhouette(s, INK);
+  const rim = silhouette(s, rimColor, scratchCanvas(0, s)), ink = silhouette(s, INK, scratchCanvas(1, s));
   x.setTransform(1, 0, 0, 1, 0, 0);
-  const ring = (img: HTMLCanvasElement, r: number, b: number, to = x) => {
-    for (let i = 0; i < 16; i++) { const a = i / 16 * TAU; to.drawImage(img, Math.cos(a) * r * SS, (Math.sin(a) * r + b) * SS); }
-  };
   if (hair > 0) {
-    const [hc, hx] = layerCanvas(s);
-    if (hx) { hx.setTransform(1, 0, 0, 1, 0, 0); ring(silhouette(s, HAIRLINE), 3.4, 0.2, hx); }
-    x.globalAlpha = hair; x.drawImage(hc, 0, 0); x.globalAlpha = 1;
-    ring(rim, 2.6, 0.6);
-  } else ring(rim, rimR, bias);
-  ring(ink, 1.3, 0);
+    const halo = scratchCanvas(2, s), hx = halo.getContext('2d');
+    if (hx) stampRing(hx, silhouette(s, HAIRLINE, scratchCanvas(3, s)), 3.4, 0.2);
+    x.globalAlpha = hair; x.drawImage(halo, 0, 0); x.globalAlpha = 1;
+    stampRing(x, rim, 2.6, 0.6);
+  } else stampRing(x, rim, rimR, bias);
+  stampRing(x, ink, 1.3);
   return c;
 }
-
-/** Wreck rim: a dim burnt-ember edge (never the live hostile red), lower contrast than any live airframe. */
-const WRECK_RIM = '#6A3017';
-/** Defeat rim: pale cream, so hostiles hold their outline against the red/maroon defeat sky. */
-export const LOST_RIM = '#E8B48C';
 
 /** Bright outline ring hugging the outside of the ink outline (the body itself stays visible). */
 function buildFlashRing(s: Src) {
   const [c, x] = layerCanvas(s);
   if (!x) return c;
-  const white = silhouette(s, '#FFFFFF');
+  const white = silhouette(s, '#FFFFFF', scratchCanvas(0, s));
   x.setTransform(1, 0, 0, 1, 0, 0);
-  for (let i = 0; i < 16; i++) { const a = i / 16 * TAU; x.drawImage(white, Math.cos(a) * 3.3 * SS, Math.sin(a) * 3.3 * SS); }
+  stampRing(x, white, 3.3);
   x.globalCompositeOperation = 'destination-out';
-  for (let i = 0; i < 16; i++) { const a = i / 16 * TAU; x.drawImage(white, Math.cos(a) * 1.3 * SS, Math.sin(a) * 1.3 * SS); }
+  stampRing(x, white, 1.3);
   x.drawImage(white, 0, 0);
   return c;
 }
 
-/**
- * Per-airframe paint variation (pre-baked once per unit, never a per-draw filter): 0 = as painted,
- * 1 = sun-bleached and warmer, 2 = darker and more olive. Two ships of one type never look stamped.
- */
-const TINT_FILTER = ['', 'sepia(0.3) saturate(1.12) brightness(1.09)', 'brightness(0.82) saturate(0.88) hue-rotate(-12deg)'] as const;
-export function unitLayer(name: UnitName, s: Src, livery: Livery, layer: Layer, tint = 0): HTMLCanvasElement | null {
-  if (typeof document === 'undefined') return null;
-  const tk = layer === 'base' || layer === 'dusk' || layer === 'body' || layer === 'lost' || layer === 'lostDusk' ? tint : 0;
-  const key = `unit:${name}:${livery}:${layer}${tk ? `:t${tk}` : ''}`;
-  const hit = puffCache.get(key);
-  if (hit) return hit;
-  let c: HTMLCanvasElement;
-  if (layer === 'base' || layer === 'dusk' || layer === 'wreck' || layer === 'lost' || layer === 'lostDusk') {
-    // Outline + rim + body (the rim stack is built once per unit and shared by every paint tint, so a
-    // new tint costs two draws). Hostiles keep the same red-orange rim at dusk (only the pale outer
-    // hairline strengthens and the body is graded); friendlies lift their cyan rim. A wreck wears the
-    // dim ember rim over its burnt body; a hostile in the defeat frame a pale cream rim.
-    const wreck = layer === 'wreck', lost = layer === 'lost' || layer === 'lostDusk';
-    const body = unitLayer(name, s, livery, wreck ? 'wbody' : 'body', tk);
-    const rim = unitLayer(name, s, livery, wreck ? 'wrim' : lost ? 'rimLost' : layer === 'base' ? 'rim' : 'rimDusk');
-    const [cc, x] = layerCanvas(s); c = cc;
-    if (x) {
-      x.setTransform(1, 0, 0, 1, 0, 0);
-      if (rim) x.drawImage(rim, 0, 0);
-      if (body) {
-        if (layer === 'dusk' || layer === 'lostDusk') x.filter = duskFilter(1);
-        x.drawImage(body, 0, 0);
-        x.filter = 'none';
-      }
-    }
-  } else if (layer === 'rim' || layer === 'rimDusk') {
-    const friendly = livery === 'friendly';
-    c = buildRim(s, friendly ? (layer === 'rim' ? '#6FE6F5' : '#B4F5FF') : HOSTILE_RIM, friendly ? 0 : layer === 'rim' ? HAIR_DAY : HAIR_DUSK);
-  } else if (layer === 'wrim') c = buildRim(s, WRECK_RIM, 0, 1.9, 0.4);
-  else if (layer === 'rimLost') c = buildRim(s, LOST_RIM, 0, 2.5, 0.5);
-  else if (layer === 'wbody') c = buildWreckBody(name, s);
-  else if (layer === 'ring') c = buildFlashRing(s);
-  else if (layer === 'shadow') c = silhouette(s, '#0B0406');
-  // far-lane haze: the body's silhouette in the air colour, laid thinly over the body (the rim stays crisp)
-  else if (layer === 'haze' || layer === 'hazeDusk') c = silhouette(s, layer === 'haze' ? '#D9C8A8' : '#B9909A');
-  else if (layer === 'body') {
-    const [cc, x] = layerCanvas(s); c = cc;
-    if (x) {
-      x.filter = tk ? `${LIVERY_FILTER[livery]} ${TINT_FILTER[tk] ?? ''}` : LIVERY_FILTER[livery];
-      x.drawImage(s.img, -s.w / 2, -s.h / 2, s.w, s.h);
-      x.filter = 'none'; x.globalCompositeOperation = 'source-atop';
-      paintMarkings(x, baseUnit(name), s.w, s.h, livery);
-    }
-  } else if (layer === 'tint') {
-    // Hit-flash body: mostly white with a trace of the body's own shading. Added on top of the
-    // body it drives the whole silhouette to white-hot (Metal Slug), while the darkest panel lines
-    // stay a light grey and the ink outline outside the body stays dark, so the shape still reads.
-    const body = unitLayer(name, s, livery, 'body');
-    const [cc, x] = layerCanvas(s); c = cc;
-    if (x && body) {
-      x.setTransform(1, 0, 0, 1, 0, 0);
-      x.drawImage(body, 0, 0);
-      x.globalCompositeOperation = 'source-atop';
-      x.fillStyle = 'rgba(255,252,244,0.74)'; x.fillRect(0, 0, c.width, c.height);
-    }
-  } else {
-    c = layerCanvas(s)[0];
+/** The painted body with its livery grade and markings. */
+function buildBody(name: UnitName, s: Src, tint: number) {
+  const [c, x] = layerCanvas(s);
+  if (x) {
+    x.filter = tint ? `${BODY_FILTER} ${TINT_FILTER[tint] ?? ''}` : BODY_FILTER;
+    x.drawImage(s.img, -s.w / 2, -s.h / 2, s.w, s.h);
+    x.filter = 'none'; x.globalCompositeOperation = 'source-atop';
+    paintMarkings(x, baseUnit(name), s.w, s.h);
   }
-  puffCache.set(key, c);
   return c;
 }
 
-/** A procedural airframe or hull painted once (at 3x) into a cached canvas and handed to the layer pipeline. */
-const srcCache = new Map<string, Src>();
-export function procSrc(key: string, w: number, h: number, paint: (x: CanvasRenderingContext2D) => void): Src | null {
+/** A rim stack with a body over it, the body optionally dusk-graded. */
+export function composeLayers(s: Src, rim: HTMLCanvasElement | null, body: HTMLCanvasElement | null, dusk: boolean) {
+  const [c, x] = layerCanvas(s);
+  if (x) {
+    x.setTransform(1, 0, 0, 1, 0, 0);
+    if (rim) x.drawImage(rim, 0, 0);
+    if (body) {
+      if (dusk) x.filter = duskFilter(1);
+      x.drawImage(body, 0, 0);
+      x.filter = 'none';
+    }
+  }
+  return c;
+}
+
+/**
+ * Hit-flash body: mostly white with a trace of the body's own shading. Added on top of the body it drives
+ * the silhouette to white-hot, while panel lines stay light grey and the ink outline stays dark.
+ */
+function buildFlashTint(s: Src, body: HTMLCanvasElement | null) {
+  const [c, x] = layerCanvas(s);
+  if (x && body) {
+    x.setTransform(1, 0, 0, 1, 0, 0);
+    x.drawImage(body, 0, 0);
+    x.globalCompositeOperation = 'source-atop';
+    x.fillStyle = 'rgba(255,252,244,0.74)'; x.fillRect(0, 0, c.width, c.height);
+  }
+  return c;
+}
+
+function buildLayer(name: UnitName, s: Src, layer: Layer, tint: number): HTMLCanvasElement {
+  // The rim stack is built once per unit and shared by every paint tint, so a new tint costs two draws.
+  const composite = (rim: Layer, body: Layer, dusk = false) => composeLayers(s, unitLayer(name, s, rim), unitLayer(name, s, body, tint), dusk);
+  switch (layer) {
+    case 'base': return composite('rim', 'body');
+    // Hostiles keep the same red-orange rim at dusk: only the pale hairline strengthens and the body is graded.
+    case 'dusk': return composite('rimDusk', 'body', true);
+    case 'lost': return composite('rimLost', 'body');
+    case 'lostDusk': return composite('rimLost', 'body', true);
+    case 'wreck': return composite('wrim', 'wbody');
+    case 'rim': return buildRim(s, HOSTILE_RIM, HAIR_DAY);
+    case 'rimDusk': return buildRim(s, HOSTILE_RIM, HAIR_DUSK);
+    case 'wrim': return buildRim(s, WRECK_RIM, 0, 1.9, 0.4);
+    case 'rimLost': return buildRim(s, LOST_RIM, 0, 2.5, 0.5);
+    case 'body': return buildBody(name, s, tint);
+    case 'wbody': return buildWreckBody(name, s);
+    case 'ring': return buildFlashRing(s);
+    case 'tint': return buildFlashTint(s, unitLayer(name, s, 'body'));
+    case 'shadow': return silhouette(s, '#0B0406', layerCanvas(s)[0]);
+    // far-lane haze: the body's silhouette in the air colour, laid thinly over the body (the rim stays crisp)
+    case 'haze': return silhouette(s, '#D9C8A8', layerCanvas(s)[0]);
+    case 'hazeDusk': return silhouette(s, '#B9909A', layerCanvas(s)[0]);
+  }
+}
+
+const TINTED: ReadonlySet<Layer> = new Set<Layer>(['base', 'dusk', 'body', 'lost', 'lostDusk']);
+/** puffCache keys, built once per (unit, layer, tint) so a cache hit allocates nothing. */
+const layerKeys = new Map<UnitName, Map<Layer, string[]>>();
+function layerKey(name: UnitName, layer: Layer, tint: number) {
+  let byLayer = layerKeys.get(name);
+  if (!byLayer) layerKeys.set(name, byLayer = new Map());
+  let byTint = byLayer.get(layer);
+  if (!byTint) byLayer.set(layer, byTint = []);
+  return byTint[tint] ??= `unit:${name}:${layer}:${tint}`;
+}
+
+/** A unit's cached layer, baked on first use. */
+export function unitLayer(name: UnitName, s: Src, layer: Layer, tint = 0): HTMLCanvasElement | null {
   if (typeof document === 'undefined') return null;
-  const k = `src:${key}`;
-  const known = srcCache.get(k), canvas = puffCache.get(k);
-  if (known && canvas && known.img === canvas) return known;
+  const tk = TINTED.has(layer) ? tint : 0;
+  const key = layerKey(name, layer, tk);
+  let c = puffCache.get(key);
+  if (!c) puffCache.set(key, c = buildLayer(name, s, layer, tk));
+  return c;
+}
+
+/** Paints a procedural airframe or hull (at 3x) into a new canvas. */
+export function paintSrc(w: number, h: number, paint: (x: CanvasRenderingContext2D) => void): Src & { img: HTMLCanvasElement } {
   const c = document.createElement('canvas');
   c.width = Math.ceil(w * 3); c.height = Math.ceil(h * 3);
   const x = c.getContext('2d');
   if (x) { x.setTransform(3, 0, 0, 3, w * 1.5, h * 1.5); x.lineJoin = 'round'; x.lineCap = 'round'; paint(x); }
-  puffCache.set(k, c);
-  const s: Src = { img: c, w, h };
-  srcCache.set(k, s);
-  return s;
+  return { img: c, w, h };
+}
+
+const srcCache = new Map<string, { src: Src; key: string }>();
+/** The painted source cached under `name`, if it is still alive (a context restore drops it). */
+export function cachedSrc(name: string): Src | null {
+  const hit = srcCache.get(name);
+  return hit && puffCache.get(hit.key) === hit.src.img ? hit.src : null;
+}
+/** A procedural source painted once and cached for the layer pipeline. */
+export function procSrc(name: string, w: number, h: number, paint: (x: CanvasRenderingContext2D) => void): Src | null {
+  if (typeof document === 'undefined') return null;
+  const hit = cachedSrc(name);
+  if (hit) return hit;
+  const src = paintSrc(w, h, paint), key = `src:${name}`;
+  puffCache.set(key, src.img);
+  srcCache.set(name, { src, key });
+  return src;
 }
