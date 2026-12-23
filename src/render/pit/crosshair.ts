@@ -2,54 +2,62 @@
 import { clamp } from '../../collision.js';
 import { COLORS } from '../../config.js';
 import type { Game } from '../../game.js';
-import { clock, reducedMotion } from '../common.js';
-import { TAU } from '../hud/theme.js';
+import { TAU, clock, reducedMotion } from '../common.js';
 import { reticleQuiet } from './mortar-preview.js';
 
+const OUTLINE = 'rgba(6,10,12,0.88)';
+
+function dot(ctx: CanvasRenderingContext2D, style: string, r: number) {
+  ctx.fillStyle = style; ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill();
+}
+
+function drawHeatArc(ctx: CanvasRenderingContext2D, heat: number) {
+  if (heat <= 0.02) return;
+  const end = -Math.PI / 2 + TAU * clamp(heat, 0, 1);
+  ctx.strokeStyle = 'rgba(6,10,12,0.8)'; ctx.lineWidth = 4.4;
+  ctx.beginPath(); ctx.arc(0, 0, 19.5, -Math.PI / 2, end); ctx.stroke();
+  ctx.strokeStyle = heat > 0.85 ? COLORS.heatHot : heat > 0.65 ? COLORS.warning : 'rgba(255,255,255,0.75)'; ctx.lineWidth = 2.2;
+  ctx.beginPath(); ctx.arc(0, 0, 19.5, -Math.PI / 2, end); ctx.stroke();
+}
+
+/** Four diagonal ticks confirming a hit. */
+function drawHitMarker(ctx: CanvasRenderingContext2D, g: Game) {
+  if (g.hitMarker <= 0) return;
+  ctx.globalAlpha = clamp(g.hitMarker / 0.11, 0, 1);
+  ctx.beginPath();
+  for (let i = 0; i < 4; i++) {
+    const dx = i & 1 ? -1 : 1, dy = i & 2 ? -1 : 1;
+    ctx.moveTo(dx * 7, dy * 7); ctx.lineTo(dx * 14, dy * 14);
+  }
+  ctx.strokeStyle = 'rgba(6,10,12,0.85)'; ctx.lineWidth = 4.2; ctx.stroke();
+  ctx.strokeStyle = g.hitMarkerColor; ctx.lineWidth = 2.2; ctx.stroke();
+  ctx.globalAlpha = 1;
+}
+
 /**
- * Player crosshair: about 31 logical px across (~46 px in a 1440 capture), every stroke laid over a
- * solid dark outline so it holds over smoke, fire and bright sky; heat arc just outside it.
+ * The crosshair: about 31 logical px across, every stroke over a solid dark outline so it holds over
+ * smoke, fire and bright sky. Both weapons are cyan; the mortar's differs in shape and is thinner.
  */
 export function drawCursor(ctx: CanvasRenderingContext2D, g: Game) {
-  if (g.status !== 'active') return;
-  const m = g.lastInput.mouse;
-  if (!g.lastInput.focused) return;
-  ctx.save(); ctx.translate(m.x, m.y);
-  ctx.lineCap = 'round';
+  if (g.status !== 'active' || !g.lastInput.focused) return;
   const aa = g.weapon === 'aa';
-  // Friendly language: both reticles are cyan (the mortar's is told apart by its shape and kept thin).
-  const col = COLORS.friendly;
   const heat = aa ? g.aaHeat : g.mortarHeat;
+  const color = heat.overheated ? COLORS.heatHot : COLORS.friendly;
+  ctx.save(); ctx.translate(g.lastInput.mouse.x, g.lastInput.mouse.y);
+  ctx.lineCap = 'round';
   if (!aa && reticleQuiet) {
-    // On top of a hostile telegraph: only a small cyan pip, so the threat marker stays clean.
-    ctx.fillStyle = 'rgba(6,10,12,0.88)'; ctx.beginPath(); ctx.arc(0, 0, 3.4, 0, TAU); ctx.fill();
-    ctx.fillStyle = heat.overheated ? COLORS.heatHot : col; ctx.beginPath(); ctx.arc(0, 0, 2, 0, TAU); ctx.fill();
-    ctx.restore();
-    return;
+    // On top of a hostile telegraph: only a small pip, so the threat marker stays clean.
+    dot(ctx, OUTLINE, 3.4);
+    dot(ctx, color, 2);
+  } else {
+    ctx.strokeStyle = OUTLINE; ctx.lineWidth = aa ? 4.6 : 3.6; reticle(ctx, aa);
+    ctx.strokeStyle = color; ctx.lineWidth = aa ? 2.1 : 1.5; reticle(ctx, aa);
+    threatTick(ctx, g, g.lastInput.mouse.x, g.lastInput.mouse.y, aa ? 10.5 : 11);
+    dot(ctx, OUTLINE, 2.3);
+    dot(ctx, color, 1.2);
+    drawHeatArc(ctx, heat.value);
+    drawHitMarker(ctx, g);
   }
-  ctx.strokeStyle = 'rgba(6,10,12,0.88)'; ctx.lineWidth = aa ? 4.6 : 3.6; reticle(ctx, aa);
-  ctx.strokeStyle = heat.overheated ? COLORS.heatHot : col; ctx.lineWidth = aa ? 2.1 : 1.5; reticle(ctx, aa);
-  threatTick(ctx, g, m.x, m.y, aa ? 10.5 : 11);
-  // centre pip
-  ctx.fillStyle = 'rgba(6,10,12,0.88)'; ctx.beginPath(); ctx.arc(0, 0, 2.3, 0, TAU); ctx.fill();
-  ctx.fillStyle = heat.overheated ? COLORS.heatHot : col; ctx.beginPath(); ctx.arc(0, 0, 1.2, 0, TAU); ctx.fill();
-  // heat arc around the reticle
-  if (heat.value > 0.02) {
-    const end = -Math.PI / 2 + TAU * clamp(heat.value, 0, 1);
-    ctx.strokeStyle = 'rgba(6,10,12,0.8)'; ctx.lineWidth = 4.4;
-    ctx.beginPath(); ctx.arc(0, 0, 19.5, -Math.PI / 2, end); ctx.stroke();
-    ctx.strokeStyle = heat.value > 0.85 ? COLORS.heatHot : heat.value > 0.65 ? COLORS.warning : 'rgba(255,255,255,0.75)'; ctx.lineWidth = 2.2;
-    ctx.beginPath(); ctx.arc(0, 0, 19.5, -Math.PI / 2, end); ctx.stroke();
-  }
-  if (g.hitMarker > 0) {
-    const hm = clamp(g.hitMarker / 0.11, 0, 1);
-    ctx.globalAlpha = hm;
-    const marks = () => { ctx.beginPath(); for (const [dx, dy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]] as const) { ctx.moveTo(dx * 7, dy * 7); ctx.lineTo(dx * 14, dy * 14); } ctx.stroke(); };
-    ctx.strokeStyle = 'rgba(6,10,12,0.85)'; ctx.lineWidth = 4.2; marks();
-    ctx.strokeStyle = g.hitMarkerColor; ctx.lineWidth = 2.2; marks();
-    ctx.globalAlpha = 1;
-  }
-  ctx.lineCap = 'butt';
   ctx.restore();
 }
 
@@ -77,7 +85,10 @@ function threatTick(ctx: CanvasRenderingContext2D, g: Game, mx: number, my: numb
 
 function reticle(ctx: CanvasRenderingContext2D, aa: boolean) {
   ctx.beginPath();
-  if (aa) { ctx.arc(0, 0, 10.5, 0, TAU); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) { ctx.moveTo(dx * 6, dy * 6); ctx.lineTo(dx * 15.5, dy * 15.5); } }
+  if (aa) {
+    ctx.arc(0, 0, 10.5, 0, TAU);
+    ctx.moveTo(6, 0); ctx.lineTo(15.5, 0); ctx.moveTo(-6, 0); ctx.lineTo(-15.5, 0); ctx.moveTo(0, 6); ctx.lineTo(0, 15.5); ctx.moveTo(0, -6); ctx.lineTo(0, -15.5);
+  }
   else { ctx.moveTo(-12, 0); ctx.lineTo(12, 0); ctx.moveTo(0, -15); ctx.lineTo(0, 5); ctx.moveTo(-8, -8); ctx.lineTo(0, 0); ctx.lineTo(8, -8); ctx.moveTo(11, 0); ctx.arc(0, 0, 11, 0, TAU); }
   ctx.stroke();
 }
