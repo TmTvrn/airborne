@@ -24,8 +24,9 @@ export function wreckContact(c: Aircraft, x: number, y: number, rot: number, sc:
   if (c.kind === 'transport') { const t = c.burn ?? 0; hh += Math.min(120, smoothstep(0, 0.35, t) * (2 + t * t * 26)); hw += 16; }
   const cs = Math.cos(rot), sn = Math.sin(rot);
   let my = -Infinity, mx = x;
-  for (const [ux, uy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) {
-    const lx = ux * hw, ly = uy * hh, wy = y + sn * lx + cs * ly;
+  for (let i = 0; i < 4; i++) {
+    // the four corners of the box
+    const lx = i === 1 || i === 2 ? hw : -hw, ly = i < 2 ? -hh : hh, wy = y + sn * lx + cs * ly;
     if (wy > my) { my = wy; mx = x + cs * lx - sn * ly; }
   }
   const fy = floorAt(mx);

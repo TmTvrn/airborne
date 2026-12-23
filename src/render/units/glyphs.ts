@@ -17,36 +17,28 @@ export function strobe(ctx: CanvasRenderingContext2D, x: number, y: number, phas
   }
 }
 
+function cone(ctx: CanvasRenderingContext2D, x: number, y: number, len: number, thick: number, color: string) {
+  ctx.fillStyle = color;
+  ctx.beginPath(); ctx.moveTo(x, y - thick);
+  ctx.quadraticCurveTo(x + len * 0.55, y - thick * 0.85, x + len, y);
+  ctx.quadraticCurveTo(x + len * 0.55, y + thick * 0.85, x, y + thick);
+  ctx.closePath(); ctx.fill();
+}
 /** Crisp layered flame cone pointing along +x (no per-frame gradients). */
 export function flameCone(ctx: CanvasRenderingContext2D, x: number, y: number, len: number, thick: number, outer: string, inner: string, core: string) {
-  const cone = (l: number, t: number) => {
-    ctx.beginPath(); ctx.moveTo(x, y - t);
-    ctx.quadraticCurveTo(x + l * 0.55, y - t * 0.85, x + l, y);
-    ctx.quadraticCurveTo(x + l * 0.55, y + t * 0.85, x, y + t);
-    ctx.closePath(); ctx.fill();
-  };
-  ctx.fillStyle = outer; cone(len, thick);
-  ctx.fillStyle = inner; cone(len * 0.66, thick * 0.66);
-  ctx.fillStyle = core; cone(len * 0.34, thick * 0.4);
+  cone(ctx, x, y, len, thick, outer);
+  cone(ctx, x, y, len * 0.66, thick * 0.66, inner);
+  cone(ctx, x, y, len * 0.34, thick * 0.4, core);
 }
 
-/**
- * Painted stencil warning plate: a riveted steel triangle in an ink frame with a drop shadow,
- * chipped and scratched paint, and a sprayed stencil "!" (bar split by a stencil bridge).
- * `rot` lets it sway like a hung sign. Vector only (no sprite draws).
- */
-export function hazard(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, fill: string, mark = '#FFF8EE', rot = 0) {
-  ctx.save();
-  ctx.translate(x, y); if (rot) ctx.rotate(rot);
-  const tri = (rr: number, dx = 0, dy = 0) => { ctx.beginPath(); ctx.moveTo(dx, dy - rr); ctx.lineTo(dx + rr * 1.1, dy + rr * 0.76); ctx.lineTo(dx - rr * 1.1, dy + rr * 0.76); ctx.closePath(); };
-  ctx.lineJoin = 'round';
-  // drop shadow + iron frame
-  tri(r, 2.2, 3.2); ctx.fillStyle = 'rgba(10,4,4,0.42)'; ctx.fill(); ctx.strokeStyle = 'rgba(10,4,4,0.42)'; ctx.lineWidth = 6; ctx.stroke();
-  tri(r); ctx.strokeStyle = INK; ctx.lineWidth = 7; ctx.stroke();
-  ctx.strokeStyle = '#5B4D45'; ctx.lineWidth = 3.4; ctx.stroke();
-  ctx.fillStyle = fill; ctx.fill();
-  // paint wear, clipped to the plate: lit upper edge, shaded base, chips and scratches
-  ctx.save(); tri(r - 1.2); ctx.clip();
+/** The warning plate's triangle of radius `r`, offset by (dx, dy). */
+function plateTriangle(ctx: CanvasRenderingContext2D, r: number, dx = 0, dy = 0) {
+  ctx.beginPath(); ctx.moveTo(dx, dy - r); ctx.lineTo(dx + r * 1.1, dy + r * 0.76); ctx.lineTo(dx - r * 1.1, dy + r * 0.76); ctx.closePath();
+}
+
+/** Paint wear, clipped to the plate: lit upper edge, shaded base, chips and scratches. */
+function plateWear(ctx: CanvasRenderingContext2D, r: number) {
+  ctx.save(); plateTriangle(ctx, r - 1.2); ctx.clip();
   ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.fillRect(-r * 1.2, r * 0.42, r * 2.4, r * 0.5);
   ctx.strokeStyle = 'rgba(255,255,255,0.34)'; ctx.lineWidth = 1.6;
   ctx.beginPath(); ctx.moveTo(-r * 0.92, r * 0.62); ctx.lineTo(0, -r * 0.86); ctx.lineTo(r * 0.5, -r * 0.08); ctx.stroke();
@@ -59,17 +51,39 @@ export function hazard(ctx: CanvasRenderingContext2D, x: number, y: number, r: n
   ctx.strokeStyle = 'rgba(30,14,10,0.35)'; ctx.lineWidth = 0.8;
   ctx.beginPath(); ctx.moveTo(-r * 0.62, r * 0.28); ctx.lineTo(-r * 0.3, r * 0.4); ctx.moveTo(r * 0.3, r * 0.1); ctx.lineTo(r * 0.6, r * 0.02); ctx.stroke();
   ctx.restore();
-  // rivets
-  ctx.fillStyle = '#D9CBB4'; ctx.strokeStyle = INK; ctx.lineWidth = 0.8;
-  for (const [rx, ry] of [[0, -r * 0.58], [r * 0.7, r * 0.5], [-r * 0.7, r * 0.5]] as const) { ctx.beginPath(); ctx.arc(rx, ry, Math.max(1.2, r * 0.075), 0, TAU); ctx.fill(); ctx.stroke(); }
-  // stencil "!": tapered bar with a stencil bridge, then the dot
+}
+
+/** Rivet positions as fractions of the plate radius. */
+const RIVETS = [[0, -0.58], [0.7, 0.5], [-0.7, 0.5]] as const;
+
+/** Stencil "!": tapered bar with a stencil bridge, then the dot. */
+function stencilMark(ctx: CanvasRenderingContext2D, r: number, color: string) {
   const bw = r * 0.26;
-  ctx.fillStyle = mark;
+  ctx.fillStyle = color;
   ctx.beginPath();
   ctx.moveTo(-bw / 2, -r * 0.42); ctx.lineTo(bw / 2, -r * 0.42); ctx.lineTo(bw * 0.36, -r * 0.1); ctx.lineTo(-bw * 0.36, -r * 0.1); ctx.closePath();
   ctx.moveTo(-bw * 0.33, -r * 0.03); ctx.lineTo(bw * 0.33, -r * 0.03); ctx.lineTo(bw * 0.2, r * 0.24); ctx.lineTo(-bw * 0.2, r * 0.24); ctx.closePath();
   ctx.fill();
   ctx.beginPath(); ctx.arc(0, r * 0.45, bw * 0.5, 0, TAU); ctx.fill();
+}
+
+/**
+ * Painted stencil warning plate: a riveted steel triangle in an ink frame with a drop shadow,
+ * chipped and scratched paint, and a sprayed stencil "!".
+ */
+export function hazard(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, fill: string, mark: string) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.lineJoin = 'round';
+  // drop shadow + iron frame
+  plateTriangle(ctx, r, 2.2, 3.2); ctx.fillStyle = 'rgba(10,4,4,0.42)'; ctx.fill(); ctx.strokeStyle = 'rgba(10,4,4,0.42)'; ctx.lineWidth = 6; ctx.stroke();
+  plateTriangle(ctx, r); ctx.strokeStyle = INK; ctx.lineWidth = 7; ctx.stroke();
+  ctx.strokeStyle = '#5B4D45'; ctx.lineWidth = 3.4; ctx.stroke();
+  ctx.fillStyle = fill; ctx.fill();
+  plateWear(ctx, r);
+  ctx.fillStyle = '#D9CBB4'; ctx.strokeStyle = INK; ctx.lineWidth = 0.8;
+  for (const [u, v] of RIVETS) { ctx.beginPath(); ctx.arc(u * r, v * r, Math.max(1.2, r * 0.075), 0, TAU); ctx.fill(); ctx.stroke(); }
+  stencilMark(ctx, r, mark);
   ctx.restore();
 }
 
@@ -105,23 +119,25 @@ export function damageLeak(ctx: CanvasRenderingContext2D, x: number, y: number, 
   ctx.globalCompositeOperation = prev;
 }
 
+// An eight-point star with a long forward flare (perpendicular side spikes: it never reads as an arrowhead).
+const Q = Math.PI / 4;
+const SPIKES: ReadonlyArray<readonly [angle: number, length: number]> = [[-3 * Q, 0.24], [-2 * Q, 0.52], [-Q, 0.3], [0, 1], [Q, 0.3], [2 * Q, 0.52], [3 * Q, 0.24], [4 * Q, 0.3]];
+
+function starPath(ctx: CanvasRenderingContext2D, length: number, waist: number) {
+  ctx.beginPath();
+  for (let i = 0; i < SPIKES.length; i++) {
+    const [a0, l] = SPIKES[i]!, a1 = SPIKES[(i + 1) % SPIKES.length]![0];
+    const mid = i === SPIKES.length - 1 ? (a0 + a1 + TAU) / 2 : (a0 + a1) / 2;
+    ctx.lineTo(Math.cos(a0) * length * l, Math.sin(a0) * length * l);
+    ctx.lineTo(Math.cos(mid) * waist, Math.sin(mid) * waist);
+  }
+  ctx.closePath();
+}
+
 /** Star-shaped muzzle bloom along `ang` (local coordinates): ink edge, orange, yellow, white-hot core. */
 export function muzzleFlash(ctx: CanvasRenderingContext2D, x: number, y: number, ang: number, k: number, seed: number) {
   const f = still() ? 0.8 : 0.6 + 0.4 * fract(Math.sin(Math.floor(clock * 60) * 12.9898 + seed * 78.233) * 43758.5453);
   const L = (13 + 8 * f) * (0.7 + 0.3 * k), r0 = 2.4 + 1.2 * k;
-  // an eight-point star with a long forward flare (perpendicular side spikes: it never reads as an arrowhead)
-  const Q = Math.PI / 4;
-  const spikes: ReadonlyArray<readonly [number, number]> = [[-3 * Q, 0.24], [-2 * Q, 0.52], [-Q, 0.3], [0, 1], [Q, 0.3], [2 * Q, 0.52], [3 * Q, 0.24], [4 * Q, 0.3]];
-  const star = (sc: number) => {
-    ctx.beginPath();
-    for (let i = 0; i < spikes.length; i++) {
-      const [a0, l] = spikes[i]!, [a1] = spikes[(i + 1) % spikes.length]!;
-      const mid = i === spikes.length - 1 ? (a0 + a1 + TAU) / 2 : (a0 + a1) / 2;
-      ctx.lineTo(Math.cos(a0) * L * l * sc, Math.sin(a0) * L * l * sc);
-      ctx.lineTo(Math.cos(mid) * r0 * sc, Math.sin(mid) * r0 * sc);
-    }
-    ctx.closePath();
-  };
   ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
   const prev = ctx.globalCompositeOperation;
   ctx.globalCompositeOperation = 'lighter';
@@ -129,9 +145,9 @@ export function muzzleFlash(ctx: CanvasRenderingContext2D, x: number, y: number,
   ctx.drawImage(getPuff('rgba(255,160,60,0.9)'), -L * 0.55, -L * 0.75, L * 1.5, L * 1.5);
   ctx.globalCompositeOperation = prev; ctx.globalAlpha = 1;
   ctx.lineJoin = 'round';
-  star(1); ctx.strokeStyle = 'rgba(30,10,6,0.85)'; ctx.lineWidth = 2; ctx.stroke();
+  starPath(ctx, L, r0); ctx.strokeStyle = 'rgba(30,10,6,0.85)'; ctx.lineWidth = 2; ctx.stroke();
   ctx.fillStyle = '#FF7A22'; ctx.fill();
-  star(0.68); ctx.fillStyle = '#FFD860'; ctx.fill();
-  star(0.38); ctx.fillStyle = '#FFFFFF'; ctx.fill();
+  starPath(ctx, L * 0.68, r0 * 0.68); ctx.fillStyle = '#FFD860'; ctx.fill();
+  starPath(ctx, L * 0.38, r0 * 0.38); ctx.fillStyle = '#FFFFFF'; ctx.fill();
   ctx.restore();
 }

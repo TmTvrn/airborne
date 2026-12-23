@@ -1,4 +1,4 @@
-// Shared airframe dimensions.
+// Shared airframe dimensions and the per-entity variation hash.
 import type { Aircraft } from '../../types.js';
 
 /** Stable per-entity hash (entity ids come in strides, so id % n alone would repeat within a formation). */
@@ -9,7 +9,9 @@ export const TRANSPORT_SCALE = 1.15;
 export const JET_STRETCH_X = 1.24, JET_STRETCH_Y = 0.86;
 /** Half length of the drawn jet airframe. */
 export const JET_HALF = 51;
+type HalfExtents = readonly [w: number, h: number];
+const TRANSPORT_HALF: HalfExtents = [90, 35], JET_HALF_EXTENTS: HalfExtents = [JET_HALF, 12], GUNSHIP_HALF: HalfExtents = [52, 16], HELI_HALF: HalfExtents = [40, 16];
 /** Rough half extents of an airframe (for overlap tests). */
-export function airHalf(c: Aircraft): [number, number] {
-  return c.kind === 'transport' ? [90, 35] : c.kind === 'jet' ? [JET_HALF, 12] : c.variant === 'gunship' ? [52, 16] : [40, 16];
+export function airHalf(c: Aircraft): HalfExtents {
+  return c.kind === 'transport' ? TRANSPORT_HALF : c.kind === 'jet' ? JET_HALF_EXTENTS : c.variant === 'gunship' ? GUNSHIP_HALF : HELI_HALF;
 }
