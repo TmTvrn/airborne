@@ -29,3 +29,14 @@ test('Occlusion follows the feet and fades out on lift, leaving a soft altitude 
   fx.draw(w, 0);
   assert.ok(!cast.visible && !foot.visible);
 });
+
+test('The gel surface has no folded or zero-area triangles', () => {
+  const scene = new T.Scene();
+  makeFx({scene});
+  const { index, attributes } = scene.getObjectByName('FX puddles').geometry;
+  const tri = new T.Triangle(), normal = new T.Vector3();
+  for (let i = 0; i < index.count; i += 3) {
+    tri.setFromAttributeAndIndices(attributes.position, index.getX(i), index.getX(i+1), index.getX(i+2));
+    assert.ok(tri.getNormal(normal).y > 0);
+  }
+});

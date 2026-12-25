@@ -40,34 +40,43 @@ export function batches(scene) {
   };
 }
 
-// Keep the core slightly darker than the meniscus. Single opaque pass, even over other drops.
+// The reflection is the same softbox that shows up in the glass and eyes.
+// Simulate the longer light path at the lip without a second refraction pass.
 export function jelly() {
-  const mat = new T.MeshStandardMaterial({ roughness: .19 });
+  const mat = new T.MeshPhysicalMaterial({
+    roughness: .20, clearcoat: .62, clearcoatRoughness: .13, ior: 1.4,
+  });
   mat.onBeforeCompile = shader => {
     shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
-      float rim = 1.0 - max(0., dot(normal, normalize(vViewPosition)));
-      float shine = max(0., dot(normal, normalize(vec3(-.31,.68,.68))));
-      outgoingLight = outgoingLight * .67 + diffuseColor.rgb * (.23 + 1.64 * rim * rim)
-        + vec3(1.,1.,.72) * (.62 * pow(rim, 6.) + .9 * pow(shine, 54.));
+      float rim = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
+      vec3 amberGreen = vec3(1.06, .99, .48);
+      outgoingLight = outgoingLight * .78 +
+        diffuseColor.rgb * (.18 + 1.65 * rim * rim) * amberGreen
+        + vec3(.85,1.,.54) * (.54 * pow(rim, 6.));
       #include <opaque_fragment>`);
   };
   return mat;
 }
 
 export function puddle() {
-  // A raised lip around the live footprint, then a scalloped skirt with little lobes.
-  const p = [], c = [], index = [], n = 56;
-  for (const [r, y, tint] of [[0,.68,'#567409'], [.58,.46,'#70920d'], [.87,.53,'#8db817'],
-    [.94,.8,YOU], [1,.32,'#9bc609'], [1.01,-.9,'#568206']]) {
+  // One center vertex prevents a ring of coincident, differently lit points.
+  // The body settles in small waves while a raised edge catches the key.
+  const p = [0,.54,0], c = [...new T.Color('#658807')], index = [], n = 56;
+  for (const [r, y, tint] of [[.22,.43,'#638908'], [.44,.56,'#79a30b'], [.58,.42,'#63860c'],
+    [.76,.49,'#7eab12'], [.87,.57,'#8ec112'], [.94,.86,YOU], [1,.32,'#9bc609'], [1.01,-.9,'#568206']]) {
     const color = new T.Color(tint);
+    const start = p.length / 3;
     for (let i = 0; i < n; i++) {
       const a = i * 2 * PI / n;
       const wobble = .034 * sin(7*a) + .025 * cos(11*a) + .078 * sin(4*a) ** 8;
+      const wave = .08 * sin(4*a + r*14) + .09 * cos(7*a - 8*r);
       const radius = r * (1 + wobble);
-      const j = p.length / 3, k = i === n - 1 ? j - n + 1 : j + 1;
-      p.push(cos(a)*radius, y*(1+wobble*3), sin(a)*radius);
-      c.push(...color);
-      if (j >= n) index.push(j-n, k, j, j-n, k-n, k);
+      const j = start + i, k = start + (i+1) % n;
+      p.push(cos(a)*radius, y*(1+wobble*2) + wave, sin(a)*radius);
+      const gleam = 1 + .78 * wave;
+      c.push(color.r * gleam, color.g * gleam, color.b * gleam);
+      if (start === 1) index.push(0, k, j);
+      else index.push(j-n, k, j, j-n, k-n, k);
     }
   }
   const geo = new T.BufferGeometry();
