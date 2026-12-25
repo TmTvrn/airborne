@@ -2,15 +2,10 @@
 import { HEALTH } from '../core/config.js';
 import { ACTS } from '../sim/acts.js';
 import { scenery, logo, paintTitle } from './scenery.js';
+import { controls, practice } from './help.js';
 import { style } from './style.js';
 
 const button = (action, label) => `<button type="button" data-do="${action}">${label}</button>`;
-const controls = `<div class="controls">
-  <p><b>Hold left mouse</b> Spray acid at flyers</p>
-  <p><b>Hold right or Space</b> Release goop on the ground</p>
-  <p><b>Hold F</b> Vacuum small ones to refill acid</p>
-  <p><b>Esc or P</b> Pause</p>
-</div>`;
 const screen = (at, content, actions) => `<section class="${at}" hidden>
   ${at === 'title' ? scenery() : ''}<div class="menu">${content}<div class="actions">${actions}</div></div>
 </section>`;
@@ -34,10 +29,10 @@ export function makeUi({ root, go }) {
       <div class="vitals patch"><div id="hp">${'<i>♥</i>'.repeat(HEALTH)}</div>${meter('wet','Acid')}</div>
       <div class="wave patch"></div>
       <div class="charge patch">${meter('goop','Goop')}</div>
-      <div class="alarm patch" hidden></div><div class="notice patch" hidden></div>
+      <div class="alarm patch" hidden><span></span></div><div class="notice patch" hidden></div>
     </div>
     ${screen('title', logo(), button('start','Break in') + button('help','How to play'))}
-    ${screen('help', '<h2>How to play</h2>' + controls, button('start','Break in') + button('back','Back'))}
+    ${screen('help', '<h2>How to play</h2><p class="hint">Aim with the mouse. Try the three attacks here.</p>' + controls, button('start','Break in') + button('back','Back'))}
     ${screen('pause', '<h2>Paused</h2>' + controls, button('resume','Resume') + button('start','Restart'))}
     ${screen('won', '<h2>Stuffed!</h2><p class="sum"></p>', again)}
     ${screen('lost', '<h2>Carried away!</h2><p class="sum"></p>', again)}`;
@@ -45,11 +40,14 @@ export function makeUi({ root, go }) {
   const $ = s => root.querySelector(s);
   const screens = [...root.querySelectorAll('section')], hearts = [...$('#hp').children];
   const hud = $('#hud'), alarm = $('.alarm'), note = $('.notice'), hurt = $('.hurt');
+  const warningText = alarm.querySelector('span');
   const acid = $('#wet'), goop = $('#goop'), wave = $('.wave');
+  const clearKeys = practice($('.help'));
   let shown = '', help = false, left = 0;
 
   function show(at) {
     if (at === shown) return;
+    if (shown === 'help') clearKeys();
     shown = at;
     hud.hidden = at !== 'play';
     for (const s of screens) s.hidden = !s.classList.contains(at);
@@ -63,8 +61,14 @@ export function makeUi({ root, go }) {
     else if (action === 'resume') go.pause(false);
     else show(help ? 'help' : 'title');
   });
-  root.addEventListener('keydown', e => {
-    if (help && e.code === 'Escape') { help = false; show('title'); }
+  window.addEventListener('keydown', e => {
+    if (help && e.code === 'Escape') { help = false; show('title'); return; }
+    if (e.repeat || shown === 'play' || !shown) return;
+    const buttons = [...$('section:not([hidden])').querySelectorAll('button')];
+    if (e.code === 'ArrowUp' || e.code === 'ArrowDown') {
+      const offset = e.code === 'ArrowUp' ? -1 : 1;
+      buttons[(buttons.indexOf(document.activeElement) + offset + buttons.length) % buttons.length].focus();
+    }
   });
   function say(text) {
     note.textContent = text;
@@ -88,7 +92,14 @@ export function makeUi({ root, go }) {
       const label = `Wave ${w.act + 1} / ${ACTS.length}`;
       if (wave.textContent !== label) wave.textContent = label;
       const warning = threat(w);
-      if (alarm.textContent !== warning) { alarm.textContent = warning; alarm.hidden = !warning; }
+      if (warningText.textContent !== warning) {
+        warningText.textContent = warning;
+        alarm.hidden = !warning;
+        alarm.classList.toggle('dive', warning === 'Glider dive!');
+        alarm.classList.toggle('refill', w.nose.dry && warning === 'Acid refilling');
+      }
+      acid.parentElement.classList.toggle('dry', w.nose.dry);
+      goop.parentElement.classList.toggle('full', w.nose.charge === 1);
       hearts.forEach((el,i) => el.classList.toggle('out', i >= w.health));
       acid.style.transform = `scaleX(${w.nose.wet})`;
       goop.style.transform = `scaleX(${w.nose.charge})`;
