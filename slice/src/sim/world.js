@@ -188,7 +188,7 @@ export function makeWorld({ seed = 1, acts = ACTS } = {}) {
     const suck = play && input.suck && !n.charge; n.spray = play && !aiming && input.acid && !suck && !n.dry && !n.charge; n.cool -= dt;
     if (n.spray) {
       n.wet -= dt * 0.2; if (n.wet <= 0) { n.wet = 0; n.dry = true; tell('dry'); }
-      if (n.cool <= 0) { n.cool = 0.055; const v = n.target.clone().sub(n.tip).normalize().multiplyScalar(78); v.x += rnd(-1, 1); v.y += rnd(-1, 1); v.z += rnd(-1, 1); w.shots.push({ p: n.tip.clone(), v, g: 0, r: 0.36, big: 0, t: 0 }); }
+      if (n.cool <= 0) { n.cool = 0.055; tell('spray'); const v = n.target.clone().sub(n.tip).normalize().multiplyScalar(78); v.x += rnd(-1, 1); v.y += rnd(-1, 1); v.z += rnd(-1, 1); w.shots.push({ p: n.tip.clone(), v, g: 0, r: 0.36, big: 0, t: 0 }); }
     } else if (!aiming) { n.wet = min(1, n.wet + dt * 0.42); if (n.wet > 0.45) n.dry = false; }
     moveNose(dt); inhale(suck, dt);
     for (const e of [...w.foes]) if (!e.dead) live(e, dt);

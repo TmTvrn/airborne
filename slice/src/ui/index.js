@@ -50,7 +50,7 @@ export function makeUi({ root, go }) {
     </div>
     ${screen('title', logo(), button('start', 'Break in') + button('help', 'How to play'))}
     ${screen('help', '<h2>How to play</h2><p class="hint">Aim with the mouse. Longshots hit hardest beyond the green arc.</p>' + theatre + controls, button('start', 'Break in') + button('back', 'Back'))}
-    ${screen('pause', '<h2>Paused</h2>' + controls, button('resume', 'Resume') + button('start', 'Restart'))}
+    ${screen('pause', '<h2>Paused</h2>' + controls, button('resume', 'Resume') + button('start', 'Restart') + button('sound', 'Sound on · M'))}
     ${screen('won', result(true), again)}
     ${screen('lost', result(false), again)}`;
   paintTitle(root);
@@ -79,15 +79,22 @@ export function makeUi({ root, go }) {
     for (const s of screens) s.hidden = !s.classList.contains(at);
     if (hud.hidden) $('section:not([hidden]) button').focus({ preventScroll: true });
   }
+  function toggleSound() {
+    const muted = go.toggleSound();
+    $('[data-do=sound]').textContent = muted ? 'Sound off · M' : 'Sound on · M';
+    if (shown === 'play') say(muted ? 'Sound off' : 'Sound on', .7);
+  }
   root.addEventListener('click', (e) => {
     const action = e.target.closest('button')?.dataset.do;
     if (!action) return;
     help = action === 'help';
+    if (action === 'sound') return toggleSound();
     if (action === 'start') go.start();
     else if (action === 'resume') go.pause(false);
     else show(help ? 'help' : 'title');
   });
   window.addEventListener('keydown', (e) => {
+    if (!e.repeat && e.code === 'KeyM' && (shown === 'play' || shown === 'pause')) return toggleSound();
     if (help && e.code === 'Escape') {
       help = false;
       show('title');

@@ -15,9 +15,11 @@ const view = makeView(canvas), sound = makeSound(), go = {
     world = makeWorld({ seed: Number(ask.get('seed')) || Date.now() });
     world.start();
   },
+  toggleSound: sound.toggle,
   pause(on) {
     if (world.state !== 'play') return;
     paused = on;
+    sound.pause(on);
     releaseInputs();
     world.nose.focus = 0;
   },

@@ -29,6 +29,7 @@ export const style = `
 #ui .ribbon { width:10em; margin:-4em 0 -.8em; filter:drop-shadow(0 .18em .15em #190e20aa) }
 #ui .sum { display:flex; gap:1.7em; text-align:center; font-size:.9em }
 #ui .sum b { display:block; font:bold 2em/1.3 Georgia,serif; color:var(--thread) }
+#ui .pause .actions {display:flex; gap:.7em; font-size:.78em}
 #ui .actions { display:grid; gap:1em; justify-items:center }
 #ui button {
   position:relative; cursor:pointer; border:none; border-radius:1.6em 1.4em 1.7em 1.3em;

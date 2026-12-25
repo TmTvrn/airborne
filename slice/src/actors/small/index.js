@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { distanceLight } from '../distance.js';
 import { SIZE, RED, AMBER, FAR } from '../../core/config.js';
 import { V, PI, sin, cos, abs, clamp, hypot } from '../../core/math.js';
 import { mold } from './puppets.js';
@@ -14,6 +15,7 @@ export function makeSmall({kind}) {
   const material=paint().clone(), root=new T.SkinnedMesh(near,material);
   // A veil of transmitted light through the thin seed and wing membranes.
   // Blending the base colour here keeps the tiny bead eyes dark against moss.
+  material.fog=false;
   material.customProgramCacheKey=()=>green?'moss':'petal';
   material.onBeforeCompile=shader=>{
     shader.vertexShader='attribute float exposure; varying float vOpen;\n'+shader.vertexShader.replace(
@@ -35,6 +37,7 @@ export function makeSmall({kind}) {
       if (membrane) outgoingLight += diffuseColor.rgb * (.57+.28*rim);
       #include <opaque_fragment>
     `);
+    distanceLight(shader);
   };
   root.name=kind; root.castShadow=true;
   root.boundingSphere=new T.Sphere(V(),kind==='floater'?5:3.2);

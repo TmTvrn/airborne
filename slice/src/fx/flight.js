@@ -6,7 +6,7 @@ import { V, UP, PI, sin, cos, clamp } from '../core/math.js';
 // A single translucent batch for the lane rails, countdown and the curved threads of air.
 // All vertices are in world space. No sorting of individual transparent sprites.
 export function flight(scene, seed) {
-  const capacity = MOST * 30 + 416;
+  const capacity = MOST * 30 + 576;
   const geo = new T.BufferGeometry(), indices = [];
   const pos = new T.BufferAttribute(new Float32Array(capacity * 12), 3).setUsage(T.DynamicDrawUsage);
   const rgba = new T.BufferAttribute(new Float32Array(capacity * 16), 4).setUsage(T.DynamicDrawUsage);

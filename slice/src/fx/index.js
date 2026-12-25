@@ -1,3 +1,4 @@
+import { impacts } from './impact.js';
 import * as T from 'three';
 import { BONE, KIND, RED, YOU } from '../core/config.js';
 import { V, sin, cos, PI, makeRandom } from '../core/math.js';
@@ -15,6 +16,7 @@ export function makeFx({ scene }) {
   const seed = batch('chaff', 350, new T.IcosahedronGeometry(1), new T.MeshStandardMaterial({ roughness: .82 }));
   const shade = contacts(batch);
   const wind = flight(scene,seed);
+  const blast = impacts(scene);
   const dir = V();
   const bits = Array.from({length: 300}, () => ({p: V(),v: V()}));
   let active = 0, rnd = makeRandom(66);
@@ -31,6 +33,7 @@ export function makeFx({ scene }) {
   }
   function on(e) {
     wind.on(e);
+    blast.on(e);
     const p = e.p ?? e.foe?.p;
     switch (e.type) {
       case 'start': active = 0; rnd = makeRandom(66); break;
@@ -103,6 +106,7 @@ export function makeFx({ scene }) {
     }
     goo.draw(w);
     wind.draw(w,dt);
+    blast.draw(dt);
     debris(dt);
     pools.end();
   }

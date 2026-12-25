@@ -77,3 +77,23 @@ assert.ok(wind.visible);
 w.start();
 step();
 assert.ok(scene.children.every(m=>!m.visible));
+
+// Maximal overlap must fit the shared impact buffer, even with skipped frames.
+const blast = scene.getObjectByName('FX impacts');
+for (let i = 0; i < 40; i++) fx.on({type:'boom',p:shot.p});
+step();
+assert.ok(blast.visible);
+for (const attr of Object.values(blast.geometry.attributes)) {
+  assert.ok(attr.array.every(Number.isFinite));
+}
+fx.draw(w,.6);
+step();
+assert.ok(!blast.visible);
+for (const type of ['gone','hit','splash','swat','snip']) {
+  fx.on({type,p:shot.p,foe:e,big:1});
+  step();
+  assert.ok(blast.visible,type);
+  w.start();
+  step();
+  assert.ok(!blast.visible);
+}

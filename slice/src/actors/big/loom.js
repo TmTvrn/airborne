@@ -1,7 +1,8 @@
 // One shared, indexed skin per kind. The sculptor works in each joint’s own
 // coordinates, so inverse binds are identity. Only the skeleton moves per copy.
 import * as T from 'three';
-import { SIZE } from '../../core/config.js';
+import { distanceLight } from '../distance.js';
+import { SIZE, KIND } from '../../core/config.js';
 export const sides = [-1, 1], tau = 2 * Math.PI;
 const { sin, cos, abs, pow } = Math;
 const V = (a) => new T.Vector3(...a);
@@ -114,6 +115,8 @@ export function puppet(kind, build) {
   const paint = fabric.clone(), body = new T.SkinnedMesh(g,paint);
   // Scatter some of the dyed light through the thin pulp. Keep the
   // eyes black and give warning tips a readable core in shadow.
+  const flying = KIND[kind].fly;
+  paint.customProgramCacheKey = () => flying ? 'airborne' : 'walker';
   paint.onBeforeCompile = shader => {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = texture2D(roughnessMap,vRoughnessMapUv).a;')
@@ -125,6 +128,7 @@ export function puppet(kind, build) {
       outgoingLight += sqrt(diffuseColor.rgb) * roughnessFactor * fuzz*fuzz * .16;
       #include <opaque_fragment>
     `);
+    if (flying) distanceLight(shader);
   };
   body.castShadow = body.receiveShadow = true;
   body.frustumCulled = false;
