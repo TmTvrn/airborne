@@ -51,3 +51,20 @@ test('one shared sheet, two shared cuts per kind, independent poses', () => {
     a.dispose(); b.dispose();
   }
 });
+
+test('glider flaps on approach and tucks for impact', () => {
+  const a=makeActor({kind:'glider'}), e=makeWorld().spawn('glider');
+  e.s='dive';
+  const wing=a.root.getObjectByName('wing1');
+  function span(d) {
+    e.d=d;
+    const poses=Array.from({length:12},(_,i)=>{
+      a.pose(e,i/12);
+      return wing.rotation.x;
+    });
+    return Math.max(...poses)-Math.min(...poses);
+  }
+  assert.ok(span(54)>.7);
+  assert.ok(span(4)<.16);
+  a.dispose();
+});

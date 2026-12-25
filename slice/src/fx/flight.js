@@ -1,3 +1,4 @@
+import { pulse } from './pulse.js';
 import * as T from 'three';
 import { AMBER, RED, FAR, MOST, BONE } from '../core/config.js';
 import { V, UP, PI, sin, cos, clamp } from '../core/math.js';
@@ -5,7 +6,7 @@ import { V, UP, PI, sin, cos, clamp } from '../core/math.js';
 // A single translucent batch for the lane rails, countdown and the curved threads of air.
 // All vertices are in world space. No sorting of individual transparent sprites.
 export function flight(scene, seed) {
-  const capacity = MOST * 30 + 256;
+  const capacity = MOST * 30 + 416;
   const geo = new T.BufferGeometry(), indices = [];
   const pos = new T.BufferAttribute(new Float32Array(capacity * 12), 3).setUsage(T.DynamicDrawUsage);
   const rgba = new T.BufferAttribute(new Float32Array(capacity * 16), 4).setUsage(T.DynamicDrawUsage);
@@ -81,10 +82,12 @@ export function flight(scene, seed) {
       }
     }
   }
-  return w => {
+  const shot = pulse(vertex,color);
+  function draw(w,dt) {
     count = 0;
     for (const e of w.foes) if (e.kind === 'glider') lane(e,w.t);
     if (w.nose.suck) vacuum(w.nose,w.t);
+    shot.draw(w.nose,w.t,dt);
     mesh.visible = count > 0;
     geo.setDrawRange(0, count/4*6);
     if (!count) return;
@@ -93,5 +96,6 @@ export function flight(scene, seed) {
       attr.addUpdateRange(0,count*attr.itemSize);
       attr.needsUpdate = true;
     }
-  };
+  }
+  return { draw, on: shot.on };
 }

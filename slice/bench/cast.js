@@ -1,13 +1,14 @@
-// A close-up turntable for the same seven meshes and finishes that ship in play.
+// A close-up turntable for the same nine meshes and finishes that ship in play.
 import * as T from 'three';
 import { makeActor } from '../src/actors/index.js';
 import { KIND } from '../src/core/config.js';
 import { twos } from '../src/sim/world.js';
 import { studio } from '../src/skin/studio.js';
 
-const cast = ['brute', 'packer', 'dragon', 'floater', 'runner', 'captain', 'glider'];
+const cast = ['hauler', 'ram', 'brute', 'packer', 'dragon', 'floater', 'runner', 'captain', 'glider'];
 // Height above ground, target relative to the hips, space around the silhouette.
 const framing = {
+  hauler: [7, -.6, 16.6], ram: [2, .7, 10.2],
   brute: [2, 2.46, 14.6], packer: [2, 2.30, 14.2], dragon: [6, .1, 17.8],
   floater: [3, 1.25, 10.2], runner: [2, .31, 7.8], captain: [2, .48, 7.9], glider: [4, .3, 9.6],
 };
@@ -45,7 +46,7 @@ nav,#freeze{position:fixed;background:#24192be6;border:1px solid #d69d7777;borde
 nav{display:flex;justify-content:center;align-items:center;gap:3px;padding:5px;bottom:4vh;left:50%;transform:translateX(-50%)}
 button:hover{background:#7a5966}button[aria-pressed=true]{color:#2a1423;background:#ffdb9d}
 #freeze{right:4vw;top:6vh;min-width:7em}#freeze:hover{border-color:#ffdb9d}
-@media(max-width:800px){nav{width:93vw;flex-wrap:wrap}button{padding:.52em .7em}p{display:none}}
+@media(max-width:930px){nav{width:93vw;flex-wrap:wrap}button{padding:.52em .7em}p{display:none}}
 </style>
 <header><small>AIRBORNE &nbsp; / &nbsp; THE CAST</small><h1></h1>
 <p>Drag to rotate<br>Scroll to zoom</p></header>
@@ -57,7 +58,7 @@ const still = new URLSearchParams(location.search).has('still');
 let paused = still;
 function placeCamera() {
   const [height, y, extent] = framing[foe.kind];
-  const clearance = foe.kind === 'dragon' ? 1.44 : .94;
+  const clearance = foe.kind === 'dragon' || foe.kind === 'hauler' ? 1.44 : .94;
   const d = extent * Math.max(1,clearance/camera.aspect) / (2*Math.tan(camera.fov*Math.PI/360)*zoom);
   const center = height + y - extent * .022;
   camera.position.set(-Math.cos(turn)*Math.cos(pitch)*d, center+Math.sin(pitch)*d,Math.sin(turn)*Math.cos(pitch)*d);
@@ -65,6 +66,21 @@ function placeCamera() {
 }
 function draw(dt=0) {
   foe.t = clock;
+  if (foe.kind === 'ram') {
+    // Walk, brace the cannon, then let the recoil settle before walking again.
+    const phase = clock % 5;
+    foe.d = 31 - 4.4 * Math.min(phase, 2.25);
+    foe.timer = Math.max(0, phase - 2.25) % 2.1;
+    foe.fired = phase >= 4.35;
+    foe.wind = Math.max(0, (foe.timer - .85) / 1.25);
+    foe.s = phase < 2.25 ? 'in' : foe.wind ? 'tell' : 'aim';
+  }
+  if (foe.kind === 'hauler') {
+    const phase = clock % 6;
+    // Let the viewer inspect both the pin and the folded legs at any angle.
+    foe.wind = Math.max(0, 1 - Math.abs(4 - phase));
+    foe.s = foe.wind ? 'tell' : 'in';
+  }
   actor.pose(foe,twos(clock));
   actor.tick(dt,foe);
   placeCamera();
@@ -80,7 +96,7 @@ function select(kind) {
   zoom = 1;
   clock = 0;
   foe = {id:1,kind,p:new T.Vector3(0,framing[kind][0],0),v:new T.Vector3(),a:0,d:18,yaw:0,s:'in',
-    wind:0,flash:0,pull:0,sail:kind==='floater',load:kind==='dragon'?'bomb':null,
+    wind:0,flash:0,pull:0,sail:kind==='floater',load:kind==='dragon'?'bomb':kind==='hauler'?'ram':null,
     crew:kind==='brute',leaving:false,stuck:false,t:0,seed:0};
   actor = makeActor({renderer, scene, kind, foe, size:1024});
   actor.root.position.copy(foe.p);
@@ -123,6 +139,6 @@ canvas.addEventListener('wheel',e=>{
 addEventListener('resize',fit);
 document.title = 'Airborne · The Cast';
 fit();
-select('brute');
+select('hauler');
 run();
 document.body.classList.add('ready');

@@ -5,7 +5,7 @@ import { makeActor } from '../index.js';
 import { makeWorld, twos } from '../../sim/world.js';
 import { SIZE } from '../../core/config.js';
 
-for (const kind of ['brute','packer','dragon']) {
+for (const kind of ['brute','packer','dragon','hauler','ram']) {
   test(kind + ' shares geometry and paint but owns its joints', () => {
     const a = makeActor({kind}), b = makeActor({kind});
     const mesh = a.root.children[0], clone = b.root.children[0];
@@ -65,4 +65,38 @@ test('dragon shows only the current cargo, including release', () => {
     assert.equal(a.parts.load.scale.x>.01,!!load);
   }
   a.dispose();
+});
+
+test('a fresh pose clears spring history on all five heavy rigs', () => {
+  for (const kind of ['packer','brute','dragon','hauler','ram']) {
+    const a=makeActor({kind}), e=makeWorld().spawn(kind);
+    const rotations=()=>Object.values(a.parts).map(b=>b.quaternion.toArray());
+    a.pose(e,1);
+    const first=rotations();
+    a.pose({...e,flash:1,wind:.8},2);
+    a.tick(1/30,e);
+    a.pose(e,1);
+    assert.deepEqual(rotations(),first);
+    a.dispose();
+  }
+});
+
+test('the Ram drops from the center of the sling, then the empty Hauler climbs', () => {
+  const carrier = makeActor({kind:'hauler'}), tank = makeActor({kind:'ram'});
+  const w = makeWorld(), moth = w.spawn('hauler', {d:34});
+  moth.s = 'tell'; moth.wind = 1;
+  carrier.root.position.copy(moth.p);
+  carrier.pose(moth, 2);
+  carrier.tick(1/60, moth);
+  const center = carrier.parts.ram.getWorldPosition(moth.p.clone());
+  const ram = w.spawn('ram', {a:moth.a, d:moth.d, y:moth.y-4.35, s:'drop'});
+  tank.root.position.copy(ram.p);
+  tank.pose(ram, 2);
+  assert.ok(center.distanceTo(tank.parts.body.getWorldPosition(ram.p.clone())) < .2);
+  assert.ok(carrier.parts.warning.scale.x > 1);
+  moth.s='in'; moth.wind=0; moth.load=null; moth.leaving=true;
+  carrier.pose(moth, 2.1);
+  assert.ok(carrier.parts.sling.scale.x < .01);
+  assert.ok(carrier.parts.warning.scale.x < .01);
+  carrier.dispose(); tank.dispose();
 });

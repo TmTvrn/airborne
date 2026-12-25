@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { SIZE, RED, AMBER } from '../../core/config.js';
+import { SIZE, RED, AMBER, FAR } from '../../core/config.js';
 import { V, PI, sin, cos, abs, clamp, hypot } from '../../core/math.js';
 import { mold } from './puppets.js';
 import { paint } from './workshop.js';
@@ -60,17 +60,23 @@ export function makeSmall({kind}) {
     const dive=blue&&e.s==='dive';
     const glance=(!moving||sail||blue)&&!dive&&!panic&&!angry?beat(rhythm,.65,1.53):0;
     const nod=(!panic&&!angry)?beat(rhythm,4.7,.62)+beat(rhythm,5.37,.46):0;
-    const yelp=panic?1:boss?abs(sin(8*q))**5:0;
+    // Bank through the approach, then tuck the wings for the last lunge.
+    const approach=dive?clamp(1-(e.d??FAR)/FAR):0;
+    const tuck=clamp((approach-.63)/.31);
+    const flap=q*9.4, stroke=flap+.27*sin(flap);
+    const flinch=e.flash*(2-e.flash);
+    const yelp=panic?1:Math.max(flinch,boss?abs(sin(8*q))**5:0);
     const swing=sin(q*3.1), kick=sin(q*22), legs=sin(tau*cycle);
-    const tilt=blue?(dive?1.41:.035):panic?.23*kick:sail?-.08+.094*swing:.19*running+.19*rush-.25*wind+.58*jab;
+    const tilt=(blue?(dive?1.12+.34*tuck+.09*sin(stroke):.035):
+      panic?.32*kick:sail?-.08+.16*swing:.21*running+.19*rush-.38*wind+.65*jab)-.24*flinch;
     const hip=blue?-.034:boss?-.531:-.183;
-    const bounce=running*(.046*sin(2*tau*cycle+.42)-.035);
-    const height=hip+bounce-.16*wind+.014*sin(q*4)+(sail?.074*swing:0);
+    const bounce=running*(.072*sin(2*tau*cycle+.42)-.061);
+    const height=hip+bounce-.21*wind-.09*flinch+.014*sin(q*4)+(sail?.13*swing:blue?-.11*cos(flap-.52)*(1-tuck):0);
     b.body.position.set(0,height,0);
-    b.body.rotation.set(blue?.12*swing:panic?.36*kick:sail?.15*swing:.053*legs,0,tilt);
+    b.body.rotation.set(blue?.36*swing*(1-tuck):panic?.47*kick:sail?.24*swing:.1*legs,0,tilt);
     b.head.position.set(-.045,boss?1.198:1.136,0);
-    b.head.rotation.set(.24*glance+.067*swing,glance*(blue?.98:.66)-.1*legs,
-      -.239-.84*tilt+.28*nod-(panic?.39:0)+.07*wind+(blue?.31*glance:0));
+    b.head.rotation.set(.24*glance+.067*swing+.29*flinch,glance*(blue?.98:.66)-.1*legs,
+      -.239-.84*tilt+.28*nod-(panic?.47:0)+.17*wind-.25*flinch+(blue?.31*glance:0));
     b.crest.rotation.set(0,.1*swing,.09*swing-.18*wind);
     b.mouth.position.x=.006*yelp;
     b.mouth.scale.set(1,1+2.4*yelp+1.1*wind,1);
@@ -87,15 +93,15 @@ export function makeSmall({kind}) {
       if(blue) {
         const wing=b['wing'+s];
         wing.position.set(0,.682,s*.304);
-        wing.rotation.set(-s*(.079+.14*sin(q*8)+.19*e.flash+.53*e.pull),
-          s*(.15+wind*.23+.67*e.pull),dive?-1.04:0);
+        wing.rotation.set(-s*(.079+.41*sin(stroke)*(1-.83*tuck)+.29*flinch+.53*e.pull),
+          s*(.15+.44*tuck+.67*e.pull+.11*cos(stroke)),dive?-.94-.22*tuck:0);
         for(const i of [2,3]) {
           const key='bell'+s+':'+i;
           b[key].position.set(...joints.get(key).pivot);
-          b[key].rotation.set(.23*sin(q*6+i),0,.18*swing);
+          b[key].rotation.set(.34*sin(flap-.45*i),0,.24*swing);
         }
         b['tail'+s].position.set(0,-.221,s*.086);
-        b['tail'+s].rotation.set(.091*sin(q*4+s),0,.15+.11*sin(q*7+s)+e.pull*kick);
+        b['tail'+s].rotation.set(.091*sin(q*4+s),0,.15+.19*sin(flap-1.2+s*.4)+e.pull*kick);
         continue;
       }
       if (boss) {
@@ -106,9 +112,9 @@ export function makeSmall({kind}) {
       const arm=b['arm'+s], elbow=b['elbow'+s], hand=b['hand'+s];
       const hold=s===1&&sail, point=boss&&s===1&&!panic;
       arm.position.set(0,.625,s*(boss?.344:.279));
-      arm.rotation.set(-s*(hold?1.18:panic?(boss?2.71:green&&e.kind==='floater'?2.28:1.51)+.47*kick:
+      arm.rotation.set(-s*(hold?1.18:panic?(boss?2.71:green&&e.kind==='floater'?2.28:1.51)+.59*s*kick:
         point?1.24+.49*nod:boss?1.03:.51),0,
-        hold?-.11:panic?.5*kick:point?-.31-.47*yelp:.66*s*legs+.51*wind-1.22*jab);
+        hold?-.11:panic?.74*sin(q*22+s*1.2):point?-.31-.47*yelp:.84*s*legs+.68*wind-1.35*jab+.44*flinch);
       elbow.position.y=-.43;
       elbow.rotation.set(hold?-1.76:0,0,hold?.08:panic?-.41:-.12-.64*running-.91*wind);
       hand.position.y=-.44;
@@ -140,7 +146,8 @@ export function makeSmall({kind}) {
       const snap=drop&&e.kind==='floater'?clamp(((-8-(e.vy??-16))/26-i*.032)/.12):1;
       const open=sail?1:1-snap;
       seed.scale.setScalar(Math.max(.0001,open));
-      seed.rotation.x=.039*swing+.14*glance+(1-open)*(i-2);
+      seed.rotation.x=.106*sin(q*3.1-.35-i*.12)+.14*glance+(1-open)*(i-2);
+      seed.rotation.z=.084*sin(q*3.1-.86)+.041*sin(q*7+i);
       seed.position.y=drop?snap*.6:0;
     }
   }

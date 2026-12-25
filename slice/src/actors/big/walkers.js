@@ -116,10 +116,14 @@ export function walker({kind}) {
       // Use distance, not the animation clock, for stance. Simulation paths
       // are radial and yaw follows the radius. Hold even on a mid-step stop.
       const walk = e.s === 'in' && e.v.lengthSq() > .001, phase = e.seed + (e.d == null ? (walk ? e.v.length()*time : 0) : -e.d)/(SIZE*stride);
-      const bob = walk ? sin(phase*2*tau)*.09 : sin(t*3)*.035;
-      const lean = w*w*.17-recoil*.25+hit*.12, y = height+bob-.19*w-.14*hit;
-      p.body.position.set(.25*w-.19*recoil,y+floor,0);
-      p.body.rotation.set(walk ? sin(phase*tau)*.055 : 0,0,-lean);
+      // The shoulders drop sharply just after contact, then rise as
+      // the planted pair passes beneath the body. Keep feet in root space.
+      const beat = phase*2*tau, roll = walk ? sin(phase*tau-.44) : 0;
+      const bob = walk ? .065-.21*((1+cos(beat-.83))*.5)**3 : sin(t*3)*.035;
+      const brace = w*w, flinch = hit*(2-hit);
+      const lean = brace*.22-recoil*.31+flinch*.16, y = height+bob-.26*brace-.18*flinch;
+      p.body.position.set(.32*brace-.27*recoil+.15*flinch,y+floor,.09*roll);
+      p.body.rotation.set(.09*roll,.048*roll,-lean);
       for (const x of sides) for (const s of sides) {
         const id = x+':'+s, foot = p['foot'+id], leg = p['leg'+id];
         const cycle = phase+(x*s>0?.5:0)+(x>0 ? .04 : 0), u = cycle-Math.floor(cycle);
@@ -127,7 +131,7 @@ export function walker({kind}) {
         const step = !walk && e.d == null ? 0 : stride*(u-h/2 - swing*swing*(3-2*swing));
         const ax = x*(pack ? .93 : 1.23)+.15, z = s*(pack ? .79 : 1.03);
         const settling = e.timer >= 0 ? max(0,1-e.timer*5) : 0;
-        const lift = .45*sin(PI*swing)*(walk ? 1 : settling);
+        const lift = (.52+.11*cos(PI*swing))*sin(PI*swing)*(walk ? 1 : settling);
         foot.position.set(ax+step, floor+lift,z);
         const dx = ax*.9+p.body.position.x-foot.position.x, dy = y-.29-lift-ax*lean;
         leg.position.set(foot.position.x,floor+.29+lift,z);
@@ -135,12 +139,12 @@ export function walker({kind}) {
       }
       const peek = max(0,sin(.81*t))**9, snort = max(0,cos(.81*t))**12;
       blink(p,t,hit,w);
-      p.neck.rotation.set(hit*.2+.09*sin(t*2),.23*sin(2.2*t)+.34*peek*sin(3*t),.071*sin(2*t)+.16*w+.25*snort*sin(t*13)-.3*hit);
+      p.neck.rotation.set(flinch*.28+.09*sin(t*2)-.12*roll,.23*sin(2.2*t)+.34*peek*sin(3*t),.071*sin(2*t)+.26*brace+.25*snort*sin(t*13)-.36*flinch+.18*recoil+(walk?.09*sin(beat-.92):0));
       p.neck.scale.y = 1-.07*hit;
       paint.emissive.setRGB(hit*.88,hit*.64,hit*.32);
       if (!pack) {
         p.rider.scale.setScalar(e.crew ? 1.23 : .0001);
-        for (const s of sides) p['cape'+s].rotation.z = .18*sin(t*6+s*.4)+.47*w;
+        for (const s of sides) p['cape'+s].rotation.z = .24*sin(t*6+s*.4)+.57*w-.39*recoil+.32*flinch;
       }
       for (let i=0;i<riders.length;i++) {
         const name = riders[i], c = p[name], sign = i ? -1 : 1;
@@ -149,7 +153,7 @@ export function walker({kind}) {
           c.position.y = .71+.15*sin(t*4+3*i)+w*.33-.27*hit;
           c.scale.setScalar(1.07);
         }
-        c.rotation.set(.11*sin(t*4+i),sign*peek*.36,-.41*w+.7*recoil-.24*hit);
+        c.rotation.set(.11*sin(t*4+i)-.17*roll,sign*(peek*.36+.25*brace),-.52*brace+.8*recoil-.32*flinch);
         for (const s of sides) {
           const arm = p[name+'hand'+s];
           // Cock the throwing arm, then sweep the hand through on release.
@@ -163,6 +167,7 @@ export function walker({kind}) {
         shot.scale.setScalar(w ? .42+w*1.12+.07*sin(t*30) : .0001);
       }
       drag = lean+hit*.36-bob;
+      (pack ? p.bag : p.rider).rotation.z = drag*.74;
     },
     tick(dt) {
       const hang = sway(dt,drag);

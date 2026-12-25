@@ -1,4 +1,5 @@
 // A little puppet theatre for practising the inputs. No live scene or projectile state is used.
+import { FOCUS_TIME } from '../sim/longshot.js';
 import { KIND, YOU } from '../core/config.js';
 
 export const theatre = `<svg class="theatre" viewBox="0 0 470 84" fill="none">
@@ -31,12 +32,15 @@ export const theatre = `<svg class="theatre" viewBox="0 0 470 84" fill="none">
   </g>
   <circle class="lump" cx="107" cy="44" r="13" fill="url(#sap)"/>
   <path class="draft" stroke="#faedce" stroke-width="2" stroke-dasharray="15 9" d="M124 39L289 19M135 48L265 50M114 55L300 72"/>
+  <circle class="bead" stroke="${YOU}" stroke-width="3" r="21" cx="378" cy="27" pathLength="1" stroke-dasharray="1"/>
 </svg>`;
 
 export const demonstration = `
 #ui .theatre { width:100%; height:5.25em; background:linear-gradient(125deg,#281025,#8a6597); border-radius:1em; box-shadow:inset 0 .13em .15em #0e0929 }
 #ui .help .menu { gap:1em; padding-block:1.5em }
-.theatre .draft,.theatre .spray,.theatre .lump { opacity:0 }
+.theatre .bead,.theatre .draft,.theatre .spray,.theatre .lump { opacity:0 }
+.help[data-mode=focus] .bead {opacity:1;animation:focus-in ${FOCUS_TIME}s linear both}
+@keyframes focus-in {from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
 .help[data-mode=acid] .spray { opacity:1; animation:spray .13s linear infinite }
 .help[data-mode=acid] .flyer { animation:flinch .3s steps(3) infinite }
 .help[data-mode=goop] .lump { opacity:1; animation:load .95s ease-out both; transform-origin:107px 44px }

@@ -8,7 +8,7 @@ test('Occlusion follows the feet and fades out on lift, leaving a soft altitude 
   const scene = new T.Scene(), fx = makeFx({scene}), w = makeWorld();
   const foot = scene.getObjectByName('FX foot contact'), cast = scene.getObjectByName('FX shadows');
   const runner = w.spawn('runner', {a: .31, d: 14});
-  w.spawn('glider', {a: 0}); // Warning only. No body on stage yet.
+  w.spawn('glider', {a: 0}); // Marked lane. No contact patch on the ground yet.
   const m = new T.Matrix4();
   function footprint(y) {
     runner.p.y = y;

@@ -1,6 +1,6 @@
 // The audience wraps around the attack cone. All the hard edges sit outside it.
 import * as T from 'three';
-import { HALF, REACH, YOU } from '../core/config.js';
+import { HALF, REACH, STRETCH, YOU } from '../core/config.js';
 import { PI, V, cos, sin, clamp, ease, makeRandom } from '../core/math.js';
 import { skin } from '../skin/index.js';
 import { workshop } from './workshop.js';
@@ -46,7 +46,7 @@ function carpet(scene) {
     p.setXYZ(i,x,0,z);
     const d=Math.hypot(x,z);
     // Shadow under the gallery, then a bank of moss below the seats.
-    const edge = Math.min(66-d,x*.84-.54*Math.abs(z)+7);
+    const edge = Math.min(66*STRETCH-d,x*.84-.54*Math.abs(z)+7);
     const lit = ease(clamp(edge/15));
     const fleck = .09*sin(x*.82+z*.23)+.08*sin(z*.95-x*.23)+.06*sin(d*.31+z*.59);
     const tint = shade.clone().lerp(light, (.43+fleck)*lit);
@@ -126,12 +126,12 @@ export function makePlace({scene}) {
     }
   }
   gallery([[-1.46,9],[-1.16,14],[-.91,19],[-.66,21],[-.4,18],[-.11,16],[.15,11],[.42,12],[.73,17],[.99,23],[1.34,18]],79,1.6);
-  gallery([[-1.4,3],[-1.03,6],[-.75,4],[-.53,7],[-.23,3],[.07,1],[.45,1],[.67,5],[.9,9],[1.36,6]],68,1.04);
+  gallery([[-1.4,3],[-1.03,6],[-.75,4],[-.53,7],[-.23,3],[.07,1],[.45,1],[.67,5],[.9,9],[1.36,6]],68*STRETCH,1.04);
 
   // Bracken in the hollows hides the roots where they meet the clearing.
   for(let i=0;i<65;i++) {
     const a=rnd(-1.14,1.17), r=rnd(.48,1.48);
-    const p=polar(a,rnd(64.5,70),rnd(.12,.49));
+    const p=polar(a,rnd(64.5,70)*STRETCH,rnd(.12,.49));
     if(i%3===1) shelf(p,r,bark);
     for(let j=0;j<8;j++) {
       const tip=p.clone().add(polar(rnd(PI*2),rnd(.9,2.7),rnd(.2,2.6)));

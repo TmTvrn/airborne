@@ -26,5 +26,5 @@ export function result(won) {
     </g>
   </svg>
   <h2>${won ? 'Stuffed!' : 'Carried away!'}</h2>
-  <div class="sum">${['Swallowed', 'Scattered', 'Hits taken'].map((label) => `<span><b></b>${label}</span>`).join('')}</div>`;
+  <div class="sum">${['Swallowed', 'Scattered', 'Longshots', 'Hits taken'].map((label) => `<span><b></b>${label}</span>`).join('')}</div>`;
 }

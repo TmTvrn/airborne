@@ -11,10 +11,12 @@ import { paint } from './small/workshop.js';
 import { makeSmall } from './small/index.js';
 import { standIn } from './standin.js';
 import { walker } from './big/walkers.js';
+import { hauler } from './big/hauler.js';
+import { ram } from './big/ram.js';
 import { dragon } from './big/dragon.js';
 export const ACTORS = {
   floater: makeSmall, runner: makeSmall, captain: makeSmall, glider: makeSmall,
-  brute: walker, packer: walker, dragon,
+  brute: walker, packer: walker, dragon, hauler, ram,
 };
 export const makeActor = (ctx) => (ACTORS[ctx.kind] ?? standIn)(ctx);
 

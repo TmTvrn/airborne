@@ -130,22 +130,26 @@ export function dragon({kind}) {
     pose(e,time) {
       const t = time+e.seed, w = max(0,e.wind), hit = e.flash;
       const leave = e.leaving ? 1 : 0, a = t*4.75;
-      const lift = sin(a-.27)*.45+.083*sin(2*a);
+      // Pause at full extension, then drive down quickly. The wrist trails
+      // the spar and folds against the air on the return stroke.
+      const stroke = a+.31*sin(a), drive = sin(stroke);
+      const lift = drive*(.64+.1*leave-.12*w);
+      const brace = w*w, flinch = hit*(2-hit);
       const glance = max(0,sin(t*.83))**10, yawn = max(0,cos(t*.83))**10;
-      p.body.position.y = -.14*cos(a)+.16*hit;
-      const bank=.136*sin(t*2.15)+.045*cos(a);
-      p.body.rotation.set(bank,.26*sin(t*1.65+.7)+.16,.12+.10*sin(a-.61)-.31*leave+.18*w);
+      p.body.position.y = -.23*cos(a-.38)+.22*flinch-.16*brace;
+      const bank=(.21*sin(t*2.15)+.071*cos(a))*(1-.65*w)+.23*flinch;
+      p.body.rotation.set(bank,.26*sin(t*1.65+.7)+.16,.12+.14*sin(a-.61)-.39*leave+.23*brace-.12*flinch);
       p.load.rotation.x=-bank*.91;
       blink(p,t,hit,w);
-      p.neck.rotation.set(-bank*.7,.31*glance-.15*sin(t*1.65),.21*lift+.31*glance-.23*yawn-.45*hit);
+      p.neck.rotation.set(-bank*.7,.31*glance-.15*sin(t*1.65),.18*sin(a-1.12)+.31*glance-.23*yawn-.41*flinch+.14*w);
       for (const s of sides) {
-        p['wing'+s].rotation.set(s*(-.16+lift+.27*hit-.15*leave),s*.13*cos(a-.6),.13*sin(a));
-        const tip=p['wrist'+s], flex=s*(.41*sin(a-1.62)-.08+.2*hit);
+        p['wing'+s].rotation.set(s*(-.16+lift+.31*flinch-.15*leave-.15*brace),s*(.21*cos(stroke-.6)+.09*w),.19*drive);
+        const tip=p['wrist'+s], flex=s*(.53*sin(stroke-1.32)-.08+.24*flinch);
         tip.rotation.x=flex;
         // Rotation around the spar knot, in the same local frame as the upper wing.
         tip.position.set(0,.64,2.48*s).applyQuaternion(tip.quaternion).negate();
         tip.position.y+=.64; tip.position.z+=2.48*s;
-        p['leg'+s].rotation.z = -.28+.2*sin(a-.64)+w*.37-.28*hit;
+        p['leg'+s].rotation.z = -.28+.26*sin(a-1.22+s*.26)+brace*.47-.32*flinch;
         const f = p['seed'+s];
         f.position.y = .58+.16*sin(t*4+s*1.57)-.23*hit;
         f.rotation.y = .41*sin(t*3.7+s);
@@ -160,8 +164,11 @@ export function dragon({kind}) {
       p.load.scale.y *= 1-.21*w;
       p.pod.scale.y /= 1-.21*w;
       paint.emissive.setRGB(hit*.89,hit*.72,hit*.57);
-      drag = -.15*sin(a)-w*.49-hit*.52;
-      tilt = .27*sin(t*2.3)+.12*hit;
+      drag = -.18*sin(a)-brace*.49-hit*.52;
+      tilt = .36*sin(t*2.15-.86)+.26*flinch;
+      p.tail.rotation.z = .13*sin(a-2.05)-.19*brace+.22*flinch;
+      p.tail.rotation.y = tilt;
+      p.load.rotation.z = drag-p.body.rotation.z*.77;
     },
     tick(dt) {
       p.tail.rotation.y = rudder(dt,tilt);

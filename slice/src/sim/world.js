@@ -1,29 +1,32 @@
 // The rules. Draws nothing, plays nothing, touches no page. It moves things and tells the others through `events`.
 //
 // world.foes   [{ id, kind, p, v, yaw, s, wind, flash, pull, sail, load, crew, leaving, stuck, t, seed }]
-//    s      'in' coming | 'warn' marked lane, not here yet | 'dive' | 'aim' | 'tell' about to hurt | 'fall' lost its seeds
+//    s      'approach' above bridges | 'drop' falling Ram | 'in' coming | 'warn' glider lining up (hidden until t=0) | 'dive' | 'aim' | 'tell' about to hurt | 'fall' lost its seeds
 //    wind   0..1 through the warning, the blow lands at 1     flash 1..0 after a hit
 //    pull   0 or 0..1 on its way into the nose                sail  hangs on dandelion seeds
-//    load   'basket' | 'bomb' | null, under a dragon           crew  has a captain on its back (brute)
+//    load   'basket' | 'bomb' | 'ram' | null           crew  has a captain on its back (brute)
 // world.shots  acid drops and goop balls: { p, v, r, big 0..1 }
 // world.throws what they shoot: { p, v, bomb }
 // world.splats goop on the ground: { p, r, t }
 // world.nose   { base, bend, tip, aim, charge, fired, kick, suck, wet, dry, spray, gulps: [{ u 1..0, kind }] }
 import * as T from 'three';
-import { FAR, HALF, HEALTH, KIND, MOST, REACH } from '../core/config.js';
+import { APPROACH, FAR, HALF, HEALTH, KIND, MOST, REACH } from '../core/config.js';
 import { V, abs, atan2, clamp, cos, exp, floor, hypot, makeRandom, max, min, mix, ease, sin } from '../core/math.js';
+import { approach, convoy } from './convoy.js';
+import { longshot, SIP } from './longshot.js';
 import { ACTS, BREATH } from './acts.js';
 
-const small = (e) => KIND[e.kind].small, flies = (e) => !!KIND[e.kind].fly, here = (e) => !e.dead && e.s !== 'warn';
+const small = (e) => KIND[e.kind].small, flies = (e) => !!KIND[e.kind].fly, here = (e) => !e.dead && e.t >= 0;
 const ground = new T.Plane(V(0, 1, 0), 0);
 
+const stats = () => ({ eaten: 0, melted: 0, hits: 0, sniped: 0, intercepts: 0 });
 export function makeWorld({ seed = 1, acts = ACTS } = {}) {
   const rnd = makeRandom(seed), q = V(), scr = V(), ray = new T.Raycaster();
   let ids = 0;
   const w = {
     t: 0, state: 'title', act: 0, actT: 0, next: 0, rest: 0, health: HEALTH, shake: 0, stop: 0, hurt: 0,
-    foes: [], shots: [], throws: [], splats: [], events: [], stats: { eaten: 0, melted: 0, hits: 0 },
-    nose: { base: V(0, 6.4), bend: V(4, 4), tip: V(8, 6), aim: V(1, 0, 0), target: V(30, 6), land: V(), locked: null, charge: 0, last: 0, fired: 1, kick: 0, suck: 0, wet: 1, dry: false, spray: false, gulps: [], cool: 0 },
+    foes: [], shots: [], throws: [], splats: [], events: [], stats: stats(),
+    nose: { base: V(0, 6.4), bend: V(4, 4), tip: V(8, 6), aim: V(1, 0, 0), target: V(30, 6), land: V(), locked: null, charge: 0, focus: 0, reload: 0, last: 0, fired: 1, kick: 0, suck: 0, wet: 1, dry: false, spray: false, gulps: [], cool: 0 },
   };
   const tell = (type, more) => w.events.push({ type, ...more });
 
@@ -31,16 +34,34 @@ export function makeWorld({ seed = 1, acts = ACTS } = {}) {
     if (w.foes.length >= MOST) return null;
     const e = { id: ++ids, kind, hp: KIND[kind].hp, a: rnd(-HALF, HALF) * 0.85, d: FAR, y: 2, t: 0, s: 'in', timer: 0, wind: 0, flash: 0, pull: 0, sail: kind === 'floater', load: null, crew: kind === 'brute', leaving: false, stuck: false, seed: rnd(9), p: V(), old: V(), v: V(), yaw: 0, ...o };
     if (kind === 'dragon') { e.load ??= 'basket'; e.y = rnd(12, 17); e.drops = e.load === 'bomb' ? 1 : 5; e.timer = rnd(1.6, 2.4); }
+    if (kind === 'hauler') { e.load = 'ram'; e.y = 14; }
+    if (kind === 'glider') e.y = rnd(15, 21);
+    if (e.s === 'approach') {
+      e.entry = e.d;
+      e.cruise = e.y;
+      e.y = 24;
+    }
     if (kind === 'packer') e.stop = rnd(25, 32);
     if (kind === 'brute') e.stop = rnd(22, 29);
-    if (kind === 'glider') { e.y = rnd(15, 21); e.s = 'warn'; tell('lane', { foe: e }); }
+    if (kind === 'glider') { e.s = 'warn'; tell('lane', { foe: e }); }
     place(e); e.old.copy(e.p); w.foes.push(e); tell('arrive', { foe: e }); return e;
   }
   const place = (e) => e.p.set(cos(e.a) * e.d, e.y, sin(e.a) * e.d);
   function call(what, n) {
     if (what === 'rush') { const a = rnd(-HALF, HALF) * 0.6; for (let i = 0; i < n; i++) spawn(i ? 'runner' : 'captain', { a: clamp(a + (i % 3 - 1) * 0.09, -HALF, HALF), d: FAR - 8 + i * 1.5, rush: true }); return; }
     const kind = what === 'bomb' ? 'dragon' : what;
-    for (let i = 0; i < n; i++) spawn(kind, { ...(what === 'bomb' && { load: 'bomb' }), t: kind === 'glider' ? -i * 0.8 : 0, a: n > 1 ? mix(-HALF, HALF, (i + 0.5) / n) * 0.8 + rnd(-0.05, 0.05) : rnd(-HALF, HALF) * 0.6, d: FAR + i * 3 });
+    if (kind === 'dragon' || kind === 'hauler') {
+      for (let i=0;i<n;i++) {
+        const a = n>1 ? mix(-.56,.62,i/(n-1)) + rnd(-.04,.04) : rnd(-.51,.61);
+        spawn(kind, {a, d:APPROACH + 2*i, s:'approach', load:what==='bomb'?'bomb':null});
+      }
+      return;
+    }
+    for (let i = 0; i < n; i++) {
+      const a = n > 1 ? mix(-HALF, HALF, (i + .5) / n) * .8 + rnd(-.05, .05) : rnd(-HALF, HALF) * .6;
+      if (kind === 'glider') spawn(kind, { a, t: -i * .8, d: APPROACH, s: 'approach' });
+      else spawn(kind, { a, d: FAR + i * 3 });
+    }
   }
 
   function kill(e, by) {
@@ -55,6 +76,7 @@ export function makeWorld({ seed = 1, acts = ACTS } = {}) {
   function toss(e, from, to, speed, arc) { const v = to.sub(from), T0 = v.length() / speed; v.divideScalar(T0); if (arc) v.y += 5 * T0; w.throws.push({ p: from, v, g: arc ? 10 : 0, t: 0, bomb: false }); tell('toss', { foe: e, p: from.clone() }); }
 
   const ACT = {
+    ...convoy(spawn,tell,toss),
     dragon(e, dt) {
       const bomb = e.load === 'bomb'; e.leaving ||= e.drops <= 0 || (!bomb && e.d < 24);
       e.d -= dt * (e.leaving ? -9 : bomb ? 7.5 : 9.5);
@@ -82,7 +104,15 @@ export function makeWorld({ seed = 1, acts = ACTS } = {}) {
       if (e.wind >= 1) { for (const z of [-2, 2]) toss(e, V(e.p.x, 6, e.p.z), V(0, 6.5, z), 19); e.timer = -0.4; e.wind = 0; }
     },
     glider(e, dt) {
-      if (e.s === 'warn') { e.d = FAR + 4; e.wind = clamp(e.t / 1.7); if (e.wind >= 1) { e.s = 'dive'; tell('dive', { foe: e }); } return; }
+      if (e.s === 'warn') {
+        e.wind = clamp(e.t / 1.7);
+        if (e.entry) {
+          e.d = mix(e.entry, FAR + 4, e.wind);
+          e.y = mix(24, e.cruise, ease(e.wind));
+        }
+        if (e.wind >= 1) { e.s = 'dive'; tell('dive', { foe: e }); }
+        return;
+      }
       e.d -= dt * 27; const u = clamp(1 - e.d / FAR); e.y = mix(e.y, mix(18, 6, ease(u)), dt * 5); if (e.d < 4) { hurtYou(e.p, e); kill(e, 'crash'); }
     },
   };
@@ -95,17 +125,18 @@ export function makeWorld({ seed = 1, acts = ACTS } = {}) {
       if (far < 1.8) { e.dead = true; w.nose.gulps.push({ u: 1, kind: e.kind }); w.nose.wet = min(1, w.nose.wet + 0.12); w.nose.kick = max(w.nose.kick, 0.18); w.stats.eaten++; tell('gulp', { foe: e }); }
     } else {
       e.stuck = !flies(e) && w.splats.some((s) => hypot(s.p.x - e.p.x, s.p.z - e.p.z) < s.r);
-      if (e.s === 'fall') { e.vy -= 26 * dt; e.y += e.vy * dt; if (e.y <= 2 && e.vy < 0) { if (e.vy < -13) { e.y = 1; harm(e, 9, 'fall'); } else { e.y = 2; e.s = 'in'; } } } else ACT[e.kind](e, dt);
+      if (e.s === 'approach') approach(e,dt);
+      else if (e.s === 'fall') { e.vy -= 26 * dt; e.y += e.vy * dt; if (e.y <= 2 && e.vy < 0) { if (e.vy < -13) { e.y = 1; harm(e, 9, 'fall'); } else { e.y = 2; e.s = 'in'; } } } else ACT[e.kind](e, dt);
       place(e);
     }
     if (dt > 0) e.v.copy(e.p).sub(e.old).divideScalar(dt); e.old.copy(e.p); e.yaw = -e.a;
   }
 
   function takeAim(input, camera, width, height) {
-    const n = w.nose; ray.setFromCamera(input, camera); n.locked = null; let best = 48;
+    const n = w.nose; ray.setFromCamera(input, camera); n.locked = null; let best = input.focus || n.focus ? clamp(height*.044, 22, 52) : 48;
     for (const e of w.foes) { if (!here(e)) continue; scr.copy(e.p).project(camera); const d = hypot((scr.x - input.x) * width / 2, (scr.y - input.y) * height / 2); if (d < best && scr.z < 1) { best = d; n.locked = e; } }
     const hit = ray.ray.intersectPlane(ground, V()), e = n.locked;
-    if (e) n.target.copy(e.p).addScaledVector(e.v, n.charge > 0 ? 0 : n.tip.distanceTo(e.p) / 78);
+    if (e) n.target.copy(e.p).addScaledVector(e.v, n.charge > 0 || input.focus || n.focus ? 0 : n.tip.distanceTo(e.p) / 78);
     else if (hit && hit.x > 2 && hypot(hit.x, hit.z) < 72) { const d = hypot(hit.x, hit.z); n.target.copy(hit).multiplyScalar(max(1, 7 / d)).setY(0.6); }
     else if (ray.ray.intersectPlane(new T.Plane(V(1, 0, 0), -38), q)) n.target.set(max(6, q.x), clamp(q.y, 0, 40), clamp(q.z, -70, 70));
     n.land.copy(n.target); if (e ? !flies(e) : n.target.y < 1) n.land.y = 0.2;
@@ -129,7 +160,7 @@ export function makeWorld({ seed = 1, acts = ACTS } = {}) {
   function inhale(on, dt) {
     const n = w.nose; if (on && n.suck === 0) tell('inhale'); n.suck = clamp(n.suck + (on ? dt * 6 : -dt * 7));
     for (const e of w.foes) {
-      if (e.dead || !small(e)) continue;
+      if (!here(e) || !small(e)) continue;
       if (on && !e.pull) { q.copy(e.p).sub(n.tip); const far = q.length(); if (far < 8 || (far < 19 && q.normalize().dot(n.aim) > 0.72)) { e.pull = 0.01; e.held = 0; e.from = far + 1; e.s = 'in'; e.wind = 0; e.sail = false; tell('grab', { foe: e }); } }
       else if (!on && e.pull) { e.pull = 0; e.a = clamp(atan2(e.p.z, e.p.x), -HALF, HALF); e.d = hypot(e.p.x, e.p.z); e.y = max(2, e.p.y); e.s = 'fall'; e.vy = 0; if (e.kind === 'floater') e.kind = 'runner'; }
     }
@@ -145,19 +176,20 @@ export function makeWorld({ seed = 1, acts = ACTS } = {}) {
     else { w.state = 'won'; tell('won'); }
   }
 
-  w.start = () => { Object.assign(w, { t: 0, state: 'play', act: 0, actT: 0, next: 0, rest: 0, health: HEALTH, shake: 0, stop: 0, hurt: 0, foes: [], shots: [], throws: [], splats: [], events: [], stats: { eaten: 0, melted: 0, hits: 0 } }); Object.assign(w.nose, { charge: 0, fired: 1, kick: 0, suck: 0, wet: 1, dry: false, spray: false, gulps: [], locked: null }); tell('start'); tell('act', { act: 0, name: acts[0].name }); };
-  /** One step. input: { x, y (-1..1 on the picture), acid, goop, suck }. The camera turns the pointer into a direction. */
+  w.start = () => { Object.assign(w, { t: 0, state: 'play', act: 0, actT: 0, next: 0, rest: 0, health: HEALTH, shake: 0, stop: 0, hurt: 0, foes: [], shots: [], throws: [], splats: [], events: [], stats: stats() }); Object.assign(w.nose, { charge: 0, focus: 0, reload: 0, cool: 0, fired: 1, kick: 0, suck: 0, wet: 1, dry: false, spray: false, gulps: [], locked: null }); tell('start'); tell('act', { act: 0, name: acts[0].name }); };
+  /** One step. input: { x, y (-1..1 on the picture), acid, goop, suck, focus }. The camera turns the pointer into a direction. */
   w.step = (dt, input, camera, width = 1600, height = 900) => {
     if (w.stop > 0) { w.stop -= dt; return; }
     const n = w.nose; w.t += dt; w.hurt = max(0, w.hurt - dt * 2.6); w.shake = max(0, w.shake - dt * 3);
     const play = w.state === 'play'; if (play) script(dt);
     takeAim(input, camera, width, height);
     if (play && input.goop) n.charge = min(1, n.charge + dt / 0.95); else if (n.charge > 0) release();
-    const suck = play && input.suck && !n.charge; n.spray = play && input.acid && !suck && !n.dry && !n.charge; n.cool -= dt;
+    const aiming = longshot(w,input,dt);
+    const suck = play && input.suck && !n.charge; n.spray = play && !aiming && input.acid && !suck && !n.dry && !n.charge; n.cool -= dt;
     if (n.spray) {
       n.wet -= dt * 0.2; if (n.wet <= 0) { n.wet = 0; n.dry = true; tell('dry'); }
       if (n.cool <= 0) { n.cool = 0.055; const v = n.target.clone().sub(n.tip).normalize().multiplyScalar(78); v.x += rnd(-1, 1); v.y += rnd(-1, 1); v.z += rnd(-1, 1); w.shots.push({ p: n.tip.clone(), v, g: 0, r: 0.36, big: 0, t: 0 }); }
-    } else { n.wet = min(1, n.wet + dt * 0.42); if (n.wet > 0.45) n.dry = false; }
+    } else if (!aiming) { n.wet = min(1, n.wet + dt * 0.42); if (n.wet > 0.45) n.dry = false; }
     moveNose(dt); inhale(suck, dt);
     for (const e of [...w.foes]) if (!e.dead) live(e, dt);
     for (const s of w.shots) {
@@ -189,8 +221,20 @@ export function makeWorld({ seed = 1, acts = ACTS } = {}) {
 export function makePilot() {
   let target = null, mind = 0;
   return (w, input, camera, dt) => {
-    const n = w.nose, all = w.foes.filter((e) => here(e) && e.d < (flies(e) ? REACH + 1 : 42)); mind -= dt;
-    const score = (e) => e.d - (e.kind === 'glider' ? 40 : 0) - (e.load === 'bomb' ? 18 : 0) - (e.s === 'tell' ? 14 : 0) + (e.kind === 'floater' ? 6 : 0);
+    const n = w.nose, all = w.foes.filter((e) => here(e) && !e.leaving && e.d < (flies(e) ? REACH + 1 : 42)); mind -= dt;
+    // Intercept loaded transports when the close lanes are clear. The pilot
+    // steers the same reticle and uses the same charge and reload as a player.
+    input.focus = false;
+    const carrier = w.foes.find(e => e.load === 'ram' && !e.dead && e.d > REACH);
+    if (carrier && !n.charge && !n.reload && n.wet >= SIP && !n.dry &&
+        !all.some(e=>e.d<17 || e.s==='dive' || e.wind>.65)) {
+      const at = carrier.p.clone().project(camera);
+      input.x = at.x; input.y = at.y;
+      input.acid = input.suck = input.goop = false;
+      input.focus = n.focus < 1;
+      return;
+    }
+    const score = (e) => e.d - (e.kind === 'glider' ? 40 : 0) - (e.load === 'bomb' || e.load === 'ram' ? 18 : 0) - (e.s === 'tell' ? 14 : 0) + (e.kind === 'floater' ? 6 : 0);
     let best = all.includes(target) && mind > 0 ? target : all.filter((e) => !(small(e) && e.d < 27 && e.y < 9)).sort((a, b) => score(a) - score(b))[0];
     if (best !== target) { target = best; mind = 0.6; }
     if (n.charge > 0 && n.charge < 1 && best && flies(best)) best = all.filter((e) => !flies(e)).sort((a, b) => a.d - b.d)[0] ?? best;

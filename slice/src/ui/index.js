@@ -5,6 +5,7 @@ import { scenery, logo, paintTitle } from './scenery.js';
 import { controls, practice } from './help.js';
 import { theatre, demonstration } from './rehearsal.js';
 import { result } from './result.js';
+import { sight, sightStyle, makeSight } from './sight.js';
 import { style } from './style.js';
 
 const button = (action, label) => `<button type="button" data-do="${action}">${label}</button>`;
@@ -15,6 +16,8 @@ const meter = (id, name) => `<div class="bar"><span>${name}</span><div class="tr
 
 // A live attack wins over a wind-up, even if the waiting glider spawned first.
 const alerts = {
+  drop: 'Hauler dropping a Ram!',
+  cannon: 'Ram firing!',
   bomb: 'Bomb incoming!',
   dive: 'Glider dive!',
   carrier: 'Bomb above!',
@@ -26,6 +29,8 @@ function threat(w) {
   if (w.throws.some((x) => x.bomb && x.v.x < 0)) return 'bomb';
   if (w.foes.some((e) => e.s === 'dive')) return 'dive';
   if (w.foes.some((e) => e.load === 'bomb' && e.wind > 0)) return 'carrier';
+  if (w.foes.some(e => e.load === 'ram' && e.wind > 0)) return 'drop';
+  if (w.foes.some(e => e.kind === 'ram' && e.wind > .3)) return 'cannon';
   if (w.foes.some((e) => e.s === 'warn' && e.wind > 0)) return 'line';
   if (w.foes.some((e) => e.s === 'tell' && e.wind > 0.45 && e.d <= 10)) return 'grab';
   return w.nose.dry ? 'dry' : '';
@@ -34,16 +39,17 @@ function threat(w) {
 export function makeUi({ root, go }) {
   root.id = 'ui';
   const again = button('start', 'Again');
-  root.innerHTML = `<style>${style}${demonstration}</style>
+  root.innerHTML = `<style>${style}${demonstration}${sightStyle}</style>
     <div id="hud" hidden>
       <div class="hurt"></div>
-      <div class="vitals patch"><div id="hp">${'<i>♥</i>'.repeat(HEALTH)}</div>${meter('wet', 'Acid')}</div>
+      <div class="vitals patch"><div id="hp">${'<i>♥</i>'.repeat(HEALTH)}</div>${meter('wet', 'Acid')}<div class="precision"><b>Shift · Longshot</b><span></span></div></div>
+      ${sight}
       <div class="wave patch"></div>
       <div class="charge patch">${meter('goop', 'Goop')}</div>
       <div class="alarm patch" hidden><span></span></div><div class="notice patch" hidden></div>
     </div>
     ${screen('title', logo(), button('start', 'Break in') + button('help', 'How to play'))}
-    ${screen('help', '<h2>How to play</h2><p class="hint">Aim with the mouse. Try the three attacks here.</p>' + theatre + controls, button('start', 'Break in') + button('back', 'Back'))}
+    ${screen('help', '<h2>How to play</h2><p class="hint">Aim with the mouse. Longshots hit hardest beyond the green arc.</p>' + theatre + controls, button('start', 'Break in') + button('back', 'Back'))}
     ${screen('pause', '<h2>Paused</h2>' + controls, button('resume', 'Resume') + button('start', 'Restart'))}
     ${screen('won', result(true), again)}
     ${screen('lost', result(false), again)}`;
@@ -59,6 +65,7 @@ export function makeUi({ root, go }) {
   const acid = $('#wet'),
     goop = $('#goop'),
     wave = $('.wave');
+  const aim = makeSight(hud);
   const clearKeys = practice($('.help'));
   let shown = '',
     help = false,
@@ -93,10 +100,11 @@ export function makeUi({ root, go }) {
       buttons[(buttons.indexOf(document.activeElement) + offset + buttons.length) % buttons.length].focus();
     }
   });
-  function say(text) {
+  function say(text, duration = 2, tutorial = false) {
+    note.classList.toggle('lesson', tutorial);
     note.textContent = text;
     note.hidden = false;
-    left = 2;
+    left = duration;
   }
   return {
     on(e, w) {
@@ -106,10 +114,18 @@ export function makeUi({ root, go }) {
         note.hidden = true;
       }
       if (e.type === 'act') say(e.name);
+      if (e.type === 'arrive' && e.foe.kind === 'hauler' && w.act === 0 && !w.stats.sniped)
+        say('Aim at the moth · Hold Shift, then release', 4, true);
+      if (e.type === 'snipe') {
+        if (!e.foe) say('Missed!', .7);
+        else if (e.foe.dead && e.foe.load === 'ram') say('Drop prevented!', 1.4);
+        else if (e.foe.dead && e.far) say('Longshot!', .9);
+        else if (!e.far) say('Close hit · Reduced power', 1);
+      }
       if (e.type === 'breath') say('Catch your breath');
       if (e.type === 'won' || e.type === 'lost') {
-        const { eaten, melted, hits } = w.stats;
-        const counts = [eaten, melted, hits];
+        const { eaten, melted, hits, sniped = 0 } = w.stats;
+        const counts = [eaten, melted, sniped, hits];
         $('.' + e.type + ' .sum')
           .querySelectorAll('b')
           .forEach((item, i) => {
@@ -117,13 +133,15 @@ export function makeUi({ root, go }) {
           });
       }
     },
-    draw(w, dt, paused) {
+    draw(w, dt, paused, camera) {
       show(paused ? 'pause' : help && w.state === 'title' ? 'help' : w.state);
       if (hud.hidden) return;
       if (left > 0 && (left -= dt) <= 0) note.hidden = true;
       const label = `Wave ${w.act + 1} / ${ACTS.length}`;
       if (wave.textContent !== label) wave.textContent = label;
+      aim(w.nose, camera);
       const warning = threat(w);
+      if (note.classList.contains('lesson') && (w.nose.focus || warning)) note.hidden = true;
       if (alarm.dataset.threat !== warning) {
         alarm.dataset.threat = warning;
         warningText.textContent = alerts[warning] ?? '';

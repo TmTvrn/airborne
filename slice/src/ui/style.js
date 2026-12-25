@@ -77,6 +77,7 @@ export const style = `
 #hud .alarm { bottom:1.25em; color:var(--amber) }
 #hud .alarm::after { content:'!'; display:inline-block; margin-left:.6em; padding:0 .38em; color:#231329; background:var(--amber); text-shadow:none; border-radius:50% }
 #hud .notice { top:1.25em }
+#hud .notice.lesson { top:auto;bottom:1.25em }
 #hud .bar { display:flex; align-items:center; justify-content:space-between; gap:.6em }
 #hud .track { display:block; background:#1c0b1f; height:.82em; width:7em; border-radius:1em; overflow:hidden; border:.08em solid #e1b679 }
 #hud .track i { display:block; height:100%; background:linear-gradient(#fafed0,var(--lime) 45%,#6f9c21); transform-origin:left }

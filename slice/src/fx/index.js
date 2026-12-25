@@ -30,9 +30,22 @@ export function makeFx({ scene }) {
     }
   }
   function on(e) {
+    wind.on(e);
     const p = e.p ?? e.foe?.p;
     switch (e.type) {
       case 'start': active = 0; rnd = makeRandom(66); break;
+      case 'land':
+        if (e.foe.kind === 'ram') {
+          const first = active;
+          pop(p, '#dfab91', 32, 10, .66, false, .32);
+          for (let i = first; i < active; i++) {
+            const b = bits[i], a = (i-first)*2*PI/32, speed = rnd(7,11);
+            b.p.addScaledVector(dir.set(cos(a),0,sin(a)),2.15);
+            b.v.copy(dir).multiplyScalar(speed).setY(rnd(2,6));
+            if (i%3 === 0) b.color = '#996680';
+          }
+        }
+        break;
       case 'hit': pop(p, YOU, 3, 6, .22, true); break;
       case 'lob': pop(p, YOU, 6, 5, .25, true); break;
       case 'drip': pop(p, YOU, 2, 4, .16, true); break;
@@ -89,7 +102,7 @@ export function makeFx({ scene }) {
       pod(s.p,r,r,r,null,dir,s.t*7);
     }
     goo.draw(w);
-    wind(w);
+    wind.draw(w,dt);
     debris(dt);
     pools.end();
   }

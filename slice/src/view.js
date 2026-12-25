@@ -22,7 +22,15 @@ export function makeView(canvas) {
   };
   const still = () => { camera.position.set(...CAMERA.at); camera.lookAt(...CAMERA.to); camera.updateMatrixWorld(); }; still();
   return {
-    renderer, scene, camera, size, bodies, on: (e, w) => fx.on(e, w),
+    renderer, scene, camera, size, bodies,
+    on(e, w) {
+      // Restarting constructs a new world whose IDs begin at one again.
+      if (e.type === 'start') {
+        for (const body of bodies.values()) { scene.remove(body.root); body.dispose?.(); }
+        bodies.clear();
+      }
+      fx.on(e, w);
+    },
     draw(w, dt) {
       // The illustrated title covers the world. Keep one frame for the help
       // scrim and spend the next frame preparing the reusable puppets.
@@ -36,7 +44,7 @@ export function makeView(canvas) {
       titleDrawn = w.state === 'title';
       const time = twos(w.t), seen = new Set();
       for (const e of w.foes) {
-        if (e.s === 'warn') continue; seen.add(e.id); let b = bodies.get(e.id);
+        if (e.t < 0) continue; seen.add(e.id); let b = bodies.get(e.id);
         if (!b) { b = makeActor({ ...ctx, kind: e.kind, foe: e, size: 1024 }); bodies.set(e.id, b); scene.add(b.root); }
         b.root.position.copy(e.p); if (e.pull) { b.root.rotation.set(time * 5, e.yaw, time * 7); b.root.scale.setScalar((b.full ??= b.root.scale.x) * clamp(1.15 - e.pull, 0.3)); } else { b.root.rotation.set(0, e.yaw, e.s === 'fall' ? time * 9 : 0); if (b.full) b.root.scale.setScalar(b.full); }
         b.pose(e, time); b.tick(dt, e);

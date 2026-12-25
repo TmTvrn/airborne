@@ -54,3 +54,26 @@ assert.ok(scene.getObjectByName('FX wind and warnings').visible);
 w.foes.length = 0;
 step();
 assert.ok(!scene.getObjectByName('FX wind and warnings').visible);
+
+// Exercise charge, cancellation, a far hit and a restart mid-burst in isolation.
+const wind = scene.getObjectByName('FX wind and warnings');
+w.nose.focus = 1;
+step();
+assert.ok(wind.visible);
+w.nose.focus = 0;
+step();
+assert.ok(!wind.visible);
+const shot = { type:'snipe', from:w.nose.tip, p:new T.Vector3(86,10,0), foe:e, far:true };
+fx.on(shot);
+step();
+assert.ok(wind.visible);
+for (let i = 0; i < 14; i++) step();
+assert.ok(!wind.visible);
+fx.on({ type:'land', foe:{kind:'ram'}, p:new T.Vector3(34,0,0) });
+fx.on(shot);
+step();
+assert.equal(scene.getObjectByName('FX chaff').count,32);
+assert.ok(wind.visible);
+w.start();
+step();
+assert.ok(scene.children.every(m=>!m.visible));

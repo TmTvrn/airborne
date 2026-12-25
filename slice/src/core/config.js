@@ -16,12 +16,16 @@ export const KIND = {
   glider: { name: 'Glider', color: '#4a86ff', hp: 3, size: 2.1, fly: true }, // dives on wings it built itself
   brute: { name: 'Brute', color: '#ffd23c', hp: 14, size: 3 }, // walking shield in a coat of leaves
   packer: { name: 'Packer', color: '#ff7a33', hp: 12, size: 2.7 }, // four legs, basket, crew
+  hauler: { name: 'Hauler', color: '#ffe3a2', hp: 18, size: 3.5, fly: true },
+  ram: { name: 'Ram', color: '#ce7442', hp: 16, size: 2.75 },
   dragon: { name: 'Dragon', color: '#2fe0d0', hp: 20, size: 3.5, fly: true }, // carries a basket of floaters or a bomb
 };
 export const SMALL = Object.keys(KIND).filter((k) => KIND[k].small);
 
 export const HALF = 1; // half the angle of the cone, in radians: 115 degrees in all. The owner asked for twice the first width.
-export const FAR = 58; // where they appear
+export const STRETCH = 1.05;
+export const FAR = 58 * STRETCH; // Edge of the walkable clearing.
+export const APPROACH = 86; // Airborne transports cross the galleries first.
 export const REACH = 36; // how far acid goes
 export const HEALTH = 6;
 export const MOST = 48; // enemies at once

@@ -115,6 +115,10 @@ export function canopy(scene) {
     p.setXYZ(i,x+108*cos(a),p.getY(i)+30,z+108*sin(a));
   }
   const sky = new T.Mesh(cloth,new T.MeshBasicMaterial({map,fog:false,toneMapped:false}));
+  // Keep the painted skyline behind even the outermost wing tips. Scaling
+  // about the camera leaves every brushstroke in its original screen position.
+  sky.scale.setScalar(1.2);
+  sky.position.set(...CAMERA.at).multiplyScalar(1 - sky.scale.x);
   sky.name = 'Far gallery';
   scene.add(sky);
 }
