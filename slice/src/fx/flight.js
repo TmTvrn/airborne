@@ -55,7 +55,7 @@ export function flight(scene, seed) {
     lift.crossVectors(side,axis);
     // Accelerating spiral follows the moving nose even when the player flicks the aim.
     function path(i, u, out) {
-      const a = i*2.4 + u*2.1 - t*1.3, r = (1.3+u*(3+i%5))*n.suck;
+      const a = i*2.4 + u*2.1 - t*1.3, r = (1.48+u*(4+i%6))*n.suck;
       return out.copy(n.tip).addScaledVector(axis, .42+u*15)
         .addScaledVector(side, cos(a)*r).addScaledVector(lift,sin(a)*r);
     }
@@ -65,16 +65,16 @@ export function flight(scene, seed) {
       const fade = sin(PI*phase)*n.suck;
       path(i,u,p);
       path(i,u-.01,tangent).sub(p).normalize();
-      const b = (.12+.08*(i%3))*fade;
-      seed(p,b,b*2.5,b*.54,i%3 ? BONE : '#ecae91',tangent,i+t*5);
+      const b = (.17+.12*(i%3))*fade;
+      seed(p,b,b*2.9,b*.67,i%3 ? BONE : '#ecae91',tangent,i+t*5);
       if (i >= 10) continue;
       for (let k = 0; k < 12; k++) {
         for (const j of [k,k+1]) {
           const s = j/12, a = sin(PI*s)*fade;
-          path(i,u + (1-u)*s*.65,p);
-          const h = .085*a*(j === k ? 1 : -1);
-          vertex(p.x,p.y-h,p.z,a*.38);
-          vertex(p.x,p.y+h,p.z,a*.38);
+          path(i,u + (1-u)*s*.9,p);
+          const h = .16*a*(j === k ? 1 : -1);
+          vertex(p.x,p.y-h,p.z,a*.57);
+          vertex(p.x,p.y+h,p.z,a*.57);
         }
       }
     }

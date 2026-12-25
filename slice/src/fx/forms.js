@@ -47,7 +47,7 @@ export function jelly() {
     shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
       float rim = 1.0 - max(0., dot(normal, normalize(vViewPosition)));
       float shine = max(0., dot(normal, normalize(vec3(-.31,.68,.68))));
-      outgoingLight = outgoingLight * .67 + diffuseColor.rgb * (.28 + 1.9 * rim * rim)
+      outgoingLight = outgoingLight * .67 + diffuseColor.rgb * (.23 + 1.64 * rim * rim)
         + vec3(1.,1.,.72) * (.62 * pow(rim, 6.) + .9 * pow(shine, 54.));
       #include <opaque_fragment>`);
   };
@@ -57,12 +57,12 @@ export function jelly() {
 export function puddle() {
   // A raised lip around the live footprint, then a scalloped skirt with little lobes.
   const p = [], c = [], index = [], n = 56;
-  for (const [r, y, tint] of [[0,.68,'#719904'], [.58,.46,'#87ab10'], [.87,.53,'#96c71b'],
+  for (const [r, y, tint] of [[0,.68,'#567409'], [.58,.46,'#70920d'], [.87,.53,'#8db817'],
     [.94,.8,YOU], [1,.32,'#9bc609'], [1.01,-.9,'#568206']]) {
     const color = new T.Color(tint);
     for (let i = 0; i < n; i++) {
       const a = i * 2 * PI / n;
-      const wobble = .025 * sin(7*a) + .018 * cos(11*a) + .048 * sin(4*a) ** 8;
+      const wobble = .034 * sin(7*a) + .025 * cos(11*a) + .078 * sin(4*a) ** 8;
       const radius = r * (1 + wobble);
       const j = p.length / 3, k = i === n - 1 ? j - n + 1 : j + 1;
       p.push(cos(a)*radius, y*(1+wobble*3), sin(a)*radius);
