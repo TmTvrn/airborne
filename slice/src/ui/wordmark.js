@@ -10,40 +10,41 @@ const cuts = {
   E: 'M3 105L1 1L69 0L67 25L31 24L30 41L60 39L61 63L31 64L31 82L71 79L73 104Z',
 };
 export function wordmark(canvas) {
-  const {c, paint, at, dye, line, grain, oval, rand} = tools(canvas);
-  c.scale(2,2);
-  const offsets = [23,111,155,239,322,414,500,588];
-  const colors = ['#f7b547','#ed9088','#ec7545','#70c9c1','#ffbb45','#c6b669','#e87e9b','#ffc04a'];
+  const { c, paint, at, dye, line, grain, oval, rand } = tools(canvas);
+  c.scale(2, 2);
+  const offsets = [23, 111, 155, 239, 322, 414, 500, 588];
+  const colors = ['#f7b547', '#ed9088', '#ec7545', '#70c9c1', '#ffbb45', '#c6b669', '#e87e9b', '#ffc04a'];
   // A bent twig with woven ties holds the letters up.
-  const branch='M16 193 Q117 141 253 163 T447 163 Q544 147 661 191';
-  line(branch,'#341520',12);
-  line(branch,'#b36a3f',6);
-  line(branch,'#ffd18a',2,[3,7]);
-  for (let i=0;i<6;i++) {
-    const x=[38,70,286,332,580,626][i];
-    at(x, i===3?172:168,i%2?-.45:.46,1,()=>{
-      paint('M0 0Q-33 8 -43 30Q-9 34 0 0',dye(-20,0,-17,34,'#b04b74','#fcad72','#6f3936'),'#431827',2);
-      line('M0 0Q-22 23 -43 30','#793a36',2);
-      oval(0,0,5,5,'#fbc275');
+  const branch = 'M16 193 Q117 141 253 163 T447 163 Q544 147 661 191';
+  line(branch, '#341520', 12);
+  line(branch, '#b36a3f', 6);
+  line(branch, '#ffd18a', 2, [3, 7]);
+  for (let i = 0; i < 6; i++) {
+    const x = [38, 70, 286, 332, 580, 626][i];
+    at(x, i === 3 ? 172 : 168, i % 2 ? -0.45 : 0.46, 1, () => {
+      paint('M0 0Q-33 8 -43 30Q-9 34 0 0', dye(-20, 0, -17, 34, '#b04b74', '#fcad72', '#6f3936'), '#431827', 2);
+      line('M0 0Q-22 23 -43 30', '#793a36', 2);
+      oval(0, 0, 5, 5, '#fbc275');
     });
   }
-  Array.from('AIRBORNE').forEach((ch,i)=>{
-    const y = [55,45,31,24,23,29,36,54][i];
-    at(offsets[i],y,[-.14,-.09,-.02,-.09,.05,-.03,.09,.14][i],1,()=>{
-      const cut=new Path2D(cuts[ch]);
+  Array.from('AIRBORNE').forEach((ch, i) => {
+    const y = [55, 45, 31, 24, 23, 29, 36, 54][i];
+    at(offsets[i], y, [-0.14, -0.09, -0.02, -0.09, 0.05, -0.03, 0.09, 0.14][i], 1, () => {
+      const cut = new Path2D(cuts[ch]);
       c.save();
-      c.translate(0,9);
-      paint(cut,'#55243b','#1e0a1c',18);
-      line(cut,'#9d573f',9);
+      c.translate(0, 9);
+      paint(cut, '#55243b', '#1e0a1c', 18);
+      line(cut, '#9d573f', 9);
       c.restore();
-      paint(cut,dye(0,0,16,116,'#ffecc5',colors[i],colors[i],'#733529'),'#512732',6);
-      c.clip(cut,'evenodd');
-      for(let k=0;k<440;k++) {
-        const x=rand(84),y=rand(115);
-        line(`M${x} ${y}l${rand(-5,3)} -5`, k%3 ? '#fff5e130' : '#43121326',1);
+      paint(cut, dye(0, 0, 16, 116, '#ffecc5', colors[i], colors[i], '#733529'), '#512732', 6);
+      c.clip(cut, 'evenodd');
+      for (let k = 0; k < 440; k++) {
+        const x = rand(84),
+          y = rand(115);
+        line(`M${x} ${y}l${rand(-5, 3)} -5`, k % 3 ? '#fff5e130' : '#43121326', 1);
       }
-      line(cut,'#542737',14,[2,6]);
-      line(cut,'#fff6ce',6);
+      line(cut, '#542737', 14, [2, 6]);
+      line(cut, '#fff6ce', 6);
     });
   });
   grain(54);

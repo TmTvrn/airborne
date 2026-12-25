@@ -26,6 +26,9 @@ export const style = `
   padding:2.25em 3em; background:var(--felt); border-radius:2em 2.6em 2em 2.3em;
   box-shadow:0 .3em 0 #29101f,0 .8em 2em #100411bb,inset 0 0 0 3px #b17254;
 }
+#ui .ribbon { width:10em; margin:-4em 0 -.8em; filter:drop-shadow(0 .18em .15em #190e20aa) }
+#ui .sum { display:flex; gap:1.7em; text-align:center; font-size:.9em }
+#ui .sum b { display:block; font:bold 2em/1.3 Georgia,serif; color:var(--thread) }
 #ui .actions { display:grid; gap:1em; justify-items:center }
 #ui button {
   position:relative; cursor:pointer; border:none; border-radius:1.6em 1.4em 1.7em 1.3em;
@@ -80,12 +83,16 @@ export const style = `
 #hp { display:flex; gap:.2em; justify-content:space-between; margin-bottom:.1em; font:1.53em/1.1 sans-serif }
 #hp i { font-style:normal }
 #hp .out { opacity:.28 }
-#hud .alarm.dive::after {
+#hud .alarm:is([data-threat=dive],[data-threat=line])::after {
   content:""; vertical-align:middle; width:1.82em; height:.88em; padding:0;
   clip-path:polygon(0 0,37% 23%,50% 56%,63% 23%,100% 0,80% 53%,62% 66%,50% 100%,38% 66%,20% 53%);
 }
-#hud .alarm.refill { color:var(--bone) }
-#hud .alarm.refill::after { display:none }
+#hud .alarm:is([data-threat=dive],[data-threat=bomb]) {
+  color:var(--bone); border-color:var(--red); background:var(--weave),linear-gradient(#882b45,#4d142e);
+}
+#hud .alarm:is([data-threat=dive],[data-threat=bomb])::after { background:var(--red) }
+#hud .alarm[data-threat=dry] { color:var(--bone) }
+#hud .alarm[data-threat=dry]::after { display:none }
 #hud .track.dry i { background:#977484 }
 #hud .track.full { box-shadow:0 0 .48em var(--lime); border-color:var(--bone) }
 #hud .notice::after, #hud .wave::after, #hud .charge::after, #hud .vitals::after {
