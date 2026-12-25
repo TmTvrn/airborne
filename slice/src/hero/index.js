@@ -1,6 +1,7 @@
 // You: the intruder. Gray stand-in. The nose follows world.nose exactly: `base`, `bend` and `tip` are the three points of its curve.
 // make(ctx) → { root, pose(world, time), tick(dt, world) }
 import * as T from 'three';
+import { makeBellows } from './bellows.js';
 import { KIND, YOU, BONE } from '../core/config.js';
 import { V, UP, PI, clamp, cos, ease, exp, mix, sin, sqrt, atan2 } from '../core/math.js';
 const HIDE = '#d9bd8e', DARK = '#a07a4e', TEAL = '#2f8f93', RINGS = 22, isGlass = (i) => i > 3 && i < 18 && i % 5 > 2;
@@ -18,22 +19,13 @@ export function makeHero() {
     lids.push(add(new T.SphereGeometry(1.16, 12, 6, 0, PI * 2, 0, PI * 0.42), dark, head, 1.6, 1.7, s * 1.75));
   }
   const paw = add(new T.SphereGeometry(1.7, 9, 7), hide, root, 1, 1.1, 6); paw.scale.set(1.2, 0.7, 1.1); for (const z of [-1, 0, 1]) add(new T.ConeGeometry(0.38, 1.3, 6), mat(BONE), root, 3, 0.9, 6 + z * 1.05).rotation.z = -PI / 2;
-  const nose = new T.InstancedMesh(new T.CylinderGeometry(1, 1.12, 1, 10), new T.MeshStandardMaterial({ roughness: 0.55, flatShading: true }), RINGS); nose.castShadow = true; nose.frustumCulled = false; root.add(nose);
-  const band = [new T.Color(HIDE), new T.Color(TEAL)], goo = new T.Color(YOU), glass = new T.Color('#3b2350'), food = new T.Color(), way = V();
+  const nose = makeBellows(root);
   return {
     root,
     pose(w, time) {
-      const N = w.nose, t = w.t, curve = new T.QuadraticBezierCurve3(N.base, N.bend, N.tip), len = N.base.distanceTo(N.tip), dry = N.dry;
+      const N = w.nose, t = w.t;
       root.scale.y = 1 + sin(time * 2.2) * 0.012; head.position.set(-3 - N.kick * 1.2 - w.hurt * 0.8, 7 + sin(time * 2.2) * 0.12, 0); head.rotation.set(0, -atan2(N.aim.z, N.aim.x) * 0.55, N.aim.y * 0.4 + N.charge * 0.22); for (const l of lids) l.rotation.z = -0.35 - N.charge * 0.5 - w.hurt * 0.6;
-      const lump = N.fired < 0.16 ? mix(0.72, 1.05, N.fired / 0.16) : mix(0.02, 0.72, ease(N.charge)), big = N.fired < 0.16 ? N.last : N.charge;
-      for (let i = 0; i < RINGS; i++) {
-        const u = i / (RINGS - 1), see = isGlass(i), near = exp(-(((u - lump) / 0.11) ** 2)) * big; curve.getPoint(u, O.position); O.quaternion.setFromUnitVectors(UP, curve.getTangent(u, way));
-        let g = 0, who = null; for (const x of N.gulps) { const k = exp(-(((u - x.u) / 0.07) ** 2)); if (k > g) { g = k; who = x.kind; } }
-        let r = mix(1.75, 0.62, u ** 0.8) + (u > 0.8 ? ((u - 0.8) / 0.2) ** 1.6 * (0.85 + N.suck * 0.75) : 0) + near * 1.25 + g * 0.8; if (i % 3 === 1) r *= 0.86; r *= 1 + sin(u * 20 + t * 40) * 0.05 * N.suck + (N.spray ? sin(u * 14 - t * 22) * 0.05 : 0);
-        O.scale.set(r, (len / RINGS) * 1.15, r); O.updateMatrix(); nose.setMatrixAt(i, O.matrix); const flow = see && N.spray ? 0.55 + 0.45 * sin(u * 30 - t * 30) : 0;
-        C.copy(see ? glass : band[i % 5 === 0 ? 1 : 0]).lerp(goo, see ? clamp(Math.max(near * 2.2, flow, 0.18)) : clamp(near * 0.35)); if (i > RINGS - 3) C.copy(goo).lerp(band[1], dry ? 0.9 : 0.25); if (who) C.lerp(food.set(KIND[who].color), clamp(g * (see ? 1.4 : 0.4))); nose.setColorAt(i, C);
-      }
-      nose.instanceMatrix.needsUpdate = nose.instanceColor.needsUpdate = true;
+      nose(N,t);
     },
     tick() {},
   };
