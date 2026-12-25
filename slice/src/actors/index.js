@@ -6,8 +6,11 @@
 //   pose  an exact function of foe and time. tick only moves loose parts on springs.
 import { makeSmall } from './small/index.js';
 import { standIn } from './standin.js';
+import { walker } from './big/walkers.js';
+import { dragon } from './big/dragon.js';
 export const ACTORS = {
   floater: makeSmall, runner: makeSmall, captain: makeSmall, glider: makeSmall,
   // brute: (ctx) => import('./brute/index.js') ... owners add their line here
+  brute: walker, packer: walker, dragon,
 };
 export const makeActor = (ctx) => (ACTORS[ctx.kind] ?? standIn)(ctx);
