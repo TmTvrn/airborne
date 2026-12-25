@@ -2,7 +2,7 @@
 import { makeRandom } from '../core/math.js';
 
 export function tools(canvas) {
-  const c = canvas.getContext('2d'),
+  const c = canvas.getContext('2d', { willReadFrequently: true }),
     rand = makeRandom(818);
   c.lineJoin = c.lineCap = 'round';
   function stops(g, colors) {
