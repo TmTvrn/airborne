@@ -6,3 +6,7 @@ __pycache__/
 art-src/
 qa-out/
 .claude/worktrees/
+
+# Local checkouts of the agent and design kits (see tools/refresh-kits.mjs)
+/kits/agent-kit/
+/kits/design-kit/
