@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Airborne gray box</title>
-<meta name="claude:search" content="A playable 3D gray-box test for a game. A huge creature with a long snout sprays acid and lobs goop at waves of small flying, falling and marching creatures that come at it through a cone of space. Buttons change the camera, the attack, the colour of the place, and a black-and-white check.">
+<meta name="claude:search" content="A playable 3D gray-box test for a game. A huge creature with a long snout sprays acid, lobs goop and vacuums up waves of small flying, falling and marching creatures. They come at it through a cone of space. Buttons change the camera, the attack, the colour of the place, and a black-and-white check.">
 <style>
 :root{color-scheme:dark;--bone:#f3ead6;--you:#b8f23c;--ink:#0d0f22}
 *{box-sizing:border-box;min-width:0}
@@ -30,7 +30,7 @@ button:focus-visible{outline:3px solid var(--you);outline-offset:-3px}
 #help{margin:0;text-align:right;text-shadow:0 1px 4px var(--ink)}
 #help b{color:var(--you);font-weight:700}
 #pads{display:none;gap:10px;pointer-events:auto}
-#pads button{width:76px;height:76px;border-radius:50%;padding:0;background:#0d0f22cc;border:3px solid var(--you)}
+#pads button{font-size:14px;width:76px;height:76px;border-radius:50%;padding:0;background:#0d0f22cc;border:3px solid var(--you)}
 @media(pointer:coarse){#pads{display:flex}#help{display:none}}
 .tag{position:fixed;left:0;top:0;padding:1px 8px;border-radius:8px;background:#0d0f22cc;font-size:14px;white-space:nowrap;pointer-events:none;will-change:transform}
 #say{position:fixed;inset:38% 16px auto;text-align:center;font-size:clamp(24px,4vw,40px);font-weight:700;line-height:1.1;text-shadow:0 2px 14px var(--ink);pointer-events:none}
@@ -54,8 +54,8 @@ button:focus-visible{outline:3px solid var(--you);outline-offset:-3px}
 <div id="say" role="status">Loading</div>
 <div id="low">
   <div id="you"><div id="pips" aria-label="Health"></div><div id="wet" aria-label="Acid left"><b></b></div></div>
-  <p id="help"><b>Hold left mouse</b> acid, for the air<br><b>Hold right mouse or Space</b> goop, for the ground<br><b>F</b> paw, for anyone at your feet</p>
-  <div id="pads"><button id="pGoop">Goop</button><button id="pPaw">Paw</button></div>
+  <p id="help"><b>Hold left mouse</b> acid, for the air<br><b>Hold right mouse or Space</b> goop, for the ground<br><b>Hold F</b> vacuum, for small ones up close</p>
+  <div id="pads"><button id="pGoop">Goop</button><button id="pSuck">Vacuum</button></div>
 </div>
 <script type="module">
 import * as T from 'three';
@@ -224,15 +224,15 @@ function call(kind, n) {
 }
 
 // ---------------------------------------------------------------- the rules
-const G0 = { t: 0, health: HEALTH, wet: 1, dry: false, over: false, shake: 0, stop: 0, hurt: 0, pawT: 1, charge: 0, fired: 1, act: 'Everything', actT: 0, next: 0, kick: 0, cool: 0 };
-const S = { ...G0 }, input = { x: .3, y: 0, acid: false, goop: false, auto: true };
+const G0 = { t: 0, health: HEALTH, wet: 1, dry: false, over: false, shake: 0, stop: 0, hurt: 0, suck: 0, gulps: [], charge: 0, fired: 1, act: 'Everything', actT: 0, next: 0, kick: 0, cool: 0, eaten: 0 };
+const S = { ...G0 }, input = { x: .3, y: 0, acid: false, goop: false, suck: false, auto: true };
 let words = 0;
 const say = (big, small = '', t = 1.8) => { $('say').textContent = big; if (small) { const s = document.createElement('small'); s.textContent = small; $('say').append(s); } words = t; };
 function clear() { for (const e of foes) remove(e); foes = []; shots = []; seeds = []; splats = []; }
-function reset(act = S.act) { clear(); Object.assign(S, G0, { act }); say(act); }
+function reset(act = S.act) { clear(); Object.assign(S, G0, { act, gulps: [] }); say(act); }
 const remove = (e) => { scene.remove(e.g); if (e.lane) scene.remove(e.lane); };
 function kill(e, by = 'acid') {
-  e.dead = true; burst(e.p, e.k.color, e.k.r > 2 ? 22 : 10, e.k.r > 2 ? 13 : 8, e.k.r > 2 ? .55 : .32); if (by !== 'paw') burst(e.p, YOU, 6, 8, .25);
+  e.dead = true; burst(e.p, e.k.color, e.k.r > 2 ? 22 : 10, e.k.r > 2 ? 13 : 8, e.k.r > 2 ? .55 : .32); if (by !== 'crash') burst(e.p, YOU, 6, 8, .25);
   if (e.k.r > 2) { S.stop = max(S.stop, .05); S.shake = max(S.shake, .35); }
 }
 function harm(e, n, by) { if (e.dead) return; e.flash = 1; e.hp -= n; if (e.hp <= 0) kill(e, by); }
@@ -243,6 +243,11 @@ const twos = () => floor(S.t * 12) / 12; // puppets are posed twelve times a sec
 function live(e, dt) {
   const { P, g } = e, q = twos() + e.seed; e.t += dt; e.flash = max(0, e.flash - dt * 7);
   const hot = e.s === 'tell'; P.m.emissiveIntensity = .32 + e.flash * 1.3;
+  if (e.pull > 0) { // legs kicking, spinning, faster the closer it gets
+    q0.copy(tip).sub(e.p); const far = q0.length(); e.pull += dt; e.p.addScaledVector(q0.normalize(), min(far, dt * (7 + e.pull * 30 + 60 / (far + 2)))); g.position.copy(e.p); g.rotation.set(q * 5, -e.a, q * 7); g.scale.setScalar(SIZE * clamp(far / 6, .3, 1)); P.sail.scale.setScalar(clamp(far / 12, .2, 1)); e.v.set(0, 0, 0); e.old.copy(e.p); P.m.color.set(e.k.color);
+    if (far < 1.8) { e.dead = true; S.gulps.push({ u: 1, c: e.k.color }); S.wet = min(1, S.wet + .12); S.eaten++; S.kick = max(S.kick, .18); }
+    return;
+  }
   if (e.kind === 'carrier') {
     const leaving = e.drops <= 0 || e.d < 24; e.d -= dt * (leaving ? -9 : 9.5); if (leaving) { e.y += dt * 5; e.a += dt * .1 * Math.sign(e.a || 1); if (e.d > FAR + 6) e.dead = true; }
     e.timer -= dt; if (!leaving && e.timer < 0) { e.timer = .62; e.drops--; spawn('drifter', { a: clamp(e.a + rnd(-.07, .07), -HALF, HALF), d: e.d + 1, y: e.y - 4 }); }
@@ -263,7 +268,7 @@ function live(e, dt) {
     e.y += sin(S.t * 2 + e.seed) * dt * .9; P.fins.forEach((f, i) => f.rotation.z = sin(q * 6 + i) * .3);
   } else {
     if (e.s === 'warn') { e.d = FAR + 4; const w = e.t / 1.7; e.lane.position.set(cos(e.a) * 4, .16, sin(e.a) * 4); e.lane.rotation.y = -e.a; e.lane.scale.set(54 * clamp(w * 1.4), 1, 1.7); if (w > 1) e.s = 'dive'; }
-    else { e.lane.material.opacity = .5; e.d -= dt * 27; const u = clamp(1 - e.d / FAR); e.y = mix(e.y, mix(18, 6, ease(u)), dt * 5); g.rotation.z = -.28 * u; if (e.d < 4) { hurtYou(e.p); kill(e, 'paw'); } }
+    else { e.lane.material.opacity = .5; e.d -= dt * 27; const u = clamp(1 - e.d / FAR); e.y = mix(e.y, mix(18, 6, ease(u)), dt * 5); g.rotation.z = -.28 * u; if (e.d < 4) { hurtYou(e.p); kill(e, 'crash'); } }
   }
   place(e); e.v.copy(e.p).sub(e.old).divideScalar(dt); e.old.copy(e.p);
   g.position.copy(e.p); g.position.x += (e.push || 0) * .8; g.rotation.y = -e.a; g.position.y += e.flash * .15;
@@ -275,12 +280,13 @@ const ray = new T.Raycaster(), ground = new T.Plane(V(0, 1, 0), 0), aim = V(30, 
 const flies = (e) => !['marcher', 'crawler'].includes(e.kind);
 function think(dt) { // plays by itself until somebody takes over
   const list = foes.filter((e) => !e.dead && (e.kind !== 'diver' || e.s === 'dive') && e.d < (flies(e) ? REACH + 1 : 42)); let best = null, b = 1e9; S.mind = (S.mind || 0) - dt; const keep = list.includes(S.target) && S.mind > 0;
-  for (const e of list) { let u = e.d - (e.kind === 'diver' ? 40 : 0) - (e.s === 'tell' ? 14 : 0) + (e.kind === 'drifter' ? 6 : 0); if (u < b) { b = u; best = e; } }
+  for (const e of list) { if (small(e) && e.d < 27 && e.y < 9) continue; let u = e.d - (e.kind === 'diver' ? 40 : 0) - (e.s === 'tell' ? 14 : 0) + (e.kind === 'drifter' ? 6 : 0); if (u < b) { b = u; best = e; } }
   if (keep) best = S.target; else if (best !== S.target) { S.target = best; S.mind = .6; }
   if (S.charge > 0 && S.charge < 1 && best && flies(best)) best = list.filter((e) => !flies(e)).sort((p, q) => p.d - q.d)[0] || best;
+  const close = list.filter((e) => small(e) && e.d < 23 && e.y < 10 && e.s !== 'fall').sort((p, q) => p.d - q.d); input.suck = S.charge === 0 && (close.length > 1 || close.length > 0 && (close[0].d < 17 || S.suck > .5)); if (input.suck) best = close[0];
   if (!best) { input.acid = false; if (S.charge >= 1) input.goop = false; return; }
   scr.copy(best.p).project(camera); const k = 1 - exp(-dt * 6); input.x = mix(input.x, scr.x, k); input.y = mix(input.y, scr.y, k);
-  if (list.some((e) => !flies(e) && e.d < 11)) swipe();
+  if (input.suck) { input.acid = input.goop = false; return; }
   if (flies(best)) { input.acid = !S.dry; if (S.charge >= 1) input.goop = false; } else { input.acid = false; input.goop = S.charge < (best.kind === 'crawler' ? 1 : .55); }
 }
 function takeAim() {
@@ -301,7 +307,15 @@ function release() {
   const c = S.charge; S.charge = 0; if (c < .12 || S.over) return;
   shots.push({ p: tip.clone(), v: lob(), g: 30, r: .75 + c * .95, big: c, t: 0 }); S.fired = 0; S.lastCharge = c; S.kick = .5 + c; S.shake = max(S.shake, c * .4); burst(tip, YOU, 8, 7, .25);
 }
-function swipe() { if (S.pawT < .55 || S.over) return; S.pawT = 0; }
+const small = (e) => e.kind === 'drifter' || e.kind === 'marcher';
+function inhale(on, dt) {
+  S.suck = clamp(S.suck + (on ? dt * 6 : -dt * 7)); 
+  for (const e of foes) { if (e.dead || !small(e)) continue;
+    if (on && !(e.pull > 0)) { q0.copy(e.p).sub(tip); const far = q0.length(); if (far < 8 || far < 19 && q0.normalize().dot(aimDir) > .72) { e.pull = .01; e.s = 'in'; } }
+    else if (!on && e.pull > 0) { e.pull = 0; e.a = clamp(Math.atan2(e.p.z, e.p.x), -HALF, HALF); e.d = hypot(e.p.x, e.p.z); e.y = max(2, e.p.y); e.g.scale.setScalar(SIZE); e.P.sail.scale.setScalar(1); e.g.rotation.set(0, 0, 0); e.kind = 'drifter'; e.k = KIND.drifter; e.s = 'fall'; e.vy = 0; e.P.sail.visible = false; } }
+  if (on && bits.length < 300) for (let i = 0; i < 2; i++) { q0.copy(aimDir).applyAxisAngle(UP, rnd(-.6, .6)); q0.y += rnd(-.45, .45); const from = tip.clone().addScaledVector(q0.normalize(), rnd(8, 17)); bits.push({ p: from, v: tip.clone().sub(from).multiplyScalar(2.6), color: BONE, t: 0, life: .36, size: .16, air: true }); }
+  for (const q of S.gulps) q.u -= dt / .5; S.gulps = S.gulps.filter((q) => q.u > -.05);
+}
 function splash(p, c) {
   const r = 3 + c * 4.2; burst(p, YOU, 14 + c * 26 | 0, 10 + c * 8, .34 + c * .25); S.shake = max(S.shake, .25 + c * .5);
   if (p.y < 1.2) { splats.push({ p: V(p.x, .1, p.z), r, t: 0 }); if (splats.length > 24) splats.shift(); }
@@ -319,11 +333,11 @@ function step(dt) {
   // goop: hold to charge, let go to fire
   if (input.goop && !S.over) S.charge = min(1, S.charge + dt / .95); else if (S.charge > 0) release();
   // acid
-  S.cool -= dt; const spray = input.acid && !S.dry && !S.charge && !S.over;
+  S.cool -= dt; const sucking = input.suck && !S.charge && !S.over, spray = input.acid && !sucking && !S.dry && !S.charge && !S.over;
   if (spray) { S.wet -= dt * .2; if (S.wet <= 0) { S.wet = 0; S.dry = true; } if (S.cool <= 0 && shots.length < 88) { S.cool = .055; const v = aim.clone().sub(tip).normalize().multiplyScalar(78); v.x += rnd(-1, 1); v.y += rnd(-1, 1); v.z += rnd(-1, 1); shots.push({ p: tip.clone(), v, g: 0, r: .36, big: 0, t: 0 }); } }
   else { S.wet = min(1, S.wet + dt * .42); if (S.wet > .45) S.dry = false; }
-  // paw
-  const was = S.pawT; S.pawT += dt; if (was < .13 && S.pawT >= .13) { let n = 0; for (const e of foes) if (!e.dead && e.d < 15.5 && e.y < 7) { harm(e, 4, 'paw'); n++; } if (n) { S.stop = .06; S.shake = max(S.shake, .5); } burst(V(11.5, .5, 0), BONE, 6, 7, .25); }
+  // vacuum
+  inhale(sucking, dt);
   for (const e of [...foes]) if (!e.dead) live(e, dt);
   for (const s of shots) {
     s.t += dt; if (!s.big && s.t > (REACH - 8) / 78) { s.v.multiplyScalar(1 - dt * 3); s.g = 95; } s.v.y -= s.g * dt; s.p.addScaledVector(s.v, dt);
@@ -336,7 +350,7 @@ function step(dt) {
     if (s.t > 2.6) s.dead = true;
   }
   for (const q of seeds) { q.t += dt; q.v.y -= q.g * dt; q.p.addScaledVector(q.v, dt); if (q.p.x < 1.5) { q.dead = true; if (!S.over) hurtYou(q.p); } if (q.t > 6 || q.p.y < -2) q.dead = true; }
-  for (const b of bits) { b.t += dt; b.v.y -= 24 * dt; b.p.addScaledVector(b.v, dt); if (b.p.y < .15) { b.p.y = .15; b.v.multiplyScalar(.4); b.v.y = abs(b.v.y); } }
+  for (const b of bits) { b.t += dt; if (!b.air) b.v.y -= 24 * dt; b.p.addScaledVector(b.v, dt); if (b.p.y < .15) { b.p.y = .15; b.v.multiplyScalar(.4); b.v.y = abs(b.v.y); } }
   for (const s of splats) s.t += dt;
   for (const e of foes) if (e.dead) remove(e);
   foes = foes.filter((e) => !e.dead); shots = shots.filter((s) => !s.dead); seeds = seeds.filter((s) => !s.dead); bits = bits.filter((b) => b.t < b.life); splats = splats.filter((s) => s.t < (s.soft ? 2 : 6));
@@ -345,7 +359,7 @@ function step(dt) {
 
 // ---------------------------------------------------------------- draw
 const base = V(), ctl = V(), q0 = V(), q1 = V(), UP = V(0, 1, 0), look = V(20, 7, 0), eyeAt = V(17, 15, 47); let fov = 42, view = 'Side stage';
-const cBand = [new T.Color(hide), new T.Color(hideLight)], cGoo = new T.Color(YOU);
+const cBand = [new T.Color(hide), new T.Color(hideLight)], cGoo = new T.Color(YOU), cGulp = new T.Color();
 function drawYou(dt) {
   S.kick *= exp(-dt * 7); S.fired += dt; const d = q0.copy(aim).sub(q1.set(0, 6.5, 0)).normalize(); aimDir.lerp(d, 1 - exp(-dt * 16)).normalize();
   const b = twos(); you.scale.y = 1 + sin(b * 2.2) * .012; head.position.set(-3 - S.kick * 1.2 - S.hurt * .8, 7 + sin(b * 2.2) * .12, 0); head.rotation.set(0, -Math.atan2(aimDir.z, aimDir.x) * .55, aimDir.y * .4 + S.charge * .22);
@@ -356,12 +370,12 @@ function drawYou(dt) {
   const lump = S.fired < .16 ? mix(.72, 1.05, S.fired / .16) : mix(.02, .72, ease(S.charge)), big = S.fired < .16 ? S.lastCharge : S.charge, curve = new T.QuadraticBezierCurve3(base, ctl, tip);
   for (let i = 0; i < BEADS; i++) {
     const u = i / (BEADS - 1); curve.getPoint(u, O.position); curve.getTangent(u, q1); O.quaternion.setFromUnitVectors(UP, q1);
-    const near = exp(-(((u - lump) / .11) ** 2)) * big, flare = u > .8 ? ((u - .8) / .2) ** 1.6 * .85 : 0; let r = mix(1.75, .62, u ** .8) + flare + near * 1.25; if (i % 3 === 1) r *= .86; r *= 1 + sin(u * 14 - S.t * 22) * .05 * (input.acid && !S.dry ? 1 : 0);
+    const near = exp(-(((u - lump) / .11) ** 2)) * big, flare = u > .8 ? ((u - .8) / .2) ** 1.6 * (.85 + S.suck * .75) : 0; let r = mix(1.75, .62, u ** .8) + flare + near * 1.25; let g = 0, gc = null; for (const q of S.gulps) { const k = exp(-(((u - q.u) / .07) ** 2)); if (k > g) { g = k; gc = q.c; } } r += g * .8; if (i % 3 === 1) r *= .86; r *= 1 + sin(u * 20 + S.t * 40) * .05 * S.suck; r *= 1 + sin(u * 14 - S.t * 22) * .05 * (input.acid && !S.dry ? 1 : 0);
     O.scale.set(r, len / BEADS * 1.15, r); O.updateMatrix(); snout.setMatrixAt(i, O.matrix);
-    C.copy(cBand[i % 3 === 1 ? 1 : 0]).lerp(cGoo, clamp(near * 1.1)); if (i > BEADS - 3) C.copy(cGoo).lerp(cBand[1], S.dry ? .9 : .25); snout.setColorAt(i, C);
+    C.copy(cBand[i % 3 === 1 ? 1 : 0]).lerp(cGoo, clamp(near * 1.1)); if (i > BEADS - 3) C.copy(cGoo).lerp(cBand[1], S.dry ? .9 : .25); if (gc) C.lerp(cGulp.set(gc), clamp(g)); snout.setColorAt(i, C);
   }
   snout.instanceMatrix.needsUpdate = snout.instanceColor.needsUpdate = true;
-  const w = clamp(S.pawT / .42), sw = sin(w * PI); paw.position.set(mix(1, 11.5, sw), mix(1.1, 1 + sin(w * PI * 2) * 2.6, sw), mix(6, -3, w < 1 ? ease(w) * 1.4 : 0)); paw.rotation.y = mix(0, .5, sw);
+  paw.position.set(1, 1.1, 6);
 }
 function fill(im, list, f) { im.count = list.length; list.forEach((x, i) => { O.quaternion.identity(); f(x, O, i); O.updateMatrix(); im.setMatrixAt(i, O.matrix); }); im.instanceMatrix.needsUpdate = true; }
 const tags = Object.keys(KIND).map((k) => { const d = document.createElement('div'); d.className = 'tag'; d.textContent = KIND[k].name; d.style.color = KIND[k].color; $('tags').append(d); return [k, d]; });
@@ -395,14 +409,14 @@ const flip = (id, f) => $(id).onclick = () => { const on = $(id).getAttribute('a
 flip('grey', (on) => canvas.classList.toggle('grey', on)); flip('names', (on) => names = on);
 $('pips').innerHTML = '<i></i>'.repeat(HEALTH);
 const point = (e) => { input.x = e.clientX / innerWidth * 2 - 1; input.y = 1 - e.clientY / innerHeight * 2; };
-const take = () => { if (input.auto) { input.auto = false; input.acid = input.goop = false; reset(); return true; } if (S.over) { reset(); return true; } };
+const take = () => { if (input.auto) { input.auto = false; input.acid = input.goop = input.suck = false; reset(); return true; } if (S.over) { reset(); return true; } };
 canvas.addEventListener('pointerdown', (e) => { point(e); if (take()) return; canvas.setPointerCapture(e.pointerId); if (e.button === 2) input.goop = true; else input.acid = true; });
 canvas.addEventListener('pointermove', (e) => { if (!input.auto) point(e); });
 const up = (e) => { if (e.button === 2) input.goop = false; else input.acid = false; }; canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', () => input.acid = input.goop = false);
-addEventListener('contextmenu', (e) => e.preventDefault()); addEventListener('blur', () => { input.acid = false; if (!input.auto) input.goop = false; });
-addEventListener('keydown', (e) => { if (e.repeat) return; if (e.code === 'Space') { e.preventDefault(); if (!take()) input.goop = true; } if (e.code === 'KeyF') { if (!take()) swipe(); } const n = Number(e.key); if (n >= 1 && n <= 3) $('views').querySelectorAll('button')[n - 1].click(); });
-addEventListener('keyup', (e) => { if (e.code === 'Space') input.goop = false; });
-$('pGoop').onpointerdown = (e) => { if (!take()) { input.goop = true; e.target.setPointerCapture(e.pointerId); } }; $('pGoop').onpointerup = $('pGoop').onpointercancel = () => input.goop = false; $('pPaw').onpointerdown = () => { if (!take()) swipe(); };
+addEventListener('contextmenu', (e) => e.preventDefault()); addEventListener('blur', () => { input.acid = false; if (!input.auto) input.goop = input.suck = false; });
+addEventListener('keydown', (e) => { if (e.repeat) return; if (e.code === 'Space') { e.preventDefault(); if (!take()) input.goop = true; } if (e.code === 'KeyF') { if (!take()) input.suck = true; } const n = Number(e.key); if (n >= 1 && n <= 3) $('views').querySelectorAll('button')[n - 1].click(); });
+addEventListener('keyup', (e) => { if (e.code === 'Space') input.goop = false; if (e.code === 'KeyF') input.suck = false; });
+$('pGoop').onpointerdown = (e) => { if (!take()) { input.goop = true; e.target.setPointerCapture(e.pointerId); } }; $('pGoop').onpointerup = $('pGoop').onpointercancel = () => input.goop = false; $('pSuck').onpointerdown = (e) => { if (!take()) { input.suck = true; e.target.setPointerCapture(e.pointerId); } }; $('pSuck').onpointerup = $('pSuck').onpointercancel = () => input.suck = false;
 const size = () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; roof = $('bar').getBoundingClientRect().bottom + 28; }; addEventListener('resize', size); size();
 
 let last = 0; say('Click to play', 'It is playing by itself', 6);
