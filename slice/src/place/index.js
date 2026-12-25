@@ -12,7 +12,7 @@ const border = (side,d,gap,y) => polar(HALF*side,d,y).add(polar(side*(HALF+PI/2)
 
 function canopyLight(scene) {
   scene.background = new T.Color('#d2addf');
-  scene.fog = new T.Fog('#b08ec6', 45, 144);
+  scene.fog = new T.Fog('#a381b7', 49, 142);
   const sky = new T.HemisphereLight('#f9dfff', '#a678ce', 1.25);
   const sun = new T.DirectionalLight('#ffead8', 3.15);
   sun.position.set(76,48,-18);
@@ -112,8 +112,8 @@ export function makePlace({scene}) {
     const r = row ? 109 : 80;
     let start = polar(-1.55,r,16);
     for(let i=0; i<6; ++i) {
-      const end = polar(-1.55+ .45*(i+1),r+rnd(7), row ? 22+rnd(13) : 6+rnd(10));
-      bridge(start,end,rnd(1,6),row?2.6:1.26,!row);
+      const end = polar(-1.55+ .45*(i+1),r+rnd(7), row ? 22+rnd(13) : 3+rnd(7));
+      bridge(start,end,rnd(1,5),row?2.6:1.26,!row);
       start = end;
     }
   }

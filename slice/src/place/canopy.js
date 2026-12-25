@@ -7,7 +7,7 @@ export function canopy(scene, bough) {
   const rnd = makeRandom(91);
   const cloth = new T.PlaneGeometry(360,156,130,19);
   const { position:p } = cloth.attributes;
-  const shade = new T.Color('#774b95'), light = new T.Color('#ffe3f6'), colors = [];
+  const shade = new T.Color('#774b95'), light = new T.Color('#d4afdc'), colors = [];
   for(let i=0; i<p.count; ++i) {
     const x = p.getX(i), y=p.getY(i), t = x-.68*y;
     const fold = sin(t*.24)*.12 + cos(t*.63)*.054 + sin(.1*y+.2*x)*.04;
