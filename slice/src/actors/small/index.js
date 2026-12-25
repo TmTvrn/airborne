@@ -126,7 +126,7 @@ export function makeSmall({kind}) {
       const seed=b['seed'+i];
       // Airborne acid cuts set vy to -8. Stagger the five broken stems from
       // that instant without remembering any simulation time on the actor.
-      const snap=drop?clamp(((-8-(e.vy??-16))/26-i*.032)/.12):1;
+      const snap=drop&&e.kind==='floater'?clamp(((-8-(e.vy??-16))/26-i*.032)/.12):1;
       const open=sail?1:1-snap;
       seed.scale.setScalar(Math.max(.0001,open));
       seed.rotation.x=.039*swing+.14*glance+(1-open)*(i-2);
