@@ -43,8 +43,10 @@ export function flight(scene, seed) {
     point(end,1.06,.3); point(end,-1.06,.3);
     for (let d = 4 + 6*(1-(t*1.55)%1); d < end-1.45; d += 6) {
       for (const side of [-1,1]) {
-        point(d,0,1); point(d+.87,side*.91,.72);
-        point(d+1.45,side*.91,.72); point(d+.58,0,1);
+        color.set(warn ? 0xffdc86 : 0xffa291);
+        point(d,0,1); point(d+.87,side*.91,.92);
+        color.set(warn ? AMBER : RED);
+        point(d+1.45,side*.91,.92); point(d+.58,0,1);
       }
     }
   }
