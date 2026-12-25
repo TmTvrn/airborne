@@ -6,6 +6,18 @@ import { makeWorld, twos } from '../sim/world.js';
 import { makeHero } from './index.js';
 
 const hero = makeHero();
+// Count the full instance pools, including the state where all the
+// swallowed faces and every stud are visible at once.
+let triangles = 0, draws = 0;
+hero.root.traverse((node) => {
+  if (!node.geometry) return;
+  const { attributes, index } = node.geometry;
+  for (const attribute of Object.values(attributes)) assert.ok(attribute.array.every(Number.isFinite));
+  triangles += (index.count / 3) * (node.instanceMatrix?.count ?? 1);
+  draws++;
+});
+assert.ok(triangles <= 120000, `puppet exceeds budget at ${triangles} triangles`);
+console.log('Full pools:', triangles, 'triangles in', draws, 'meshes');
 const camera = new PerspectiveCamera(CAMERA.fov, 16 / 9, 0.5, 260);
 camera.position.set(...CAMERA.at);
 camera.lookAt(...CAMERA.to);
@@ -14,6 +26,8 @@ const w = makeWorld({ seed: 3 });
 w.start();
 const bellows = hero.root.getObjectByName('Bellows').geometry;
 const p = bellows.getAttribute('position');
+const glass = hero.root.getObjectByName('Window glass').geometry;
+assert.equal(glass.getAttribute('position'), p, 'Each pane must move with the leather rim');
 const tip = new Vector3(),
   v = new Vector3();
 const segments = 32;
@@ -40,6 +54,7 @@ for (let i = 0; i < 300; i++) {
   });
   assert.ok(p.array.every(Number.isFinite));
   assert.ok(bellows.getAttribute('normal').array.every(Number.isFinite));
+  assert.ok(glass.getAttribute('normal').array.every(Number.isFinite));
   tip.set(0, 0, 0);
   // Opposing petals have the same radius, so their center is the firing point.
   for (let j = p.count - segments; j < p.count; j++) tip.add(v.fromBufferAttribute(p, j));

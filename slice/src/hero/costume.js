@@ -5,26 +5,56 @@ import { suede, honey, clay, umber } from './pieces.js';
 // The coat spreads down the shoulders from a knot on the spine.
 // Each layer can shift as one on its own hinge without updating any vertices.
 function mantle(parent, { joint, rnd }) {
-  const layers = [];
-  const colors = ['#d49b6d', '#dfad78', '#c98655', '#b1633c', '#dca25d', '#d3933f', '#925654', '#d6ad7a', '#326074', '#cba078'];
-  for (let row = 0; row < 6; row++) {
-    const x = -4 - row * 1.22;
+  const layers = [], leaves = [];
+  const straw = ['#d7b489', '#d29554', '#b76941', '#cb8a56', '#e9ac53', '#e5b37a', '#be703d'];
+  for (let row = 0; row < 5; row++) {
+    const x = -3.75 - row * 1.49;
     const layer = joint(parent, x, 9, 0);
-    const count = 11 + row * 2;
+    const count = 9 + row * 2;
     const section = (dx, a, rise) => {
-      const t = (x + dx + 8.3) / 6.4;
-      const r = Math.sqrt(Math.max(0.05, 1 - t * t)) * (5.1 + rise);
+      const t = (x + dx + 8.3) / 6.8;
+      const r = Math.sqrt(Math.max(0.05, 1 - t * t)) * (5.15 + rise);
       return V(dx, -4.5 + r * cos(a), r * sin(a));
     };
     for (let i = 0; i < count; i++) {
-      const a = (i - (count - 1) * 0.5) * 0.21 + rnd(-0.05, 0.05);
-      const start = section(0, a * 0.83, 1.18 - row * 0.115);
-      const end = section(-rnd(2.66, 3.36), a * 1.1, 1.74 - row * 0.115);
-      const color = colors[Math.floor(rnd(colors.length))];
-      const out = V(-0.13 * row, cos(a), sin(a));
-      layer.petal(start, end, out, rnd(0.69, 0.87), 0.28, color, LEAF, 0.1);
+      const k = i - (count - 1) * 0.5;
+      const a = (k + (row % 2 ? 0.43 : -0.09)) * 0.25 + rnd(-0.035, 0.035);
+      const start = section(rnd(-0.23, 0.22), a * 0.74, 1.19 - row * 0.14);
+      const end = section(-rnd(3.11, 4.14), a * 1.12 + rnd(-0.11, 0.11), 1.87 - row * 0.15 + rnd(-0.2, 0.17));
+      const blue = (row === 1 && k === 3) || (row === 3 && k === 1) || (row === 4 && k === 6) || k === -row - 2;
+      let color = blue ? '#568691' : row === 4 && k % 4 === 3 ? '#ab5150' : straw[Math.floor(rnd(straw.length))];
+      if ((row === 1 && k === 1) || (row === 0 && k === -1)) color = '#477782';
+      if (row === 2 && k === 0) color = '#a55849';
+      const out = V(-0.12 * row, cos(a), sin(a));
+      const width = rnd(0.94, 1.29);
+      layer.petal(start, end, out, width, rnd(0.17, 0.23), color, LEAF, rnd(0.09, 0.42));
+      const axis = end.clone().sub(start), side = axis.clone().cross(out).normalize();
+      const up = side.clone().cross(axis).normalize();
+      const center = start.clone().lerp(end, 0.52).add(layer.group.position).addScaledVector(up, 0.36);
+      leaves.push({ center, up, axis: axis.divideScalar(0.56 * axis.lengthSq()), side: side.divideScalar(width) });
     }
     layers.push(layer.finish());
+  }
+  // Bake the overlap in the resting pose. Approximate each cupped leaf as
+  // a disc so the shadow dies away softly beyond its edge as the row lifts.
+  const point = V(), delta = V();
+  for (const layer of layers) {
+    const { position, color } = layer.children[0].geometry.attributes;
+    for (let i = 0; i < position.count; i++) {
+      point.fromBufferAttribute(position, i).add(layer.position);
+      let shadow = 0;
+      for (const { center, axis, side, up } of leaves) {
+        delta.subVectors(center, point);
+        if (delta.lengthSq() > 10) continue;
+        const h = delta.dot(up);
+        if (h <= 0 || h > 1.58) continue;
+        const r = delta.dot(axis) ** 2 + delta.dot(side) ** 2;
+        if (r > 1.6) continue;
+        shadow += Math.min(1, h * 5) * (1 - h / 1.58) * Math.min(1, (1.6 - r) * 1.3);
+      }
+      const light = 0.19 + 0.81 / (1 + 2.5 * shadow);
+      color.setXYZ(i, color.getX(i) * light, color.getY(i) * light, color.getZ(i) * light);
+    }
   }
   return layers;
 }
@@ -51,7 +81,7 @@ export function costume(root, tools) {
   for (const s of [-1, 1]) {
     const arm = V(4.2, -2, 0.8 * s);
     suit.oval(V(-4.47, 4.75, s * 4.34), [2.09, 4.25, 1.99], '#fff9ed', COAT, arm, 24);
-    suit.oval(V(-2.38, 3.67, s * 4.75), [1.91, 0.57, 1.92], honey, EAR, arm, 18);
+    suit.oval(V(-2.38, 3.67, s * 4.75), [1.91, 0.57, 1.92], clay, EAR, arm, 18);
     suit.oval(V(-11.2, 3.55, s * 3.17), [2.1, 2.5, 2.1], '#fffbed', COAT);
     paw(feet, s, -0.6, 4.9 * s, true);
     paw(feet, s, -10.86, 3.36 * s, false);
@@ -69,8 +99,8 @@ export function costume(root, tools) {
           p.clone().add(V(0.28, 0.24, -0.39 * s)),
           p.clone().add(V(0.13, -0.36, -0.54 * s)),
         ],
-        0.105,
-        honey,
+        0.082,
+        '#db9556',
       );
   }
   feet.group.scale.x = 1.14;
@@ -80,6 +110,8 @@ export function costume(root, tools) {
   tail.finish();
   feet.finish();
   const layers = mantle(suit.group, tools);
+  for (const s of [-1, 1])
+    suit.oval(V(-2.73, 3.89, s * 4.72), [1.97, 0.28, 1.93], '#8f4443', HIDE, V(4.2, -2, 0.8 * s), 20);
   suit.finish();
   return { body: suit.group, tail: tail.group, layers };
 }

@@ -12,6 +12,11 @@ export function face(root, { joint }) {
   face.oval(V(-0.48, -0.1, 0), [3.15, 2.98, 3.21], suede, HIDE, UP, 30);
   face.oval(V(1, -0.26, 0), [2.05, 2.4, 2.75], suede, HIDE, UP, 24);
   face.oval(V(2.26, -1.5, 0), [0.7, 0.95, 2.01], '#3b1922', PLAIN, UP, 20);
+  // A waxed seam between the antennae sits proud of the hide.
+  for (let i = 0; i < 8; i++) {
+    const a = (i - 3) * 0.108, x = -0.48 + 3.15 * sin(a), y = -0.1 + 2.98 * cos(a);
+    face.cord([V(x, y - 0.10, -0.23), V(x, y + 0.066, 0), V(x + 0.038, y - 0.10, 0.24)], 0.043, '#895232', PLAIN, 5);
+  }
   const jaw = joint(head, 1.4, -1.35, 0);
   jaw.oval(V(0.44, -0.98, 0), [1.27, 0.61, 1.93], suede, HIDE);
   jaw.oval(V(1.14, -0.56, 0), [0.6, 0.27, 1.33], '#d67b78', HIDE);
@@ -30,7 +35,7 @@ export function face(root, { joint }) {
     lid.oval(V(0, 0.57, 0), [1.11, 0.79, 1.07], suede, HIDE, UP, 18);
     lid.cord([V(0.29, 0.33, -1.02), V(0.98, 0.28, -0.5), V(1.11, 0.29, 0), V(0.98, 0.31, 0.48), V(0.26, 0.35, 1)], 0.074, umber);
     lid.cord(
-      [V(0.68, 1.06, -0.79 * s), V(0.83, 1.23, -0.46 * s), V(0.87, 1.18, 0.33 * s), V(0.48, 0.99, 0.82 * s)],
+      [V(0.33, 0.91, -0.69 * s), V(0.72, 1.10, -0.46 * s), V(0.81, 1.04, 0.33 * s), V(0.27, 0.80, 0.75 * s)],
       0.2,
       '#4a2a23',
       HIDE,
@@ -42,15 +47,18 @@ export function face(root, { joint }) {
     ears.push(ear.finish());
   }
   for (const s of [-1, 0, 1]) {
-    const crown = joint(head, -0.55 - 0.26 * (1 - s * s), 2.52, s * 0.43);
-    const end = V(0.38, 2.24 + 0.62 * (1 - s * s), 1.91 * s);
-    crown.cord([V(), V(0.09, 1.31, 0.35 * s), end], 0.105, umber, HIDE);
+    const crown = joint(head, -0.98 - 0.26 * (1 - s * s), 2.52, s * 0.43);
+    const end = V(-0.23, 2.29 + 0.67 * (1 - s * s), 1.80 * s);
+    crown.oval(V(0, 0.28, 0), [0.37, 0.38, 0.34], umber, HIDE);
+    crown.oval(V(0, 0.49, 0), [0.31, 0.135, 0.3], '#d3914f', HIDE);
+    crown.oval(end, [0.22, 0.26, 0.23], '#c18440', HIDE);
+    crown.cord([V(), V(-0.33, 1.47, 0.35 * s), end], 0.126, umber, HIDE);
     for (let i = -3; i <= 3; i++) {
-      const angle = 0.82 * s + i * 0.222;
+      const angle = 1.03 * s + i * 0.25;
       crown.petal(
         end,
         end.clone().add(V(0.6, 1.65 * cos(angle), 1.65 * sin(angle))),
-        V(0.9, 0.33, 0.21),
+        V(-0.96, 0.12, 0.22),
         0.26,
         0.14,
         i % 2 ? '#e89531' : '#f7bd59',

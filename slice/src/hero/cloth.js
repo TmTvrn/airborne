@@ -80,52 +80,47 @@ function tailor() {
       c.rect(0, 0, size, size);
       c.clip();
       c.lineCap = 'round';
-      c.fillStyle = c === height ? '#858585' : tile === PLAIN ? 'white' : '#e4dcd0';
+      c.fillStyle = c === height ? '#858585' : tile === PLAIN ? 'white' : '#f2e9dc';
       c.fillRect(0, 0, size, size);
     }
     if (tile === COAT) {
-      const colors = ['#a34b31', '#7f3543', '#cf8b42', '#396270', '#d09862', '#e0a554'];
+      const colors = ['#bd562d', '#883c4e', '#e19029', '#487787', '#cd9055', '#e0a554'];
       both.forEach((c) => c.scale(0.5, 0.5));
-      for (let j = 0; j < 8; j++) {
-        const y = j * 128,
-          start = j % 2 ? -85 : 0;
-        for (let x = start; x < 1024; x += 171) {
+      for (let j = 0; j < 5; j++) {
+        const y = j * 205,
+          start = j % 2 ? -128 : 0;
+        for (let x = start; x < 1024; x += 256) {
           dye.fillStyle = colors[Math.floor(rnd(6))];
-          dye.fillRect(x, y, 171, 128);
-          seam(x, y, x, y + 128, 17);
-          if (x > 0 && x < 876 && rnd() < 0.36) roundel(x + 82, y + 64, 49);
+          dye.fillRect(x, y, 256, 205);
+          seam(x, y, x, y + 205, 28);
+          if (x > 0 && x < 876 && rnd() < 0.36) roundel(x + 124, y + 97, 76);
         }
-        seam(0, y, 1024, y, 18);
+        seam(0, y, 1024, y, 31);
       }
     }
-    if (tile === COAT) both.forEach((c) => c.scale(2, 2));
+    if (tile === COAT) {
+      // The right shoulder bears the same repaired rosette as the ears.
+      roundel(96, 517, 75);
+      both.forEach((c) => c.scale(2, 2));
+    }
     if (tile === EAR) {
-      roundel(129, 302, 69);
-      roundel(384, 302, 69);
-      for (let x = 0; x <= 512; x += 256) seam(x, 10, x, 500, 22);
+      roundel(256, 185, 70);
+      for (const x of [145, 365]) seam(x, 10, x, 495, 33);
     }
     if (tile === LEAF || tile === PETAL) {
-      for (const x of [128, 384]) {
-        for (let j = 0; j < 72; j++) {
-          for (const sign of [-1, 1]) {
-            const y = 500 - j * 7;
-            thread(x, y, x + sign * 125, y - rnd(48, 130), rnd(2, 9), '#6e351029', '#6a6a6a80');
-          }
+      for (const sign of [-1, 1]) {
+        for (let j = 0; j < 14; j++) {
+          const y = 540 - j * 39;
+          thread(256, y, 256 + sign * 129, y - rnd(66, 116), rnd(2, 6), '#6e35102b', '#505050a0');
         }
-        thread(x, 0, x, 512, 11, '#6f39245f', '#606060');
-        thread(x - 3, 0, x - 3, 512, 6, '#fff4cfb0', '#b8b8b8');
       }
-      if (tile === LEAF) {
-        seam(36, 40, 36, 475);
-        seam(220, 40, 220, 475);
-        seam(292, 40, 292, 475);
-        seam(476, 40, 476, 475);
-      }
+      thread(256, 0, 256, 512, 9, '#6f392443', '#696969');
+      thread(253, 0, 253, 512, 4, '#ffe3b788', '#b8b8b8');
     }
     if (tile === HIDE) {
-      seam(0, 230, 512, 231, 19);
-      seam(10, 230, 10, 512);
-      seam(271, 0, 271, 230);
+      seam(0, 327, 512, 327, 25);
+      seam(0, 11, 0, 327);
+      seam(261, 327, 261, 512);
     }
     if (tile !== PLAIN) {
       // Pigment puddles and short combed strands from the same seed.
@@ -134,25 +129,44 @@ function tailor() {
           y = rnd(512),
           r = rnd(10, 50);
         const g = dye.createRadialGradient(x, y, 0, x, y, r);
-        g.addColorStop(0, '#47121122');
+        g.addColorStop(0, '#47121131');
         g.addColorStop(1, '#47121100');
         dye.fillStyle = g;
         dye.fillRect(x - r, y - r, 2 * r, 2 * r);
       }
-      for (let i = 0; i < 9600; i++) {
-        const x = rnd(512),
-          y = rnd(512),
-          dark = rnd() < 0.44;
-        thread(x, y, x + rnd(-6, 6), y + rnd(3, 19), rnd(0.5, 2), dark ? '#260e1426' : '#fff0cc36', dark ? '#22222270' : '#ffffff70');
+      // Clumps of combed wool. Short crosses collect on the larger fibres.
+      for (let i = 0; i < 3200; i++) {
+        const x = rnd(512), y = rnd(512);
+        const step = tile === COAT || tile === HIDE ? 0.47 : 0.84;
+        const lean = rnd(-8, 8) + 6 * sin(x * 0.052 + y * 0.032);
+        const dark = rnd() < 0.48;
+        thread(x, y, x + lean * step, y + rnd(7, 30) * step, rnd(2, 5) * step,
+          dark ? '#41130a29' : '#fff6de49', dark ? '#28282888' : '#f8f8f888');
+        for (let h = 0; h < 3; h++) {
+          const a = x + rnd(-4, 4), b = y + rnd(-6, 6);
+          thread(a, b, a + (lean + rnd(-7, 7)) * step, b + rnd(4, 21) * step, rnd(0.6, 1.9) * step,
+            dark ? '#260e1427' : '#fff0cc47', dark ? '#22222293' : '#ffffffaf');
+        }
       }
     }
     both.forEach((c) => c.restore());
   }
+  // Pack roughness beside the height. Smooth the waxed stitches where
+  // fingers have rubbed the proudest part of the yarn.
+  const relief = height.getImageData(0, 0, size * 3, size * 2);
+  for (let i = 0; i < relief.data.length; i += 4) {
+    const h = relief.data[i];
+    relief.data[i + 1] = 224 - Math.max(0, h - 132) * 0.76;
+  }
+  height.putImageData(relief, 0, 0);
   const map = new T.CanvasTexture(dye.canvas),
     bumpMap = new T.CanvasTexture(height.canvas);
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = bumpMap.anisotropy = 4;
-  return new T.MeshStandardMaterial({ map, bumpMap, bumpScale: 0.095, vertexColors: true, roughness: 0.85 });
+  return new T.MeshPhysicalMaterial({
+    map, bumpMap, bumpScale: 0.82, vertexColors: true, roughnessMap: bumpMap,
+    sheen: 0.19, sheenColor: '#ffce99', sheenRoughness: 0.86,
+  });
 }
 
 export function makeCloth() {

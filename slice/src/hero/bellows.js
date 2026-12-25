@@ -15,7 +15,7 @@ const windows = [
   [25, 39],
   [42, 56],
 ];
-const gap = (j, i) => windows.some(([a, b]) => j >= a && j < b) && i >= 11 && i < 29;
+const gap = (j, i) => windows.some(([a, b]) => j >= a && j < b) && i >= 14 && i < 26;
 const stripe = (j) => (j % 12 < 3 ? saffron : j % 12 < 5 ? leather : '#345264');
 const bump = (x) => exp(-x * x);
 
@@ -30,7 +30,27 @@ export function makeBellows(root, cloth) {
     tint = new T.Color();
   const fabric = cloth.clone();
   fabric.side = T.DoubleSide;
-  const pane = new T.MeshStandardMaterial({ color: '#f3c7df', transparent: true, opacity: 0.26, roughness: 0.12, depthWrite: false });
+  const pane = new T.MeshPhysicalMaterial({
+    color: '#b0a6b8', transparent: true, opacity: 0.18, roughness: 0.18, depthWrite: false,
+    clearcoat: 1, clearcoatRoughness: 0.16, specularIntensity: 1, ior: 1.65,
+  });
+  // The interior remains readable through the centre. Bright reflections
+  // and glancing angles cover more of it, like polished, cloudy resin.
+  pane.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+      float glint = max3(totalSpecular + clearcoatSpecularDirect + clearcoatSpecularIndirect);
+      float edge = 1.0 - saturate(dot(geometryNormal, geometryViewDir));
+      diffuseColor.a += 0.36 * edge * edge + 0.46 * smoothstep(0.12, 0.68, glint);
+      outgoingLight += 1.65 * totalSpecular;
+      #include <opaque_fragment>
+    `);
+  };
+  // The far wall of the leather housing is visible through the resin.
+  // Keep it in shadow, including when the sun is behind the puppet.
+  fabric.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>',
+      'if (!gl_FrontFacing) outgoingLight *= vec3(0.23, 0.14, 0.22);\n#include <opaque_fragment>');
+  };
   const lists = [[], []],
     vertices = [],
     colors = [],
@@ -39,11 +59,11 @@ export function makeBellows(root, cloth) {
     for (let i = 0; i < sides; i++) {
       vertices.push(0, 0, 0);
       uv.push((2.01 + (0.98 * i) / sides) / 3, 0.5 + (0.5 * j) / rows);
-      const near = windows.some(([a, b]) => j >= a - 1 && j <= b + 1);
-      const rim = near && (i === 11 || i === 29 || windows.some(([a, b]) => j === a || j === b));
-      if (j >= 60) tint.set(j >= 70 ? '#ffe4af' : j>=68 ? brass : i % 4 === 0 ? saffron : wine);
-      else tint.set(rim ? brass : near ? leather : stripe(j));
-      tint.multiplyScalar((j % 4 === 0 && j !== rows ? 0.69 : 1) * (i % 3 === 0 ? 0.88 : 1));
+      const band = windows.find(([a, b]) => j >= a - 1 && j <= b + 1);
+      const border = band && (i === 14 || i === 26 || j === band[0] || j === band[1]);
+      if (j >= 62) tint.set(j >= 70 ? '#f6c574' : j >= 68 ? '#ce703b' : i % 4 === 0 ? '#db8366' : wine);
+      else tint.set(border ? brass : band ? leather : stripe(j));
+      tint.multiplyScalar(j === rows || (band && !border && (i === 13 || i === 27)) ? 0.51 : i % 3 === 0 ? 0.85 : 1);
       colors.push(tint.r, tint.g, tint.b);
       if (j === rows) continue;
       const x = j * sides + i,
@@ -68,7 +88,9 @@ export function makeBellows(root, cloth) {
   function balls(n, glow, facets = 12) {
     const pool = new T.InstancedMesh(
       new T.SphereGeometry(1, facets, Math.floor((facets * 2) / 3)),
-      glow ? new T.MeshBasicMaterial() : new T.MeshStandardMaterial({emissive: facets === 6 ? 0x795136 : 0}),
+      glow
+        ? new T.MeshPhysicalMaterial({ emissive: YOU, emissiveIntensity: 0.51, roughness: 0.19, clearcoat: 0.76 })
+        : new T.MeshStandardMaterial({ roughness: facets === 6 ? 0.39 : 0.61 }),
       n,
     );
     root.add(pool);
@@ -91,7 +113,7 @@ export function makeBellows(root, cloth) {
       },
     };
   }
-  const beads = balls(84, false),
+  const beads = balls(168, false, 10),
     light = balls(12, true),
     knots = balls(144, false, 6);
   function frame(u) {
@@ -114,29 +136,36 @@ export function makeBellows(root, cloth) {
       frame(u);
       let swell = bump((u - lump) / 0.14) * power;
       for (const g of n.gulps) swell = Math.max(swell, 0.63 * bump((u - g.u) / 0.095));
-      const lip = clamp((u - 0.79) / 0.21) ** 2;
+      const lip = ease(clamp((u - 0.83) / 0.17));
       const ripple = n.spray ? 0.08 * sin(t * 30 - u * 24) : 0.06 * n.suck * sin(t * 22 + u * 28);
-      const hoop = windows.some(([a, b]) => j === a || j === b);
-      const fold = windows.some(([a, b]) => j > a && j < b) ? 0 : 0.085 * cos((j * PI) / 2);
-      const r = 1.76 - 0.82 * u + ripple + 0.9 * swell + fold + (hoop ? 0.12 : 0) + lip * (0.95 + 1.39 * n.suck);
+      const band = windows.find(([a, b]) => j >= a && j <= b);
+      const edge = band && Math.min(j - band[0], band[1] - j);
+      const hoop = edge === 0;
+      const fold = j < 8 || (j > 56 && j < 62) ? 0.097 * cos((j * PI) / 2) : 0;
+      const r = 1.76 - 0.82 * u + ripple + 0.90 * swell + fold + lip * (0.74 + 1.43 * n.suck);
       for (let i = 0; i < sides; i++) {
-        // +Y points through the window at the overhead camera.
-        const a = (2 * PI * i) / sides - PI;
-        const radius = r + lip * 0.27 * cos(a * 8);
+        // Narrow the corners of each cutout at the leather collar.
+        const dx = i - 20, span = Math.abs(dx);
+        const corner = band ? clamp(1 - edge / 3) ** 2 * clamp(1 - Math.abs(6 - span) / 3) : 0;
+        const a = (2 * PI * (i - Math.sign(dx) * 1.39 * corner)) / sides - PI;
+        const rail = band && span === 6;
+        const bevel = hoop || rail ? 0.155 : !band || span > 6 ? 0 : -0.08 + 0.18 * sin(PI * edge / 14) * cos(PI * dx / 12);
+        const rim = j === rows ? -0.1 : j === rows - 1 ? 0.17 : j === rows - 2 ? 0.12 : 0;
+        const radius = r + bevel + rim + lip * (0.12 + 0.41 * n.suck) * cos(a * 6);
         p.copy(center)
           .addScaledVector(top, cos(a) * radius)
           .addScaledVector(side, sin(a) * radius);
         xyz.setXYZ(j * sides + i, p.x, p.y, p.z);
-        if (hoop && i % 2 === 0) knots.put(p, '#eeb976', 0.083);
-        if (j === rows) knots.put(p, '#ffe3a5', 0.172);
-        if (j === 62 && i % 2 === 1) knots.put(p, leather, 0.079);
+        if (hoop && i % 2 === 0) knots.put(p, '#e8b56e', 0.064);
+        if (rail && edge && edge % 3 === 0) knots.put(p, '#e8b56e', 0.056);
+        if (j === 62 && i % 2 === 1) knots.put(p, brass, 0.062);
       }
     }
     xyz.needsUpdate = true;
     for (const geo of meshes) geo.computeVertexNormals();
     if (power > 0) {
       frame(Math.min(1, lump));
-      light.put(center, YOU, 1.75 * power);
+      light.put(center, YOU, 1.85 * power);
     }
     for (let i = 0; i < 6 && !n.gulps.length; i++) {
       const u = n.spray ? (i / 6 + t * 2.25) % 1 : (15 + 17 * Math.floor(i / 2)) / rows + (i % 2) * 0.046;
@@ -144,10 +173,10 @@ export function makeBellows(root, cloth) {
       light.put(
         p
           .copy(center)
-          .addScaledVector(top, n.spray ? 0 : -0.19)
-          .addScaledVector(side, 0.15 * sin(t * 6 + i)),
+          .addScaledVector(top, n.spray ? 0 : i % 2 ? 0.07 : -0.21)
+          .addScaledVector(side, 0.31 + 0.15 * sin(t * 4 + i)),
         YOU,
-        (n.spray ? 0.52 : 0.32) * n.wet,
+        (n.spray ? 0.56 : i % 2 ? 0.31 : 0.52) * n.wet,
       );
     }
     for (const g of n.gulps) {
@@ -159,12 +188,21 @@ export function makeBellows(root, cloth) {
         p.copy(center)
           .addScaledVector(side, (0.67 + 0.51 * sign) * radius)
           .addScaledVector(top, (0.67 - 0.51 * sign) * radius);
-        beads.put(p, KIND[g.kind].color, 0.28 * radius);
+        beads.put(p, KIND[g.kind].color, 0.24 * radius);
+        for (const finger of [-1, 0, 1]) {
+          const hand = p.copy(center)
+            .addScaledVector(side, (0.68 + 0.62 * sign) * radius)
+            .addScaledVector(top, (0.68 - 0.62 * sign) * radius)
+            .addScaledVector(tangent, 0.15 * finger * radius);
+          beads.put(hand, KIND[g.kind].color, 0.105 * radius);
+        }
       }
+      p.copy(center).addScaledVector(top, 0.39 * radius).addScaledVector(side, 0.88 * radius);
+      beads.put(p, '#42152a', 0.25 * radius);
       for (const sign of [-1, 1]) {
         p.copy(center)
-          .addScaledVector(top, 0.65 * radius)
-          .addScaledVector(side, 0.62 * radius)
+          .addScaledVector(top, 0.79 * radius)
+          .addScaledVector(side, 0.56 * radius)
           .addScaledVector(tangent, sign * 0.31 * radius);
         beads.put(p, BONE, 0.34 * radius);
         beads.put(p.addScaledVector(top, 0.18 * radius).addScaledVector(side, 0.2 * radius), '#161126', 0.16 * radius);
