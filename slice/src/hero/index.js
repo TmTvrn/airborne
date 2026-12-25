@@ -1,32 +1,53 @@
-// You: the intruder. Gray stand-in. The nose follows world.nose exactly: `base`, `bend` and `tip` are the three points of its curve.
-// make(ctx) → { root, pose(world, time), tick(dt, world) }
+// The muzzle and its contents follow simulation time, the rest acts on twos.
 import * as T from 'three';
+import { atan2, clamp, exp, sin } from '../core/math.js';
+import { makeCloth } from './cloth.js';
+import { workshop } from './pieces.js';
 import { makeBellows } from './bellows.js';
-import { KIND, YOU, BONE } from '../core/config.js';
-import { V, UP, PI, clamp, cos, ease, exp, mix, sin, sqrt, atan2 } from '../core/math.js';
-const HIDE = '#d9bd8e', DARK = '#a07a4e', TEAL = '#2f8f93', RINGS = 22, isGlass = (i) => i > 3 && i < 18 && i % 5 > 2;
+import { costume } from './costume.js';
+import { face } from './face.js';
+
 export function makeHero() {
-  const root = new T.Group(), head = new T.Group(), mat = (color, o) => new T.MeshStandardMaterial({ color, roughness: 0.8, flatShading: true, ...o }), hide = mat(HIDE), dark = mat(DARK);
-  const add = (geo, m, parent, x = 0, y = 0, z = 0) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; };
-  root.add(head); add(new T.IcosahedronGeometry(6, 2), hide, root, -9.5, 4).scale.set(1.15, 1, 1.05);
-  const n = 150, strip = new T.ConeGeometry(0.62, 2.6, 4), O = new T.Object3D(), C = new T.Color(); strip.translate(0, 1, 0);
-  const mane = new T.InstancedMesh(strip, new T.MeshStandardMaterial({ roughness: 1, flatShading: true }), n); mane.castShadow = true; root.add(mane);
-  for (let i = 0; i < n; i++) { const y = 1 - (2 * (i + 0.5)) / n, a = i * 2.39996, r = sqrt(1 - y * y), u = V(cos(a) * r, y, sin(a) * r); O.position.copy(u).multiply(V(6.7, 5.8, 6.1)).add(V(-9.5, 4)); O.quaternion.setFromUnitVectors(UP, u.add(V(-0.7, -0.9)).normalize()); O.scale.setScalar(0.8 + (i % 6) * 0.09); O.updateMatrix(); mane.setMatrixAt(i, O.matrix); mane.setColorAt(i, C.set([HIDE, DARK, TEAL][i % 7 === 0 ? 2 : i % 2])); }
-  add(new T.IcosahedronGeometry(3.2, 2), hide, head).scale.set(1, 0.95, 1.1); const lids = [];
-  for (const s of [-1, 1]) {
-    const ear = add(new T.ConeGeometry(2, 4.6, 5), mat('#c4822f'), head, -1.6, 2.4, s * 3.2); ear.scale.x = 0.3; ear.rotation.set(s * 1.05, 0, 0.35);
-    add(new T.SphereGeometry(1.05, 14, 10), mat(BONE, { roughness: 0.2, flatShading: false }), head, 1.6, 1.7, s * 1.75); add(new T.SphereGeometry(0.5, 10, 8), mat('#10131f', { roughness: 0.1 }), head, 2.45, 1.75, s * 1.85);
-    lids.push(add(new T.SphereGeometry(1.16, 12, 6, 0, PI * 2, 0, PI * 0.42), dark, head, 1.6, 1.7, s * 1.75));
-  }
-  const paw = add(new T.SphereGeometry(1.7, 9, 7), hide, root, 1, 1.1, 6); paw.scale.set(1.2, 0.7, 1.1); for (const z of [-1, 0, 1]) add(new T.ConeGeometry(0.38, 1.3, 6), mat(BONE), root, 3, 0.9, 6 + z * 1.05).rotation.z = -PI / 2;
+  const root = new T.Group(), tools = workshop(makeCloth());
+  root.name = 'Intruder';
+  const {body,tail,layers} = costume(root,tools);
+  const {head,lids,ears,crests,pupils,jaw} = face(root,tools);
   const nose = makeBellows(root);
+  let wag = 0, speed = 0, lastTime = -1, burp = 0;
   return {
     root,
-    pose(w, time) {
-      const N = w.nose, t = w.t;
-      root.scale.y = 1 + sin(time * 2.2) * 0.012; head.position.set(-3 - N.kick * 1.2 - w.hurt * 0.8, 7 + sin(time * 2.2) * 0.12, 0); head.rotation.set(0, -atan2(N.aim.z, N.aim.x) * 0.55, N.aim.y * 0.4 + N.charge * 0.22); for (const l of lids) l.rotation.z = -0.35 - N.charge * 0.5 - w.hurt * 0.6;
-      nose(N,t);
+    pose(w,t) {
+      const n = w.nose, sting = w.hurt, sleepy = w.rest>0 || w.state==='won';
+      const breathing = sin(t*2.2), lean = atan2(n.aim.z,n.aim.x);
+      const gulp = n.gulps.reduce((v,g)=>Math.max(v,clamp(1-g.u)),0);
+      const effort = n.charge + n.suck*.65;
+      const blink = Math.max(0,1-Math.abs(t%4.33-3.8)*7);
+      body.scale.set(1,1+.012*breathing+.025*gulp,.995+.015*gulp);
+      body.position.x=-.23*n.kick;
+      head.position.set(n.base.x-2.54,6.51+.12*breathing+.22*n.aim.y-.31*sting,0);
+      head.rotation.set(-.16*sting,-lean*.52,n.aim.y*.34 + .09*n.kick + .12*burp - (sleepy?.15:0));
+      jaw.rotation.z = -.11-.22*gulp-.21*burp+.17*effort;
+      for(let i=0;i<2;i++) {
+        const s = i*2-1;
+        lids[i].rotation.z = -.05-1.17*Math.max(blink,sting,sleepy?.81:.3*effort);
+        pupils[i].rotation.set(0,-lean*.36,n.aim.y*.4);
+        ears[i].rotation.set(-s*(.17+.09*sin(t*3+i)+.53*sting+.22*effort),-.13*s, -.18-.15*effort+.22*gulp);
+      }
+      for(let i=0;i<3;i++) crests[i].rotation.z = .23+.14*sin(t*2+i)+.41*sting+.18*effort;
+      for(let i=0;i<layers.length;i++) layers[i].rotation.z = -.028*sin(t*2.2-i*.54)-.056*gulp;
+      tail.rotation.x=.39*sin(t*2.22);
+      nose(n,w.t);
     },
-    tick() {},
+    tick(dt,w) {
+      if(lastTime>w.t) { wag=0; speed=0; burp=0; }
+      lastTime=w.t;
+      const swallow = w.nose.gulps.some(g=>g.u<.11);
+      burp = swallow ? 1 : burp*exp(-dt*7);
+      const h = Math.min(dt,.04);
+      speed += h*(115*(.51*w.nose.kick+.69*burp-wag)-12*speed);
+      wag+=h*speed;
+      for(const ear of ears) ear.rotation.z-=.4*wag;
+      for(const crest of crests) crest.rotation.z+=.65*wag;
+    },
   };
 }
