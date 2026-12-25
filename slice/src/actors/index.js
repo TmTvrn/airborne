@@ -5,7 +5,9 @@
 //   root  origin on the ground line under the body (0, -2, 0 below foe.p for walkers), facing -x at yaw 0. The view moves and turns it.
 //   pose  an exact function of foe and time. tick only moves loose parts on springs.
 import { standIn } from './standin.js';
+import { walker } from './big/walkers.js';
 export const ACTORS = {
   // brute: (ctx) => import('./brute/index.js') ... owners add their line here
+  brute: walker,
 };
 export const makeActor = (ctx) => (ACTORS[ctx.kind] ?? standIn)(ctx);
