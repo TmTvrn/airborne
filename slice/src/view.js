@@ -4,7 +4,7 @@ import { CAMERA } from './core/config.js';
 import { frameCamera } from './core/framing.js';
 import { clamp } from './core/math.js';
 import { twos } from './sim/world.js';
-import { makeActor } from './actors/index.js';
+import { makeActor, warmCast } from './actors/index.js';
 import { makeHero } from './hero/index.js';
 import { makePlace } from './place/index.js';
 import { studio } from './skin/studio.js';
@@ -13,11 +13,27 @@ export function makeView(canvas) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(CAMERA.fov, 1, 0.5, 260), ctx = { scene, renderer }, place = makePlace(ctx), hero = makeHero(ctx), fx = makeFx(ctx), bodies = new Map(); scene.add(hero.root);
   studio(renderer, scene);
-  const size = (w, h, ratio = 1) => { renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); frameCamera(camera, w / h); };
+  let titleDrawn = false, prepared = false;
+  const size = (w, h, ratio = 1) => {
+    renderer.setPixelRatio(ratio);
+    renderer.setSize(w, h, false);
+    frameCamera(camera, w / h);
+    titleDrawn = false;
+  };
   const still = () => { camera.position.set(...CAMERA.at); camera.lookAt(...CAMERA.to); camera.updateMatrixWorld(); }; still();
   return {
     renderer, scene, camera, size, bodies, on: (e, w) => fx.on(e, w),
     draw(w, dt) {
+      // The illustrated title covers the world. Keep one frame for the help
+      // scrim and spend the next frame preparing the reusable puppets.
+      if (w.state === 'title' && titleDrawn) {
+        if (!prepared) {
+          warmCast();
+          prepared = true;
+        }
+        return;
+      }
+      titleDrawn = w.state === 'title';
       const time = twos(w.t), seen = new Set();
       for (const e of w.foes) {
         if (e.s === 'warn') continue; seen.add(e.id); let b = bodies.get(e.id);

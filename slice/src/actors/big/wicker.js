@@ -1,4 +1,4 @@
-import { sides, tau } from './loom.js';
+import { sides, tau, CORD } from './loom.js';
 const { sin, cos, PI } = Math;
 export const twig = 0x985c35, bark = 0x633723, flax = 0xe5b675;
 
@@ -19,6 +19,15 @@ export function basket({ ball, rod }, b, tall) {
     ball(b,flax,[1.255*x,.7,1.255*z],[.068,.088,.067],0,6);
   }
   if (!tall) return;
+  for(let j=0;j<8;j++){
+    const a=tau*j/8;
+    for(let k=0;k<2;k++){
+      const at=(u,r,y)=>[r*cos(a+u),y,r*sin(a+u)];
+      const twist=.046*k;
+      rod(b,flax,[at(twist-.037,1.13,.654),at(twist-.03,1.22,.781),
+        at(twist,1.327,.704),at(twist-.05,1.306,.595),at(twist-.07,1.15,.59)],.03,.03,CORD,7);
+    }
+  }
   for (const s of sides) {
     const top = [0,2.33,0];
     rod(b,twig,[[0,.68,s*1.22],[.05,1.57,s*1.15],[.03,2.05,s*.74],top],.097,.072,undefined,14,7);

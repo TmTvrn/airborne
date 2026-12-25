@@ -1,28 +1,31 @@
-import { KIND, RED, AMBER } from '../../core/config.js';
-import { WOOL, LEAF, GLASS, sides, tau, puppet, spring } from './loom.js';
-import { eyes, passenger } from './crew.js';
+import { RED, AMBER } from '../../core/config.js';
+import { WOOL, WING, GLASS, HIDE, CORD, sides, tau, puppet, spring } from './loom.js';
+import { face, blink, passenger } from './crew.js';
 import { basket, bark, twig, flax } from './wicker.js';
 
 const { sin, cos, sqrt, max, min, PI } = Math;
-const sea = KIND.dragon.color, deep = 0x128889;
-function wing({ joint, patch, rod, ball, leaf }, body, s) {
-  const b = joint('wing'+s,body,-.39,.63,s*.44);
+const sea = 0x54c7c2, deep = 0x267b82;
+function wing({ joint, patch, rod, ball, leaf, blend }, body, s) {
+  const b = joint('wing'+s,body,-.39,.5,s*.44);
   // The leading spar bows forward to the knuckle. The scoops in the trailing
   // edge are pinned by four short finger bones. Keep the tears on one wing.
   function skin(u,v) {
-    const length = 1-u**3;
-    const edge = .38*sin(PI*u*4)**2;
-    return [u*u*2.17-.55*sin(PI*u)+v*length*(2.44-edge),
-      1.14*sin(PI*u*1.05)-2.83*u**3-v*length*(2.24-edge)+.14*sin(PI*v),
-      s*(3.92*sin(1.52*u)+.11*sin(PI*v))];
+    const span = 1-u**3.1;
+    const edge = .62*sin(PI*u*4)**2;
+    const wind = sin(PI*v)*(.31+.12*sin(8*PI*u));
+    return [u*u*2.21-.86*sin(PI*u)+v*span*(2.8-edge)+wind*.38,
+      1.06*sin(PI*u*1.08)-.92*u**3-v*span*(2.24-edge)+wind,
+      s*(5.45*sin(1.33*u)+.18*sin(PI*v))];
   }
   function hole(u,v) {
     if (s > 0) return ((u-.68)/.056)**2+((v-.41)/.12)**2 < 1;
     return ((u-.82)/.088)**2+((v-.72)/.24)**2 < 1 || ((u-.42)/.077)**2+((v-.23)/.19)**2 < 1;
   }
-  patch(b,0x61ebd6,LEAF,44,20,(u,v)=>[skin(u,v),.76+.27*sin(v*PI)+.14*cos(32*PI*u)],hole);
+  patch(b,0x8cd8ce,WING,42,17,(u,v)=>[
+    skin(u,v),.43+.61*sin(v*PI)+.42*v**4-.14*cos(8*PI*u)],hole);
   const spar = (u0,v0,u1,v1,n = 9) => Array.from({length:n+1},(_,i)=>skin(u0+(u1-u0)*i/n,v0+(v1-v0)*i/n));
-  rod(b,bark,spar(0,0,1,0,24),.126,.03,undefined,27,7);
+  rod(b,0x57382d,spar(0,0,1,0,24),.12,.036,undefined,26,7);
+  rod(b,0xb68556,spar(.08,.046,.98,.056,24),.04,.017,CORD,24,4);
   rod(b,twig,spar(.35,0,.94,.95),.071,.029,undefined,14);
   for (const u of [.25,.5,.75]) {
     rod(b,twig,spar(.35,0,u,1),.069,.018,undefined,11);
@@ -37,31 +40,37 @@ function wing({ joint, patch, rod, ball, leaf }, body, s) {
   for (const u of [.12,.32,.35,.38,.62,.84]) {
     ball(b,flax,skin(u,0),[.117,.13,.064],0,7);
   }
-  leaf(b,0xf2d6a2,skin(.77,.27),skin(.9,.51),.125,[0,1,0]);
+  leaf(b,0xc9cba4,skin(.77,.27),skin(.9,.51),.145,[0,1,0]);
+  const tip=joint('wrist'+s,b);
+  blend(b,tip,z=>{
+    const f=min(1,max(0,(s*z-1.8)*.71));
+    return f*f*(3-2*f);
+  });
 }
 
 function freight(m, body) {
   const { joint, ball, rod } = m;
   const load = joint('load',body,0,-.16,0);
   for (const x of sides) for (const z of sides) {
-    rod(load,flax,[[x*.37,0,z*.35],[x*.64,-1.95,z*.59]],.037);
-    rod(body,flax,[[x*.37,-.21,z*.35],[x*.6,.29,z*.55],[x*.39,.7,z*.48]],.061);
+    rod(load,flax,[[x*.37,0,z*.35],[x*.72,-1.95,z*.67]],.053,.051,CORD,4);
+    rod(body,flax,[[-1.12,-.09,z*.085],[x*.59,.25,z*.81],[x*.39,.74,z*.47]],.077,.064,CORD);
   }
+  ball(body,bark,[-1.12,-.09,0],[.135,.14,.17],0,8,HIDE);
   const pod = joint('pod',load,0,-2.55,0), bombs = joint('thorns',pod);
-  ball(pod,0x77402c,[0,0,0],[1.16,1.16,1.16],0,18);
+  ball(pod,0x883736,[0,0,0],[1.16,1.16,1.16],0,17,HIDE);
   const warning = joint('warning',pod);
   for (let j=0;j<22;j++) {
     const y = 1-j*2/21, r = sqrt(1-y*y), a = j*2.4;
     const at = d => [cos(a)*r*d,y*d,sin(a)*r*d];
-    ball(pod,0x9a5a39,at(1),[.23,.23,.23],0,7);
+    ball(pod,0xae5036,at(1),[.24,.24,.24],0,5,HIDE);
     rod(warning,AMBER,[at(.98),at(1.36)],.235,.074,GLASS,1,6);
-    rod(bombs,RED,[at(.98),at(1.53)],.186,.008,GLASS,2,7);
+    rod(bombs,RED,[at(.98),at(1.51)],.206,.008,GLASS,1,7);
   }
   for (let j=0;j<8;j++) {
     const a = tau*j/8;
     const on = (e,d) => [1.2*cos(e)*cos(d),1.2*sin(e),1.2*cos(e)*sin(d)];
     const pole = Array.from({length:7},(_,k) => on((k-3)*PI/6,a));
-    rod(pod,flax,pole,.041,.041,undefined,15);
+    rod(pod,flax,pole,.042,.043,CORD,12);
     for (const s of sides) {
       const diagonal = [on(0,a),on(s*.39,a+.37),on(s*.73,a+tau/8)];
       rod(pod,twig,diagonal,.032);
@@ -75,24 +84,25 @@ function freight(m, body) {
   }
 }
 
-function build(m) {
+export function buildDragon(m) {
   const { joint, ball, leaf, rod } = m;
   const body = joint('body');
-  ball(body,deep,[.02,0,0],[.75,1.48,.66],.61,16);
-  const head = joint('neck',body,-.53,.61);
-  rod(head,deep,[[0,0,0],[-.22,.68,0],[-.69,1.18,0]],.44,.31,WOOL,9,11);
-  ball(head,sea,[-.84,1.23,0],[.59,.47,.44],-.2,16);
-  eyes(m,head,[-1.03,1.34,.35],.136,0x245664);
-  rod(head,0x28515a,[[-1.36,1.13,.18],[-1.406,1.11,0],[-1.36,1.13,-.18]],.014);
+  ball(body,deep,[.02,0,0],[.81,1.59,.78],.83,16,WOOL,q=>{
+    q.z*=1+.22*q.y;
+    return .8;
+  });
+  const head = joint('neck',body,-.62,.49);
+  rod(head,deep,[[0,0,0],[-.29,.54,0],[-.91,.89,0]],.48,.39,WOOL,9,11);
+  face(m,head,sea,0x235360,[-1.075,.96,0],[.708,.641,.621],'stern');
   for (let j=0;j<9;j++) {
     const a = tau*j/9;
     for(let i=0;i<2;i++) {
-      const x = -.67+.29*i, y = 1.22-.59*i;
-      leaf(head,sea,[x+.33*cos(a),y,.31*sin(a)],[x+.47+.58*cos(a),y-.86,.57*sin(a)],.18,[cos(a),.51,sin(a)]);
+      const x = -.85+.42*i, y = 1.08-.44*i;
+      leaf(head,sea,[x+.33*cos(a),y,.31*sin(a)],[x+.52+.71*cos(a),y-.76,.68*sin(a)],.195,[cos(a),.51,sin(a)]);
     }
     for(let k=0;k<3;k++) {
       const x = -.56+.46*k, y = .94-.54*k;
-      leaf(body,sea,[x+.58*cos(a),y,.49*sin(a)],[x+.57+.99*cos(a),y-.93,.86*sin(a)],.27,[cos(a),.41,sin(a)]);
+      leaf(body,k===2 ? deep : sea,[x+.58*cos(a),y,.49*sin(a)],[x+.57+.99*cos(a),y-.93,.97*sin(a)],.27,[cos(a),.41,sin(a)]);
     }
   }
   const tail = joint('tail',body,.62,-.74);
@@ -112,7 +122,7 @@ function build(m) {
 }
 
 export function dragon({kind}) {
-  const actor = puppet(kind,build), {parts:p, paint} = actor;
+  const actor = puppet(kind,buildDragon), {parts:p, paint} = actor;
   const pendulum = spring(), rudder = spring();
   let drag, tilt;
   return {
@@ -120,13 +130,21 @@ export function dragon({kind}) {
     pose(e,time) {
       const t = time+e.seed, w = max(0,e.wind), hit = e.flash;
       const leave = e.leaving ? 1 : 0, a = t*4.75;
-      const lift = sin(a-.27)*.54+.11*sin(2*a);
+      const lift = sin(a-.27)*.45+.083*sin(2*a);
       const glance = max(0,sin(t*.83))**10, yawn = max(0,cos(t*.83))**10;
       p.body.position.y = -.14*cos(a)+.16*hit;
-      p.body.rotation.z = .075*sin(a-.61)-.19*leave+.18*w;
-      p.neck.rotation.set(0,.45*glance,.18*lift+.37*glance-.3*yawn-.45*hit);
+      const bank=.136*sin(t*2.15)+.045*cos(a);
+      p.body.rotation.set(bank,.26*sin(t*1.65+.7)+.16,.12+.10*sin(a-.61)-.31*leave+.18*w);
+      p.load.rotation.x=-bank*.91;
+      blink(p,t,hit,w);
+      p.neck.rotation.set(-bank*.7,.31*glance-.15*sin(t*1.65),.21*lift+.31*glance-.23*yawn-.45*hit);
       for (const s of sides) {
-        p['wing'+s].rotation.x = s*(-.04+lift+.27*hit-.15*leave);
+        p['wing'+s].rotation.set(s*(-.16+lift+.27*hit-.15*leave),s*.13*cos(a-.6),.13*sin(a));
+        const tip=p['wrist'+s], flex=s*(.41*sin(a-1.62)-.08+.2*hit);
+        tip.rotation.x=flex;
+        // Rotation around the spar knot, in the same local frame as the upper wing.
+        tip.position.set(0,.64,2.48*s).applyQuaternion(tip.quaternion).negate();
+        tip.position.y+=.64; tip.position.z+=2.48*s;
         p['leg'+s].rotation.z = -.28+.2*sin(a-.64)+w*.37-.28*hit;
         const f = p['seed'+s];
         f.position.y = .58+.16*sin(t*4+s*1.57)-.23*hit;
@@ -147,7 +165,7 @@ export function dragon({kind}) {
     },
     tick(dt) {
       p.tail.rotation.y = rudder(dt,tilt);
-      p.load.rotation.z = pendulum(dt,drag);
+      p.load.rotation.z = pendulum(dt,drag)-p.body.rotation.z*.77;
     }
   };
 }
