@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Airborne gray box</title>
-<meta name="claude:search" content="A playable 3D gray-box test for a game. A huge creature with a long snout sprays acid, lobs goop and vacuums up waves of small flying, falling and marching creatures. They come at it through a cone of space. Buttons change the camera, the attack, the colour of the place, and a black-and-white check.">
+<meta name="claude:search" content="A playable 3D gray-box test for a game. A huge creature with a long snout sprays acid, lobs goop and vacuums up waves of small flying, falling and marching creatures. They come at it through a cone of space. Buttons change the camera and the attack, and give a black-and-white check.">
 <style>
 :root{color-scheme:dark;--bone:#f3ead6;--you:#b8f23c;--ink:#0d0f22}
 *{box-sizing:border-box;min-width:0}
@@ -47,7 +47,6 @@ button:focus-visible{outline:3px solid var(--you);outline-offset:-3px}
 <div id="bar">
   <fieldset id="views"><legend>Camera</legend></fieldset>
   <fieldset id="acts"><legend>What attacks</legend></fieldset>
-  <fieldset id="rooms"><legend>Colour of the place</legend></fieldset>
   <fieldset><legend>Checks</legend><button id="grey" aria-pressed="false">Black and white</button><button id="names" aria-pressed="true">Names</button></fieldset>
 </div>
 <div id="tags"></div>
@@ -65,19 +64,16 @@ import * as T from 'three';
 const YOU = '#b8f23c', RED = '#ff2f2f', AMBER = '#ffae1a', BONE = '#f3ead6';
 // Everybody else has a colour of their own, all brighter than any room.
 const KIND = {
-  carrier: { name: 'Carrier', color: '#35e6e0', hp: 20, r: 3.5 },
-  drifter: { name: 'Drifter', color: '#ff74c8', hp: 1, r: 1.5 },
-  marcher: { name: 'Marcher', color: '#ff74c8', hp: 1, r: 1.4 },
-  crawler: { name: 'Crawler', color: '#6fa0ff', hp: 14, r: 2.9 },
-  spitter: { name: 'Spitter', color: '#cda0ff', hp: 13, r: 2.6 },
-  diver: { name: 'Diver', color: '#ffffff', hp: 4, r: 2.1 },
+  carrier: { name: 'Dragon', color: '#2fe0d0', hp: 20, r: 3.5 },
+  drifter: { name: 'Floater', color: '#6cc24a', hp: 1, r: 1.5 },
+  marcher: { name: 'Runner', color: '#6cc24a', hp: 1, r: 1.4 },
+  captain: { name: 'Captain', color: '#ff4fa8', hp: 1, r: 1.4 },
+  crawler: { name: 'Brute', color: '#ffd23c', hp: 14, r: 3 },
+  spitter: { name: 'Packer', color: '#ff7a33', hp: 12, r: 2.7 },
+  diver: { name: 'Glider', color: '#4a86ff', hp: 4, r: 2.1 },
 };
-// One family per place: dark up close, pale far away.
-const ROOMS = {
-  Indigo: { near: '#171a48', mid: '#2b3080', far: '#5560ad', floor: '#262b70' },
-  Plum: { near: '#35103f', mid: '#5b2069', far: '#93569c', floor: '#4a1a58' },
-  Lagoon: { near: '#06323b', mid: '#0d525c', far: '#4b8f94', floor: '#0b4650' },
-};
+// One purple family for the place: dark up close, pale far away.
+const ROOM = { near: '#2a1044', mid: '#59298a', far: '#8a69c2', floor: '#47206e' };
 const VIEWS = {
   'Side stage': { at: [23, 21, 62], to: [22.5, 10, 0], fov: 41 },
   'Shoulder': { at: [-14, 18, 20], to: [21, 6.5, -2.5], fov: 54 },
@@ -85,10 +81,10 @@ const VIEWS = {
 };
 // What arrives, as [seconds, kind, how many]. "Everything" follows the order of the 2D game, squeezed into 80 seconds.
 const ACTS = {
-  'Everything': { loop: 78, list: [[0, 'carrier', 2], [5, 'carrier', 2], [9, 'rush', 5], [13, 'carrier', 2], [15, 'crawler', 2], [20, 'carrier', 3], [24, 'rush', 7], [28, 'spitter', 2], [31, 'carrier', 2], [35, 'crawler', 2], [38, 'diver', 2], [41, 'carrier', 3], [45, 'rush', 8], [48, 'diver', 3], [50, 'spitter', 2], [54, 'carrier', 4], [57, 'crawler', 3], [60, 'rush', 9], [63, 'diver', 3], [66, 'spitter', 3], [69, 'carrier', 4]] },
-  'Airdrop': { loop: 15, list: [[0, 'carrier', 3], [5, 'carrier', 2], [8, 'spitter', 2], [11, 'carrier', 3]] },
-  'Ground push': { loop: 16, list: [[0, 'crawler', 3], [2, 'rush', 7], [7, 'rush', 9], [10, 'crawler', 2], [12, 'rush', 7]] },
-  'Dive': { loop: 12, list: [[0, 'diver', 2], [3, 'diver', 3], [5, 'spitter', 2], [8, 'diver', 4]] },
+  'Everything': { loop: 78, list: [[0, 'carrier', 2], [5, 'carrier', 2], [9, 'rush', 5], [13, 'carrier', 2], [15, 'crawler', 2], [18, 'bomb', 1], [21, 'carrier', 2], [24, 'rush', 7], [28, 'spitter', 2], [31, 'carrier', 2], [35, 'crawler', 2], [38, 'diver', 2], [41, 'bomb', 2], [42, 'carrier', 2], [45, 'rush', 8], [48, 'diver', 3], [50, 'spitter', 1], [51, 'bomb', 2], [54, 'carrier', 4], [57, 'crawler', 3], [60, 'rush', 9], [63, 'diver', 3], [66, 'spitter', 3], [69, 'carrier', 3], [71, 'bomb', 2]] },
+  'Airdrop': { loop: 15, list: [[0, 'carrier', 3], [5, 'carrier', 2], [8, 'bomb', 2], [11, 'carrier', 3]] },
+  'Ground push': { loop: 16, list: [[0, 'crawler', 3], [2, 'rush', 7], [5, 'spitter', 2], [7, 'rush', 9], [10, 'crawler', 2], [12, 'rush', 7]] },
+  'Dive': { loop: 12, list: [[0, 'diver', 2], [3, 'diver', 3], [5, 'bomb', 2], [8, 'diver', 4]] },
 };
 const HALF = 0.5, FAR = 58, REACH = 36, SIZE = 1.45, MAX = 48, HEALTH = 6;
 
@@ -114,6 +110,7 @@ sun.shadow.mapSize.set(1536, 1536); Object.assign(sun.shadow.camera, { left: -42
 scene.add(sky, sun, sun.target);
 
 // ---------------------------------------------------------------- the place: a horn that opens away from you
+const perch = [];
 const mNear = mat('#000'), mMid = mat('#000'), mFloor = mat('#000', { flatShading: false }), mBone = new T.MeshBasicMaterial({ color: BONE });
 {
   const fan = new T.Shape(), wide = HALF + .1; fan.moveTo(-9, 0);
@@ -123,7 +120,7 @@ const mNear = mat('#000'), mMid = mat('#000'), mFloor = mat('#000', { flatShadin
   const edge = (a, w = .12) => mesh(new T.BoxGeometry(66, .12, w), mBone, scene, cos(a) * 37, .07, sin(a) * 37).rotation.y = -a;
   edge(HALF); edge(-HALF);
   for (const r of [14, 28, 42, 56]) { const o = mesh(new T.RingGeometry(r - .06, r + .06, 40, 1, -HALF, HALF * 2), new T.MeshBasicMaterial({ color: BONE, transparent: true, opacity: .32 }), scene, 0, .06); o.rotation.x = -PI / 2; o.castShadow = false; }
-  // Ribs, terraces and doorways. The middle stays empty.
+  // Branches and caps to live on. The middle stays empty.
   for (let i = 0; i < 6; i++) { const r = 20 + i * 11, R = r * .72 + 7; const o = mesh(new T.TorusGeometry(R, .8 + i * .22, 6, 28, PI * .56), i < 2 ? mNear : mMid, scene, r, -1.5, 0); o.rotation.y = PI / 2; o.castShadow = false; }
   { const o = mesh(new T.RingGeometry(REACH - .1, REACH + .14, 48, 1, -HALF, HALF * 2), new T.MeshBasicMaterial({ color: YOU, transparent: true, opacity: .75 }), scene, 0, .08); o.rotation.x = -PI / 2; o.castShadow = false; } // how far acid reaches
   let s = 5; const q = () => (s = s * 16807 % 2147483647) / 2147483647;
@@ -133,16 +130,16 @@ const mNear = mat('#000'), mMid = mat('#000'), mFloor = mat('#000', { flatShadin
     const m = i < 4 ? mNear : mMid, t = mesh(new T.CylinderGeometry(2.6 + q(), 1.5 + q(), h, 9), m, scene, x, h / 2 - 1, z);
     t.receiveShadow = true;
     mesh(new T.CylinderGeometry(3.7, 3.3, .7, 9), m, scene, x, h - .8, z);
-    mesh(new T.ConeGeometry(2.2, 3.5 + q() * 3, 9), m, scene, x, h + 1.4, z);
+    { const w = 5 + q() * 3.5; const c = mesh(new T.SphereGeometry(w, 14, 5, 0, PI * 2, 0, PI / 2), m, scene, x, h + 1.2, z + d * 1.5); c.scale.y = .32; for (let k = 0; k < 9; k++) { const a = q() * 6.3, v = q() * w * .75; perch.push([x + cos(a) * v, h + 1.2 + Math.sqrt(1 - (v / w) ** 2) * w * .32 + .55, z + d * 1.5 + sin(a) * v]); } }
   }
   for (let i = 0; i < 9; i++) { const h = 16 + q() * 26; mesh(new T.CylinderGeometry(3 + q() * 3, 5 + q() * 3, h, 9), mMid, scene, 84 + q() * 16, h / 2 - 3, -52 + i * 13).castShadow = false; }
 }
 
 // ---------------------------------------------------------------- you
-const hide = '#1f7f78', hideDark = '#0f4d50', hideLight = '#4cc4a8';
+const hide = '#d9bd8e', hideDark = '#a07a4e', hideLight = '#2f8f93';
 const you = new T.Group(), head = new T.Group(); scene.add(you); you.add(head);
 {
-  const m = mat(hide), d = mat(hideDark), l = mat(hideLight);
+  const m = mat(hide), d = mat(hideDark), l = mat('#c4822f');
   const body = mesh(new T.IcosahedronGeometry(6, 2), m, you, -9.5, 4, 0); body.scale.set(1.15, 1, 1.05);
   // Strips of felt, not fur.
   const n = 150, strip = new T.ConeGeometry(.62, 2.6, 4); strip.translate(0, 1, 0);
@@ -173,6 +170,7 @@ const pool = (n, geo, m, shadow) => { const im = new T.InstancedMesh(geo, m, n);
 const glow = (c) => new T.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: .45, roughness: .25 });
 const ball = new T.IcosahedronGeometry(1, 1), O = new T.Object3D(), C = new T.Color();
 const drawShots = pool(90, ball, glow(YOU)), drawSeeds = pool(40, new T.OctahedronGeometry(1), glow(RED), true), drawBits = pool(320, new T.TetrahedronGeometry(1), new T.MeshStandardMaterial({ roughness: .5, flatShading: true }));
+const crowdColors = ['drifter', 'captain', 'crawler', 'spitter', 'diver'].map((k) => new T.Color(KIND[k].color).lerp(new T.Color(ROOM.mid), .38)), crowd = pool(perch.length, new T.CapsuleGeometry(.34, .6, 2, 6), new T.MeshStandardMaterial({ roughness: 1 })); crowd.count = perch.length; perch.forEach((_, i) => crowd.setColorAt(i, crowdColors[i % 5]));
 const splatGeo = new T.CircleGeometry(1, 11); splatGeo.rotateX(-PI / 2);
 const drawSplats = pool(26, splatGeo, new T.MeshStandardMaterial({ color: YOU, roughness: .15, polygonOffset: true, polygonOffsetFactor: -2 })), drawBlobs = pool(60, splatGeo, new T.MeshBasicMaterial({ color: '#05060f', transparent: true, opacity: .4, depthWrite: false }));
 let shots = [], seeds = [], bits = [], splats = [], foes = [];
@@ -186,40 +184,54 @@ const plumb = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial
 
 // ---------------------------------------------------------------- the ones who live here
 const G = { body: new T.IcosahedronGeometry(1, 1), cone: new T.ConeGeometry(1, 1, 7), dome: new T.SphereGeometry(1, 10, 5, 0, PI * 2, 0, PI / 2), leg: new T.CylinderGeometry(.14, .1, 1, 5), eye: new T.SphereGeometry(1, 8, 6), wing: new T.CylinderGeometry(1, 1, .14, 3), slab: new T.CylinderGeometry(1, 1.25, 1, 8) };
-const mEye = mat('#12142a', { roughness: .2 }), mRed = glow(RED), mPale = mat('#fff0fa');
-function puppet(kind) {
+const mEye = mat('#12142a', { roughness: .2 }), mRed = glow(RED), pale = (c) => mat(c, { emissive: c, emissiveIntensity: .25, fog: false, side: 2 }), mPale = pale('#f1dfbd'), mWood = pale('#8a5a34');
+function puppet(kind, o = {}) {
   const g = new T.Group(), c = KIND[kind].color, m = mat(c, { emissive: c, emissiveIntensity: .32, fog: false }), P = { m };
   const add = (geo, x, y, z, sx, sy = sx, sz = sx, mm = m, parent = g) => { const o = mesh(geo, mm, parent, x, y, z); o.scale.set(sx, sy, sz); return o; };
-  const eyes = (x, y, z, r) => [-1, 1].forEach((s) => add(G.eye, x, y, s * z, r, r, r, mEye));
-  if (kind === 'carrier') { // a wide, slow blanket
-    add(G.body, 0, 0, 0, 2.3, 1, 1.5); P.wings = [-1, 1].map((s) => { const w = new T.Group(); w.position.z = s; g.add(w); add(G.wing, .2, 0, s * 2.6, 2.6, 1, 3.2, m, w).rotation.y = s > 0 ? 0 : PI; return w; }); eyes(-1.9, .3, .6, .32); add(G.cone, 2.9, 0, 0, .5, 2.4, .5).rotation.z = -PI / 2;
-  } else if (kind === 'drifter' || kind === 'marcher') { // small and brave
-    P.body = add(G.body, 0, 0, 0, .72, .9, .72); eyes(-.55, .25, .3, .17); P.legs = [-1, 1].map((s) => add(G.leg, 0, -.95, s * .32, 1.3, .8, 1.3)); P.spear = add(G.cone, -.9, .1, .75, .16, 1.5, .16, mRed); P.spear.rotation.z = PI / 2;
-    P.sail = new T.Group(); g.add(P.sail); add(G.dome, 0, 2.2, 0, 2, 1.15, 2, m, P.sail); add(G.dome, 0, 2.5, 0, 1.2, 1.2, 1.2, mPale, P.sail); for (const s of [-1, 1]) add(G.leg, 0, 1.45, s * .75, .4, 1.8, .4, mPale, P.sail).rotation.x = s * .55; P.sail.visible = kind === 'drifter';
-  } else if (kind === 'crawler') { // a low, heavy shield
-    add(G.slab, 0, .2, 0, 2, 1.1, 2); add(G.dome, 0, .7, 0, 1.75, 1.6, 1.75); P.legs = [-1, 0, 1].flatMap((x) => [-1, 1].map((s) => add(G.cone, x * 1.2, -.6, s * 2, .4, 1.4, .4))); P.gun = add(G.slab, -2.2, 1.1, 0, .42, 1.8, .42); P.gun.rotation.z = PI / 2; eyes(-1.75, .75, .8, .26);
-    P.bulb = add(G.eye, -3.1, 1.1, 0, .5, .5, .5, mRed);
-  } else if (kind === 'spitter') { // a swelling bag that hangs in the air
-    P.bag = add(G.body, 0, .3, 0, 1.55, 1.9, 1.55); P.fins = [0, 1, 2, 3].map((i) => { const o = add(G.cone, cos(i * PI / 2 + .8) * 1.1, -1.7, sin(i * PI / 2 + .8) * 1.1, .3, 2, .3); o.rotation.x = PI; return o; }); eyes(-1.2, .9, .6, .28); P.bulb = add(G.cone, -1.7, -.1, 0, .5, 1, .5, mRed); P.bulb.rotation.z = PI / 2;
-  } else { // a thrown blade
-    const b = add(G.cone, 0, 0, 0, .7, 3.6, .7); b.rotation.z = PI / 2; P.fins = [-1, 1].map((s) => { const o = add(G.wing, .9, 0, s * 1.1, 1.3, .8, 1.5); o.rotation.y = s > 0 ? 0 : PI; return o; }); const nose = add(G.cone, -1.75, 0, 0, .36, 1.1, .36, mRed); nose.rotation.z = PI / 2;
+  const eyes = (x, y, z, r, parent = g) => [-1, 1].forEach((s) => add(G.eye, x, y, s * z, r, r, r, mEye, parent));
+  const lean = (o, x, y = 0, z = 0) => { o.rotation.set(x, y, z); return o; };
+  const tuft = (x, y, n, len, parent = g, mm = m) => { for (let i = 0; i < n; i++) lean(add(G.cone, x + i * .16, y + .1 - i * .12, 0, .2, len, .2, mm, parent), (i % 2 ? -1 : 1) * .3, 0, -.7 - i * .3); };
+  if (kind === 'carrier') { // a dragon on torn wings, with something hanging under it
+    lean(add(G.body, 0, 0, 0, 2.1, .85, .85), 0, 0, -.12); add(G.body, -2, .45, 0, .75, .65, .6); eyes(-2.4, .6, .45, .2); lean(add(G.cone, 2.9, -.3, 0, .5, 3, .4), 0, 0, -PI / 2 - .15);
+    P.wings = [-1, 1].map((s) => { const w = new T.Group(); w.position.set(-.3, .4, s * .6); g.add(w); lean(add(G.wing, .5, 0, s * 2.1, 2.5, 1, 2.7, m, w), 0, s > 0 ? 0 : PI); lean(add(G.cone, .3, 0, s * 4.5, .8, 2.6, .12, m, w), s * PI / 2); return w; });
+    P.load = new T.Group(); P.load.position.y = -2.7; g.add(P.load); for (const x of [-1, 1]) lean(add(G.leg, x * .6, 1.3, 0, .5, 2, .5, mWood, P.load), 0, 0, x * .4);
+    if (o.bomb) { add(G.body, 0, 0, 0, 1.25, 1, 1.05, mWood, P.load); for (let i = 0; i < 9; i++) { const a = i * 2.4, y = 1 - i / 4, k = Math.sqrt(1 - y * y), q = add(G.cone, cos(a) * k * 1.3, y * 1.05, sin(a) * k * 1.1, .24, .75, .24, mRed, P.load); q.quaternion.setFromUnitVectors(V(0, 1, 0), V(cos(a) * k, y, sin(a) * k)); } }
+    else { add(G.slab, 0, 0, 0, .95, .8, .95, mWood, P.load); for (const z of [-.45, 0, .45]) add(G.body, z * .8, .65, z, .36, .42, .36, mat(KIND.drifter.color, { fog: false }), P.load); }
+  } else if (kind === 'drifter' || kind === 'marcher' || kind === 'captain') { // small and brave
+    const boss = kind === 'captain'; P.body = add(G.body, 0, -.1, 0, .5, .8, .5); add(G.body, -.12, .85, 0, .52, .48, .46); eyes(-.5, .95, .24, .15); tuft(.2, 1.2, boss ? 2 : 5, boss ? 1.5 : 1);
+    P.legs = [-1, 1].map((s) => add(G.leg, 0, -.98, s * .28, 1.4, .8, 1.4)); lean(add(G.leg, -.3, .1, -.5, 1, .8, 1), .7, 0, .5);
+    P.spear = lean(add(G.cone, -.9, .1, .6, .16, 1.4, .16, mRed), 0, 0, PI / 2);
+    if (boss) { lean(add(G.wing, .75, .1, 0, 1, .7, .9, mPale), 0, 0, -.95); }
+    P.sail = new T.Group(); g.add(P.sail); for (const [x, z, y] of [[-.8, -.8, 3.6], [.7, -1, 3.3], [-.6, 1, 3.4], [.9, .8, 3.8], [0, 0, 4.2]]) { lean(add(G.cone, x * 1.25, y, z * 1.25, 1.15, .7, 1.15, mPale, P.sail), PI - z * .35, 0, -x * .35); const st = add(G.leg, x * .6, y / 2 + .55, z * .6, .4, y - 1.3, .4, mWood, P.sail); lean(st, z * .4, 0, -x * .4); } P.sail.visible = kind === 'drifter';
+  } else if (kind === 'crawler') { // a brute in a coat of leaves, with the captain on its back
+    lean(add(G.body, .3, .75, 0, 2.3, 1.25, 1.35), 0, 0, .12); add(G.body, -2, 1.5, 0, 1, .85, .85); eyes(-2.5, 1.75, .6, .25); P.legs = [-1, 1].flatMap((x) => [-1, 1].map((s) => add(G.slab, x * 1.3 + .2, -.5, s * .8, .4, 1.6, .4)));
+    for (let i = 0; i < 9; i++) lean(add(G.cone, -1 + (i / 3 | 0) * 1.1, 1.75 - (i / 3 | 0) * .18, (i % 3 - 1) * .85, .62, 1.5, .2), (i % 3 - 1) * .8, 0, -1.25);
+    const b = puppet('captain'); b.g.scale.setScalar(.95); b.g.position.set(-.4, 3.1, 0); b.P.spear.visible = false; g.add(b.g); P.rider = b.g; P.bulb = add(G.eye, -1.5, 4.2, 0, .5, .5, .5, mRed);
+  } else if (kind === 'spitter') { // four legs, a woven basket, and a crew with bad intentions
+    add(G.body, .2, .4, 0, 1.6, .95, .95); lean(add(G.body, -1.6, 1.3, 0, .55, 1.05, .5), 0, 0, .6); add(G.body, -2.05, 2, 0, .62, .5, .48); eyes(-2.4, 2.1, .35, .17); tuft(-1.7, 2.3, 4, .8); P.fins = [-1, 1].flatMap((x) => [-1, 1].map((s) => add(G.slab, x * .95 + .2, -.65, s * .6, .3, 1.35, .3)));
+    P.bag = new T.Group(); P.bag.position.set(.6, 1.7, 0); g.add(P.bag); add(G.slab, 0, 0, 0, 1.05, .9, 1.05, mWood, P.bag); for (const [z, k] of [[-.45, 'diver'], [.45, 'drifter']]) { add(G.body, 0, .85, z, .42, .48, .42, mat(KIND[k].color, { fog: false }), P.bag); eyes(-.35, .95, .15, .09, P.bag); } lean(add(G.leg, .8, 1.2, 0, 1.2, 2.2, 1.2, mWood, P.bag), 0, 0, -.5);
+    P.bulb = add(G.cone, -.5, 3, 0, .5, 1, .5, mRed); P.bulb.rotation.z = PI / 2;
+  } else { // a blue one on wings it built itself
+    lean(add(G.body, 0, 0, 0, 1.5, .45, .45), 0, 0, 0); add(G.body, -1.45, .2, 0, .5, .42, .4); eyes(-1.75, .3, .26, .14); tuft(-1.2, .5, 4, .8); for (const s of [-1, 1]) lean(add(G.leg, 1.9, 0, s * .22, 1, 1.4, 1), 0, 0, PI / 2);
+    P.fins = [-1, 1].map((s) => { const w = lean(add(G.wing, .1, .2, s * 1.5, 1.3, .6, 1.9, mPale), 0, s > 0 ? 0 : PI); lean(add(G.leg, -.6, .28, s * 1.5, 1, 3, 1, mWood), PI / 2 - s * .12); return w; }); lean(add(G.cone, -2.5, .1, 0, .3, 1.5, .3, mRed), 0, 0, PI / 2);
   }
   g.scale.setScalar(SIZE); return { g, P };
 }
 const place = (e) => e.p.set(cos(e.a) * e.d, e.y, sin(e.a) * e.d);
 function spawn(kind, o = {}) {
   if (foes.length >= MAX) return null;
-  const { g, P } = puppet(kind), k = KIND[kind];
+  const { g, P } = puppet(kind, o), k = KIND[kind]; if (kind === 'captain') kind = 'marcher';
   const e = { kind, k, g, P, hp: k.hp, a: rnd(-HALF, HALF) * .85, d: FAR, y: 0, t: 0, s: 'in', timer: 0, p: V(), old: V(), v: V(), flash: 0, seed: rnd(9), ...o };
-  if (kind === 'carrier') { e.y = rnd(11, 17); e.drops = 5; e.timer = rnd(1.6, 2.4); }
-  if (kind === 'spitter') { e.y = rnd(7, 12); e.stop = rnd(23, 30); }
+  if (kind === 'carrier') { e.y = rnd(12, 17); e.drops = e.bomb ? 1 : 5; e.timer = rnd(1.6, 2.4); }
+  if (kind === 'spitter') { e.y = 2; e.stop = rnd(25, 32); }
   if (kind === 'crawler') { e.y = 2; e.stop = rnd(22, 29); }
   if (kind === 'diver') { e.y = rnd(15, 21); e.s = 'warn'; e.lane = mesh(laneGeo, laneMat, scene); e.lane.castShadow = false; }
   if (kind === 'marcher') e.y = 2;
   place(e); e.old.copy(e.p); scene.add(g); foes.push(e); return e;
 }
 function call(kind, n) {
-  if (kind === 'rush') { const a = rnd(-HALF, HALF) * .6; for (let i = 0; i < n; i++) spawn('marcher', { a: clamp(a + (i % 3 - 1) * .09, -HALF, HALF), d: FAR - 8 + i * 1.5, rush: true }); return; }
+  if (kind === 'bomb') { for (let i = 0; i < n; i++) spawn('carrier', { bomb: true, a: n > 1 ? mix(-HALF, HALF, (i + .5) / n) * .7 : rnd(-.25, .25), d: FAR + i * 6 }); return; }
+  if (kind === 'rush') { const a = rnd(-HALF, HALF) * .6; for (let i = 0; i < n; i++) spawn(i ? 'marcher' : 'captain', { a: clamp(a + (i % 3 - 1) * .09, -HALF, HALF), d: FAR - 8 + i * 1.5, rush: true }); return; }
   for (let i = 0; i < n; i++) spawn(kind, { a: n > 1 ? mix(-HALF, HALF, (i + .5) / n) * .8 + rnd(-.05, .05) : rnd(-HALF, HALF) * .6, d: FAR + i * 3 });
 }
 
@@ -233,10 +245,13 @@ function reset(act = S.act) { clear(); Object.assign(S, G0, { act, gulps: [] });
 const remove = (e) => { scene.remove(e.g); if (e.lane) scene.remove(e.lane); };
 function kill(e, by = 'acid') {
   e.dead = true; burst(e.p, e.k.color, e.k.r > 2 ? 22 : 10, e.k.r > 2 ? 13 : 8, e.k.r > 2 ? .55 : .32); if (by !== 'crash') burst(e.p, YOU, 6, 8, .25);
+  if (e.bomb && e.drops > 0) seeds.push({ p: V(e.p.x, e.p.y - 4, e.p.z), v: V(), g: 26, t: 0, pod: true });
+  if (e.kind === 'crawler') { const c = spawn('captain', { a: e.a, d: e.d - 1, y: 6, rush: true }); if (c) { c.kind = 'drifter'; c.y = 6; } }
   if (e.k.r > 2) { S.stop = max(S.stop, .05); S.shake = max(S.shake, .35); }
 }
 function harm(e, n, by) { if (e.dead) return; e.flash = 1; e.hp -= n; if (e.hp <= 0) kill(e, by); }
 function hurtYou(p) { burst(p, RED, 14, 10, .35); S.hurt = 1; S.shake = 1; S.stop = .07; if (--S.health <= 0 && !S.over) { S.over = true; say('They drove you out', input.auto ? 'Click to play' : 'Click to push back in', 1e9); } }
+function boom(q) { q.dead = true; burst(q.p, RED, 26, 17, .5); burst(q.p, AMBER, 16, 12, .5); S.shake = max(S.shake, .8); S.stop = max(S.stop, .06); for (const e of [...foes]) if (!e.dead && hypot(e.p.x - q.p.x, e.p.z - q.p.z) < 8 && abs(e.p.y - q.p.y) < 9) harm(e, 14, 'crash'); }
 const seed = (p, to, speed, arc) => { const v = to.clone().sub(p), T0 = v.length() / speed; v.divideScalar(T0); if (arc) v.y += 5 * T0; seeds.push({ p: p.clone(), v, g: arc ? 10 : 0, t: 0 }); };
 
 const twos = () => floor(S.t * 12) / 12; // puppets are posed twelve times a second, everything else is smooth
@@ -249,23 +264,24 @@ function live(e, dt) {
     return;
   }
   if (e.kind === 'carrier') {
-    const leaving = e.drops <= 0 || e.d < 24; e.d -= dt * (leaving ? -9 : 9.5); if (leaving) { e.y += dt * 5; e.a += dt * .1 * Math.sign(e.a || 1); if (e.d > FAR + 6) e.dead = true; }
-    e.timer -= dt; if (!leaving && e.timer < 0) { e.timer = .62; e.drops--; spawn('drifter', { a: clamp(e.a + rnd(-.07, .07), -HALF, HALF), d: e.d + 1, y: e.y - 4 }); }
+    const leaving = e.drops <= 0 || !e.bomb && e.d < 24; e.d -= dt * (leaving ? -9 : e.bomb ? 7.5 : 9.5); if (e.bomb && e.drops > 0) { P.load.rotation.x = sin(q * 3) * .2; if (e.d < 24) e.s = 'tell'; if (e.d < 17) { e.drops = 0; e.s = 'in'; P.load.visible = false; const p = V(e.p.x, e.p.y - 3, e.p.z), T0 = 1.15; seeds.push({ p, v: V(-p.x / T0, (6 - p.y) / T0 + 13 * T0, -p.z / T0), g: 26, t: 0, pod: true }); } } if (leaving) { e.y += dt * 5; e.a += dt * .1 * Math.sign(e.a || 1); if (e.d > FAR + 6) e.dead = true; }
+    e.timer -= dt; if (!leaving && !e.bomb && e.timer < 0) { e.timer = .62; e.drops--; spawn('drifter', { a: clamp(e.a + rnd(-.07, .07), -HALF, HALF), d: e.d + 1, y: e.y - 4 }); }
     P.wings.forEach((w, i) => w.rotation.x = (i ? -1 : 1) * sin(q * 5) * .45);
   } else if (e.kind === 'drifter') {
     if (e.s === 'fall') { e.vy -= 26 * dt; e.y += e.vy * dt; g.rotation.z += dt * 9; if (e.y < 1) { harm(e, 9); splats.push({ p: V(e.p.x, .1, e.p.z), r: 1.2, t: 0, soft: true }); } }
-    else { e.y -= dt * 2.7; e.d -= dt * 3; g.rotation.z = sin(q * 2) * .16; if (e.y <= 2) { e.kind = 'marcher'; e.k = KIND.marcher; e.y = 2; P.sail.visible = false; g.rotation.z = 0; } }
+    else { e.y -= dt * (P.sail.visible ? 2.7 : 9); e.d -= dt * 3; g.rotation.z = sin(q * 2) * .16; if (e.y <= 2) { e.kind = 'marcher'; e.y = 2; P.sail.visible = false; g.rotation.z = 0; } }
   } else if (e.kind === 'marcher') {
     const stuck = splats.some((s) => !s.soft && hypot(s.p.x - e.p.x, s.p.z - e.p.z) < s.r);
     if (e.d > 10) { e.d -= dt * (e.rush && e.d < 34 ? 8.5 : 4.4) * (stuck ? .3 : 1); e.y = 2 + abs(sin(q * 9)) * .5; P.legs.forEach((l, i) => l.rotation.z = sin(q * 9 + i * PI) * .7); e.s = 'in'; }
     else { if (e.s !== 'tell') { e.s = 'tell'; e.timer = 1.5; } e.timer -= dt; e.y = 2 + abs(sin(q * 14)) * .3; P.spear.position.x = -.9 + max(0, e.timer) * .6; if (e.timer < 0) { hurtYou(e.p); e.timer = 2.2; } }
   } else if (e.kind === 'crawler') {
     P.legs.forEach((l, i) => l.rotation.z = e.s === 'in' ? sin(q * 7 + i * 2) * .4 : 0);
-    if (e.d > e.stop) e.d -= dt * 5; else { e.timer += dt; const w = clamp((e.timer - 1.4) / 1.6); e.s = w > 0 ? 'tell' : 'aim'; P.bulb.scale.setScalar(.5 + w * .55); if (w >= 1) { seed(V(e.p.x, 3, e.p.z), V(0, 6, 0), 17, true); e.timer = -.6; P.bulb.scale.setScalar(.3); e.push = 1; } }
+    if (e.d > e.stop) e.d -= dt * 5; else { e.timer += dt; const w = clamp((e.timer - 1.4) / 1.6); e.s = w > 0 ? 'tell' : 'aim'; P.bulb.scale.setScalar(.5 + w * .55); if (w >= 1) { seed(V(e.p.x, 7, e.p.z), V(0, 6, 0), 17, true); e.timer = -.6; P.bulb.scale.setScalar(.3); e.push = 1; } P.rider.rotation.z = -w * .5 }
     e.push = max(0, (e.push || 0) - dt * 3); g.position.y = 0;
   } else if (e.kind === 'spitter') {
-    if (e.d > e.stop) e.d -= dt * 9; else { e.timer += dt; e.a += sin(S.t * .6 + e.seed) * dt * .05; const w = clamp((e.timer - 1.5) / 1.3); e.s = w > 0 ? 'tell' : 'aim'; P.bag.scale.set(1.55 + w * .7, 1.9 - w * .1, 1.55 + w * .7); if (w >= 1) { for (const z of [-2, 2]) seed(e.p, V(0, 6.5, z), 19); e.timer = -.4; } }
-    e.y += sin(S.t * 2 + e.seed) * dt * .9; P.fins.forEach((f, i) => f.rotation.z = sin(q * 6 + i) * .3);
+    P.fins.forEach((l, i) => l.rotation.z = e.d > e.stop ? sin(q * 8 + i * 2) * .45 : 0);
+    if (e.d > e.stop) e.d -= dt * 6.5; else { e.timer += dt; const w = clamp((e.timer - 1.5) / 1.3); e.s = w > 0 ? 'tell' : 'aim'; P.bag.scale.y = 1 - w * .25; P.bulb.scale.set(.4 + w * .4, .8 + w * .7, .4 + w * .4); if (w >= 1) { for (const z of [-2, 2]) seed(V(e.p.x, 6, e.p.z), V(0, 6.5, z), 19); e.timer = -.4; e.push = .7; } }
+    e.push = max(0, (e.push || 0) - dt * 3);
   } else {
     if (e.s === 'warn') { e.d = FAR + 4; const w = e.t / 1.7; e.lane.position.set(cos(e.a) * 4, .16, sin(e.a) * 4); e.lane.rotation.y = -e.a; e.lane.scale.set(54 * clamp(w * 1.4), 1, 1.7); if (w > 1) e.s = 'dive'; }
     else { e.lane.material.opacity = .5; e.d -= dt * 27; const u = clamp(1 - e.d / FAR); e.y = mix(e.y, mix(18, 6, ease(u)), dt * 5); g.rotation.z = -.28 * u; if (e.d < 4) { hurtYou(e.p); kill(e, 'crash'); } }
@@ -277,17 +293,17 @@ function live(e, dt) {
 
 // ---------------------------------------------------------------- aim
 const ray = new T.Raycaster(), ground = new T.Plane(V(0, 1, 0), 0), aim = V(30, 6, 0), scr = V(); let locked = null;
-const flies = (e) => !['marcher', 'crawler'].includes(e.kind);
+const flies = (e) => !['marcher', 'crawler', 'spitter'].includes(e.kind);
 function think(dt) { // plays by itself until somebody takes over
   const list = foes.filter((e) => !e.dead && (e.kind !== 'diver' || e.s === 'dive') && e.d < (flies(e) ? REACH + 1 : 42)); let best = null, b = 1e9; S.mind = (S.mind || 0) - dt; const keep = list.includes(S.target) && S.mind > 0;
-  for (const e of list) { if (small(e) && e.d < 27 && e.y < 9) continue; let u = e.d - (e.kind === 'diver' ? 40 : 0) - (e.s === 'tell' ? 14 : 0) + (e.kind === 'drifter' ? 6 : 0); if (u < b) { b = u; best = e; } }
+  for (const e of list) { if (small(e) && e.d < 27 && e.y < 9) continue; let u = e.d - (e.kind === 'diver' ? 40 : 0) - (e.bomb && e.drops ? 18 : 0) - (e.s === 'tell' ? 14 : 0) + (e.kind === 'drifter' ? 6 : 0); if (u < b) { b = u; best = e; } }
   if (keep) best = S.target; else if (best !== S.target) { S.target = best; S.mind = .6; }
   if (S.charge > 0 && S.charge < 1 && best && flies(best)) best = list.filter((e) => !flies(e)).sort((p, q) => p.d - q.d)[0] || best;
   const close = list.filter((e) => small(e) && e.d < 23 && e.y < 10 && e.s !== 'fall').sort((p, q) => p.d - q.d); input.suck = S.charge === 0 && (close.length > 1 || close.length > 0 && (close[0].d < 17 || S.suck > .5)); if (input.suck) best = close[0];
   if (!best) { input.acid = false; if (S.charge >= 1) input.goop = false; return; }
   scr.copy(best.p).project(camera); const k = 1 - exp(-dt * 6); input.x = mix(input.x, scr.x, k); input.y = mix(input.y, scr.y, k);
   if (input.suck) { input.acid = input.goop = false; return; }
-  if (flies(best)) { input.acid = !S.dry; if (S.charge >= 1) input.goop = false; } else { input.acid = false; input.goop = S.charge < (best.kind === 'crawler' ? 1 : .55); }
+  if (flies(best)) { input.acid = !S.dry; if (S.charge >= 1) input.goop = false; } else { input.acid = false; input.goop = S.charge < (best.k.r > 2 ? 1 : .55); }
 }
 function takeAim() {
   ray.setFromCamera({ x: input.x, y: input.y }, camera); locked = null; let b = innerWidth < 700 ? 60 : 48;
@@ -312,7 +328,7 @@ function inhale(on, dt) {
   S.suck = clamp(S.suck + (on ? dt * 6 : -dt * 7)); 
   for (const e of foes) { if (e.dead || !small(e)) continue;
     if (on && !(e.pull > 0)) { q0.copy(e.p).sub(tip); const far = q0.length(); if (far < 8 || far < 19 && q0.normalize().dot(aimDir) > .72) { e.pull = .01; e.s = 'in'; } }
-    else if (!on && e.pull > 0) { e.pull = 0; e.a = clamp(Math.atan2(e.p.z, e.p.x), -HALF, HALF); e.d = hypot(e.p.x, e.p.z); e.y = max(2, e.p.y); e.g.scale.setScalar(SIZE); e.P.sail.scale.setScalar(1); e.g.rotation.set(0, 0, 0); e.kind = 'drifter'; e.k = KIND.drifter; e.s = 'fall'; e.vy = 0; e.P.sail.visible = false; } }
+    else if (!on && e.pull > 0) { e.pull = 0; e.a = clamp(Math.atan2(e.p.z, e.p.x), -HALF, HALF); e.d = hypot(e.p.x, e.p.z); e.y = max(2, e.p.y); e.g.scale.setScalar(SIZE); e.P.sail.scale.setScalar(1); e.g.rotation.set(0, 0, 0); e.kind = 'drifter'; e.s = 'fall'; e.vy = 0; e.P.sail.visible = false; } }
   if (on && bits.length < 300) for (let i = 0; i < 2; i++) { q0.copy(aimDir).applyAxisAngle(UP, rnd(-.6, .6)); q0.y += rnd(-.45, .45); const from = tip.clone().addScaledVector(q0.normalize(), rnd(8, 17)); bits.push({ p: from, v: tip.clone().sub(from).multiplyScalar(2.6), color: BONE, t: 0, life: .36, size: .16, air: true }); }
   for (const q of S.gulps) q.u -= dt / .5; S.gulps = S.gulps.filter((q) => q.u > -.05);
 }
@@ -342,14 +358,14 @@ function step(dt) {
   for (const s of shots) {
     s.t += dt; if (!s.big && s.t > (REACH - 8) / 78) { s.v.multiplyScalar(1 - dt * 3); s.g = 95; } s.v.y -= s.g * dt; s.p.addScaledVector(s.v, dt);
     for (const e of foes) { if (e.dead || (e.kind === 'diver' && e.s === 'warn') || s.dead) continue;
-      const high = e.kind === 'drifter' && e.s !== 'fall' && s.p.distanceTo(V(e.p.x, e.p.y + 3.4, e.p.z)) < 2.7 + s.r, hit = s.p.distanceTo(e.p) < e.k.r + s.r + .35;
+      const high = e.kind === 'drifter' && e.s !== 'fall' && s.p.distanceTo(V(e.p.x, e.p.y + 5, e.p.z)) < 2.6 + s.r, hit = s.p.distanceTo(e.p) < e.k.r + s.r + .35;
       if (!high && !hit) continue; s.dead = true;
-      if (s.big) splash(s.p, s.big); else if (high && !hit) { e.s = 'fall'; e.vy = 0; e.P.sail.visible = false; burst(V(e.p.x, e.p.y + 2, e.p.z), e.k.color, 8, 6); } else { harm(e, e.kind === 'crawler' ? .22 : 1); burst(s.p, YOU, 2, 6, .2); } }
-    for (const q of seeds) if (!s.dead && !q.dead && s.p.distanceTo(q.p) < 1.1 + s.r) { q.dead = true; if (!s.big) s.dead = true; burst(q.p, RED, 9, 8); }
+      if (s.big) splash(s.p, s.big); else if (high && !hit) { e.s = 'fall'; e.vy = 0; e.P.sail.visible = false; burst(V(e.p.x, e.p.y + 5, e.p.z), BONE, 12, 6); } else { harm(e, flies(e) || small(e) ? 1 : .22); burst(s.p, YOU, 2, 6, .2); } }
+    for (const q of seeds) if (!s.dead && !q.dead && s.p.distanceTo(q.p) < (q.pod ? 2.2 : 1.1) + s.r) { if (q.pod) boom(q); q.dead = true; if (!s.big) s.dead = true; burst(q.p, RED, 9, 8); }
     if (!s.dead && s.p.y < .3) { s.dead = true; if (s.big) splash(s.p.setY(.2), s.big); else burst(s.p, YOU, 2, 4, .18); }
     if (s.t > 2.6) s.dead = true;
   }
-  for (const q of seeds) { q.t += dt; q.v.y -= q.g * dt; q.p.addScaledVector(q.v, dt); if (q.p.x < 1.5) { q.dead = true; if (!S.over) hurtYou(q.p); } if (q.t > 6 || q.p.y < -2) q.dead = true; }
+  for (const q of seeds) { q.t += dt; q.v.y -= q.g * dt; q.p.addScaledVector(q.v, dt); if (q.pod && !q.dead && q.p.y < 1 && q.p.x > 1.5) boom(q); if (!q.dead && q.p.x < 1.5) { q.dead = true; if (!S.over) hurtYou(q.p); } if (q.t > 6 || q.p.y < -2) q.dead = true; }
   for (const b of bits) { b.t += dt; if (!b.air) b.v.y -= 24 * dt; b.p.addScaledVector(b.v, dt); if (b.p.y < .15) { b.p.y = .15; b.v.multiplyScalar(.4); b.v.y = abs(b.v.y); } }
   for (const s of splats) s.t += dt;
   for (const e of foes) if (e.dead) remove(e);
@@ -359,7 +375,7 @@ function step(dt) {
 
 // ---------------------------------------------------------------- draw
 const base = V(), ctl = V(), q0 = V(), q1 = V(), UP = V(0, 1, 0), look = V(20, 7, 0), eyeAt = V(17, 15, 47); let fov = 42, view = 'Side stage';
-const cBand = [new T.Color(hide), new T.Color(hideLight)], cGoo = new T.Color(YOU), cGulp = new T.Color();
+const cBand = [new T.Color(hide), new T.Color(hideLight)], cGoo = new T.Color(YOU), cGulp = new T.Color(), cGlass = new T.Color('#3b2350'), glass = (i) => i > 3 && i < 18 && i % 5 > 2;
 function drawYou(dt) {
   S.kick *= exp(-dt * 7); S.fired += dt; const d = q0.copy(aim).sub(q1.set(0, 6.5, 0)).normalize(); aimDir.lerp(d, 1 - exp(-dt * 16)).normalize();
   const b = twos(); you.scale.y = 1 + sin(b * 2.2) * .012; head.position.set(-3 - S.kick * 1.2 - S.hurt * .8, 7 + sin(b * 2.2) * .12, 0); head.rotation.set(0, -Math.atan2(aimDir.z, aimDir.x) * .55, aimDir.y * .4 + S.charge * .22);
@@ -372,7 +388,7 @@ function drawYou(dt) {
     const u = i / (BEADS - 1); curve.getPoint(u, O.position); curve.getTangent(u, q1); O.quaternion.setFromUnitVectors(UP, q1);
     const near = exp(-(((u - lump) / .11) ** 2)) * big, flare = u > .8 ? ((u - .8) / .2) ** 1.6 * (.85 + S.suck * .75) : 0; let r = mix(1.75, .62, u ** .8) + flare + near * 1.25; let g = 0, gc = null; for (const q of S.gulps) { const k = exp(-(((u - q.u) / .07) ** 2)); if (k > g) { g = k; gc = q.c; } } r += g * .8; if (i % 3 === 1) r *= .86; r *= 1 + sin(u * 20 + S.t * 40) * .05 * S.suck; r *= 1 + sin(u * 14 - S.t * 22) * .05 * (input.acid && !S.dry ? 1 : 0);
     O.scale.set(r, len / BEADS * 1.15, r); O.updateMatrix(); snout.setMatrixAt(i, O.matrix);
-    C.copy(cBand[i % 3 === 1 ? 1 : 0]).lerp(cGoo, clamp(near * 1.1)); if (i > BEADS - 3) C.copy(cGoo).lerp(cBand[1], S.dry ? .9 : .25); if (gc) C.lerp(cGulp.set(gc), clamp(g)); snout.setColorAt(i, C);
+    const see = glass(i), flow = see && input.acid && !S.dry && !S.suck ? .55 + .45 * sin(u * 30 - S.t * 30) : 0; if (see) r *= 1; C.copy(see ? cGlass : cBand[i % 5 === 0 ? 1 : 0]).lerp(cGoo, see ? clamp(max(near * 2.2, flow, .18)) : clamp(near * .35)); if (i > BEADS - 3) C.copy(cGoo).lerp(cBand[1], S.dry ? .9 : .25); if (gc) C.lerp(cGulp.set(gc), clamp(g * (see ? 1.4 : .4))); snout.setColorAt(i, C);
   }
   snout.instanceMatrix.needsUpdate = snout.instanceColor.needsUpdate = true;
   paw.position.set(1, 1.1, 6);
@@ -383,17 +399,18 @@ let names = true, roof = 0;
 function draw(dt) {
   drawYou(dt);
   fill(drawShots, shots, (s, o) => { o.position.copy(s.p); o.quaternion.setFromUnitVectors(UP, q0.copy(s.v).normalize()); const w = s.big ? 1 + sin(s.t * 26) * .1 : 1; o.scale.set(s.r / w, s.r * (s.big ? 1.15 * w : 3), s.r / w); });
-  fill(drawSeeds, seeds, (s, o) => { o.position.copy(s.p); o.rotation.set(s.t * 7, s.t * 5, 0); o.scale.setScalar(.85); });
+  fill(drawSeeds, seeds, (s, o) => { o.position.copy(s.p); o.rotation.set(s.t * 7, s.t * 5, 0); o.scale.setScalar(s.pod ? 1.9 : .85); });
   fill(drawBits, bits, (b, o, i) => { o.position.copy(b.p); o.rotation.set(b.t * 9, b.t * 7, i); o.scale.setScalar(b.size * (1 - (b.t / b.life) ** 3)); drawBits.setColorAt(i, C.set(b.color)); }); if (drawBits.instanceColor) drawBits.instanceColor.needsUpdate = true;
   fill(drawSplats, splats, (s, o, i) => { o.position.copy(s.p); o.position.y += i * .004; const k = min(1, s.t * 9) * (s.t > (s.soft ? 1.5 : 5) ? max(.01, 1 - (s.t - (s.soft ? 1.5 : 5)) * 1.6) : 1); o.scale.set(s.r * k, 1, s.r * k * .92); });
   const air = foes.filter((e) => e.p.y > 3.2 && e.s !== 'warn'); fill(drawBlobs, [...air, ...shots.filter((s) => s.big)], (e, o) => { o.position.set(e.p.x, .12, e.p.z); const r = (e.k ? e.k.r : e.r) * 1.05; o.scale.set(r, 1, r); });
   const pa = plumb.geometry.attributes.position; air.forEach((e, i) => { pa.setXYZ(i * 2, e.p.x, .1, e.p.z); pa.setXYZ(i * 2 + 1, e.p.x, e.p.y - e.k.r, e.p.z); }); pa.needsUpdate = true; plumb.geometry.setDrawRange(0, air.length * 2);
   mark.visible = S.charge > 0; if (mark.visible) { lob(); mark.position.copy(land); mark.scale.setScalar(3 + S.charge * 4.2); }
+  { const b = twos(); perch.forEach(([x, y, z], i) => { O.quaternion.identity(); O.position.set(x, y + abs(sin(b * 5 + i * 1.7)) * (i % 3 ? .15 : .7), z); O.scale.setScalar(1 + i % 4 * .12); O.updateMatrix(); crowd.setMatrixAt(i, O.matrix); }); crowd.instanceMatrix.needsUpdate = true; }
   // camera
   const v = VIEWS[view], k = 1 - exp(-dt * 5), tall = clamp((1.5 - camera.aspect) / 1); eyeAt.lerp(q0.set(...v.at), k); look.lerp(q0.set(...v.to), k); fov = mix(fov, v.fov + tall * 26, k);
   S.shake = max(0, S.shake - dt * 3); const j = calm ? 0 : S.shake ** 2 * .7; camera.position.copy(eyeAt).add(q0.set(rnd(-j, j), rnd(-j, j), rnd(-j, j))); camera.fov = fov; camera.updateProjectionMatrix(); camera.lookAt(look); camera.updateMatrixWorld();
   // words
-  for (const [kind, el] of tags) { let e = null; if (names) for (const f of foes) if (f.kind === kind && f.s !== 'warn' && (!e || f.d < e.d)) e = f; if (!e) { el.hidden = true; continue; } scr.copy(e.p); scr.y += e.k.r + (kind === 'drifter' ? 4.6 : 1.4); scr.project(camera); el.hidden = abs(scr.x) > 1 || abs(scr.y) > 1; el.style.transform = `translate(${(scr.x + 1) * innerWidth / 2}px,${max(roof, (1 - scr.y) * innerHeight / 2)}px) translate(-50%,-100%)`; }
+  for (const [kind, el] of tags) { let e = null; if (names) for (const f of foes) if (f.k === KIND[kind] && f.s !== 'warn' && (!e || f.d < e.d)) e = f; if (!e) { el.hidden = true; continue; } scr.copy(e.p); scr.y += e.k.r + (kind === 'drifter' ? 6 : kind === 'crawler' ? 4.4 : kind === 'spitter' ? 3.2 : 1.4); scr.project(camera); el.hidden = abs(scr.x) > 1 || abs(scr.y) > 1; el.style.transform = `translate(${(scr.x + 1) * innerWidth / 2}px,${max(roof, (1 - scr.y) * innerHeight / 2)}px) translate(-50%,-100%)`; }
   S.hurt = max(0, S.hurt - dt * 2.6); $('hurt').style.opacity = S.hurt * .8;
   [...$('pips').children].forEach((p, i) => p.className = i < S.health ? '' : 'out'); $('wet').className = S.dry ? 'dry' : ''; $('wet').firstChild.style.transform = `scaleX(${S.wet})`;
   if (words < 1e8 && words > 0 && (words -= dt) <= 0) $('say').textContent = '';
@@ -401,10 +418,10 @@ function draw(dt) {
 }
 
 // ---------------------------------------------------------------- buttons and hands
-function room(n) { const r = ROOMS[n]; mNear.color.set(r.near); mMid.color.set(r.mid); mFloor.color.set(r.floor); scene.background = new T.Color(r.far); scene.fog.color.set(r.far); sky.groundColor.set(r.mid); }
+{ const r = ROOM; mNear.color.set(r.near); mMid.color.set(r.mid); mFloor.color.set(r.floor); scene.background = new T.Color(r.far); scene.fog.color.set(r.far); sky.groundColor.set(r.mid); }
 function row(id, list, on, pick) { for (const n of Object.keys(list)) { const b = document.createElement('button'); b.textContent = n; b.id = id + n.replace(/\W/g, ''); b.setAttribute('aria-pressed', n === on); b.onclick = () => { for (const x of $(id).querySelectorAll('button')) x.setAttribute('aria-pressed', x === b); pick(n); b.blur(); }; $(id).append(b); } }
-row('views', VIEWS, 'Shoulder', (n) => view = n); row('acts', ACTS, 'Everything', reset); row('rooms', ROOMS, 'Indigo', room);
-view = 'Shoulder'; eyeAt.set(...VIEWS.Shoulder.at); look.set(...VIEWS.Shoulder.to); fov = VIEWS.Shoulder.fov; room('Indigo');
+row('views', VIEWS, 'Shoulder', (n) => view = n); row('acts', ACTS, 'Everything', reset);
+view = 'Shoulder'; eyeAt.set(...VIEWS.Shoulder.at); look.set(...VIEWS.Shoulder.to); fov = VIEWS.Shoulder.fov;
 const flip = (id, f) => $(id).onclick = () => { const on = $(id).getAttribute('aria-pressed') !== 'true'; $(id).setAttribute('aria-pressed', on); f(on); $(id).blur(); };
 flip('grey', (on) => canvas.classList.toggle('grey', on)); flip('names', (on) => names = on);
 $('pips').innerHTML = '<i></i>'.repeat(HEALTH);
