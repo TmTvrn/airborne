@@ -8,6 +8,6 @@ import { standIn } from './standin.js';
 import { walker } from './big/walkers.js';
 export const ACTORS = {
   // brute: (ctx) => import('./brute/index.js') ... owners add their line here
-  brute: walker,
+  brute: walker, packer: walker,
 };
 export const makeActor = (ctx) => (ACTORS[ctx.kind] ?? standIn)(ctx);

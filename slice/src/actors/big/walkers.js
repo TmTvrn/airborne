@@ -1,3 +1,4 @@
+import { basket, bark, twig } from './wicker.js';
 import { SIZE, AMBER, RED } from '../../core/config.js';
 import { sides, tau, WOOL, GLASS, puppet, spring } from './loom.js';
 import { eyes, passenger } from './crew.js';
@@ -66,7 +67,7 @@ export function walker({kind}) {
   const rig = puppet(kind,m => {
     const body = m.joint('body');
     legs(m,pack);
-    bruteBody(m,body);
+    if (pack) packBody(m,body); else bruteBody(m,body);
   });
   const { parts:p, paint } = rig, sway = spring();
   let drag = 0;
@@ -78,7 +79,7 @@ export function walker({kind}) {
       const recoil = max(0,-(e.timer || 0)/(pack ? .4 : .6))**2;
       // Use distance, not the animation clock, for stance. Simulation paths
       // are radial and yaw follows the radius. Hold even on a mid-step stop.
-      const walk = e.s === 'in', phase = e.seed + (e.d == null ? (walk ? e.v.length()*time : 0) : -e.d)/(SIZE*stride);
+      const walk = e.s === 'in' && e.v.lengthSq() > .001, phase = e.seed + (e.d == null ? (walk ? e.v.length()*time : 0) : -e.d)/(SIZE*stride);
       const bob = walk ? sin(phase*2*tau)*.09 : sin(t*3)*.035;
       const lean = w*w*.17-recoil*.25+hit*.12, y = height+bob-.19*w-.14*hit;
       p.body.position.set(.25*w-.19*recoil,y+floor,0);
@@ -87,9 +88,9 @@ export function walker({kind}) {
         const id = x+':'+s, foot = p['foot'+id], leg = p['leg'+id];
         const cycle = phase+(x*s>0?.5:0)+(x>0?.09:0), u = cycle-Math.floor(cycle);
         const h = .59, swing = max(0,(u-h)/(1-h));
-        const step = stride*(u-h/2 - swing*swing*(3-2*swing));
+        const step = !walk && e.d == null ? 0 : stride*(u-h/2 - swing*swing*(3-2*swing));
         const ax = x*(pack ? .93 : 1.23)+.15, z = s*(pack ? .69 : .86);
-        const lift = .45*sin(PI*swing)*(walk ? 1 : max(0,1-(e.timer ?? 1)*5));
+        const lift = .45*sin(PI*swing)*(walk ? 1 : max(0,1-max(0,e.timer ?? 1)*5)*(e.timer < 0 ? 0 : 1));
         foot.position.set(ax+step, floor+lift,z);
         const dx = ax*.9+p.body.position.x-foot.position.x, dy = y-.29-lift-ax*lean;
         leg.position.set(foot.position.x,floor+.29+lift,z);
@@ -122,4 +123,43 @@ export function walker({kind}) {
       (pack ? p.bag : p.rider).rotation.z = hang*.74;
     }
   };
+}
+
+function packBody(m, body) {
+  const { joint, ball, rod, leaf, rand } = m;
+  const rust = 0xd4491d, flame = 0xff7431;
+  ball(body,rust,[0,0,0],[1.72,.95,.9],0,18);
+  const neck = joint('neck',body,-1.06,.11);
+  rod(neck,rust,[[0,0,0],[-.54,.55,0],[-.98,1.37,0],[-1.32,1.83,0]],.61,.36,WOOL,11,12);
+  ball(neck,flame,[-1.49,1.82,0],[.6,.46,.48],0,18);
+  eyes(m,neck,[-1.72,1.96,.37],.139,0x913d19);
+  rod(neck,0x622211,[[-2.03,1.76,-.19],[-2.085,1.8,0],[-2.03,1.76,.19]],.016);
+  for (let j=0;j<11;j++) {
+    const a = tau*j/11;
+    for (let k=0;k<4;k++) {
+      const x = -1.29+k*.31, y = 1.94-k*.45;
+      leaf(neck,k%2 ? rust : flame,[x+.34*cos(a),y,.34*sin(a)],
+        [x+.42+.7*cos(a),y-.73+cos(a)*.33,.64*sin(a)],.175,[cos(a),.4,sin(a)]);
+    }
+  }
+  for (let j=0;j<20;j++) for (let k=0;k<3;k++) {
+    const a = tau*(j+.45*k)/20, r = .73+.14*k;
+    leaf(body,k%2 ? 0xf56323 : flame,[1.58*r*cos(a),.72-.41*k,r*.89*sin(a)],
+      [2.02*cos(a)+.16,-.14-.41*k+.21*rand(),1.14*sin(a)],.24,[cos(a),.42,sin(a)]);
+  }
+  for (const x of sides) {
+    const strap = Array.from({length:25},(_,j) => {
+      const a = j*tau/24;
+      return [x*(1.09-.35*cos(a)),.94*cos(a),1.02*sin(a)];
+    });
+    rod(body,bark,strap,.107,.107,undefined,28,7);
+    rod(body,twig,strap.map(([a,b,c])=>[a+.086,b,c]),.047,.047,undefined,28);
+  }
+  const bag = joint('bag',body,.42,.84);
+  basket(m,bag,true);
+  for (const s of sides) {
+    const name = s===1 ? 'blue' : 'green';
+    const c = passenger(m,bag,name,s===1 ? 'glider' : 'floater',[-.52,.62,s*.46]);
+    warning(m,c,name,s);
+  }
 }
