@@ -2,6 +2,7 @@
 // figures share one mesh per part and a single pose is written per puppet frame.
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { CAMERA } from '../core/config.js';
 import { skin } from '../skin/index.js';
 import { PI, V, sin, cos, mix } from '../core/math.js';
 
@@ -24,6 +25,17 @@ export function workshop(scene) {
     for (const [kind, pieces] of batches) {
       const mat = kind === 'light' ? new T.MeshBasicMaterial() : skin(kind).clone();
       mat.vertexColors = true;
+      // Fog normally uses camera-space Z. Around a curved stage this
+      // makes the ends of the same gallery much darker than its center.
+      mat.onBeforeCompile = shader => {
+        shader.vertexShader = shader.vertexShader.replace('#include <fog_vertex>', `
+          #include <fog_vertex>
+          #ifdef USE_FOG
+            float haze = smoothstep(24., 56., transformed.x);
+            vFogDepth = max(vFogDepth, length(transformed.xz)*1.23*haze);
+          #endif
+        `);
+      };
       if(kind === 'leaf') mat.side = T.DoubleSide;
       const mesh = new T.Mesh(mergeGeometries(pieces), mat);
       mesh.name = 'Home • ' + kind;
@@ -38,7 +50,7 @@ export function workshop(scene) {
     const p = halo.attributes.position;
     for(let i=0; i<p.count; ++i) {
       const glow = Math.max(0,1-2*Math.hypot(p.getX(i),p.getY(i)))**3;
-      color.push(glow*.045,glow*.013,glow*.015);
+      color.push(glow*.18,glow*.048,glow*.017);
     }
     halo.setAttribute('color', new T.Float32BufferAttribute(color,3));
     const mat = new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,blending:T.AdditiveBlending,fog:false});
@@ -47,9 +59,9 @@ export function workshop(scene) {
     const o = new T.Object3D();
     lights.forEach(([middle,s],i) => {
       o.position.copy(middle);
-      o.lookAt(-17,21,22);
+      o.lookAt(...CAMERA.at);
       o.translateZ(s);
-      o.scale.setScalar(s*6);
+      o.scale.setScalar(s*5.5);
       o.updateMatrix();
       flares.setMatrixAt(i,o.matrix);
     });
@@ -69,14 +81,15 @@ export function workshop(scene) {
       uv.setXY(i,a,t*along);
     }
     pipe.computeVertexNormals();
-    piece(pipe, 'twig', tint, (a,t) => (.86 + .11 * cos(6*PI*a + t*2)) * (.73 + .27*Math.min(1, t*3)));
+    piece(pipe, 'twig', tint, (a,t) => (.68 + .3 * cos(6*PI*a + t*2)) * (.73 + .27*Math.min(1, t*3)));
     return curve;
   }
 
   // A soft shelf with gills underneath, a rolled outer lip, and a cushion of moss.
-  function shelf(at, r, tint) {
-    const profile = [[.05,-.97],[.31,-.63],[.48,-.39],[.85,-.15],[1,-.06],[1,0],[.91,.067],[.69,.11],[.32,.14],[0,.15]];
-    const g = new T.LatheGeometry(profile.map(([x,y]) => new T.Vector2(x,y)), r<3 ? 12 : 30);
+  function shelf(at, r, tint, tilt = 0) {
+    const cap = r<3 ? .19+.14*sin(3*r+at.x):0;
+    const profile = [[.05,-.97],[.26,-.63],[.48,-.39],[.85,-.15],[1,-.06],[1,0],[.91,.067+cap*.47],[.69,.11+cap*.78],[.32,.14+cap],[0,.15+cap]];
+    const g = new T.LatheGeometry(profile.map(([x,y]) => new T.Vector2(x,y)), r<1.4 ? 9 : r<3 ? 15 : r<5 ? 24 : 32);
     const {position: p, uv} = g.attributes;
     for (let i=0; i<p.count; ++i) {
       const a = uv.getX(i)*2*PI, t = uv.getY(i);
@@ -84,22 +97,24 @@ export function workshop(scene) {
       p.setXYZ(i, r*p.getX(i)*wobble, r*(p.getY(i) + .035*sin(4*a)*Math.min(1,p.getX(i)**2+p.getZ(i)**2)), r*p.getZ(i)*wobble);
     }
     g.computeVertexNormals();
+    g.rotateZ(-tilt);
+    g.rotateX(-.6*tilt);
     g.translate(...at);
-    piece(g, 'moss', tint, (a,t) => t < .4 ? .55 + .23*cos(a*38*PI) : t < .67 ? 1.37 : .81);
+    piece(g, 'moss', tint, (a,t) => t < .4 ? .36 + .22*cos(a*38*PI) : t < .67 ? 1.47 : .62);
   }
 
   function pod(top, scale) {
     const bottom = top.clone().add(V(0,-3*scale,0));
     const middle = top.clone().lerp(bottom,.68);
-    if (middle.x < 56) lights.push([middle,scale]);
+    if (middle.x < 65) lights.push([middle,scale]);
     const lamp = new T.SphereGeometry(1,9,7);
     lamp.scale(.56*scale,.78*scale,.56*scale);
     lamp.translate(...middle);
-    piece(lamp, 'light', '#d58281', (a,t) => .32 + .58*sin(t*PI) + .16*sin(a*12*PI));
+    piece(lamp, 'light', '#ffb98c', (a,t) => .24 + 1.27*sin(t*PI)**2 + .16*sin(a*12*PI));
     for (let j=0; j<6; ++j) {
       const a = j*PI/3;
       const side = middle.clone().add(V(.75*cos(a),0,.75*sin(a)).multiplyScalar(scale));
-      bough([top, side, bottom], .1*scale, .048*scale, '#994883', 4, 7);
+      bough([top, side, bottom], .1*scale, .048*scale, '#78365a', 4, 7);
     }
   }
   function frond(base,end,width,tint) {
@@ -115,7 +130,7 @@ export function workshop(scene) {
       p.setXYZ(i, ...point);
     }
     g.computeVertexNormals();
-    piece(g,'leaf',tint,(u,v) => .51 + .44*v + .39*Math.abs(2*u-1));
+    piece(g,'leaf',tint,(u,v) => .23 + .58*v + .47*Math.abs(2*u-1));
   }
   return { bough, shelf, pod, frond, finish };
 }

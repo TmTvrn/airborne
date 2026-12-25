@@ -1,58 +1,154 @@
 import * as T from 'three';
-import { V, sin, cos, clamp, makeRandom } from '../core/math.js';
+import { CAMERA } from '../core/config.js';
+import { sin, cos, PI, makeRandom } from '../core/math.js';
 
-// A translucent canopy painted on the backcloth and three staggered layers
-// of crooked boughs that break up its light. The next tier carries the crossing bridges.
-export function canopy(scene, bough) {
+// The last rows of the forest are painted onto the inside of a cyclorama.
+// Distance here is arc length, with the center of the clearing at x = 0.
+function paintForest() {
+  // A geometry-only test or inspector has no drawing canvas.
+  if(typeof document === 'undefined') return null;
   const rnd = makeRandom(91);
-  const cloth = new T.PlaneGeometry(360,156,130,19);
-  const { position:p } = cloth.attributes;
-  const shade = new T.Color('#774b95'), light = new T.Color('#d4afdc'), colors = [];
-  for(let i=0; i<p.count; ++i) {
-    const x = p.getX(i), y=p.getY(i), t = x-.68*y;
-    const fold = sin(t*.24)*.12 + cos(t*.63)*.054 + sin(.1*y+.2*x)*.04;
-    const beam = clamp(1 - Math.abs(t-73)*.011 + fold);
-    colors.push(...shade.clone().lerp(light,.19 + beam*.8));
-  }
-  cloth.setAttribute('color', new T.Float32BufferAttribute(colors,3));
-  const sky = new T.Mesh(cloth,new T.MeshBasicMaterial({vertexColors:true,fog:false}));
-  sky.name = 'Backcloth';
-  sky.position.set(122,23,-71);
-  sky.rotation.y = -.98;
-  scene.add(sky);
-  for(let i=0; i<14; ++i) {
-    const a = -.12*i+.55, d = rnd(101,133);
-    const base = V(d*cos(a),-5,d*sin(a));
-    const bend = base.clone().add(V(rnd(-14,14),rnd(14,25),rnd(-11,11)));
-    const crown = base.clone().add(V(rnd(-12,12),58,rnd(-11,11)));
-    const color = i%3 ? '#573059' : '#865789';
-    const path = bough([base,bend,crown],rnd(1,4),1.6,color);
-    for(const s of [-1,1]) {
-      const tip = crown.clone().add(V(rnd(-14,14),rnd(-8,5),s*rnd(16,36)));
-      const elbow = bend.clone().lerp(tip,.45);
-      elbow.y += rnd(-5,8);
-      bough([path.getPoint(rnd(.2,.56)),elbow,tip],2.1,.46,color);
+  const canvas = document.createElement('canvas');
+  canvas.width = 2880;
+  canvas.height = 768;
+  const c = canvas.getContext('2d');
+  if (!c) return null;
+  c.translate(1440,672);
+  c.scale(9.6,-9.6);
+  const haze = c.createLinearGradient(0,0,0,50);
+  haze.addColorStop(0,'#735282');
+  haze.addColorStop(.5,'#b38dbe');
+  haze.addColorStop(1,'#ecc4dd');
+  c.fillStyle = haze;
+  c.fillRect(-150,-10,300,80);
+  function twig(x,y,a,len,r,depth) {
+    const tx=x+sin(a)*len, ty=y+cos(a)*len;
+    const curve=rnd(-.3,.3)*len;
+    c.beginPath();
+    c.moveTo(x,y);
+    c.quadraticCurveTo((x+tx)*.5+curve,(y+ty)*.5,tx,ty);
+    c.lineWidth=r;
+    c.stroke();
+    if(depth) {
+      for(const s of [-1,1]) twig(tx,ty,a*.75+s*rnd(.25,1.04),len*rnd(.6,.92),r*.56,depth-1);
+    } else {
+      for(let i=0;i<12;i++) {
+        c.beginPath();
+        c.ellipse(tx+rnd(-3.5,3.5),ty+rnd(-2,2),rnd(.6,2.6),rnd(.4,1.6),rnd(-1,1),0,PI*2);
+        c.fill();
+      }
     }
-
   }
+  c.lineCap = 'round';
+  for(let i=0;i<26;i++) {
+    c.strokeStyle = '#46244e48';
+    c.fillStyle = i%3===0 ? '#ac598c55' : '#57306840';
+    twig(i*12-150,-3,rnd(-.48,.48),rnd(13,24),rnd(2,6),3);
+  }
+  // A high, far gallery. Broken strokes of light pick out heads and hands.
+  const height = x=>26+5*sin(x*.062)+2*cos(x*.14);
+  c.lineWidth=2.6;
+  c.strokeStyle='#532952';
+  c.beginPath();
+  for(let x=-150;x<150;x++) c.lineTo(x,height(x));
+  c.stroke();
+  for(let x=-150;x<150;x+=14) {
+    const h=height(x);
+    c.lineWidth=rnd(2,4);
+    c.beginPath();
+    c.moveTo(x+rnd(-4,4),-5);
+    c.quadraticCurveTo(x,h-8,x,h-1);
+    c.stroke();
+    for (const s of [-1,1]) {
+      c.beginPath();
+      c.moveTo(x,h-10);
+      c.quadraticCurveTo(x,h-1,x+6*s,height(x+6*s)-.5);
+      c.stroke();
+    }
+  }
+  for(let x=-150;x<150;x+=rnd(.58,1.37)) {
+    const y=height(x)+rnd(1.65,2.5);
+    c.fillStyle='#51244b';
+    c.beginPath();
+    c.ellipse(x,y,.39,.72,rnd(-.6,.6),0,PI*2);
+    c.fill();
+    c.lineWidth=.17;
+    c.beginPath();
+    c.moveTo(x-.61,y+rnd(.7));
+    c.lineTo(x,y-.3);
+    c.lineTo(x+.57,y+rnd(.8));
+    c.stroke();
+    c.fillStyle='#fcaab2';
+    c.fillRect(x,y+.45,.35,.22);
+  }
+  const mist = c.createLinearGradient(0,0,0,52);
+  mist.addColorStop(0,'#765480ee');
+  mist.addColorStop(.6,'#a17ab48a');
+  mist.addColorStop(1,'#d19eb785');
+  c.fillStyle=mist;
+  c.fillRect(-150,-10,300,80);
+  const sun = c.createRadialGradient(43,45,4,43,45,70);
+  sun.addColorStop(0,'#ffe9e0');
+  sun.addColorStop(.3,'#ffd0d87a');
+  sun.addColorStop(1,'#daaad900');
+  c.fillStyle=sun;
+  c.fillRect(-150,-10,300,80);
+  for(let i=0;i<3200;i++) {
+    c.fillStyle=i%3?'#f8b9d42d':'#ffe0c955';
+    c.beginPath();
+    c.arc(rnd(-150,150),rnd(3,64),rnd(.04,.26),0,PI*2);
+    c.fill();
+  }
+  const map = new T.CanvasTexture(canvas);
+  map.colorSpace = T.SRGBColorSpace;
+  return map;
 }
 
-// Light visible through the canopy dust. Feather both ends in world space
-// so a flying body always occludes the shafts behind it.
+export function canopy(scene) {
+  const map = paintForest();
+  const cloth = new T.PlaneGeometry(300,80,64,1);
+  const p = cloth.attributes.position;
+  const [x,,z] = CAMERA.at;
+  const yaw = Math.atan2(CAMERA.to[2]-z,CAMERA.to[0]-x);
+  for(let i=0; i<p.count; ++i) {
+    const a = yaw + p.getX(i)/108;
+    p.setXYZ(i,x+108*cos(a),p.getY(i)+30,z+108*sin(a));
+  }
+  const sky = new T.Mesh(cloth,new T.MeshBasicMaterial({map,fog:false,toneMapped:false}));
+  sky.name = 'Far gallery';
+  scene.add(sky);
+}
+
+// Pools on the moss and dust above them share the same openings in the leaves.
+const gaps = [
+  [33,20,4,1.5], [38,25,5,.7], [36,22,4,1.1],
+  [7,8,6,2], [14,17,5,2.3], [13,10,4,2], [20,3,4,1.6], [17,-10,5,2], [23,-15,6,2.1],
+  [24,14,4,2.6], [30,18,5,1.2], [33,5,6,2.2], [38,-6,4,1.2],
+  [43,-5,5,2.1], [37,-18,6,2], [49,15,5,2.5], [35,44,6,3.6], [29,36,7,2.6], [26,29,5,2.7], [41,28,5,1.7], [55,22,8,3.2],
+  [29,-31,5,3.5], [38,34,5,2.5], [52,-25,7,2.5], [55,-3,7,2],
+];
+export function dapple(x,z) {
+  let sum=0;
+  const u=x+sin(z*.74+x*.52)*1.6+cos(z*1.4-x*.4)*.64;
+  const v=z+sin(x*.89-z*.07)*.7+sin(z*.65+x*1.5)*.47;
+  for(const [cx,cz,w,h] of gaps) {
+    const a=(u-cx)/w,b=(v-cz-.23*(u-cx))/h;
+    sum+=Math.exp(-a*a-b*b);
+  }
+  return Math.min(1,sum);
+}
+
 export function sunbeams(scene) {
-  const spots = [
-    [19,-6,2.5,.13], [23,-4,1.5,.18], [18,13,3,.08],
-    [40,-9,5,.12], [43,-5,1.6,.2], [51,-7,3,.14], [56,-32,3,.14],
-  ];
   const positions = [], color = [], triangles = [];
-  for(const [x,z,r,density] of spots) {
+  for(const [x,z,,r] of gaps) {
+    if(x<32 || z<-15) continue;
     const first = positions.length/3;
     for(let i=0; i<=4; ++i) {
-      const t = i/4, fog = [0,.34,.64,.85,1][i];
+      const t = i/4, alpha = [0,.04,.15,.31,.42][i]*(z<10 ? .48 : 1);
       for(let j=0; j<=6; ++j) {
-        const u = (j/3-1)*r*(1.65-t);
-        positions.push(x+36*t+u*.56,38*t,z+12*t+u*.83);
-        color.push(1,.8,.85,fog*density*sin(j*Math.PI/6)**2);
+        const u = (j/3-1)*r*(2.1-t);
+        positions.push(x+35*t+u*.4,45*t,z+34*t+u*.91);
+        color.push(1,.78,.67,alpha*sin(j*PI/6)**2);
         if(i*j) {
           const k = first + i*7 + j;
           triangles.push(k-8,k-7,k,k-8,k,k-1);
@@ -69,9 +165,4 @@ export function sunbeams(scene) {
   const veil = new T.Mesh(rays,mat);
   veil.name = 'Canopy dust';
   scene.add(veil);
-  return (x,z) => {
-    let dapple = 0;
-    for (const [cx,cz,r] of spots) dapple += Math.exp(-(((x-cx)*.53)**2+(z-cz)**2) / (r*r));
-    return clamp(dapple);
-  };
 }
