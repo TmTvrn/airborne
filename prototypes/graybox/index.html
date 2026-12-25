@@ -406,7 +406,7 @@ $('pGoop').onpointerdown = (e) => { if (!take()) { input.goop = true; e.target.s
 const size = () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; roof = $('bar').getBoundingClientRect().bottom + 28; }; addEventListener('resize', size); size();
 
 let last = 0; say('Click to play', 'It is playing by itself', 6);
-if (location.hash === '#test') window.gray = { S, input, step, draw, foes: () => foes, reset, renderer, camera, take };
+if (location.hash === '#test') window.gray = { S, input, step, draw, spawn, clear, V, shots: () => shots, splats: () => splats, foes: () => foes, reset, renderer, camera, take };
 else renderer.setAnimationLoop((now) => { const dt = min(.04, (now - last) / 1000 || .016); last = now; if (S.stop > 0) S.stop -= dt; else step(dt); draw(dt); });
 </script>
 </body>
