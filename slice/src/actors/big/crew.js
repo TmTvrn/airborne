@@ -6,8 +6,8 @@ import { sides, WOOL, GLASS } from './loom.js';
 export function eyes({ ball }, joint, p, r, rim) {
   const [x,y,z] = p;
   for (const s of sides) {
-    ball(joint,rim,[x+r*.12,y,s*z],[1.18*r,1.19*r,r],0,10);
-    ball(joint,0x160e19,[x,y,s*(z+r*.17)],[r,r,.98*r],0,12,GLASS);
+    ball(joint,rim,[x+r*.12,y,s*z],[1.07*r,1.11*r,r],0,10);
+    ball(joint,0x160e19,[x,y,s*(z+r*.1)],[r,r,.98*r],0,12,GLASS);
     ball(joint,0xf5e4ec,[x-.67*r,y+.51*r,s*(z+.72*r)],[.16*r,.16*r,.16*r],0,6,GLASS);
   }
 }
@@ -15,13 +15,13 @@ export function eyes({ ball }, joint, p, r, rim) {
 export function passenger(m, parent, name, kind, position) {
   const { joint, rod, ball, leaf } = m, captain = kind === 'captain', color = KIND[kind].color;
   const b = joint(name,parent,...position);
-  ball(b,color,[0,.22,0],[.26,.47,.25],.15);
-  ball(b,color,[-.1,.78,0],[.38,.345,.34],-.22,14);
-  eyes(m,b,[-.295,.855,.248],.088,0x432238);
-  rod(b,0x3e1b18,[[-.45,.737,-.12],[-.48,.762,0],[-.45,.737,.12]],.012);
+  ball(b,color,[0,.22,0],[.29,.47,.277],.15);
+  ball(b,color,[-.1,.78,0],[.4,.36,.36],-.22,14);
+  eyes(m,b,[-.295,.855,.27],.096,0x432238);
+  rod(b,0x3e1b18,[[-.476,.744,-.12],[-.5,.769,0],[-.476,.744,.12]],.015);
   for (let j=-4;j<=4;j++) {
     const a = j*.34;
-    leaf(b,color,[.04,.89,0],[.59,.88+.37*Math.cos(a),.48*Math.sin(a)],.09,[.2,1,Math.sin(a)]);
+    leaf(b,color,[.04,.89,0],[.63,.88+.41*Math.cos(a),.48*Math.sin(a)],.09,[.2,1,Math.sin(a)]);
   }
   for (const s of sides) {
     const hand = joint(name+'hand'+s,b,0,.39,s*.19);

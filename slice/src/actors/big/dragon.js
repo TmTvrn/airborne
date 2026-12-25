@@ -1,4 +1,4 @@
-import { KIND, RED } from '../../core/config.js';
+import { KIND, RED, AMBER } from '../../core/config.js';
 import { WOOL, LEAF, GLASS, sides, tau, puppet, spring } from './loom.js';
 import { eyes, passenger } from './crew.js';
 import { basket, bark, twig, flax } from './wicker.js';
@@ -13,12 +13,12 @@ function wing({ joint, patch, rod, ball, leaf }, body, s) {
     const length = 1-u**3;
     const edge = .38*sin(PI*u*4)**2;
     return [u*u*2.17-.55*sin(PI*u)+v*length*(2.44-edge),
-      .95*sin(PI*u*1.05)-1.77*u**3-v*length*(1.59-edge)+.14*sin(PI*v),
-      s*(4.37*u+.11*sin(PI*v))];
+      1.14*sin(PI*u*1.05)-2.83*u**3-v*length*(2.24-edge)+.14*sin(PI*v),
+      s*(3.92*sin(1.52*u)+.11*sin(PI*v))];
   }
   function hole(u,v) {
     if (s > 0) return ((u-.68)/.056)**2+((v-.41)/.12)**2 < 1;
-    return ((u-.82)/.07)**2+((v-.72)/.21)**2 < 1 || ((u-.42)/.055)**2+((v-.19)/.16)**2 < 1;
+    return ((u-.82)/.088)**2+((v-.72)/.24)**2 < 1 || ((u-.42)/.077)**2+((v-.23)/.19)**2 < 1;
   }
   patch(b,0x61ebd6,LEAF,44,20,(u,v)=>[skin(u,v),.76+.27*sin(v*PI)+.14*cos(32*PI*u)],hole);
   const spar = (u0,v0,u1,v1,n = 9) => Array.from({length:n+1},(_,i)=>skin(u0+(u1-u0)*i/n,v0+(v1-v0)*i/n));
@@ -49,10 +49,12 @@ function freight(m, body) {
   }
   const pod = joint('pod',load,0,-2.55,0), bombs = joint('thorns',pod);
   ball(pod,0x77402c,[0,0,0],[1.16,1.16,1.16],0,18);
+  const warning = joint('warning',pod);
   for (let j=0;j<22;j++) {
     const y = 1-j*2/21, r = sqrt(1-y*y), a = j*2.4;
     const at = d => [cos(a)*r*d,y*d,sin(a)*r*d];
     ball(pod,0x9a5a39,at(1),[.23,.23,.23],0,7);
+    rod(warning,AMBER,[at(.98),at(1.36)],.235,.074,GLASS,1,6);
     rod(bombs,RED,[at(.98),at(1.53)],.186,.008,GLASS,2,7);
   }
   for (let j=0;j<8;j++) {
@@ -69,11 +71,7 @@ function freight(m, body) {
   const bag = joint('basket',load,0,-2.65);
   basket(m,bag,false);
   for (const s of sides) {
-    const f = passenger(m,bag,'seed'+s,'floater',[s*.22,.54,s*.4]);
-    for (const k of sides) {
-      // The passengers catch the rim.
-      rod(f,0x879c40,[[0,.3,k*.2],[-.46,.12,k*.21]],.077,.058,WOOL);
-    }
+    passenger(m,bag,'seed'+s,'floater',[s*.22,.54,s*.4]);
   }
 }
 
@@ -128,19 +126,21 @@ export function dragon({kind}) {
       p.body.rotation.z = .075*sin(a-.61)-.19*leave+.18*w;
       p.neck.rotation.set(0,.45*glance,.18*lift+.37*glance-.3*yawn-.45*hit);
       for (const s of sides) {
-        p['wing'+s].rotation.x = s*(-.17+lift+.27*hit-.15*leave);
+        p['wing'+s].rotation.x = s*(-.04+lift+.27*hit-.15*leave);
         p['leg'+s].rotation.z = -.28+.2*sin(a-.64)+w*.37-.28*hit;
         const f = p['seed'+s];
         f.position.y = .58+.16*sin(t*4+s*1.57)-.23*hit;
         f.rotation.y = .41*sin(t*3.7+s);
         f.scale.setScalar((e.drops ?? 2) < (s>0 ? 2 : 1) ? .0001 : 1);
-        for (const k of sides) p['seed'+s+'hand'+k].rotation.x = k*.95;
+        for (const k of sides) p['seed'+s+'hand'+k].rotation.set(k*.95,-k*.78,0);
       }
       p.load.scale.setScalar(e.load ? 1 : .0001);
       p.pod.scale.setScalar(e.load === 'bomb' ? 1+.09*w : .0001);
       p.basket.scale.setScalar(e.load === 'basket' ? 1 : .0001);
-      p.thorns.scale.setScalar(1+w*.167+.035*w*sin(25*t));
+      p.warning.scale.setScalar(w > 0 ? 1+w*.057+.036*sin(25*t) : .0001);
+      p.thorns.scale.setScalar(1+w*.071+.035*w*sin(25*t));
       p.load.scale.y *= 1-.21*w;
+      p.pod.scale.y /= 1-.21*w;
       paint.emissive.setRGB(hit*.89,hit*.72,hit*.57);
       drag = -.15*sin(a)-w*.49-hit*.52;
       tilt = .27*sin(t*2.3)+.12*hit;

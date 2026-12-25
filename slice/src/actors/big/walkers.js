@@ -2,7 +2,7 @@ import { basket, bark, twig } from './wicker.js';
 import { SIZE, AMBER, RED } from '../../core/config.js';
 import { sides, tau, WOOL, GLASS, puppet, spring } from './loom.js';
 import { eyes, passenger } from './crew.js';
-const { cos, sin, min, max, PI, hypot, atan2 } = Math;
+const { cos, sin, max, PI, hypot, atan2 } = Math;
 const gold = 0xffc32c, sun = 0xffdc59;
 const floor = -2 / SIZE;
 function bruteBody(m, body) {
@@ -12,22 +12,26 @@ function bruteBody(m, body) {
   const neck = joint('neck',body,-1.19,.15);
   ball(neck,gold,[-.33,.55,0],[.87,1.31,.92],.54,16);
   ball(neck,sun,[-1.04,1.45,0],[.88,.76,.76],-.2,20);
-  eyes(m,neck,[-1.44,1.66,.57],.188,0x955b18);
+  eyes(m,neck,[-1.44,1.66,.54],.178,0x955b18);
   rod(neck,0x8a4b1d,[[-1.84,1.33,-.22],[-1.916,1.31,0],[-1.84,1.33,.22]],.015);
   // Staggered ranks, with a bald patch under the captain’s soles.
   for (const s of sides) {
     for (let row=0;row<3;row++) for (let j=0;j<8;j++) {
       const a = j*.37-1.28, y = .89-row*.52, r = 1.14-.15*(row-1)**2;
-      const x = .13+1.86*sin(a), z = s*r*cos(a), fall = 1.15+rand()*.29;
-      leaf(body,row === 0 ? sun : gold,[x,y,z],[x+.6+.29*sin(a),y-fall,z+.51*s*cos(a)],.42,[sin(a),.55,s*cos(a)],.45);
+      const x = .13+1.86*sin(a)+.21*rand(), z = s*r*cos(a), fall = .95+rand()*.58;
+      leaf(body,row === 0 ? sun : gold,[x,y,z],[x+.43+.37*rand()+.29*sin(a),y-fall,z+(.41+.23*rand())*s*cos(a)],.42,[sin(a),.55,s*cos(a)],.45);
     }
     for (let j=0;j<6;j++) for (let row=0;row<3;row++) {
       const a = j*.5-1.16, y = 1.59-row*.43, x = -.76+.76*sin(a)+row*.27, z = s*.66*cos(a);
       leaf(neck,row ? gold : sun,[x,y,z],[x+.48+.65*sin(a),y-1.12-rand()*.3,z+s*.67*cos(a)],.35,[sin(a),.55,s*cos(a)],.46);
     }
     for (let k=0;k<5;k++) {
-      leaf(neck,sun,[-1.15,.98,k*.12*s],[-1.03+.12*k,-.45-rand()*.25,s*k*.2],.16,[-1,0,0]);
+      leaf(neck,sun,[-1.15,.98,k*.12*s],[-1.03+.12*k,-.62-rand()*.26,s*k*.18],.16,[-1,0,0]);
     }
+  }
+  for (const s of sides) for(let k=0;k<6;k++) {
+    const y = 1.14-.08*k;
+    leaf(neck,gold,[-1.51+.1*k,y,.068*k*s],[-1.32+.08*k,-.32-.097*k,s*.104*k],.15,[-1,0,0]);
   }
   const rider = joint('rider',body,-.54,1.13);
   for (const s of sides) {
@@ -53,8 +57,8 @@ function legs(m, pack) {
   for (const x of sides) for (const s of sides) {
     const id = x+':'+s, foot = joint('foot'+id), leg = joint('leg'+id);
     rod(leg,color,[[0,0,0],[.08*x,.5,0],[0,1,0]],r,r*1.25,WOOL,6,12);
-    ball(foot,color,[0,.31,0],[r*1.18,.42,r*1.16],0,12);
-    for (let i=-1;i<2;i++) ball(foot,color,[-.19,.22,.211*i],[.27,.225,.155],0,8);
+    ball(foot,color,[0,.34,0],[r*1.18,.34,r*1.16],0,12);
+    for (let i=-1;i<2;i++) ball(foot,color,[-.19,.225,.211*i],[.27,.225,.155],0,8);
     if (pack) for (let k=0;k<5;k++) for (let j=0;j<3;j++) {
       const a = tau*(k+j*.5)/5, y = .4+j*.26;
       leaf(leg,color,[.26*cos(a),y,.26*sin(a)],[.44*cos(a),y-.36,.44*sin(a)],.17,[cos(a),0,sin(a)]);
@@ -71,7 +75,7 @@ export function walker({kind}) {
   });
   const { parts:p, paint } = rig, sway = spring();
   let drag = 0;
-  const height = pack ? 2 : 2.38, stride = pack ? 2.57 : 3, riders = pack ? ['blue','green'] : ['captain'];
+  const height = pack ? 2 : 2.38, stride = pack ? 1.87 : 2.56, riders = pack ? ['blue','green'] : ['captain'];
   return {
     ...rig,
     pose(e,time) {
@@ -86,11 +90,12 @@ export function walker({kind}) {
       p.body.rotation.set(walk ? sin(phase*tau)*.055 : 0,0,-lean);
       for (const x of sides) for (const s of sides) {
         const id = x+':'+s, foot = p['foot'+id], leg = p['leg'+id];
-        const cycle = phase+(x*s>0?.5:0)+(x>0?.09:0), u = cycle-Math.floor(cycle);
+        const cycle = phase+(x*s>0?.5:0)+(x>0 ? .04 : 0), u = cycle-Math.floor(cycle);
         const h = .59, swing = max(0,(u-h)/(1-h));
         const step = !walk && e.d == null ? 0 : stride*(u-h/2 - swing*swing*(3-2*swing));
         const ax = x*(pack ? .93 : 1.23)+.15, z = s*(pack ? .69 : .86);
-        const lift = .45*sin(PI*swing)*(walk ? 1 : max(0,1-max(0,e.timer ?? 1)*5)*(e.timer < 0 ? 0 : 1));
+        const settling = e.timer >= 0 ? max(0,1-e.timer*5) : 0;
+        const lift = .45*sin(PI*swing)*(walk ? 1 : settling);
         foot.position.set(ax+step, floor+lift,z);
         const dx = ax*.9+p.body.position.x-foot.position.x, dy = y-.29-lift-ax*lean;
         leg.position.set(foot.position.x,floor+.29+lift,z);
@@ -101,16 +106,20 @@ export function walker({kind}) {
       p.neck.scale.y = 1-.07*hit;
       paint.emissive.setRGB(hit*.88,hit*.64,hit*.32);
       if (!pack) {
-        p.rider.scale.setScalar(e.crew ? 1 : .0001);
+        p.rider.scale.setScalar(e.crew ? 1.07 : .0001);
         for (const s of sides) p['cape'+s].rotation.z = .18*sin(t*6+s*.4)+.47*w;
       }
       for (let i=0;i<riders.length;i++) {
         const name = riders[i], c = p[name], sign = i ? -1 : 1;
-        if (pack) c.position.y = .57+.23*sin(t*4+3*i)+w*.33-.27*hit;
+        if (pack) c.position.y = .64+.23*sin(t*4+3*i)+w*.33-.27*hit;
         c.rotation.set(.11*sin(t*4+i),sign*peek*.36,-.41*w+.7*recoil-.24*hit);
         for (const s of sides) {
           const arm = p[name+'hand'+s];
-          arm.rotation.x = -s*((pack ? .91 : .22)+.17*sin(t*5+i)-w*1.58);
+          // Cock the throwing arm, then sweep the hand through on release.
+          const throwing = sign === s;
+          const reach = throwing ? w*(pack ? .46 : .94) : -.27*w;
+          arm.rotation.set(-s*((pack ? .48 : .16)+.16*sin(t*5+i)+reach),0,
+            throwing ? -.38*w+.98*recoil : .22*w);
         }
         const shot = p[name+'shot'], arm = p[name+'hand'+sign];
         shot.position.set(-.26,.25,.6*sign).applyQuaternion(arm.quaternion).add(arm.position);
@@ -132,7 +141,7 @@ function packBody(m, body) {
   const neck = joint('neck',body,-1.06,.11);
   rod(neck,rust,[[0,0,0],[-.54,.55,0],[-.98,1.37,0],[-1.32,1.83,0]],.61,.36,WOOL,11,12);
   ball(neck,flame,[-1.49,1.82,0],[.6,.46,.48],0,18);
-  eyes(m,neck,[-1.72,1.96,.37],.139,0x913d19);
+  eyes(m,neck,[-1.72,1.96,.348],.139,0x913d19);
   rod(neck,0x622211,[[-2.03,1.76,-.19],[-2.085,1.8,0],[-2.03,1.76,.19]],.016);
   for (let j=0;j<11;j++) {
     const a = tau*j/11;
@@ -155,6 +164,10 @@ function packBody(m, body) {
     rod(body,bark,strap,.107,.107,undefined,28,7);
     rod(body,twig,strap.map(([a,b,c])=>[a+.086,b,c]),.047,.047,undefined,28);
   }
+  for (const s of sides) {
+    rod(body,twig,[[-.94,.92,s*.5],[-1.61,.51,s*.67],[-1.82,-.16,s*.41],[-1.79,-.61,0]],.103);
+  }
+  ball(body,bark,[-1.77,-.6,0],[.125,.15,.185]);
   const bag = joint('bag',body,.42,.84);
   basket(m,bag,true);
   for (const s of sides) {
