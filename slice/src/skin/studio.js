@@ -4,7 +4,7 @@
 import * as T from 'three';
 import { hdri } from '../../tech/blockhead/hero-v2/room.js';
 
-export function studio(renderer, scene, intensity = .40) {
+export function studio(renderer, scene, intensity = .36) {
   renderer.toneMapping = T.NeutralToneMapping;
   // The direct lights still work on machines without floating point targets.
   if (!renderer.extensions.has('EXT_color_buffer_float') &&

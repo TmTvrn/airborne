@@ -165,7 +165,7 @@ function tailor() {
   map.anisotropy = bumpMap.anisotropy = 4;
   return new T.MeshPhysicalMaterial({
     map, bumpMap, bumpScale: 0.82, vertexColors: true, roughnessMap: bumpMap,
-    sheen: 0.19, sheenColor: '#ffce99', sheenRoughness: 0.86,
+    color: new T.Color(.67,.63,.62), sheen: 0.32, sheenColor: '#ffce99', sheenRoughness: 0.86,
   });
 }
 

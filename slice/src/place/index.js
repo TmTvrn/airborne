@@ -13,17 +13,17 @@ const border = (side,d,gap,y) => polar(HALF*side,d,y).add(polar(side*(HALF+PI/2)
 function canopyLight(scene) {
   scene.background = new T.Color('#ab86b8');
   scene.fog = new T.Fog('#ab86b8',53,126);
-  const sky = new T.HemisphereLight('#ecdfff','#b172a9',.68);
-  const sun = new T.DirectionalLight('#ffefd9',4.4);
+  const sky = new T.HemisphereLight('#ecdfff','#b172a9',.61);
+  const sun = new T.DirectionalLight('#ffefd9',5.05);
   sun.target.position.set(25,7,0);
-  sun.position.set(87,55,20);
+  sun.position.set(81,52,34);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048,2048);
   Object.assign(sun.shadow.camera, { left:-56, right:56, top:42, bottom:-42, near:1, far:145 });
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.bias = -.00035;
   sun.shadow.normalBias = .042;
-  const fill = new T.DirectionalLight('#e6ecff',1.55);
+  const fill = new T.DirectionalLight('#e6ecff',1.13);
   fill.position.set(-.9,.56,-1);
   scene.add(sky,sun,sun.target,fill);
 }
@@ -50,7 +50,10 @@ function carpet(scene) {
     const lit = ease(clamp(edge/15));
     const fleck = .09*sin(x*.82+z*.23)+.08*sin(z*.95-x*.23)+.06*sin(d*.31+z*.59);
     const tint = shade.clone().lerp(light, (.43+fleck)*lit);
-    tint.lerp(sun,dapple(x,z)*lit*(.72+fleck));
+    // Keep the strongest openings in the canopy around the sides. Inside
+    // the attack lane the value breaks belong to feet and warning stripes.
+    const borderLight = ease(clamp((d - REACH + 6) / 15));
+    tint.lerp(sun,dapple(x,z)*lit*(.41 + .31*borderLight + .78*fleck));
     colors.push(...tint);
     if(edge<0) p.setY(i,ease(clamp(-edge/7))*(1.65+sin(z*.48)+.69*sin(x*.83-z*.6)));
     uv.setXY(i,(x+z*.28)/6, (z-x*.28)/6);
