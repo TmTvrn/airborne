@@ -17,7 +17,7 @@ export function mold(kind) {
 
 function cut(kind,far,joints) {
   const captain=kind==='captain', blue=kind==='glider', green=!captain&&!blue;
-  const wool=KIND[kind].color, dark=captain?'#ad175f':blue?'#183990':'#495e1c';
+  const wool=green?'#829939':KIND[kind].color, dark=captain?'#ad175f':blue?'#183990':'#495e1c';
   const trim=captain?'#ff6aa4':blue?'#648cff':'#a8b845';
   const rand=makeRandom(72);
   const {part,grid,oval,cord,blade,finish}=workshop(far);
@@ -53,11 +53,12 @@ function cut(kind,far,joints) {
       cord([[i*.04,-.05,0],[i*.068,-.168,s*.018],[i*.069,-.235,-s*.043]],[.035,.026,.014],trim,4);
     }
     if (!far) cord([[0,0,.045*s],[-.03,-.048,.12*s],[-.05,-.094,.105*s]],[.037,.03,.012],wool,4);
+    const length=captain?.453:.616;
     hinge('thigh'+s,null);
-    cord([[0,0,0],[0,-.31,0],[0,-.6,0]],[captain?.122:.105,.076,.055],wool);
-    oval([0,-.6,0],[.077,.075,.072],dark,5,3);
+    cord([[0,0,0],[0,-.31,0],[0,-length,0]],[captain?.122:.119,.089,.064],wool);
+    oval([0,-length,0],[.077,.075,.072],dark,5,3);
     hinge('shin'+s,'thigh'+s);
-    cord([[0,0,0],[0,-.15,0],[0,-.6,0]],[.06,.077,.056],wool);
+    cord([[0,0,0],[0,-.15,0],[0,-length,0]],[.069,.09,.064],wool);
     hinge('foot'+s,null);
     oval([-.05,0,0],[.162,.087,.116],wool,6,4);
     if(!far) for(let i=-1;i<=1;i++) {
@@ -66,7 +67,7 @@ function cut(kind,far,joints) {
   }
 
   hinge('head');
-  const face=blue?'#f1e5d9':green?'#b5bd55':wool;
+  const face=blue?'#f1e5d9':green?'#c1c371':wool;
   const w=captain?.423:blue?.274:.258, h=captain?.392:.234;
   oval([-.052,0,0],[w*1.15,h,w],face,16,10);
   // Feather forelocks stream back from the crown. Short pink fibres roughen
@@ -74,9 +75,9 @@ function cut(kind,far,joints) {
   hinge('crest','head');
   const count=blue?10:captain?(far?13:54):(far?13:37);
   for (let i=0;i<count;i++) {
-    const a=2*PI*(i*.618034), y=cos(a), z=sin(a), k=rand(.63,1);
-    const r=blue?k*.72:captain?k*.55:k*.519;
-    const end=[blue?.45:captain?rand(.2,.52):rand(.68,1.04),y*r+(green?.08:0),z*r];
+    const a=2*PI*((blue?i/count:i*.618034)), y=cos(a), z=sin(a), k=rand(.63,1);
+    const r=blue?k*.823:captain?k*.55:k*.67;
+    const end=[blue?.45:captain?rand(.2,.52):rand(.68,1.18),y*r+(green?.08:0),z*r];
     const c=[wool,trim,wool,dark,trim][i%5];
     if(blue&&!far) cord([[.084,y*.135,z*.15],[.24,y*r*.8,z*r*.8],end,[.47,end[1]-.034,z*r*1.07]],[.068,.058,.039,.006],c,5);
     else blade([.052,y*h*.58,z*w*.6],end,far?.122:captain?.063:.078,c,[0,-z,y]);
@@ -93,15 +94,19 @@ function cut(kind,far,joints) {
 
   if (kind==='floater') {
     // Fanned bouquet with fine veins radiating from each stem socket.
-    const pods=[[-.17,1.2,-.84,.99],[-.05,1.39,.35,.74],[.65,1.03,.078,.83],[.82,1.12,-.58,.63],[.56,1.23,.53,.58]];
+    const pods=[[-.17,1.27,-.86,.87],[-.05,1.48,.35,.65],[.65,1.02,.078,.67],[.82,1.12,-.58,.57],[.56,1.26,.53,.51]];
     pods.forEach(([x,y,z,r],i)=>{
       hinge('seed'+i,'hand1');
       cord([[0,-.29,0],[0,.12,0],[x,y,z]],[.018,.026,.019],bark,4);
       if (!far) oval([x,y,z],[.065,.059,.065],bark,5,3);
       grid(far?9:22,far?1:3,(u,v)=>{
         const a=u*2*PI, b=v*r*(1+.024*sin(9*a));
-        return [x+cos(a)*b,y+.34*b+.23*sin(a)*b*(i===0?1:-1)+.33*b*cos(a)+.073*sin(PI*v),z+sin(a)*b,.56+.59*v];
-      },'#f9dec7',SAIL);
+        return [x+cos(a)*b,y+.42*b+.39*sin(a)*b*(i===0?1:-1)-.38*b*cos(a)+.073*sin(PI*v),z+sin(a)*b,.56+.59*v];
+      },'#ffe5d9',SAIL);
+      if(!far) for(let k=0;k<11;k++){
+        const a=k*2*PI/11, b=r*(1+.024*sin(9*a));
+        cord([[x,y,z],[x+cos(a)*b,y+.42*b+.39*sin(a)*b*(i===0?1:-1)-.38*b*cos(a),z+sin(a)*b]], [.012,.005],bark,3);
+      }
     });
     hinge('hand1');
     if(!far) for(let i=-1;i<=1;i++) cord([[-.04,.052*i,-.065],[-.088,.052*i,0],[-.032,.052*i,.062]],[.031,.032,.021],trim);
@@ -115,13 +120,30 @@ function cut(kind,far,joints) {
     }
     for(const y of [.14,.54]) cord([[.11,y,.22],[.35,y,.15],[.34,y,-.2],[.13,y,-.21]],.048,bark);
   }
+  if(captain&&!far) {
+    // Short clumps of loose magenta pile break the otherwise smooth silhouette.
+    for(const [body,count] of [[true,81],[false,117]]) {
+      hinge(body?'body':'head');
+      for(let i=0;i<count;i++) {
+        const a=rand(2*PI), y=rand(-.93,.93), r=Math.sqrt(1-y*y);
+        if(!body&&cos(a)<-.37&&y>-.48) continue;
+        const x=cos(a)*r, z=sin(a)*r;
+        const len=rand(.05,.147), radius=body?.339:.406;
+        grid(1,2,(u,v)=>[
+          (radius+v*len)*x+(body?0:-.052)+v*.048,
+          y*(body?.594:.389)+(body?.3:0)+(v*len)*(body?-1:y)+.013*sin(v*PI),
+          z*(radius+v*len)+(u-.5)*(.037-.032*v),.61+.71*v
+        ],i%4?trim:wool);
+      }
+    }
+  }
   if (captain) {
     hinge('body');
     for(let i=0;i<6;i++) {
       const a=i*PI/3;
-      blade([-.235,.737,0],[-.253,.737+.186*cos(a),.186*sin(a)],.056,pod,[0,-sin(a),cos(a)]);
+      blade([-.386,.603,0],[-.418,.603+.206*cos(a),.206*sin(a)],.076,pod,[0,-sin(a),cos(a)]);
     }
-    oval([-.255,.737,0],[.055,.068,.068],thread,6,4,GLASS);
+    oval([-.435,.603,0],[.055,.068,.068],thread,6,4,GLASS);
     for(const s of sides) {
       hinge('antenna'+s,'head');
       cord([[0,0,0],[.025,.263,s*.144],[.025,.43,s*.344],[0,.48,s*.613]],[.035,.024,.018,.014],wool);
@@ -130,13 +152,13 @@ function cut(kind,far,joints) {
     hinge('cape');
     const hem=(u,v)=>{
       const a=(u-.5)*PI*1.18;
-      return [(.21+.59*v)*cos(a)+.16*v,-v*(1.06+.23*cos(a)),(.246+.565*v)*sin(a)];
+      return [(.21+.59*v)*cos(a)+.16*v,-v*(1.1+.23*cos(a)),(.246+.625*v)*sin(a)];
     };
     grid(far?8:22,far?2:5,(u,v)=>[...hem(u,v),.52+.76*v],'#d47abc',SAIL);
     for(let i=0;i<5;i++) {
       const u=i/4, [x,y,z]=hem(u,1);
       cord([hem(u,0),hem(u,.56),hem(u,1)],.018,bark,4);
-      blade([x,y,z],[x,y-.227,z],.072,pod,i===2?[0,0,1]:[1,0,0]);
+      blade([x,y,z],[x,y-.227,z],.072,pod,[0,0,1]);
     }
   }
   if (blue) for(const s of sides) {
@@ -150,22 +172,23 @@ function cut(kind,far,joints) {
     }
     hinge('wing'+s);
     function wing(u,v) {
-      const rise=.173*sin(4*u)-.352*u**5, depth=.15+.93*sin(PI*u)**.77;
-      return [.134*sin(PI*u)*sin(PI*v),rise-v*depth,s*1.697*u];
+      const rise=.223*sin(3.6*u)-.33*u**5, depth=.078+.976*sin(PI*u)**.77;
+      return [.134*sin(PI*u)*sin(PI*v),rise-v*depth,s*1.592*u];
     }
-    grid(far?9:17,far?2:5,(u,v)=>[...wing(u,v),.86+.14*v],'#e9caae',SAIL);
+    grid(far?9:17,far?2:5,(u,v)=>[...wing(u,v),.86+.14*v],'#f7dbe1',SAIL);
     cord(Array.from({length:9},(_,i)=>wing(i/8,0)),.049,bark);
     for(let i=1;i<=4;i++) {
       const u=i*.2, end=wing(u,1);
       if (!far) {
         cord([wing(u,0),wing(u,.58),end],.013,bark,4);
-        for (const a of [-.013,.016]) cord([wing(u+a,-.06),[-.056,wing(u,0)[1],s*1.697*(u-a)],wing(u-a,.072)],.014,thread,4);
+        for (const a of [-.013,.016]) cord([wing(u+a,-.06),[-.056,wing(u,0)[1],s*1.592*(u-a)],wing(u-a,.072)],.014,thread,4);
       }
       if(i===2||i===3) {
         hinge('bell'+s+':'+i,'wing'+s);
         const len=i===3?.417:.207;
-        cord([end,[end[0],end[1]-len,end[2]]],.012,bark,3);
-        oval([end[0],end[1]-len*.67,end[2]],[.045,.106,.072],pod,7,4,LEAF);
+        joints.get('bell'+s+':'+i).pivot=end;
+        cord([[0,0,0],[0,-len,0]],.012,bark,3);
+        oval([0,-len*.67,0],[.045,.106,.072],pod,7,4,LEAF);
         hinge('wing'+s);
       }
     }

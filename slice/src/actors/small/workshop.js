@@ -26,10 +26,20 @@ export function paint() {
       const w = abs(u-.5), ridge = seam(w,1100)+.5*seam(8*v-w*4+lump*.23,135);
       h=.37+ridge*.38+fuzz*.7; g=.78+ridge*.24+fuzz*.72+.12*v; r=.79-ridge*.23;
     } else if (tile===SAIL) {
-      const twig = seam(u*23,170), vein = seam(u*46+lump*1.2,110);
-      const net = seam(v*19+grain(u*24,v*18)*.53,170);
+      // Irregular branching cell edges over the ribs of each membrane.
+      const px=u*15, py=v*12;
+      let first=10, second=10;
+      for(let k=-1;k<=1;k++) for(let l=-1;l<=1;l++) {
+        const a=Math.floor(px)+k, b=Math.floor(py)+l;
+        const dx=a+.5+.41*grain(a,b)-px, dy=b+.5+.41*grain(a+63,b+4)-py;
+        const dist=dx*dx+dy*dy;
+        if(dist<first) { second=first; first=dist; }
+        else if(dist<second) second=dist;
+      }
+      const twig=seam(u*13+.31*lump,250), vein=Math.exp(-22*(second-first));
+      const net=seam(v*7+grain(u*9,v*8)*.91,230);
       h=.3+.45*twig+.14*(vein+net)+.3*fuzz;
-      g=.95-.51*twig-.22*(vein+net)+.44*fuzz;
+      g=1-.33*twig-.35*(vein+net)+.44*fuzz;
       r=.67+fuzz; alpha = .8+fuzz+twig+vein+net;
     } else if (tile===GLASS) { h=.5; r=.18; g=1; }
     color.set([channel(g),channel(g),channel(g),channel(alpha)],i*4);
@@ -43,8 +53,9 @@ export function paint() {
   }
   const map=texture(color), bumpMap=texture(relief);
   map.colorSpace=T.SRGBColorSpace;
-  return cloth = new T.MeshStandardMaterial({map,bumpMap,bumpScale:.012,roughnessMap:bumpMap,
+  cloth = new T.MeshStandardMaterial({map,bumpMap,bumpScale:.012,roughnessMap:bumpMap,
     roughness:1, vertexColors:true, side:T.DoubleSide, alphaTest:.61});
+  return cloth;
 }
 
 // Parts are modelled in their own hinge coordinates. Skin each point rigidly to
