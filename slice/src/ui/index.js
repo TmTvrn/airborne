@@ -1,26 +1,97 @@
-// Everything with words: title, health, acid, messages, pause, results. Gray stand-in.
-// makeUi({ root, go }) → { on(event, world), draw(world, dt) }. `go` has start(), pause(on) and quit().
+// Screens consume simulation events. They never advance the game or arm a weapon.
 import { HEALTH } from '../core/config.js';
+import { ACTS } from '../sim/acts.js';
+import { scenery, logo } from './scenery.js';
+import { style } from './style.js';
+
+const button = (action, label) => `<button type="button" data-do="${action}">${label}</button>`;
+const controls = `<div class="controls">
+  <p><b>Hold left mouse</b> Spray acid at flyers</p>
+  <p><b>Hold right or Space</b> Release goop on the ground</p>
+  <p><b>Hold F</b> Vacuum small ones to refill acid</p>
+  <p><b>Esc or P</b> Pause</p>
+</div>`;
+const screen = (at, content, actions) => `<section class="${at}" hidden>
+  ${at === 'title' ? scenery() : ''}<div class="menu">${content}<div class="actions">${actions}</div></div>
+</section>`;
+const meter = (id, name) => `<div class="bar"><span>${name}</span><div class="track"><i id="${id}"></i></div></div>`;
+
+function threat(w) {
+  if (w.throws.some(x => x.bomb && x.v.x < 0)) return 'Bomb incoming!';
+  if (w.foes.some(e => e.load === 'bomb' && e.wind > 0)) return 'Bomb above!';
+  if (w.foes.some(e => e.s === 'dive' || (e.s === 'warn' && e.wind > 0))) return 'Glider dive!';
+  if (w.foes.some(e => e.s === 'tell' && e.wind > .45 && e.d <= 10)) return 'Hold F to vacuum!';
+  if (w.nose.dry) return 'Acid refilling';
+  return '';
+}
+
 export function makeUi({ root, go }) {
-  root.innerHTML = `<style>
-    #ui{position:fixed;inset:0;color:#f3ead6;font:500 18px/1.35 "Trebuchet MS",sans-serif;pointer-events:none;text-shadow:0 2px 10px #0d0f22}
-    #ui section{position:absolute;inset:0;display:none;place-content:center;text-align:center;gap:14px;background:#0d0f2266;pointer-events:auto}#ui section.on{display:grid}
-    #ui h1{font-size:72px;margin:0;line-height:1}#ui p{margin:0}#ui button{font:700 22px "Trebuchet MS",sans-serif;padding:12px 34px;border:0;border-radius:12px;background:#b8f23c;color:#0d0f22;cursor:pointer;justify-self:center}
-    #hud{position:absolute;left:24px;bottom:22px;display:none}#hud.on{display:block}#hp{display:flex;gap:6px;margin-bottom:8px}#hp i{width:26px;height:26px;border-radius:50% 50% 50% 8px;background:#b8f23c}#hp i.out{background:#ffffff26}#wet{width:186px;height:10px;border-radius:9px;background:#ffffff26;overflow:hidden}#wet b{display:block;height:100%;background:#b8f23c;transform-origin:left}
-    #say{position:absolute;inset:16% 0 auto;text-align:center;font-size:42px;font-weight:700}#ow{position:absolute;inset:0;box-shadow:inset 0 0 120px 30px #ff2d2d;opacity:0}</style>
-    <div id="ow"></div><div id="hud"><div id="hp">${'<i></i>'.repeat(HEALTH)}</div><div id="wet"><b></b></div></div><div id="say"></div>
-    <section data-at="title"><h1>Airborne</h1><p>Left mouse: acid, for the air. Right mouse or Space: goop, for the ground. F: vacuum, for small ones up close.</p><button data-do="start">Break in</button></section>
-    <section data-at="pause"><h1>Paused</h1><button data-do="resume">Go on</button></section>
-    <section data-at="won"><h1>All eaten</h1><p class="sum"></p><button data-do="start">Again</button></section>
-    <section data-at="lost"><h1>They drove you out</h1><p class="sum"></p><button data-do="start">Again</button></section>`;
-  root.id = 'ui'; const $ = (s) => root.querySelector(s), all = (s) => [...root.querySelectorAll(s)]; let left = 0, shown = '';
-  root.addEventListener('click', (e) => { const d = e.target.dataset.do; if (d === 'start') go.start(); if (d === 'resume') go.pause(false); });
-  const say = (t) => { $('#say').textContent = t; left = 2; };
+  root.id = 'ui';
+  const again = button('start', 'Again');
+  root.innerHTML = `<style>${style}</style>
+    <div id="hud" hidden>
+      <div class="hurt"></div>
+      <div class="vitals"><div id="hp">${'<i>♥</i>'.repeat(HEALTH)}</div>${meter('wet','Acid')}</div>
+      <div class="wave"></div>
+      <div class="charge">${meter('goop','Goop')}</div>
+      <div class="alarm" hidden></div><div class="notice" hidden></div>
+    </div>
+    ${screen('title', logo(), button('start','Break in') + button('help','How to play'))}
+    ${screen('help', '<h2>How to play</h2>' + controls, button('start','Break in') + button('back','Back'))}
+    ${screen('pause', '<h2>Paused</h2>' + controls, button('resume','Resume') + button('start','Restart'))}
+    ${screen('won', '<h2>Stuffed!</h2><p class="sum"></p>', again)}
+    ${screen('lost', '<h2>Carried away!</h2><p class="sum"></p>', again)}`;
+  const $ = s => root.querySelector(s);
+  const screens = [...root.querySelectorAll('section')], hearts = [...$('#hp').children];
+  const hud = $('#hud'), alarm = $('.alarm'), note = $('.notice'), hurt = $('.hurt');
+  const acid = $('#wet'), goop = $('#goop'), wave = $('.wave');
+  let shown = '', help = false, left = 0;
+
+  function show(at) {
+    if (at === shown) return;
+    shown = at;
+    hud.hidden = at !== 'play';
+    for (const s of screens) s.hidden = !s.classList.contains(at);
+    if (hud.hidden) $('section:not([hidden]) button').focus({ preventScroll:true });
+  }
+  root.addEventListener('click', e => {
+    const action = e.target.closest('button')?.dataset.do;
+    if (!action) return;
+    help = action === 'help';
+    if (action === 'start') go.start();
+    else if (action === 'resume') go.pause(false);
+    else show(help ? 'help' : 'title');
+  });
+  root.addEventListener('keydown', e => {
+    if (help && e.code === 'Escape') { help = false; show('title'); }
+  });
+  function say(text) {
+    note.textContent = text;
+    note.hidden = false;
+    left = 2;
+  }
   return {
-    on(e, w) { if (e.type === 'act') say(e.name); if (e.type === 'breath') say('Quiet'); if (e.type === 'won' || e.type === 'lost') for (const s of all('.sum')) s.textContent = `${w.stats.eaten} swallowed, ${w.stats.melted} melted, hit ${w.stats.hits} times`; },
-    draw(w, dt, paused) {
-      const at = paused ? 'pause' : w.state; if (at !== shown) { shown = at; for (const s of all('section')) s.classList.toggle('on', s.dataset.at === at); $('#hud').classList.toggle('on', w.state === 'play'); }
-      all('#hp i').forEach((p, i) => p.classList.toggle('out', i >= w.health)); $('#wet b').style.transform = `scaleX(${w.nose.wet})`; $('#ow').style.opacity = w.hurt * 0.8; if (left > 0 && (left -= dt) <= 0) $('#say').textContent = '';
+    on(e,w) {
+      if (e.type === 'start') { help = false; left = 0; note.hidden = true; }
+      if (e.type === 'act') say(e.name);
+      if (e.type === 'breath') say('Catch your breath');
+      if (e.type === 'won' || e.type === 'lost') {
+        const { eaten, melted, hits } = w.stats;
+        $('.' + e.type + ' .sum').textContent = `${eaten} swallowed · ${melted} melted · ${hits} hits taken`;
+      }
+    },
+    draw(w,dt,paused) {
+      show(paused ? 'pause' : help && w.state === 'title' ? 'help' : w.state);
+      if (hud.hidden) return;
+      if (left > 0 && (left -= dt) <= 0) note.hidden = true;
+      const label = `Wave ${w.act + 1} / ${ACTS.length}`;
+      if (wave.textContent !== label) wave.textContent = label;
+      const warning = threat(w);
+      if (alarm.textContent !== warning) { alarm.textContent = warning; alarm.hidden = !warning; }
+      hearts.forEach((el,i) => el.classList.toggle('out', i >= w.health));
+      acid.style.transform = `scaleX(${w.nose.wet})`;
+      goop.style.transform = `scaleX(${w.nose.charge})`;
+      hurt.style.opacity = w.hurt * .8;
     },
   };
 }
