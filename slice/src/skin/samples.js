@@ -1,10 +1,12 @@
 import * as T from 'three';
 import { skin, surfaces } from './index.js';
+import { studio } from './studio.js';
 
 const scene = new T.Scene(), rows = Math.ceil(surfaces.length / 2);
 const w = 24, h = rows * 3, camera = new T.OrthographicCamera(-w/2,w/2,h/2,-h/2,.1,100);
 camera.position.z = 20;
 const renderer = new T.WebGLRenderer({ antialias:true });
+studio(renderer, scene);
 renderer.setClearColor('#20182c');
 const names = document.getElementById('names');
 document.body.append(renderer.domElement);

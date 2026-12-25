@@ -26,4 +26,4 @@ export const REACH = 36; // how far acid goes
 export const HEALTH = 6;
 export const MOST = 48; // enemies at once
 export const SIZE = 1.45; // drawn scale of an enemy
-export const CAMERA = { at: [-17, 21, 22], to: [18, 4.2, -1.5], fov: 64 }; // over the shoulder, wide enough for the whole cone. Settled.
+export const CAMERA = { at: [-18, 24, 16], to: [20, 6.5, 9.25], fov: 63 }; // Fixed shoulder shot at 16:9. Leave room for the far right approach.

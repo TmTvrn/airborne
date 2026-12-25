@@ -1,16 +1,19 @@
 // Puts everybody on stage and keeps bodies in step with the rules.
 import * as T from 'three';
 import { CAMERA } from './core/config.js';
+import { frameCamera } from './core/framing.js';
 import { clamp } from './core/math.js';
 import { twos } from './sim/world.js';
 import { makeActor } from './actors/index.js';
 import { makeHero } from './hero/index.js';
 import { makePlace } from './place/index.js';
+import { studio } from './skin/studio.js';
 import { makeFx } from './fx/index.js';
 export function makeView(canvas) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(CAMERA.fov, 1, 0.5, 260), ctx = { scene, renderer }, place = makePlace(ctx), hero = makeHero(ctx), fx = makeFx(ctx), bodies = new Map(); scene.add(hero.root);
-  const size = (w, h, ratio = 1) => { renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = CAMERA.fov + clamp(1.5 - camera.aspect) * 26; camera.updateProjectionMatrix(); };
+  studio(renderer, scene);
+  const size = (w, h, ratio = 1) => { renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); frameCamera(camera, w / h); };
   const still = () => { camera.position.set(...CAMERA.at); camera.lookAt(...CAMERA.to); camera.updateMatrixWorld(); }; still();
   return {
     renderer, scene, camera, size, bodies, on: (e, w) => fx.on(e, w),
