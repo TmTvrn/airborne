@@ -36,6 +36,53 @@ const recipes = {
     const h = .27 * bark - .15 * split + .12 * noise(x, v, 108, 14) + .07 * fuzz;
     return [.87 + h * .43 + dye * .08, .55 + h, .79 - h * .38];
   },
+  moss(u, v, dye, fuzz) {
+    const pad = noise(u, v, 19) * .25 + noise(u, v, 43) * .22;
+    const pile = .21 * noise(u, v, 95) + .12 * fuzz;
+    const h = pad + pile, dirt = clamp(-pad * 4);
+    return [.9 + .24 * h + .1 * dye - .13 * dirt, .5 + h, .92 - .1 * pile];
+  },
+  feather(u, v, dye, fuzz) {
+    const x = abs(u - .5), shaft = clamp(1 - x * 46);
+    const line = v - .77 * x - .74 * x*x + .009 * dye;
+    const split = clamp(9 * wave(13 * line) - 8) * x;
+    const h = .46 * shaft + .14 * wave(53 * line) + .04 * fuzz - .33 * split;
+    return [.91 + .29 * h + .05 * dye - .32 * split, .39 + h, .62 - .35 * h];
+  },
+  wicker(u, v, dye, fuzz) {
+    const x = 10 * u + .018 * dye, y = 14 * v + .025 * dye;
+    const across = (Math.floor(x) + Math.floor(y)) % 2 === 0;
+    const [a,b] = across ? [y,x] : [x,y];
+    const ramp = clamp((1 - wave(a)) * 8);
+    const h = ramp * (.45 - .14 * wave(b) - .045 * wave(a * 6) + .06 * fuzz);
+    return [.54 + .67 * h + .085 * dye, .19 + h, .85 - .44 * h];
+  },
+  leather(u, v, dye, fuzz) {
+    const ridge = noise(u, v, 68, 49), pore = clamp(-2 * ridge - .63);
+    const crease = clamp(-noise(u, v, 9, 15) * 2 - .65);
+    const h = .2 * ridge - .08 * pore - .23 * crease + .075 * fuzz;
+    return [.88 + .3 * h + .06 * dye, .56 + h, .57 - .36 * h];
+  },
+  hide(u, v, dye, fuzz) {
+    // Pinched joint with stitches drawn across it, dark at each needle hole.
+    const [value,base,rough] = recipes.leather(u, v, dye, fuzz);
+    const x = abs(u - .5 - .007 * dye), y = 16 * (v + .075 * x);
+    const seam = clamp(1 - 30 * x), lip = clamp(1 - 43 * abs(x - .027));
+    const point = clamp(1 - 55 * abs(x - .059)) * clamp(1.4 * wave(y));
+    const thread = clamp(3 * wave(y) - 1.9) * clamp(5.6 - x * 100);
+    const edge = .07 * lip - .32 * seam - .34 * point;
+    return [mix(value + edge, 1, thread), base + edge + .41 * thread, mix(rough - edge, .9, thread)];
+  },
+  resin(u, v, dye, fuzz) {
+    const scuff = clamp(2 * noise(u, v, 152, 8) - 1.45) * clamp(dye);
+    return [1 - .2 * scuff, .5 + .006 * fuzz - .08 * scuff, .13 + .49 * scuff];
+  },
+  wax(u, v, dye, fuzz) {
+    const wax = noise(u + .018 * dye, v, 11, 3);
+    const dimple = clamp(-4 * noise(u, v, 39) - 3.1);
+    const h = .11 * wax - .14 * dimple + .02 * fuzz;
+    return [.94 + h * .43 + dye * .045, .5 + h, .41 - .7 * h];
+  },
 };
 
 export const surfaces = Object.keys(recipes);
@@ -70,7 +117,12 @@ export function skin(kind, tint = 0xffffff) {
   const color = new T.Color(tint), key = kind + ':' + color.getHexString();
   if (!sheets.has(kind)) sheets.set(kind, bake(kind));
   if (!paints.has(key)) {
-    const material = new T.MeshStandardMaterial({ ...sheets.get(kind), color });
+    const params = { ...sheets.get(kind), color };
+    // Alpha glass allows a moving passenger behind the window in the same render pass.
+    if (kind === 'resin') Object.assign(params, { transparent:true, depthWrite:false, opacity:.27 });
+    const material = kind === 'wool' || kind === 'feather'
+      ? new T.MeshPhysicalMaterial({ ...params, sheen:.35, sheenColor:color, sheenRoughness:.76 })
+      : new T.MeshStandardMaterial(params);
     material.name = key;
     paints.set(key, material);
   }

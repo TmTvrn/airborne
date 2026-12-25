@@ -18,7 +18,7 @@ for(let i=0;i<pos.count;i++) {
 }
 leaf.computeVertexNormals();
 const shapes = [new T.SphereGeometry(1.05,56,32), new T.BoxGeometry(1.85,2.3,.18), leaf];
-const tints = ['#c281ba','#87b859','#bb7855'];
+const tints = ['#c281ba','#87b859','#bb7855','#99b361','#487fc6','#df9b54','#b86645','#46a3ab','#d7e8fc','#ffbf66'];
 surfaces.forEach((kind,i) => {
   const label = document.createElement('b');
   label.textContent = kind;
