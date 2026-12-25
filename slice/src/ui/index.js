@@ -1,7 +1,7 @@
 // Screens consume simulation events. They never advance the game or arm a weapon.
 import { HEALTH } from '../core/config.js';
 import { ACTS } from '../sim/acts.js';
-import { scenery, logo } from './scenery.js';
+import { scenery, logo, paintTitle } from './scenery.js';
 import { style } from './style.js';
 
 const button = (action, label) => `<button type="button" data-do="${action}">${label}</button>`;
@@ -31,16 +31,17 @@ export function makeUi({ root, go }) {
   root.innerHTML = `<style>${style}</style>
     <div id="hud" hidden>
       <div class="hurt"></div>
-      <div class="vitals"><div id="hp">${'<i>♥</i>'.repeat(HEALTH)}</div>${meter('wet','Acid')}</div>
-      <div class="wave"></div>
-      <div class="charge">${meter('goop','Goop')}</div>
-      <div class="alarm" hidden></div><div class="notice" hidden></div>
+      <div class="vitals patch"><div id="hp">${'<i>♥</i>'.repeat(HEALTH)}</div>${meter('wet','Acid')}</div>
+      <div class="wave patch"></div>
+      <div class="charge patch">${meter('goop','Goop')}</div>
+      <div class="alarm patch" hidden></div><div class="notice patch" hidden></div>
     </div>
     ${screen('title', logo(), button('start','Break in') + button('help','How to play'))}
     ${screen('help', '<h2>How to play</h2>' + controls, button('start','Break in') + button('back','Back'))}
     ${screen('pause', '<h2>Paused</h2>' + controls, button('resume','Resume') + button('start','Restart'))}
     ${screen('won', '<h2>Stuffed!</h2><p class="sum"></p>', again)}
     ${screen('lost', '<h2>Carried away!</h2><p class="sum"></p>', again)}`;
+  paintTitle(root);
   const $ = s => root.querySelector(s);
   const screens = [...root.querySelectorAll('section')], hearts = [...$('#hp').children];
   const hud = $('#hud'), alarm = $('.alarm'), note = $('.notice'), hurt = $('.hurt');
