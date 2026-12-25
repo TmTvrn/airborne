@@ -1,0 +1,76 @@
+import * as T from 'three';
+import { YOU } from '../core/config.js';
+import { V, UP, PI, sin, cos, clamp, sqrt } from '../core/math.js';
+import { jelly, puddle } from './forms.js';
+
+export function liquid(batch) {
+  const p = V(), dir = V(), tint = new T.Color();
+  const drop = batch('drops', 640, new T.IcosahedronGeometry(1, 1), jelly());
+  const ball = batch('goop', 24, new T.SphereGeometry(1, 20, 14), jelly());
+  const gel = jelly();
+  gel.vertexColors = true;
+  const pool = batch('puddles', 24, puddle(), gel);
+  const aim = batch('landing', 1, new T.TorusGeometry(.97,.033,6,64).rotateX(-PI/2), jelly());
+
+  function shot(s) {
+    const { r, t, big, v } = s;
+    dir.copy(v).normalize();
+    if (!big) {
+      // A taut head, a thinning string, then a detached pearl as the acid starts falling.
+      const stretch = Math.min(1, t * 34) * Math.min(1, v.length()/66);
+      drop(s.p, r, 2.6*r, r, YOU, dir);
+      const len = 3.7 * stretch;
+      p.copy(s.p).addScaledVector(dir, -len*.5);
+      drop(p, r*.45, len*.53, r*.45, '#95ce11', dir);
+      p.copy(s.p).addScaledVector(dir, -len);
+      drop(p, r*.6, r, r*.6, '#9bcd26', dir);
+      return;
+    }
+    const k = 1.19 + .16 * sin(21*t) + .12 * Math.min(1, v.length()/40);
+    const width = r / sqrt(k);
+    ball(s.p, width, r*k, width, '#b4e810', dir);
+    // Small air pockets creep around the outside as the lump rolls.
+    for (let i = 0; i < 9; i++) {
+      const a = 2.4*i + t*4, y = .19*i - .76, w = sqrt(1-y*y)*width*.95;
+      p.set(w*cos(a), y*r*k, w*sin(a)).applyQuaternion(rotation.setFromUnitVectors(UP, dir)).add(s.p);
+      const b = r * (.07 + .06 * (1+sin(i*3.5)));
+      drop(p,b,b,b, i%3 ? '#d4f83b' : '#f4ff9c');
+    }
+    for (let i = 1; i <= 3; i++) {
+      const b = width * (.31 - .075*i);
+      p.copy(s.p).addScaledVector(dir, -r*(1.26 + i*.63));
+      p.y -= i*i*.04;
+      drop(p,b,b*1.6,b, YOU, dir);
+    }
+  }
+  const rotation = new T.Quaternion();
+  function draw(w) {
+    for (const s of w.shots) shot(s);
+    for (const s of w.splats) {
+      // Don't shrink the sticky footprint while the simulation still slows runners.
+      const fade = clamp(s.t-5), height = .24 + .22*Math.exp(-5*s.t)*(1+sin(26*s.t));
+      tint.set(0xffffff).multiplyScalar(1-.66*fade);
+      const angle = s.p.x + 2*s.p.z;
+      pool(s.p, s.r, height*(1-.72*fade), s.r, tint, null, angle);
+      for (let i = 0; i < 11; i++) {
+        const a = angle + i*2.4, d = s.r*(i%3 ? .91 : .48);
+        const b = (.18+.14*sin(1.6*i)) * (1-.85*fade);
+        p.set(s.p.x+d*cos(a), s.p.y+height*.58, s.p.z+d*sin(a));
+        drop(p, b*1.3, b*(1+.21*sin(w.t*6+i)), b, YOU);
+      }
+    }
+    const n = w.nose;
+    if (!n.charge) return;
+    const r = 3 + n.charge*4.2;
+    p.copy(n.land);
+    if (p.y < 1.2) p.y = .44;
+    aim(p,r,r,r,YOU);
+    for (let i = 0; i < 25; i++) {
+      const a = i * 2.4 + w.t*.32, d = r*(.97+.05*sin(9*i));
+      const b = .09 + .09 * (1+cos(4*i));
+      dir.set(p.x+d*cos(a), p.y, p.z+d*sin(a));
+      drop(dir,b,b,b,'#daff60');
+    }
+  }
+  return { draw, drop };
+}
