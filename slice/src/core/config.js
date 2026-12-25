@@ -1,0 +1,29 @@
+// Everything two owners need to agree on. Change it only with the director.
+// Units: 1 = one small creature's head height. y up from the ground, the player looks along +x, enemies come from +x and face -x.
+
+// Four colors mean something and never decorate.
+export const YOU = '#b8f23c'; // glowing lime: goop and acid, always the brightest thing
+export const RED = '#ff2f2f'; // this part can hurt
+export const AMBER = '#ffae1a'; // about to hurt
+export const BONE = '#f3ead6'; // safe, neutral, words
+export const ROOM = { near: '#2a1044', mid: '#59298a', far: '#8a69c2', floor: '#47206e' }; // one purple family, dark near, pale far
+
+// The cast. `size` is the hit radius. Colors are the ones of the approved picture, one per kind.
+export const KIND = {
+  floater: { name: 'Floater', color: '#6f9e34', hp: 1, size: 1.4, small: true, fly: true }, // dangles from dandelion seeds
+  runner: { name: 'Runner', color: '#6f9e34', hp: 1, size: 1.4, small: true }, // the floater after landing
+  captain: { name: 'Captain', color: '#ff4fa8', hp: 1, size: 1.4, small: true }, // leads a squad, rides the brute
+  glider: { name: 'Glider', color: '#4a86ff', hp: 3, size: 2.1, fly: true }, // dives on wings it built itself
+  brute: { name: 'Brute', color: '#ffd23c', hp: 14, size: 3 }, // walking shield in a coat of leaves
+  packer: { name: 'Packer', color: '#ff7a33', hp: 12, size: 2.7 }, // four legs, basket, crew
+  dragon: { name: 'Dragon', color: '#2fe0d0', hp: 20, size: 3.5, fly: true }, // carries a basket of floaters or a bomb
+};
+export const SMALL = Object.keys(KIND).filter((k) => KIND[k].small);
+
+export const HALF = 1; // half the angle of the cone, in radians: 115 degrees in all. The owner asked for twice the first width.
+export const FAR = 58; // where they appear
+export const REACH = 36; // how far acid goes
+export const HEALTH = 6;
+export const MOST = 48; // enemies at once
+export const SIZE = 1.45; // drawn scale of an enemy
+export const CAMERA = { at: [-17, 21, 22], to: [18, 4.2, -1.5], fov: 64 }; // over the shoulder, wide enough for the whole cone. Settled.

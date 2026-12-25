@@ -1,0 +1,12 @@
+{
+  "name": "airborne-slice",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test test/*.test.mjs",
+    "check": "npm test && npm run build && node look.cjs smoke"
+  },
+  "dependencies": { "three": "0.170.0" },
+  "devDependencies": { "esbuild": "^0.28.2" }
+}
