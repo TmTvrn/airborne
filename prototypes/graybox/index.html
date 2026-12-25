@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Airborne gray box</title>
+<meta name="claude:search" content="A playable 3D gray-box test for a game. A huge creature with a long snout sprays acid and lobs goop at waves of small flying, falling and marching creatures that come at it through a cone of space. Buttons change the camera, the attack, the colour of the place, and a black-and-white check.">
+<style>
+:root{color-scheme:dark;--bone:#f3ead6;--you:#b8f23c;--ink:#0d0f22}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--ink);color:var(--bone);font:500 16px/1.35 "Avenir Next","Trebuchet MS","Segoe UI",sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:crosshair;touch-action:none}
+canvas.grey{filter:grayscale(1)}
+#bar{position:fixed;inset:12px 12px auto;display:flex;flex-wrap:wrap;gap:8px 14px;pointer-events:none}
+fieldset{pointer-events:auto;border:0;margin:0;padding:0;display:flex;background:#0d0f22cc;border-radius:12px;overflow:hidden}
+legend{position:absolute;clip-path:inset(50%);width:1px;height:1px}
+button{font:inherit;color:var(--bone);background:none;border:0;min-height:44px;padding:0 14px;cursor:pointer;touch-action:manipulation}
+button:hover{background:#ffffff1c}
+button[aria-pressed=true]{background:var(--bone);color:var(--ink)}
+button:focus-visible{outline:3px solid var(--you);outline-offset:-3px}
+#low{position:fixed;inset:auto 16px 14px;display:flex;justify-content:space-between;align-items:end;gap:16px;pointer-events:none}
+#you{display:grid;gap:7px}
+#pips{display:flex;gap:5px}
+#pips i{width:22px;height:22px;border-radius:50% 50% 50% 8px;background:var(--you)}
+#pips i.out{background:#ffffff26}
+#wet{width:157px;height:9px;border-radius:9px;background:#ffffff26;overflow:hidden}
+#wet b{display:block;height:100%;background:var(--you);transform-origin:left}
+#wet.dry b{background:var(--bone)}
+#help{margin:0;text-align:right;text-shadow:0 1px 4px var(--ink)}
+#help b{color:var(--you);font-weight:700}
+#pads{display:none;gap:10px;pointer-events:auto}
+#pads button{width:76px;height:76px;border-radius:50%;padding:0;background:#0d0f22cc;border:3px solid var(--you)}
+@media(pointer:coarse){#pads{display:flex}#help{display:none}}
+.tag{position:fixed;left:0;top:0;padding:1px 8px;border-radius:8px;background:#0d0f22cc;font-size:14px;white-space:nowrap;pointer-events:none;will-change:transform}
+#say{position:fixed;inset:38% 16px auto;text-align:center;font-size:clamp(24px,4vw,40px);font-weight:700;line-height:1.1;text-shadow:0 2px 14px var(--ink);pointer-events:none}
+#say small{display:block;font-size:17px;font-weight:500;margin-top:8px}
+#hurt{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 120px 30px #ff2d2d;opacity:0}
+@media(max-width:560px){#help{display:none}}
+@media(max-width:700px){button{padding:0 10px;font-size:14px}#bar{gap:6px}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="view" aria-label="The game"></canvas>
+<div id="hurt"></div>
+<div id="bar">
+  <fieldset id="views"><legend>Camera</legend></fieldset>
+  <fieldset id="acts"><legend>What attacks</legend></fieldset>
+  <fieldset id="rooms"><legend>Colour of the place</legend></fieldset>
+  <fieldset><legend>Checks</legend><button id="grey" aria-pressed="false">Black and white</button><button id="names" aria-pressed="true">Names</button></fieldset>
+</div>
+<div id="tags"></div>
+<div id="say" role="status">Loading</div>
+<div id="low">
+  <div id="you"><div id="pips" aria-label="Health"></div><div id="wet" aria-label="Acid left"><b></b></div></div>
+  <p id="help"><b>Hold left mouse</b> acid, for the air<br><b>Hold right mouse or Space</b> goop, for the ground<br><b>F</b> paw, for anyone at your feet</p>
+  <div id="pads"><button id="pGoop">Goop</button><button id="pPaw">Paw</button></div>
+</div>
+<script type="module">
+import * as T from 'three';
+
+// ---------------------------------------------------------------- settings
+// Four colours mean something and never decorate: green is you, red hurts, amber is about to hurt, bone is safe.
+const YOU = '#b8f23c', RED = '#ff2f2f', AMBER = '#ffae1a', BONE = '#f3ead6';
+// Everybody else has a colour of their own, all brighter than any room.
+const KIND = {
+  carrier: { name: 'Carrier', color: '#35e6e0', hp: 20, r: 3.5 },
+  drifter: { name: 'Drifter', color: '#ff74c8', hp: 1, r: 1.5 },
+  marcher: { name: 'Marcher', color: '#ff74c8', hp: 1, r: 1.4 },
+  crawler: { name: 'Crawler', color: '#6fa0ff', hp: 14, r: 2.9 },
+  spitter: { name: 'Spitter', color: '#cda0ff', hp: 13, r: 2.6 },
+  diver: { name: 'Diver', color: '#ffffff', hp: 4, r: 2.1 },
+};
+// One family per place: dark up close, pale far away.
+const ROOMS = {
+  Indigo: { near: '#171a48', mid: '#2b3080', far: '#5560ad', floor: '#262b70' },
+  Plum: { near: '#35103f', mid: '#5b2069', far: '#93569c', floor: '#4a1a58' },
+  Lagoon: { near: '#06323b', mid: '#0d525c', far: '#4b8f94', floor: '#0b4650' },
+};
+const VIEWS = {
+  'Side stage': { at: [23, 21, 62], to: [22.5, 10, 0], fov: 41 },
+  'Shoulder': { at: [-14, 18, 20], to: [21, 6.5, -2.5], fov: 54 },
+  'High': { at: [7, 50, 37], to: [21.5, 3, -1], fov: 46 },
+};
+// What arrives, as [seconds, kind, how many]. "Everything" follows the order of the 2D game, squeezed into 80 seconds.
+const ACTS = {
+  'Everything': { loop: 78, list: [[0, 'carrier', 2], [5, 'carrier', 2], [9, 'rush', 5], [13, 'carrier', 2], [15, 'crawler', 2], [20, 'carrier', 3], [24, 'rush', 7], [28, 'spitter', 2], [31, 'carrier', 2], [35, 'crawler', 2], [38, 'diver', 2], [41, 'carrier', 3], [45, 'rush', 8], [48, 'diver', 3], [50, 'spitter', 2], [54, 'carrier', 4], [57, 'crawler', 3], [60, 'rush', 9], [63, 'diver', 3], [66, 'spitter', 3], [69, 'carrier', 4]] },
+  'Airdrop': { loop: 15, list: [[0, 'carrier', 3], [5, 'carrier', 2], [8, 'spitter', 2], [11, 'carrier', 3]] },
+  'Ground push': { loop: 16, list: [[0, 'crawler', 3], [2, 'rush', 7], [7, 'rush', 9], [10, 'crawler', 2], [12, 'rush', 7]] },
+  'Dive': { loop: 12, list: [[0, 'diver', 2], [3, 'diver', 3], [5, 'spitter', 2], [8, 'diver', 4]] },
+};
+const HALF = 0.5, FAR = 58, REACH = 36, SIZE = 1.45, MAX = 48, HEALTH = 6;
+
+// ---------------------------------------------------------------- helpers
+const $ = (id) => document.getElementById(id);
+const { sin, cos, max, min, abs, PI, hypot, floor, exp } = Math;
+const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
+const clamp = (x, a = 0, b = 1) => min(b, max(a, x)), mix = (a, b, t) => a + (b - a) * t, ease = (t) => t * t * (3 - 2 * t);
+const rnd = (a = 1, b) => (b === undefined ? Math.random() * a : a + Math.random() * (b - a));
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const mat = (color, o = {}) => new T.MeshStandardMaterial({ color, roughness: .75, flatShading: true, ...o });
+const mesh = (geo, m, parent, x = 0, y = 0, z = 0) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; parent?.add(o); return o; };
+
+const canvas = $('view');
+const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(min(devicePixelRatio, 1.75));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
+const scene = new T.Scene(), camera = new T.PerspectiveCamera(45, 1, .5, 260);
+scene.fog = new T.Fog('#000', 30, 125);
+const sky = new T.HemisphereLight('#ffffff', '#555577', 1.5), sun = new T.DirectionalLight('#fff3dc', 2.6);
+sun.position.set(2, 46, 26); sun.target.position.set(22, 0, 0); sun.castShadow = true;
+sun.shadow.mapSize.set(1536, 1536); Object.assign(sun.shadow.camera, { left: -42, right: 42, top: 42, bottom: -42, far: 110 }); sun.shadow.bias = -.002;
+scene.add(sky, sun, sun.target);
+
+// ---------------------------------------------------------------- the place: a horn that opens away from you
+const mNear = mat('#000'), mMid = mat('#000'), mFloor = mat('#000', { flatShading: false }), mBone = new T.MeshBasicMaterial({ color: BONE });
+{
+  const fan = new T.Shape(), wide = HALF + .1; fan.moveTo(-9, 0);
+  for (let i = 0; i <= 28; i++) { const a = mix(-wide, wide, i / 28); fan.lineTo(cos(a) * 74, sin(a) * 74); }
+  const g = new T.ExtrudeGeometry(fan, { depth: 5, bevelEnabled: false }); g.rotateX(PI / 2);
+  const f = mesh(g, mFloor, scene); f.receiveShadow = true; f.castShadow = false;
+  const edge = (a, w = .12) => mesh(new T.BoxGeometry(66, .12, w), mBone, scene, cos(a) * 37, .07, sin(a) * 37).rotation.y = -a;
+  edge(HALF); edge(-HALF);
+  for (const r of [14, 28, 42, 56]) { const o = mesh(new T.RingGeometry(r - .06, r + .06, 40, 1, -HALF, HALF * 2), new T.MeshBasicMaterial({ color: BONE, transparent: true, opacity: .32 }), scene, 0, .06); o.rotation.x = -PI / 2; o.castShadow = false; }
+  // Ribs, terraces and doorways. The middle stays empty.
+  for (let i = 0; i < 6; i++) { const r = 20 + i * 11, R = r * .72 + 7; const o = mesh(new T.TorusGeometry(R, .8 + i * .22, 6, 28, PI * .56), i < 2 ? mNear : mMid, scene, r, -1.5, 0); o.rotation.y = PI / 2; o.castShadow = false; }
+  { const o = mesh(new T.RingGeometry(REACH - .1, REACH + .14, 48, 1, -HALF, HALF * 2), new T.MeshBasicMaterial({ color: YOU, transparent: true, opacity: .75 }), scene, 0, .08); o.rotation.x = -PI / 2; o.castShadow = false; } // how far acid reaches
+  let s = 5; const q = () => (s = s * 16807 % 2147483647) / 2147483647;
+  for (const d of [-1, 1]) for (let i = 0; i < 11; i++) {
+    const x = 8 + i * 6.6, z = d * (x * .62 + 7 + q() * 5), h = 3 + q() * 7 + i * .9;
+    if (d > 0 && i < 6) continue; // the side camera looks through here
+    const m = i < 4 ? mNear : mMid, t = mesh(new T.CylinderGeometry(2.6 + q(), 1.5 + q(), h, 9), m, scene, x, h / 2 - 1, z);
+    t.receiveShadow = true;
+    mesh(new T.CylinderGeometry(3.7, 3.3, .7, 9), m, scene, x, h - .8, z);
+    mesh(new T.ConeGeometry(2.2, 3.5 + q() * 3, 9), m, scene, x, h + 1.4, z);
+  }
+  for (let i = 0; i < 9; i++) { const h = 16 + q() * 26; mesh(new T.CylinderGeometry(3 + q() * 3, 5 + q() * 3, h, 9), mMid, scene, 84 + q() * 16, h / 2 - 3, -52 + i * 13).castShadow = false; }
+}
+
+// ---------------------------------------------------------------- you
+const hide = '#1f7f78', hideDark = '#0f4d50', hideLight = '#4cc4a8';
+const you = new T.Group(), head = new T.Group(); scene.add(you); you.add(head);
+{
+  const m = mat(hide), d = mat(hideDark), l = mat(hideLight);
+  const body = mesh(new T.IcosahedronGeometry(6, 2), m, you, -9.5, 4, 0); body.scale.set(1.15, 1, 1.05);
+  // Strips of felt, not fur.
+  const n = 150, strip = new T.ConeGeometry(.62, 2.6, 4); strip.translate(0, 1, 0);
+  const felt = new T.InstancedMesh(strip, new T.MeshStandardMaterial({ roughness: 1, flatShading: true }), n), o = new T.Object3D(), c = new T.Color();
+  for (let i = 0; i < n; i++) { const y = 1 - 2 * (i + .5) / n, a = i * 2.39996, r = Math.sqrt(1 - y * y), u = V(cos(a) * r, y, sin(a) * r);
+    o.position.copy(u).multiply(V(6.7, 5.8, 6.1)).add(V(-9.5, 4, 0)); o.quaternion.setFromUnitVectors(V(0, 1, 0), u.add(V(-.7, -.9, 0)).normalize()); o.scale.setScalar(rnd(.8, 1.3)); o.updateMatrix(); felt.setMatrixAt(i, o.matrix); felt.setColorAt(i, c.set([hide, hideDark, hideLight][i % 7 === 0 ? 2 : i % 2])); }
+  felt.castShadow = true; you.add(felt);
+  head.position.set(-3, 7, 0);
+  mesh(new T.IcosahedronGeometry(3.2, 2), m, head).scale.set(1, .95, 1.1);
+  for (const s of [-1, 1]) {
+    const ear = mesh(new T.ConeGeometry(2, 4.6, 5), l, head, -1.6, 2.4, s * 3.2); ear.scale.x = .3; ear.rotation.set(s * 1.05, 0, .35);
+    mesh(new T.SphereGeometry(1.05, 14, 10), mat(BONE, { roughness: .2, flatShading: false }), head, 1.6, 1.7, s * 1.75);
+    const p = mesh(new T.SphereGeometry(.5, 10, 8), mat('#10131f', { roughness: .1, flatShading: false }), head, 2.45, 1.75, s * 1.85); p.name = 'pupil';
+    const lid = mesh(new T.SphereGeometry(1.16, 12, 6, 0, PI * 2, 0, PI * .42), d, head, 1.6, 1.7, s * 1.75); lid.rotation.z = -.35; lid.name = 'lid';
+  }
+}
+const paw = new T.Group(); scene.add(paw);
+mesh(new T.SphereGeometry(1.7, 9, 7), mat(hide), paw).scale.set(1.2, .7, 1.1);
+for (const z of [-1, 0, 1]) mesh(new T.ConeGeometry(.38, 1.3, 6), mat(BONE), paw, 1.9, -.2, z * .95).rotation.z = -PI / 2;
+
+// The snout: a string of beads, banded, wide at the root and flared like a trumpet at the end.
+const BEADS = 22, snoutMat = new T.MeshStandardMaterial({ roughness: .55, flatShading: true });
+const snout = new T.InstancedMesh(new T.CylinderGeometry(1, 1.12, 1, 10), snoutMat, BEADS); snout.castShadow = true; snout.frustumCulled = false; scene.add(snout);
+const tip = V(8, 6, 0), aimDir = V(1, 0, 0);
+
+// ---------------------------------------------------------------- drops, blobs, splats
+const pool = (n, geo, m, shadow) => { const im = new T.InstancedMesh(geo, m, n); im.frustumCulled = false; im.castShadow = !!shadow; im.count = 0; scene.add(im); return im; };
+const glow = (c) => new T.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: .45, roughness: .25 });
+const ball = new T.IcosahedronGeometry(1, 1), O = new T.Object3D(), C = new T.Color();
+const drawShots = pool(90, ball, glow(YOU)), drawSeeds = pool(40, new T.OctahedronGeometry(1), glow(RED), true), drawBits = pool(320, new T.TetrahedronGeometry(1), new T.MeshStandardMaterial({ roughness: .5, flatShading: true }));
+const splatGeo = new T.CircleGeometry(1, 11); splatGeo.rotateX(-PI / 2);
+const drawSplats = pool(26, splatGeo, new T.MeshStandardMaterial({ color: YOU, roughness: .15, polygonOffset: true, polygonOffsetFactor: -2 })), drawBlobs = pool(60, splatGeo, new T.MeshBasicMaterial({ color: '#05060f', transparent: true, opacity: .4, depthWrite: false }));
+let shots = [], seeds = [], bits = [], splats = [], foes = [];
+const burst = (p, color, n, power = 9, size = .3) => { for (let i = 0; i < n && bits.length < 320; i++) bits.push({ p: p.clone(), v: V(rnd(-1, 1), rnd(-.2, 1.3), rnd(-1, 1)).multiplyScalar(power * rnd(.4, 1)), color, t: 0, life: rnd(.45, 1), size: size * rnd(.6, 1.5) }); };
+
+// Landing mark for the goop, and amber marks for whatever is about to hurt.
+const mark = new T.Group(); { const m = new T.MeshBasicMaterial({ color: YOU, transparent: true, opacity: .9, depthTest: false }); const r = mesh(new T.RingGeometry(.86, 1, 36), m, mark); r.rotation.x = -PI / 2; r.castShadow = false; r.renderOrder = 5; } scene.add(mark);
+const laneMat = new T.MeshBasicMaterial({ color: AMBER, transparent: true, opacity: .5, depthWrite: false, side: 2 });
+const laneGeo = new T.PlaneGeometry(1, 1); laneGeo.rotateX(-PI / 2); laneGeo.translate(.5, 0, 0);
+const plumb = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({ color: BONE, transparent: true, opacity: .3 })); plumb.frustumCulled = false; plumb.geometry.setAttribute('position', new T.BufferAttribute(new Float32Array(MAX * 12), 3)); scene.add(plumb);
+
+// ---------------------------------------------------------------- the ones who live here
+const G = { body: new T.IcosahedronGeometry(1, 1), cone: new T.ConeGeometry(1, 1, 7), dome: new T.SphereGeometry(1, 10, 5, 0, PI * 2, 0, PI / 2), leg: new T.CylinderGeometry(.14, .1, 1, 5), eye: new T.SphereGeometry(1, 8, 6), wing: new T.CylinderGeometry(1, 1, .14, 3), slab: new T.CylinderGeometry(1, 1.25, 1, 8) };
+const mEye = mat('#12142a', { roughness: .2 }), mRed = glow(RED), mPale = mat('#fff0fa');
+function puppet(kind) {
+  const g = new T.Group(), c = KIND[kind].color, m = mat(c, { emissive: c, emissiveIntensity: .32, fog: false }), P = { m };
+  const add = (geo, x, y, z, sx, sy = sx, sz = sx, mm = m, parent = g) => { const o = mesh(geo, mm, parent, x, y, z); o.scale.set(sx, sy, sz); return o; };
+  const eyes = (x, y, z, r) => [-1, 1].forEach((s) => add(G.eye, x, y, s * z, r, r, r, mEye));
+  if (kind === 'carrier') { // a wide, slow blanket
+    add(G.body, 0, 0, 0, 2.3, 1, 1.5); P.wings = [-1, 1].map((s) => { const w = new T.Group(); w.position.z = s; g.add(w); add(G.wing, .2, 0, s * 2.6, 2.6, 1, 3.2, m, w).rotation.y = s > 0 ? 0 : PI; return w; }); eyes(-1.9, .3, .6, .32); add(G.cone, 2.9, 0, 0, .5, 2.4, .5).rotation.z = -PI / 2;
+  } else if (kind === 'drifter' || kind === 'marcher') { // small and brave
+    P.body = add(G.body, 0, 0, 0, .72, .9, .72); eyes(-.55, .25, .3, .17); P.legs = [-1, 1].map((s) => add(G.leg, 0, -.95, s * .32, 1.3, .8, 1.3)); P.spear = add(G.cone, -.9, .1, .75, .16, 1.5, .16, mRed); P.spear.rotation.z = PI / 2;
+    P.sail = new T.Group(); g.add(P.sail); add(G.dome, 0, 2.2, 0, 2, 1.15, 2, m, P.sail); add(G.dome, 0, 2.5, 0, 1.2, 1.2, 1.2, mPale, P.sail); for (const s of [-1, 1]) add(G.leg, 0, 1.45, s * .75, .4, 1.8, .4, mPale, P.sail).rotation.x = s * .55; P.sail.visible = kind === 'drifter';
+  } else if (kind === 'crawler') { // a low, heavy shield
+    add(G.slab, 0, .2, 0, 2, 1.1, 2); add(G.dome, 0, .7, 0, 1.75, 1.6, 1.75); P.legs = [-1, 0, 1].flatMap((x) => [-1, 1].map((s) => add(G.cone, x * 1.2, -.6, s * 2, .4, 1.4, .4))); P.gun = add(G.slab, -2.2, 1.1, 0, .42, 1.8, .42); P.gun.rotation.z = PI / 2; eyes(-1.75, .75, .8, .26);
+    P.bulb = add(G.eye, -3.1, 1.1, 0, .5, .5, .5, mRed);
+  } else if (kind === 'spitter') { // a swelling bag that hangs in the air
+    P.bag = add(G.body, 0, .3, 0, 1.55, 1.9, 1.55); P.fins = [0, 1, 2, 3].map((i) => { const o = add(G.cone, cos(i * PI / 2 + .8) * 1.1, -1.7, sin(i * PI / 2 + .8) * 1.1, .3, 2, .3); o.rotation.x = PI; return o; }); eyes(-1.2, .9, .6, .28); P.bulb = add(G.cone, -1.7, -.1, 0, .5, 1, .5, mRed); P.bulb.rotation.z = PI / 2;
+  } else { // a thrown blade
+    const b = add(G.cone, 0, 0, 0, .7, 3.6, .7); b.rotation.z = PI / 2; P.fins = [-1, 1].map((s) => { const o = add(G.wing, .9, 0, s * 1.1, 1.3, .8, 1.5); o.rotation.y = s > 0 ? 0 : PI; return o; }); const nose = add(G.cone, -1.75, 0, 0, .36, 1.1, .36, mRed); nose.rotation.z = PI / 2;
+  }
+  g.scale.setScalar(SIZE); return { g, P };
+}
+const place = (e) => e.p.set(cos(e.a) * e.d, e.y, sin(e.a) * e.d);
+function spawn(kind, o = {}) {
+  if (foes.length >= MAX) return null;
+  const { g, P } = puppet(kind), k = KIND[kind];
+  const e = { kind, k, g, P, hp: k.hp, a: rnd(-HALF, HALF) * .85, d: FAR, y: 0, t: 0, s: 'in', timer: 0, p: V(), old: V(), v: V(), flash: 0, seed: rnd(9), ...o };
+  if (kind === 'carrier') { e.y = rnd(11, 17); e.drops = 5; e.timer = rnd(1.6, 2.4); }
+  if (kind === 'spitter') { e.y = rnd(7, 12); e.stop = rnd(23, 30); }
+  if (kind === 'crawler') { e.y = 2; e.stop = rnd(22, 29); }
+  if (kind === 'diver') { e.y = rnd(15, 21); e.s = 'warn'; e.lane = mesh(laneGeo, laneMat, scene); e.lane.castShadow = false; }
+  if (kind === 'marcher') e.y = 2;
+  place(e); e.old.copy(e.p); scene.add(g); foes.push(e); return e;
+}
+function call(kind, n) {
+  if (kind === 'rush') { const a = rnd(-HALF, HALF) * .6; for (let i = 0; i < n; i++) spawn('marcher', { a: clamp(a + (i % 3 - 1) * .09, -HALF, HALF), d: FAR - 8 + i * 1.5, rush: true }); return; }
+  for (let i = 0; i < n; i++) spawn(kind, { a: n > 1 ? mix(-HALF, HALF, (i + .5) / n) * .8 + rnd(-.05, .05) : rnd(-HALF, HALF) * .6, d: FAR + i * 3 });
+}
+
+// ---------------------------------------------------------------- the rules
+const G0 = { t: 0, health: HEALTH, wet: 1, dry: false, over: false, shake: 0, stop: 0, hurt: 0, pawT: 1, charge: 0, fired: 1, act: 'Everything', actT: 0, next: 0, kick: 0, cool: 0 };
+const S = { ...G0 }, input = { x: .3, y: 0, acid: false, goop: false, auto: true };
+let words = 0;
+const say = (big, small = '', t = 1.8) => { $('say').textContent = big; if (small) { const s = document.createElement('small'); s.textContent = small; $('say').append(s); } words = t; };
+function clear() { for (const e of foes) remove(e); foes = []; shots = []; seeds = []; splats = []; }
+function reset(act = S.act) { clear(); Object.assign(S, G0, { act }); say(act); }
+const remove = (e) => { scene.remove(e.g); if (e.lane) scene.remove(e.lane); };
+function kill(e, by = 'acid') {
+  e.dead = true; burst(e.p, e.k.color, e.k.r > 2 ? 22 : 10, e.k.r > 2 ? 13 : 8, e.k.r > 2 ? .55 : .32); if (by !== 'paw') burst(e.p, YOU, 6, 8, .25);
+  if (e.k.r > 2) { S.stop = max(S.stop, .05); S.shake = max(S.shake, .35); }
+}
+function harm(e, n, by) { if (e.dead) return; e.flash = 1; e.hp -= n; if (e.hp <= 0) kill(e, by); }
+function hurtYou(p) { burst(p, RED, 14, 10, .35); S.hurt = 1; S.shake = 1; S.stop = .07; if (--S.health <= 0 && !S.over) { S.over = true; say('They drove you out', input.auto ? 'Click to play' : 'Click to push back in', 1e9); } }
+const seed = (p, to, speed, arc) => { const v = to.clone().sub(p), T0 = v.length() / speed; v.divideScalar(T0); if (arc) v.y += 5 * T0; seeds.push({ p: p.clone(), v, g: arc ? 10 : 0, t: 0 }); };
+
+const twos = () => floor(S.t * 12) / 12; // puppets are posed twelve times a second, everything else is smooth
+function live(e, dt) {
+  const { P, g } = e, q = twos() + e.seed; e.t += dt; e.flash = max(0, e.flash - dt * 7);
+  const hot = e.s === 'tell'; P.m.emissiveIntensity = .32 + e.flash * 1.3;
+  if (e.kind === 'carrier') {
+    const leaving = e.drops <= 0 || e.d < 24; e.d -= dt * (leaving ? -9 : 9.5); if (leaving) { e.y += dt * 5; e.a += dt * .1 * Math.sign(e.a || 1); if (e.d > FAR + 6) e.dead = true; }
+    e.timer -= dt; if (!leaving && e.timer < 0) { e.timer = .62; e.drops--; spawn('drifter', { a: clamp(e.a + rnd(-.07, .07), -HALF, HALF), d: e.d + 1, y: e.y - 4 }); }
+    P.wings.forEach((w, i) => w.rotation.x = (i ? -1 : 1) * sin(q * 5) * .45);
+  } else if (e.kind === 'drifter') {
+    if (e.s === 'fall') { e.vy -= 26 * dt; e.y += e.vy * dt; g.rotation.z += dt * 9; if (e.y < 1) { harm(e, 9); splats.push({ p: V(e.p.x, .1, e.p.z), r: 1.2, t: 0, soft: true }); } }
+    else { e.y -= dt * 2.7; e.d -= dt * 3; g.rotation.z = sin(q * 2) * .16; if (e.y <= 2) { e.kind = 'marcher'; e.k = KIND.marcher; e.y = 2; P.sail.visible = false; g.rotation.z = 0; } }
+  } else if (e.kind === 'marcher') {
+    const stuck = splats.some((s) => !s.soft && hypot(s.p.x - e.p.x, s.p.z - e.p.z) < s.r);
+    if (e.d > 10) { e.d -= dt * (e.rush && e.d < 34 ? 8.5 : 4.4) * (stuck ? .3 : 1); e.y = 2 + abs(sin(q * 9)) * .5; P.legs.forEach((l, i) => l.rotation.z = sin(q * 9 + i * PI) * .7); e.s = 'in'; }
+    else { if (e.s !== 'tell') { e.s = 'tell'; e.timer = 1.5; } e.timer -= dt; e.y = 2 + abs(sin(q * 14)) * .3; P.spear.position.x = -.9 + max(0, e.timer) * .6; if (e.timer < 0) { hurtYou(e.p); e.timer = 2.2; } }
+  } else if (e.kind === 'crawler') {
+    P.legs.forEach((l, i) => l.rotation.z = e.s === 'in' ? sin(q * 7 + i * 2) * .4 : 0);
+    if (e.d > e.stop) e.d -= dt * 5; else { e.timer += dt; const w = clamp((e.timer - 1.4) / 1.6); e.s = w > 0 ? 'tell' : 'aim'; P.bulb.scale.setScalar(.5 + w * .55); if (w >= 1) { seed(V(e.p.x, 3, e.p.z), V(0, 6, 0), 17, true); e.timer = -.6; P.bulb.scale.setScalar(.3); e.push = 1; } }
+    e.push = max(0, (e.push || 0) - dt * 3); g.position.y = 0;
+  } else if (e.kind === 'spitter') {
+    if (e.d > e.stop) e.d -= dt * 9; else { e.timer += dt; e.a += sin(S.t * .6 + e.seed) * dt * .05; const w = clamp((e.timer - 1.5) / 1.3); e.s = w > 0 ? 'tell' : 'aim'; P.bag.scale.set(1.55 + w * .7, 1.9 - w * .1, 1.55 + w * .7); if (w >= 1) { for (const z of [-2, 2]) seed(e.p, V(0, 6.5, z), 19); e.timer = -.4; } }
+    e.y += sin(S.t * 2 + e.seed) * dt * .9; P.fins.forEach((f, i) => f.rotation.z = sin(q * 6 + i) * .3);
+  } else {
+    if (e.s === 'warn') { e.d = FAR + 4; const w = e.t / 1.7; e.lane.position.set(cos(e.a) * 4, .16, sin(e.a) * 4); e.lane.rotation.y = -e.a; e.lane.scale.set(54 * clamp(w * 1.4), 1, 1.7); if (w > 1) e.s = 'dive'; }
+    else { e.lane.material.opacity = .5; e.d -= dt * 27; const u = clamp(1 - e.d / FAR); e.y = mix(e.y, mix(18, 6, ease(u)), dt * 5); g.rotation.z = -.28 * u; if (e.d < 4) { hurtYou(e.p); kill(e, 'paw'); } }
+  }
+  place(e); e.v.copy(e.p).sub(e.old).divideScalar(dt); e.old.copy(e.p);
+  g.position.copy(e.p); g.position.x += (e.push || 0) * .8; g.rotation.y = -e.a; g.position.y += e.flash * .15;
+  if (hot) { P.m.color.set(floor(S.t * 10) % 2 ? AMBER : e.k.color); } else P.m.color.set(e.k.color);
+}
+
+// ---------------------------------------------------------------- aim
+const ray = new T.Raycaster(), ground = new T.Plane(V(0, 1, 0), 0), aim = V(30, 6, 0), scr = V(); let locked = null;
+const flies = (e) => !['marcher', 'crawler'].includes(e.kind);
+function think(dt) { // plays by itself until somebody takes over
+  const list = foes.filter((e) => !e.dead && (e.kind !== 'diver' || e.s === 'dive') && e.d < (flies(e) ? REACH + 1 : 42)); let best = null, b = 1e9; S.mind = (S.mind || 0) - dt; const keep = list.includes(S.target) && S.mind > 0;
+  for (const e of list) { let u = e.d - (e.kind === 'diver' ? 40 : 0) - (e.s === 'tell' ? 14 : 0) + (e.kind === 'drifter' ? 6 : 0); if (u < b) { b = u; best = e; } }
+  if (keep) best = S.target; else if (best !== S.target) { S.target = best; S.mind = .6; }
+  if (S.charge > 0 && S.charge < 1 && best && flies(best)) best = list.filter((e) => !flies(e)).sort((p, q) => p.d - q.d)[0] || best;
+  if (!best) { input.acid = false; if (S.charge >= 1) input.goop = false; return; }
+  scr.copy(best.p).project(camera); const k = 1 - exp(-dt * 6); input.x = mix(input.x, scr.x, k); input.y = mix(input.y, scr.y, k);
+  if (list.some((e) => !flies(e) && e.d < 11)) swipe();
+  if (flies(best)) { input.acid = !S.dry; if (S.charge >= 1) input.goop = false; } else { input.acid = false; input.goop = S.charge < (best.kind === 'crawler' ? 1 : .55); }
+}
+function takeAim() {
+  ray.setFromCamera({ x: input.x, y: input.y }, camera); locked = null; let b = innerWidth < 700 ? 60 : 48;
+  for (const e of foes) { if (e.dead || (e.kind === 'diver' && e.s === 'warn')) continue; scr.copy(e.p).project(camera); const d = hypot((scr.x - input.x) * innerWidth / 2, (scr.y - input.y) * innerHeight / 2); if (d < b && scr.z < 1) { b = d; locked = e; } }
+  const hit = ray.ray.intersectPlane(ground, V());
+  if (locked) aim.copy(locked.p).addScaledVector(locked.v, S.charge > 0 ? 0 : tip.distanceTo(locked.p) / 78);
+  else if (hit && hit.x > 5 && hypot(hit.x, hit.z) < 72) aim.copy(hit).setY(.6);
+  else { const n = V(ray.ray.direction.x, 0, ray.ray.direction.z).normalize(); ray.ray.intersectPlane(new T.Plane().setFromNormalAndCoplanarPoint(abs(n.x) > .5 ? V(1, 0, 0) : V(0, 0, 1), V(38, 0, 0)), aim); aim.x = max(6, aim.x); aim.y = clamp(aim.y, 0, 40); }
+}
+const land = V(); // where the goop would come down
+function lob() {
+  const p = locked && !flies(locked) || !locked && aim.y < 1 ? land.set(aim.x, .2, aim.z) : land.copy(aim); const T0 = .38 + tip.distanceTo(p) / 46, v = p.clone().sub(tip).divideScalar(T0); v.y += 15 * T0;
+  if (locked) v.addScaledVector(V(locked.v.x, 0, locked.v.z), .9);
+  return v;
+}
+function release() {
+  const c = S.charge; S.charge = 0; if (c < .12 || S.over) return;
+  shots.push({ p: tip.clone(), v: lob(), g: 30, r: .75 + c * .95, big: c, t: 0 }); S.fired = 0; S.lastCharge = c; S.kick = .5 + c; S.shake = max(S.shake, c * .4); burst(tip, YOU, 8, 7, .25);
+}
+function swipe() { if (S.pawT < .55 || S.over) return; S.pawT = 0; }
+function splash(p, c) {
+  const r = 3 + c * 4.2; burst(p, YOU, 14 + c * 26 | 0, 10 + c * 8, .34 + c * .25); S.shake = max(S.shake, .25 + c * .5);
+  if (p.y < 1.2) { splats.push({ p: V(p.x, .1, p.z), r, t: 0 }); if (splats.length > 24) splats.shift(); }
+  for (const e of foes) if (!e.dead && e.p.distanceTo(p) < r + e.k.r) harm(e, 3 + c * 8, 'goop');
+}
+
+// ---------------------------------------------------------------- one step
+function step(dt) {
+  S.t += dt; S.actT += dt;
+  const act = ACTS[S.act]; while (S.next < act.list.length && S.actT > act.list[S.next][0] + .6) { const [, k, n] = act.list[S.next++]; call(k, n); }
+  if (S.next >= act.list.length && S.actT > act.loop) { S.actT = 0; S.next = 0; }
+  if (S.next < act.list.length && !foes.length && S.actT > 1) S.actT = max(S.actT, act.list[S.next][0] - .5); // never an empty stage
+  if (input.auto && !S.over) think(dt);
+  takeAim();
+  // goop: hold to charge, let go to fire
+  if (input.goop && !S.over) S.charge = min(1, S.charge + dt / .95); else if (S.charge > 0) release();
+  // acid
+  S.cool -= dt; const spray = input.acid && !S.dry && !S.charge && !S.over;
+  if (spray) { S.wet -= dt * .2; if (S.wet <= 0) { S.wet = 0; S.dry = true; } if (S.cool <= 0 && shots.length < 88) { S.cool = .055; const v = aim.clone().sub(tip).normalize().multiplyScalar(78); v.x += rnd(-1, 1); v.y += rnd(-1, 1); v.z += rnd(-1, 1); shots.push({ p: tip.clone(), v, g: 0, r: .36, big: 0, t: 0 }); } }
+  else { S.wet = min(1, S.wet + dt * .42); if (S.wet > .45) S.dry = false; }
+  // paw
+  const was = S.pawT; S.pawT += dt; if (was < .13 && S.pawT >= .13) { let n = 0; for (const e of foes) if (!e.dead && e.d < 15.5 && e.y < 7) { harm(e, 4, 'paw'); n++; } if (n) { S.stop = .06; S.shake = max(S.shake, .5); } burst(V(11.5, .5, 0), BONE, 6, 7, .25); }
+  for (const e of [...foes]) if (!e.dead) live(e, dt);
+  for (const s of shots) {
+    s.t += dt; if (!s.big && s.t > (REACH - 8) / 78) { s.v.multiplyScalar(1 - dt * 3); s.g = 95; } s.v.y -= s.g * dt; s.p.addScaledVector(s.v, dt);
+    for (const e of foes) { if (e.dead || (e.kind === 'diver' && e.s === 'warn') || s.dead) continue;
+      const high = e.kind === 'drifter' && e.s !== 'fall' && s.p.distanceTo(V(e.p.x, e.p.y + 3.4, e.p.z)) < 2.7 + s.r, hit = s.p.distanceTo(e.p) < e.k.r + s.r + .35;
+      if (!high && !hit) continue; s.dead = true;
+      if (s.big) splash(s.p, s.big); else if (high && !hit) { e.s = 'fall'; e.vy = 0; e.P.sail.visible = false; burst(V(e.p.x, e.p.y + 2, e.p.z), e.k.color, 8, 6); } else { harm(e, e.kind === 'crawler' ? .22 : 1); burst(s.p, YOU, 2, 6, .2); } }
+    for (const q of seeds) if (!s.dead && !q.dead && s.p.distanceTo(q.p) < 1.1 + s.r) { q.dead = true; if (!s.big) s.dead = true; burst(q.p, RED, 9, 8); }
+    if (!s.dead && s.p.y < .3) { s.dead = true; if (s.big) splash(s.p.setY(.2), s.big); else burst(s.p, YOU, 2, 4, .18); }
+    if (s.t > 2.6) s.dead = true;
+  }
+  for (const q of seeds) { q.t += dt; q.v.y -= q.g * dt; q.p.addScaledVector(q.v, dt); if (q.p.x < 1.5) { q.dead = true; if (!S.over) hurtYou(q.p); } if (q.t > 6 || q.p.y < -2) q.dead = true; }
+  for (const b of bits) { b.t += dt; b.v.y -= 24 * dt; b.p.addScaledVector(b.v, dt); if (b.p.y < .15) { b.p.y = .15; b.v.multiplyScalar(.4); b.v.y = abs(b.v.y); } }
+  for (const s of splats) s.t += dt;
+  for (const e of foes) if (e.dead) remove(e);
+  foes = foes.filter((e) => !e.dead); shots = shots.filter((s) => !s.dead); seeds = seeds.filter((s) => !s.dead); bits = bits.filter((b) => b.t < b.life); splats = splats.filter((s) => s.t < (s.soft ? 2 : 6));
+  if (S.over && input.auto && (S.wait = (S.wait || 0) + dt) > 4) { S.wait = 0; reset(); }
+}
+
+// ---------------------------------------------------------------- draw
+const base = V(), ctl = V(), q0 = V(), q1 = V(), UP = V(0, 1, 0), look = V(20, 7, 0), eyeAt = V(17, 15, 47); let fov = 42, view = 'Side stage';
+const cBand = [new T.Color(hide), new T.Color(hideLight)], cGoo = new T.Color(YOU);
+function drawYou(dt) {
+  S.kick *= exp(-dt * 7); S.fired += dt; const d = q0.copy(aim).sub(q1.set(0, 6.5, 0)).normalize(); aimDir.lerp(d, 1 - exp(-dt * 16)).normalize();
+  const b = twos(); you.scale.y = 1 + sin(b * 2.2) * .012; head.position.set(-3 - S.kick * 1.2 - S.hurt * .8, 7 + sin(b * 2.2) * .12, 0); head.rotation.set(0, -Math.atan2(aimDir.z, aimDir.x) * .55, aimDir.y * .4 + S.charge * .22);
+  head.traverse((o) => { if (o.name === 'lid') o.rotation.z = -.35 - S.charge * .5 - S.hurt * .6; });
+  base.set(.1, 6.4, 0).applyEuler(head.rotation).add(V(-.4 - S.kick, 0, 0)); if (base.y < 5) base.y = 6;
+  const len = 9.2 - S.charge * 1.5 - S.kick * 1.4; tip.copy(base).addScaledVector(aimDir, len); tip.y = max(1.2, tip.y);
+  ctl.copy(base).addScaledVector(aimDir, len * .5); ctl.y -= 2.4 - S.kick * 2; ctl.x += 1;
+  const lump = S.fired < .16 ? mix(.72, 1.05, S.fired / .16) : mix(.02, .72, ease(S.charge)), big = S.fired < .16 ? S.lastCharge : S.charge, curve = new T.QuadraticBezierCurve3(base, ctl, tip);
+  for (let i = 0; i < BEADS; i++) {
+    const u = i / (BEADS - 1); curve.getPoint(u, O.position); curve.getTangent(u, q1); O.quaternion.setFromUnitVectors(UP, q1);
+    const near = exp(-(((u - lump) / .11) ** 2)) * big, flare = u > .8 ? ((u - .8) / .2) ** 1.6 * .85 : 0; let r = mix(1.75, .62, u ** .8) + flare + near * 1.25; if (i % 3 === 1) r *= .86; r *= 1 + sin(u * 14 - S.t * 22) * .05 * (input.acid && !S.dry ? 1 : 0);
+    O.scale.set(r, len / BEADS * 1.15, r); O.updateMatrix(); snout.setMatrixAt(i, O.matrix);
+    C.copy(cBand[i % 3 === 1 ? 1 : 0]).lerp(cGoo, clamp(near * 1.1)); if (i > BEADS - 3) C.copy(cGoo).lerp(cBand[1], S.dry ? .9 : .25); snout.setColorAt(i, C);
+  }
+  snout.instanceMatrix.needsUpdate = snout.instanceColor.needsUpdate = true;
+  const w = clamp(S.pawT / .42), sw = sin(w * PI); paw.position.set(mix(1, 11.5, sw), mix(1.1, 1 + sin(w * PI * 2) * 2.6, sw), mix(6, -3, w < 1 ? ease(w) * 1.4 : 0)); paw.rotation.y = mix(0, .5, sw);
+}
+function fill(im, list, f) { im.count = list.length; list.forEach((x, i) => { O.quaternion.identity(); f(x, O, i); O.updateMatrix(); im.setMatrixAt(i, O.matrix); }); im.instanceMatrix.needsUpdate = true; }
+const tags = Object.keys(KIND).map((k) => { const d = document.createElement('div'); d.className = 'tag'; d.textContent = KIND[k].name; d.style.color = KIND[k].color; $('tags').append(d); return [k, d]; });
+let names = true, roof = 0;
+function draw(dt) {
+  drawYou(dt);
+  fill(drawShots, shots, (s, o) => { o.position.copy(s.p); o.quaternion.setFromUnitVectors(UP, q0.copy(s.v).normalize()); const w = s.big ? 1 + sin(s.t * 26) * .1 : 1; o.scale.set(s.r / w, s.r * (s.big ? 1.15 * w : 3), s.r / w); });
+  fill(drawSeeds, seeds, (s, o) => { o.position.copy(s.p); o.rotation.set(s.t * 7, s.t * 5, 0); o.scale.setScalar(.85); });
+  fill(drawBits, bits, (b, o, i) => { o.position.copy(b.p); o.rotation.set(b.t * 9, b.t * 7, i); o.scale.setScalar(b.size * (1 - (b.t / b.life) ** 3)); drawBits.setColorAt(i, C.set(b.color)); }); if (drawBits.instanceColor) drawBits.instanceColor.needsUpdate = true;
+  fill(drawSplats, splats, (s, o, i) => { o.position.copy(s.p); o.position.y += i * .004; const k = min(1, s.t * 9) * (s.t > (s.soft ? 1.5 : 5) ? max(.01, 1 - (s.t - (s.soft ? 1.5 : 5)) * 1.6) : 1); o.scale.set(s.r * k, 1, s.r * k * .92); });
+  const air = foes.filter((e) => e.p.y > 3.2 && e.s !== 'warn'); fill(drawBlobs, [...air, ...shots.filter((s) => s.big)], (e, o) => { o.position.set(e.p.x, .12, e.p.z); const r = (e.k ? e.k.r : e.r) * 1.05; o.scale.set(r, 1, r); });
+  const pa = plumb.geometry.attributes.position; air.forEach((e, i) => { pa.setXYZ(i * 2, e.p.x, .1, e.p.z); pa.setXYZ(i * 2 + 1, e.p.x, e.p.y - e.k.r, e.p.z); }); pa.needsUpdate = true; plumb.geometry.setDrawRange(0, air.length * 2);
+  mark.visible = S.charge > 0; if (mark.visible) { lob(); mark.position.copy(land); mark.scale.setScalar(3 + S.charge * 4.2); }
+  // camera
+  const v = VIEWS[view], k = 1 - exp(-dt * 5), tall = clamp((1.5 - camera.aspect) / 1); eyeAt.lerp(q0.set(...v.at), k); look.lerp(q0.set(...v.to), k); fov = mix(fov, v.fov + tall * 26, k);
+  S.shake = max(0, S.shake - dt * 3); const j = calm ? 0 : S.shake ** 2 * .7; camera.position.copy(eyeAt).add(q0.set(rnd(-j, j), rnd(-j, j), rnd(-j, j))); camera.fov = fov; camera.updateProjectionMatrix(); camera.lookAt(look); camera.updateMatrixWorld();
+  // words
+  for (const [kind, el] of tags) { let e = null; if (names) for (const f of foes) if (f.kind === kind && f.s !== 'warn' && (!e || f.d < e.d)) e = f; if (!e) { el.hidden = true; continue; } scr.copy(e.p); scr.y += e.k.r + (kind === 'drifter' ? 4.6 : 1.4); scr.project(camera); el.hidden = abs(scr.x) > 1 || abs(scr.y) > 1; el.style.transform = `translate(${(scr.x + 1) * innerWidth / 2}px,${max(roof, (1 - scr.y) * innerHeight / 2)}px) translate(-50%,-100%)`; }
+  S.hurt = max(0, S.hurt - dt * 2.6); $('hurt').style.opacity = S.hurt * .8;
+  [...$('pips').children].forEach((p, i) => p.className = i < S.health ? '' : 'out'); $('wet').className = S.dry ? 'dry' : ''; $('wet').firstChild.style.transform = `scaleX(${S.wet})`;
+  if (words < 1e8 && words > 0 && (words -= dt) <= 0) $('say').textContent = '';
+  renderer.render(scene, camera);
+}
+
+// ---------------------------------------------------------------- buttons and hands
+function room(n) { const r = ROOMS[n]; mNear.color.set(r.near); mMid.color.set(r.mid); mFloor.color.set(r.floor); scene.background = new T.Color(r.far); scene.fog.color.set(r.far); sky.groundColor.set(r.mid); }
+function row(id, list, on, pick) { for (const n of Object.keys(list)) { const b = document.createElement('button'); b.textContent = n; b.id = id + n.replace(/\W/g, ''); b.setAttribute('aria-pressed', n === on); b.onclick = () => { for (const x of $(id).querySelectorAll('button')) x.setAttribute('aria-pressed', x === b); pick(n); b.blur(); }; $(id).append(b); } }
+row('views', VIEWS, 'Shoulder', (n) => view = n); row('acts', ACTS, 'Everything', reset); row('rooms', ROOMS, 'Indigo', room);
+view = 'Shoulder'; eyeAt.set(...VIEWS.Shoulder.at); look.set(...VIEWS.Shoulder.to); fov = VIEWS.Shoulder.fov; room('Indigo');
+const flip = (id, f) => $(id).onclick = () => { const on = $(id).getAttribute('aria-pressed') !== 'true'; $(id).setAttribute('aria-pressed', on); f(on); $(id).blur(); };
+flip('grey', (on) => canvas.classList.toggle('grey', on)); flip('names', (on) => names = on);
+$('pips').innerHTML = '<i></i>'.repeat(HEALTH);
+const point = (e) => { input.x = e.clientX / innerWidth * 2 - 1; input.y = 1 - e.clientY / innerHeight * 2; };
+const take = () => { if (input.auto) { input.auto = false; input.acid = input.goop = false; reset(); return true; } if (S.over) { reset(); return true; } };
+canvas.addEventListener('pointerdown', (e) => { point(e); if (take()) return; canvas.setPointerCapture(e.pointerId); if (e.button === 2) input.goop = true; else input.acid = true; });
+canvas.addEventListener('pointermove', (e) => { if (!input.auto) point(e); });
+const up = (e) => { if (e.button === 2) input.goop = false; else input.acid = false; }; canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', () => input.acid = input.goop = false);
+addEventListener('contextmenu', (e) => e.preventDefault()); addEventListener('blur', () => { input.acid = false; if (!input.auto) input.goop = false; });
+addEventListener('keydown', (e) => { if (e.repeat) return; if (e.code === 'Space') { e.preventDefault(); if (!take()) input.goop = true; } if (e.code === 'KeyF') { if (!take()) swipe(); } const n = Number(e.key); if (n >= 1 && n <= 3) $('views').querySelectorAll('button')[n - 1].click(); });
+addEventListener('keyup', (e) => { if (e.code === 'Space') input.goop = false; });
+$('pGoop').onpointerdown = (e) => { if (!take()) { input.goop = true; e.target.setPointerCapture(e.pointerId); } }; $('pGoop').onpointerup = $('pGoop').onpointercancel = () => input.goop = false; $('pPaw').onpointerdown = () => { if (!take()) swipe(); };
+const size = () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; roof = $('bar').getBoundingClientRect().bottom + 28; }; addEventListener('resize', size); size();
+
+let last = 0; say('Click to play', 'It is playing by itself', 6);
+if (location.hash === '#test') window.gray = { S, input, step, draw, foes: () => foes, reset, renderer, camera, take };
+else renderer.setAnimationLoop((now) => { const dt = min(.04, (now - last) / 1000 || .016); last = now; if (S.stop > 0) S.stop -= dt; else step(dt); draw(dt); });
+</script>
+</body>
+</html>
