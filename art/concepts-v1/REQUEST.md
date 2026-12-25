@@ -20,8 +20,9 @@ This paragraph is background for you. **Do not add any of it to the prompts.** T
 - 3:2 landscape, the largest size available, opaque background.
 - One run per prompt. Ask in the task issue before any retry or replacement. Stop and report on sign-in, quota, billing or terms screens. Never accept terms or pay.
 - Start a branch named `art/concepts-v1` from `claude/compassionate-darwin-b2w8y6`.
-- Save each untouched original in `assets/requests/concepts-v1/v1/`, named by its asset ID, such as `concept-2-intruder.png`. Put its exact prompt beside it as a `.txt` file with the same name.
+- Save each untouched original in `art/concepts-v1/v1/`, named by its asset ID, such as `concept-2-intruder.png`. Put its exact prompt beside it as a `.txt` file with the same name.
 - Add a `README.md` there with the model, the settings, the real pixel size and one honest sentence per picture. Never overwrite a version, and change nothing else in the repository.
+- Never put these pictures in `assets/`: everything there ships with the game.
 - Push the branch. Do not open a pull request or merge.
 - This repository is public. Leave out private chat links and account details.
 
