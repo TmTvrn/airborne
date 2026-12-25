@@ -39,8 +39,12 @@ const recipes = {
   moss(u, v, dye, fuzz) {
     const pad = noise(u, v, 19) * .25 + noise(u, v, 43) * .22;
     const pile = .21 * noise(u, v, 95) + .12 * fuzz;
-    const h = pad + pile, dirt = clamp(-pad * 4);
-    return [.9 + .24 * h + .1 * dye - .13 * dirt, .5 + h, .92 - .1 * pile];
+    // Worn, bent tufts. Darken the seam beneath each tuft and let the
+    // rubbed tips pick up a tighter streak of the key light.
+    const stem = u + .027 * noise(u,v,7) + .005 * dye;
+    const tuft = noise(stem, v, 91, 32);
+    const h = pad + .74 * pile + .17 * tuft, dirt = clamp(-pad * 4);
+    return [.925 + .26 * h + .053 * dye - .09 * dirt, .5 + h, .86 - .26 * h];
   },
   feather(u, v, dye, fuzz) {
     const x = abs(u - .5), shaft = clamp(1 - x * 46);
@@ -86,17 +90,42 @@ const recipes = {
 };
 
 export const surfaces = Object.keys(recipes);
+// Keep the scale of the relief specific to the substrate. A polished coat of
+// wax and the deep notches in bark should catch very different highlights.
+const reliefScale = { wool: 1.42, leaf: 1.32, twig: 2.1, moss: 2.25, feather: 1.1,
+  wicker: 1.48, leather: 1.12, hide: 1.15, resin: .56, wax: .85 };
+
 function bake(kind) {
-  const albedo = new Uint8ClampedArray(4 * size * size), relief = new Uint8ClampedArray(albedo.length);
-  const recipe = recipes[kind];
+  const albedo = new Uint8ClampedArray(4 * size * size);
+  const finish = new Uint8ClampedArray(albedo.length);
+  const normal = new Uint8ClampedArray(albedo.length);
+  const heights = new Float32Array(size * size);
+  const recipe = recipes[kind], scale = reliefScale[kind];
   for (let i = 0; i < size * size; i++) {
     const u = (i % size) / size, v = Math.floor(i / size) / size;
     const [value, height, roughness] = recipe(u, v, noise(u, v, 9), table[i]);
     const p = i * 4;
     albedo[p] = albedo[p+1] = albedo[p+2] = 255 * value;
-    relief[p] = 255 * height;
-    relief[p+1] = 255 * roughness;
-    albedo[p+3] = relief[p+3] = 255;
+    heights[i] = height;
+    finish[p+1] = 255 * roughness;
+    albedo[p+3] = finish[p+3] = normal[p+3] = 255;
+  }
+  // Derivatives wrap across the tile. Broad slopes keep their shape after
+  // mipmapping, fine ridges break up the grazing highlight. Occlusion belongs
+  // in the recess, leaving the tops clear to reflect the light.
+  const heightAt = (x,y) => heights[(x & (size-1)) + (y & (size-1)) * size];
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const p = (y * size + x) * 4;
+    const a = heightAt(x-1,y), b = heightAt(x+1,y), c = heightAt(x,y-1), d = heightAt(x,y+1);
+    const l = heightAt(x-3,y), r = heightAt(x+3,y), t = heightAt(x,y-3), q = heightAt(x,y+3);
+    const dx = scale * (.7 * (a-b) + .3 * (l-r));
+    const dy = scale * (.7 * (c-d) + .3 * (t-q));
+    const z = 1 / Math.sqrt(1 + dx*dx + dy*dy);
+    normal[p] = 127.5 * (1 + dx*z);
+    normal[p+1] = 127.5 * (1 + dy*z);
+    normal[p+2] = 127.5 * (1 + z);
+    const recess = clamp((a+b+c+d+l+r+t+q) / 8 - heightAt(x,y));
+    finish[p] = 255 * (1 - Math.min(.57, recess * 1.45));
   }
   function tile(data, space) {
     const t = new T.DataTexture(new Uint8Array(data.buffer), size, size);
@@ -104,12 +133,13 @@ function bake(kind) {
     t.wrapS = t.wrapT = T.RepeatWrapping;
     t.magFilter = T.LinearFilter;
     t.minFilter = T.LinearMipmapLinearFilter;
+    t.anisotropy = 4;
     t.generateMipmaps = true;
     t.needsUpdate = true;
     return t;
   }
-  const map = tile(albedo, T.SRGBColorSpace), bumpMap = tile(relief, T.NoColorSpace);
-  return { map, bumpMap, roughnessMap: bumpMap, roughness: 1, bumpScale: .035 };
+  const map = tile(albedo, T.SRGBColorSpace), aoMap = tile(finish, T.NoColorSpace);
+  return { map, normalMap: tile(normal, T.NoColorSpace), aoMap, roughnessMap: aoMap, roughness: 1 };
 }
 
 export function skin(kind, tint = 0xffffff) {

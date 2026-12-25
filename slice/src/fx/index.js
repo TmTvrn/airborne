@@ -1,8 +1,9 @@
 import * as T from 'three';
-import { BONE, KIND, MOST, RED, YOU } from '../core/config.js';
+import { BONE, KIND, RED, YOU } from '../core/config.js';
 import { V, sin, cos, PI, makeRandom } from '../core/math.js';
 import { batches, burr } from './forms.js';
 import { liquid } from './liquid.js';
+import { contacts } from './contact.js';
 import { flight } from './flight.js';
 
 export function makeFx({ scene }) {
@@ -12,10 +13,9 @@ export function makeFx({ scene }) {
     vertexColors: true, roughness: .52, emissive: RED, emissiveIntensity: .19,
   }));
   const seed = batch('chaff', 350, new T.IcosahedronGeometry(1), new T.MeshStandardMaterial({ roughness: .82 }));
-  const shadow = batch('shadows', MOST+64, new T.CircleGeometry(1,24).rotateX(-PI/2),
-    new T.MeshBasicMaterial({color:'#160c2a', transparent:true, opacity:.46, depthWrite:false}));
+  const shade = contacts(batch);
   const wind = flight(scene,seed);
-  const p = V(), dir = V();
+  const dir = V();
   const bits = Array.from({length: 300}, () => ({p: V(),v: V()}));
   let active = 0, rnd = makeRandom(66);
 
@@ -80,19 +80,13 @@ export function makeFx({ scene }) {
       }
     }
   }
-  function shade(o,r) {
-    p.set(o.p.x,.12,o.p.z);
-    shadow(p,r,1,r);
-  }
   function draw(w,dt) {
     pools.begin();
-    for (const e of w.foes) if (e.s !== 'warn' && e.p.y > 3.2) shade(e,KIND[e.kind].size);
-    for (const s of w.shots) if (s.big) shade(s,s.r);
+    shade(w);
     for (const s of w.throws) {
       const r = s.bomb ? 2.2 : 1.1;
       dir.set(sin(s.t*5),cos(s.t*5),.38).normalize();
       pod(s.p,r,r,r,null,dir,s.t*7);
-      shade(s,r);
     }
     goo.draw(w);
     wind(w);
