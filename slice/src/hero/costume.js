@@ -1,14 +1,14 @@
-import { V, UP, PI, sin, cos, clamp } from '../core/math.js';
-import { LEAF, PETAL, EAR, COAT, HIDE, PLAIN } from './cloth.js';
-import { suede, honey, clay, umber, bone } from './pieces.js';
+import { V, UP, sin, cos } from '../core/math.js';
+import { LEAF, PETAL, EAR, COAT, HIDE } from './cloth.js';
+import { suede, honey, clay, umber } from './pieces.js';
 
 // The coat spreads down the shoulders from a knot on the spine.
 // Each layer can shift as one on its own hinge without updating any vertices.
 function mantle(parent,{joint,rnd}) {
   const layers=[];
-  const colors=['#d49b6d','#dfad78','#c98655','#b1633c','#dca25d','#d3933f','#925654'];
-  for(let row=0;row<5;row++) {
-    const x=-4.2-row*1.28;
+  const colors=['#d49b6d','#dfad78','#c98655','#b1633c','#dca25d','#d3933f','#925654','#d6ad7a','#326074','#cba078'];
+  for(let row=0;row<6;row++) {
+    const x=-4-row*1.22;
     const layer=joint(parent,x,9,0);
     const count=11+row*2;
     const section=(dx,a,rise) => {
@@ -19,10 +19,10 @@ function mantle(parent,{joint,rnd}) {
     for(let i=0;i<count;i++) {
       const a=(i-(count-1)*.5)*.21+rnd(-.05,.05);
       const start=section(0,a*.83,1.18-row*.115);
-      const end=section(-rnd(2.65,3.28),a*1.1,1.5-row*.13);
+      const end=section(-rnd(2.66,3.36),a*1.1,1.74-row*.115);
       const color=colors[Math.floor(rnd(colors.length))];
       const out=V(-.13*row,cos(a),sin(a));
-      layer.petal(start,end,out,rnd(.72,.96),.22,color,LEAF,.1);
+      layer.petal(start,end,out,rnd(.69,.87),.28,color,LEAF,.1);
     }
     layers.push(layer.finish());
   }
@@ -60,6 +60,7 @@ export function costume(root,tools) {
     const p=braid[i];
     for(const s of [-1,1]) suit.cord([p.clone().add(V(0,-.38,.52*s)),p.clone().add(V(-.18,.26,.26*s)),p.clone().add(V(.28,.24,-.39*s)),p.clone().add(V(.13,-.36,-.54*s))],.105,honey);
   }
+  feet.group.scale.x=1.14;
   const tail=joint(suit.group,-14.57,4.35,0);
   tail.cord([V(),V(-.6,-1.24,0),V(-1.6,-1.91,0)],.12,umber);
   for(const s of [-1,0,1]) tail.petal(V(-1.6,-1.91,0),V(-1.9,-3.18,.65*s),V(1,0,0),.38,.24,honey,PETAL);

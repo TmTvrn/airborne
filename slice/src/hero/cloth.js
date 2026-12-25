@@ -53,18 +53,20 @@ function tailor() {
       c.fillRect(0,0,size,size);
     }
     if (tile===COAT) {
-      const colors = ['#9b4929','#7f3543','#c4792b','#43646e','#b47650','#dea676'];
-      for(let j=0;j<4;j++) {
+      const colors = ['#a34b31','#7f3543','#cf8b42','#396270','#d09862','#e0a554'];
+      both.forEach(c=>c.scale(.5,.5));
+      for(let j=0;j<8;j++) {
         const y=j*128, start=j%2 ? -85 : 0;
-        for(let x=start;x<512;x+=171) {
+        for(let x=start;x<1024;x+=171) {
           dye.fillStyle=colors[Math.floor(rnd(6))];
           dye.fillRect(x,y,171,128);
           seam(x,y,x,y+128,17);
-          if(x>0 && x<380 && rnd()<.48) roundel(x+82,y+64,49);
+          if(x>0 && x<876 && rnd()<.36) roundel(x+82,y+64,49);
         }
-        seam(0,y,512,y,18);
+        seam(0,y,1024,y,18);
       }
     }
+    if(tile===COAT) both.forEach(c=>c.scale(2,2));
     if(tile===EAR) {
       roundel(129,302,69); roundel(384,302,69);
       for(let x=0;x<=512;x+=256) seam(x,10,x,500,22);
@@ -96,9 +98,9 @@ function tailor() {
         g.addColorStop(0,'#47121122'); g.addColorStop(1,'#47121100');
         dye.fillStyle=g; dye.fillRect(x-r,y-r,2*r,2*r);
       }
-      for(let i=0;i<14000;i++) {
+      for(let i=0;i<9600;i++) {
         const x=rnd(512), y=rnd(512), dark=rnd()<.44;
-        thread(x,y,x+rnd(-6,6),y+rnd(3,19),rnd(.5,2),dark?'#260e142c':'#fff0cc43',dark?'#22222270':'#ffffff70');
+        thread(x,y,x+rnd(-6,6),y+rnd(3,19),rnd(.5,2),dark?'#260e1426':'#fff0cc36',dark?'#22222270':'#ffffff70');
       }
     }
     both.forEach(c=>c.restore());

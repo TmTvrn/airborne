@@ -1,6 +1,5 @@
-import * as T from 'three';
-import { V, UP, PI, sin, cos } from '../core/math.js';
-import { LEAF, EAR, HIDE, PETAL, PLAIN } from './cloth.js';
+import { V, UP, sin, cos } from '../core/math.js';
+import { EAR, HIDE, PETAL, PLAIN } from './cloth.js';
 import { suede, honey, clay, umber, bone } from './pieces.js';
 
 export function face(root,{joint}) {
@@ -30,16 +29,16 @@ export function face(root,{joint}) {
     lids.push(lid.finish());
     const ear=joint(head,-.22,1.52,2.71*s);
     ear.petal(V(-.42,.12,0),V(-1.09,-5.19,1.01*s),V(0,0,s),1.14,.32,clay,EAR);
-    ear.petal(V(),V(.52,-4.08,1.36*s),V(.18,0,s),1.34,.33,honey,EAR);
+    ear.petal(V(),V(1.45,-3.76,1.38*s),V(.18,0,s),1.34,.33,honey,EAR);
     ears.push(ear.finish());
   }
   for (const s of [-1,0,1]) {
     const crown=joint(head,-.55-.26*(1-s*s),2.52,s*.43);
-    const end=V(-.52,1.72+.51*(1-s*s),1.48*s);
-    crown.cord([V(),V(-.15,1,.35*s),end],.105,umber,HIDE);
+    const end=V(.38,2.24+.62*(1-s*s),1.91*s);
+    crown.cord([V(),V(.09,1.31,.35*s),end],.105,umber,HIDE);
     for(let i=-3;i<=3;i++) {
       const angle = .82*s + i*.222;
-      crown.petal(end,end.clone().add(V(-.34,1.52*cos(angle),1.52*sin(angle))),V(1,0,0),.232,.13,i%2?'#e89531':'#f7bd59',PETAL);
+      crown.petal(end,end.clone().add(V(.6,1.65*cos(angle),1.65*sin(angle))),V(.9,.33,.21),.26,.14,i%2?'#e89531':'#f7bd59',PETAL);
     }
     crests.push(crown.finish());
   }

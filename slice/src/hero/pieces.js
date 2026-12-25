@@ -1,8 +1,8 @@
 // One mesh per rigid joint, with a common atlas and vertex dye.
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { V, UP, PI, sin, cos, makeRandom } from '../core/math.js';
-import { LEAF, PETAL, HIDE, PLAIN } from './cloth.js';
+import { V, UP, sin, makeRandom } from '../core/math.js';
+import { LEAF, HIDE, PLAIN } from './cloth.js';
 
 export const suede = '#cf9263', honey = '#f6b241', clay = '#ae562d', umber = '#633829', bone = '#efd2a3';
 export function workshop(cloth) {
@@ -11,11 +11,11 @@ export function workshop(cloth) {
     const group = new T.Group(), pieces = [];
     group.position.set(x,y,z); parent.add(group);
     function dress(geo,color,tile) {
-      const dye = new T.Color(color), {uv,position} = geo.attributes;
+      const dye = new T.Color(color), {uv} = geo.attributes;
       const colors = [];
       for (let i=0;i<uv.count;i++) {
         const u=uv.getX(i), v=uv.getY(i);
-        const shade = .78+.23*v+rnd(-.035,.035);
+        const shade = (tile===LEAF ? .55+.78*v : .76+.29*v) + rnd(-.035,.035);
         colors.push(dye.r*shade,dye.g*shade,dye.b*shade);
         uv.setXY(i,(tile%3+.01+.98*u)/3,1-(Math.floor(tile/3)+.01+.98*(1-v))/2);
       }

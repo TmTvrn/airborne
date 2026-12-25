@@ -22,7 +22,7 @@ export function makeHero() {
       const gulp = n.gulps.reduce((v,g)=>Math.max(v,clamp(1-g.u)),0);
       const effort = n.charge + n.suck*.65;
       const blink = Math.max(0,1-Math.abs(t%4.33-3.8)*7);
-      body.scale.set(1,1+.012*breathing+.025*gulp,.995+.015*gulp);
+      body.scale.set(1.14,1+.012*breathing+.025*gulp,.995+.015*gulp);
       body.position.x=-.23*n.kick;
       head.position.set(n.base.x-2.54,6.51+.12*breathing+.22*n.aim.y-.31*sting,0);
       head.rotation.set(-.16*sting,-lean*.52,n.aim.y*.34 + .09*n.kick + .12*burp - (sleepy?.15:0));
@@ -33,7 +33,7 @@ export function makeHero() {
         pupils[i].rotation.set(0,-lean*.36,n.aim.y*.4);
         ears[i].rotation.set(-s*(.17+.09*sin(t*3+i)+.53*sting+.22*effort),-.13*s, -.18-.15*effort+.22*gulp);
       }
-      for(let i=0;i<3;i++) crests[i].rotation.z = .23+.14*sin(t*2+i)+.41*sting+.18*effort;
+      for(let i=0;i<3;i++) crests[i].rotation.z = -.13+.14*sin(t*2+i)+.41*sting+.18*effort;
       for(let i=0;i<layers.length;i++) layers[i].rotation.z = -.028*sin(t*2.2-i*.54)-.056*gulp;
       tail.rotation.x=.39*sin(t*2.22);
       nose(n,w.t);
