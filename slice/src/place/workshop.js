@@ -7,6 +7,7 @@ import { PI, V, sin, cos, mix } from '../core/math.js';
 
 export function workshop(scene) {
   const batches = new Map(), paint = new T.Color();
+  const lights = [];
   function piece(geometry, kind, tint, stain) {
     const { position, uv } = geometry.attributes;
     const colors = new Float32Array(3 * position.count);
@@ -23,12 +24,36 @@ export function workshop(scene) {
     for (const [kind, pieces] of batches) {
       const mat = kind === 'light' ? new T.MeshBasicMaterial() : skin(kind).clone();
       mat.vertexColors = true;
+      if(kind === 'leaf') mat.side = T.DoubleSide;
       const mesh = new T.Mesh(mergeGeometries(pieces), mat);
       mesh.name = 'Home • ' + kind;
       mesh.receiveShadow = true;
       scene.add(mesh);
     }
     batches.clear();
+
+    // The lanterns share one faint bloom, drawn in a single instanced pass.
+    const halo = new T.PlaneGeometry(1,1,10,10);
+    const color = [];
+    const p = halo.attributes.position;
+    for(let i=0; i<p.count; ++i) {
+      const glow = Math.max(0,1-2*Math.hypot(p.getX(i),p.getY(i)))**3;
+      color.push(glow*.045,glow*.013,glow*.015);
+    }
+    halo.setAttribute('color', new T.Float32BufferAttribute(color,3));
+    const mat = new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,blending:T.AdditiveBlending,fog:false});
+    const flares = new T.InstancedMesh(halo,mat,lights.length);
+    flares.name = 'Lanterns';
+    const o = new T.Object3D();
+    lights.forEach(([middle,s],i) => {
+      o.position.copy(middle);
+      o.lookAt(-17,21,22);
+      o.translateZ(s);
+      o.scale.setScalar(s*6);
+      o.updateMatrix();
+      flares.setMatrixAt(i,o.matrix);
+    });
+    scene.add(flares);
   }
 
   function bough(points, start, end, tint, sides = 7, steps = 12) {
@@ -38,20 +63,20 @@ export function workshop(scene) {
     const along = Math.max(1, curve.getLength() / (5 * start));
     for (let i=0; i < position.count; ++i) {
       const t = uv.getX(i), a = uv.getY(i);
-      const radius = mix(start, end, t) * (1 + .075 * sin(19*a + t*6) + .04 * sin(25*t));
+      const radius = mix(start, end, t) * (1 + .075 * sin(6*PI*a + t*6) + .04 * sin(25*t));
       const point = V().fromBufferAttribute(position,i).addScaledVector(V().fromBufferAttribute(normal,i),radius-1);
       position.setXYZ(i,point.x,point.y,point.z);
       uv.setXY(i,a,t*along);
     }
     pipe.computeVertexNormals();
-    piece(pipe, 'twig', tint, (a,t) => (.86 + .11 * cos(19*a + t*2)) * (.73 + .27*Math.min(1, t*3)));
+    piece(pipe, 'twig', tint, (a,t) => (.86 + .11 * cos(6*PI*a + t*2)) * (.73 + .27*Math.min(1, t*3)));
     return curve;
   }
 
   // A soft shelf with gills underneath, a rolled outer lip, and a cushion of moss.
   function shelf(at, r, tint) {
     const profile = [[.05,-.97],[.31,-.63],[.48,-.39],[.85,-.15],[1,-.06],[1,0],[.91,.067],[.69,.11],[.32,.14],[0,.15]];
-    const g = new T.LatheGeometry(profile.map(([x,y]) => new T.Vector2(x,y)), 40);
+    const g = new T.LatheGeometry(profile.map(([x,y]) => new T.Vector2(x,y)), r<3 ? 12 : 30);
     const {position: p, uv} = g.attributes;
     for (let i=0; i<p.count; ++i) {
       const a = uv.getX(i)*2*PI, t = uv.getY(i);
@@ -66,15 +91,31 @@ export function workshop(scene) {
   function pod(top, scale) {
     const bottom = top.clone().add(V(0,-3*scale,0));
     const middle = top.clone().lerp(bottom,.68);
+    if (middle.x < 56) lights.push([middle,scale]);
     const lamp = new T.SphereGeometry(1,9,7);
-    lamp.scale(.67*scale,1.04*scale,.67*scale);
+    lamp.scale(.56*scale,.78*scale,.56*scale);
     lamp.translate(...middle);
-    piece(lamp, 'light', '#ffbcaa', (a,t) => .6 + .4*sin(t*PI));
+    piece(lamp, 'light', '#d58281', (a,t) => .32 + .58*sin(t*PI) + .16*sin(a*12*PI));
     for (let j=0; j<6; ++j) {
       const a = j*PI/3;
-      const side = middle.clone().add(V(.81*cos(a),0,.81*sin(a)).multiplyScalar(scale));
+      const side = middle.clone().add(V(.75*cos(a),0,.75*sin(a)).multiplyScalar(scale));
       bough([top, side, bottom], .1*scale, .048*scale, '#994883', 4, 7);
     }
   }
-  return { bough, shelf, pod, finish };
+  function frond(base,end,width,tint) {
+    const axis = end.clone().sub(base);
+    const right = V(-axis.z,0,axis.x).normalize();
+    const g = new T.PlaneGeometry(1,1,2,5);
+    const { position:p, uv } = g.attributes;
+    for(let i=0; i<p.count; ++i) {
+      const u = uv.getX(i)*2-1, v = uv.getY(i);
+      const curve = sin(v*PI);
+      const point = base.clone().lerp(end,v).addScaledVector(right,u*width*(.04+curve));
+      point.y += width*curve*(1.1-.43*Math.abs(u));
+      p.setXYZ(i, ...point);
+    }
+    g.computeVertexNormals();
+    piece(g,'leaf',tint,(u,v) => .51 + .44*v + .39*Math.abs(2*u-1));
+  }
+  return { bough, shelf, pod, frond, finish };
 }
