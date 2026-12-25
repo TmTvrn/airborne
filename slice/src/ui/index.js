@@ -1,26 +1,140 @@
-// Everything with words: title, health, acid, messages, pause, results. Gray stand-in.
-// makeUi({ root, go }) → { on(event, world), draw(world, dt) }. `go` has start(), pause(on) and quit().
+// Screens consume simulation events. They never advance the game or arm a weapon.
 import { HEALTH } from '../core/config.js';
+import { ACTS } from '../sim/acts.js';
+import { scenery, logo, paintTitle } from './scenery.js';
+import { controls, practice } from './help.js';
+import { theatre, demonstration } from './rehearsal.js';
+import { result } from './result.js';
+import { style } from './style.js';
+
+const button = (action, label) => `<button type="button" data-do="${action}">${label}</button>`;
+const screen = (at, content, actions) => `<section class="${at}" hidden>
+  ${at === 'title' ? scenery() : ''}<div class="menu">${content}<div class="actions">${actions}</div></div>
+</section>`;
+const meter = (id, name) => `<div class="bar"><span>${name}</span><div class="track"><i id="${id}"></i></div></div>`;
+
+// A live attack wins over a wind-up, even if the waiting glider spawned first.
+const alerts = {
+  bomb: 'Bomb incoming!',
+  dive: 'Glider dive!',
+  carrier: 'Bomb above!',
+  line: 'Glider lining up!',
+  grab: 'Hold F to vacuum!',
+  dry: 'Acid refilling',
+};
+function threat(w) {
+  if (w.throws.some((x) => x.bomb && x.v.x < 0)) return 'bomb';
+  if (w.foes.some((e) => e.s === 'dive')) return 'dive';
+  if (w.foes.some((e) => e.load === 'bomb' && e.wind > 0)) return 'carrier';
+  if (w.foes.some((e) => e.s === 'warn' && e.wind > 0)) return 'line';
+  if (w.foes.some((e) => e.s === 'tell' && e.wind > 0.45 && e.d <= 10)) return 'grab';
+  return w.nose.dry ? 'dry' : '';
+}
+
 export function makeUi({ root, go }) {
-  root.innerHTML = `<style>
-    #ui{position:fixed;inset:0;color:#f3ead6;font:500 18px/1.35 "Trebuchet MS",sans-serif;pointer-events:none;text-shadow:0 2px 10px #0d0f22}
-    #ui section{position:absolute;inset:0;display:none;place-content:center;text-align:center;gap:14px;background:#0d0f2266;pointer-events:auto}#ui section.on{display:grid}
-    #ui h1{font-size:72px;margin:0;line-height:1}#ui p{margin:0}#ui button{font:700 22px "Trebuchet MS",sans-serif;padding:12px 34px;border:0;border-radius:12px;background:#b8f23c;color:#0d0f22;cursor:pointer;justify-self:center}
-    #hud{position:absolute;left:24px;bottom:22px;display:none}#hud.on{display:block}#hp{display:flex;gap:6px;margin-bottom:8px}#hp i{width:26px;height:26px;border-radius:50% 50% 50% 8px;background:#b8f23c}#hp i.out{background:#ffffff26}#wet{width:186px;height:10px;border-radius:9px;background:#ffffff26;overflow:hidden}#wet b{display:block;height:100%;background:#b8f23c;transform-origin:left}
-    #say{position:absolute;inset:16% 0 auto;text-align:center;font-size:42px;font-weight:700}#ow{position:absolute;inset:0;box-shadow:inset 0 0 120px 30px #ff2d2d;opacity:0}</style>
-    <div id="ow"></div><div id="hud"><div id="hp">${'<i></i>'.repeat(HEALTH)}</div><div id="wet"><b></b></div></div><div id="say"></div>
-    <section data-at="title"><h1>Airborne</h1><p>Left mouse: acid, for the air. Right mouse or Space: goop, for the ground. F: vacuum, for small ones up close.</p><button data-do="start">Break in</button></section>
-    <section data-at="pause"><h1>Paused</h1><button data-do="resume">Go on</button></section>
-    <section data-at="won"><h1>All eaten</h1><p class="sum"></p><button data-do="start">Again</button></section>
-    <section data-at="lost"><h1>They drove you out</h1><p class="sum"></p><button data-do="start">Again</button></section>`;
-  root.id = 'ui'; const $ = (s) => root.querySelector(s), all = (s) => [...root.querySelectorAll(s)]; let left = 0, shown = '';
-  root.addEventListener('click', (e) => { const d = e.target.dataset.do; if (d === 'start') go.start(); if (d === 'resume') go.pause(false); });
-  const say = (t) => { $('#say').textContent = t; left = 2; };
+  root.id = 'ui';
+  const again = button('start', 'Again');
+  root.innerHTML = `<style>${style}${demonstration}</style>
+    <div id="hud" hidden>
+      <div class="hurt"></div>
+      <div class="vitals patch"><div id="hp">${'<i>♥</i>'.repeat(HEALTH)}</div>${meter('wet', 'Acid')}</div>
+      <div class="wave patch"></div>
+      <div class="charge patch">${meter('goop', 'Goop')}</div>
+      <div class="alarm patch" hidden><span></span></div><div class="notice patch" hidden></div>
+    </div>
+    ${screen('title', logo(), button('start', 'Break in') + button('help', 'How to play'))}
+    ${screen('help', '<h2>How to play</h2><p class="hint">Aim with the mouse. Try the three attacks here.</p>' + theatre + controls, button('start', 'Break in') + button('back', 'Back'))}
+    ${screen('pause', '<h2>Paused</h2>' + controls, button('resume', 'Resume') + button('start', 'Restart'))}
+    ${screen('won', result(true), again)}
+    ${screen('lost', result(false), again)}`;
+  paintTitle(root);
+  const $ = (s) => root.querySelector(s);
+  const screens = [...root.querySelectorAll('section')],
+    hearts = [...$('#hp').children];
+  const hud = $('#hud'),
+    alarm = $('.alarm'),
+    note = $('.notice'),
+    hurt = $('.hurt');
+  const warningText = alarm.querySelector('span');
+  const acid = $('#wet'),
+    goop = $('#goop'),
+    wave = $('.wave');
+  const clearKeys = practice($('.help'));
+  let shown = '',
+    help = false,
+    left = 0;
+
+  function show(at) {
+    if (at === shown) return;
+    if (shown === 'help') clearKeys();
+    shown = at;
+    hud.hidden = at !== 'play';
+    for (const s of screens) s.hidden = !s.classList.contains(at);
+    if (hud.hidden) $('section:not([hidden]) button').focus({ preventScroll: true });
+  }
+  root.addEventListener('click', (e) => {
+    const action = e.target.closest('button')?.dataset.do;
+    if (!action) return;
+    help = action === 'help';
+    if (action === 'start') go.start();
+    else if (action === 'resume') go.pause(false);
+    else show(help ? 'help' : 'title');
+  });
+  window.addEventListener('keydown', (e) => {
+    if (help && e.code === 'Escape') {
+      help = false;
+      show('title');
+      return;
+    }
+    if (e.repeat || shown === 'play' || !shown) return;
+    if (e.code === 'ArrowUp' || e.code === 'ArrowDown') {
+      const buttons = [...$('section:not([hidden])').querySelectorAll('button')];
+      const offset = e.code === 'ArrowUp' ? -1 : 1;
+      buttons[(buttons.indexOf(document.activeElement) + offset + buttons.length) % buttons.length].focus();
+    }
+  });
+  function say(text) {
+    note.textContent = text;
+    note.hidden = false;
+    left = 2;
+  }
   return {
-    on(e, w) { if (e.type === 'act') say(e.name); if (e.type === 'breath') say('Quiet'); if (e.type === 'won' || e.type === 'lost') for (const s of all('.sum')) s.textContent = `${w.stats.eaten} swallowed, ${w.stats.melted} melted, hit ${w.stats.hits} times`; },
+    on(e, w) {
+      if (e.type === 'start') {
+        help = false;
+        left = 0;
+        note.hidden = true;
+      }
+      if (e.type === 'act') say(e.name);
+      if (e.type === 'breath') say('Catch your breath');
+      if (e.type === 'won' || e.type === 'lost') {
+        const { eaten, melted, hits } = w.stats;
+        const counts = [eaten, melted, hits];
+        $('.' + e.type + ' .sum')
+          .querySelectorAll('b')
+          .forEach((item, i) => {
+            item.textContent = counts[i];
+          });
+      }
+    },
     draw(w, dt, paused) {
-      const at = paused ? 'pause' : w.state; if (at !== shown) { shown = at; for (const s of all('section')) s.classList.toggle('on', s.dataset.at === at); $('#hud').classList.toggle('on', w.state === 'play'); }
-      all('#hp i').forEach((p, i) => p.classList.toggle('out', i >= w.health)); $('#wet b').style.transform = `scaleX(${w.nose.wet})`; $('#ow').style.opacity = w.hurt * 0.8; if (left > 0 && (left -= dt) <= 0) $('#say').textContent = '';
+      show(paused ? 'pause' : help && w.state === 'title' ? 'help' : w.state);
+      if (hud.hidden) return;
+      if (left > 0 && (left -= dt) <= 0) note.hidden = true;
+      const label = `Wave ${w.act + 1} / ${ACTS.length}`;
+      if (wave.textContent !== label) wave.textContent = label;
+      const warning = threat(w);
+      if (alarm.dataset.threat !== warning) {
+        alarm.dataset.threat = warning;
+        warningText.textContent = alerts[warning] ?? '';
+        alarm.hidden = !warning;
+      }
+      acid.parentElement.classList.toggle('dry', w.nose.dry);
+      goop.parentElement.classList.toggle('full', w.nose.charge === 1);
+      hearts.forEach((el, i) => el.classList.toggle('out', i >= w.health));
+      acid.style.transform = `scaleX(${w.nose.wet})`;
+      goop.style.transform = `scaleX(${w.nose.charge})`;
+      hurt.style.opacity = w.hurt * 0.8;
     },
   };
 }
