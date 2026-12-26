@@ -42,7 +42,10 @@ export function makeView(canvas) {
       troupe.draw(w, time, dt);
       hero.pose(w, time); hero.tick(dt, w); place.tick(w, time, dt); fx.draw(w, dt, troupe.home, troupe.wrecks);
       still(); const j = w.shake ** 2 * 0.7, r = () => (Math.random() * 2 - 1) * j; if (j > 0.001) { camera.position.add({ x: r(), y: r(), z: r() }); camera.updateMatrixWorld(); }
+      // Exposure belongs to the place. Effects only dip or lift it for the length of a breath.
+      const daylight = renderer.toneMappingExposure; renderer.toneMappingExposure = daylight * fx.light;
       renderer.render(scene, camera);
+      renderer.toneMappingExposure = daylight;
     },
   };
 }

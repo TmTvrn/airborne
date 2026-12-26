@@ -17,7 +17,7 @@ const tone = (steps) => 2 ** (steps / 12);
 export function makeSound() {
   const mixer = makeMixer(), music = makeMusic(mixer), rnd = makeRandom(9), { play } = mixer;
   const warned = new Map(), walked = new Map();
-  let screen = 'title', full = false, heat = 0, hushed = 0, chatter = 0;
+  let screen = 'title', full = false, heat = 0, hushed = 0, chatter = 0, before = 0;
 
   const say = (kind, mood, p, after = 0, gain = 1) => play(`${BANK[`${kind}:${mood}`] ? kind : 'runner'}:${mood}`, { p, after, gain, rate: rnd(0.93, 1.08) });
   function clear() { mixer.clear(); warned.clear(); walked.clear(); hushed = 0; chatter = 0; }
@@ -134,9 +134,10 @@ export function makeSound() {
         const place = (screen === 'pause' || screen === 'results') && w.level ? w.level.place : 'menu';
         mixer.hold(screen === 'pause' ? 0.4 : screen === 'title' ? 0.9 : 0.7); music.want(place, SCREEN[screen] ?? 0.3);
       }
-      mixer.tick(); music.tick(live ? 2 : 5);
-      // The tape for now comes first, then every effect, a few milliseconds per frame.
-      if (music.now || !mixer.ctx) mixer.ahead(live ? 1 : 5);
+      // The tape for now comes first, then every effect, in a small share of the frame. A slow machine gets a longer turn.
+      const now = performance.now(), share = clamp((now - before) * (live ? 0.12 : 0.3), 2, 25); before = now;
+      mixer.tick(); music.tick(share);
+      if (music.now || !mixer.ctx) mixer.ahead(share / 2);
     },
   };
 }

@@ -7,8 +7,8 @@ import { V, UP, PI, sin, cos, clamp } from '../core/math.js';
 // One dynamic draw for all impacts, with the original lit debris outliving it.
 export function impacts(scene) {
   const slots = Array.from({ length: 24 }, () => ({ p: V(), tint: new T.Color(), life: 0, age: 0 }));
-  // At most two 32-segment rings and 20 pairs of diamonds per burst.
-  const capacity = slots.length * 104;
+  // At most two 48-segment rings and 20 pairs of diamonds per burst.
+  const capacity = slots.length * 136;
   const geo = new T.BufferGeometry(), index = [];
   const xyz = new T.BufferAttribute(new Float32Array(capacity*12),3).setUsage(T.DynamicDrawUsage);
   const rgba = new T.BufferAttribute(new Float32Array(capacity*16),4).setUsage(T.DynamicDrawUsage);
@@ -34,7 +34,7 @@ export function impacts(scene) {
     b.p.y += offset;
     b.r = r * clamp(eye.distanceTo(p)/60,1,1.42);
     b.life = life; b.age = 0; b.phase = next*2.4;
-    b.tint.set(tint); b.rays = rays; b.ground = ground;
+    b.tint.set(tint); b.rays = rays; b.ground = ground; b.flat = false;
     return b;
   }
   function on(e) {
@@ -45,6 +45,15 @@ export function impacts(scene) {
         for (const b of slots) b.life = 0;
         break;
       case 'boom': fire(p,9,.51,'#ff893c',20,true,1.1); break;
+      case 'return':
+        if (!e.burst) { fire(p,4.6,.3,BONE,14); break; }
+        fire(p,17,.72,YOU,20,true,.7).flat = true; fire(p,11,.5,'#fff3c4',20,true,1.4);
+        break;
+      case 'burp': fire(p,15,.6,YOU,16,true,-3); break;
+      case 'unplug': if (e.blown) fire(p,7,.42,'#7ff0c0',18); break;
+      case 'partGone': fire(e.part?.p ?? p,6.5,.42,about(e.foe?.kind).color,18); break;
+      case 'phase': fire(p,12,.6,about(e.foe?.kind).color,20); break;
+      case 'passenger': if (e.foe) fire(p,4.2,.26,about(e.kind).color,12); break;
       case 'splash': fire(p,e.r ?? 3+4.2*e.big,.39,YOU,16,true,.55); break;
       case 'gone': {
         const k = about(e.foe.kind);
@@ -68,8 +77,8 @@ export function impacts(scene) {
   }
   function wave(b,r,width,alpha) {
     let x = 1, y = 0;
-    for (let i = 1; i <= 32; i++) {
-      const a = PI*i/16, nx = cos(a), ny = sin(a);
+    for (let i = 1; i <= 48; i++) {
+      const a = PI*i/24, nx = cos(a), ny = sin(a);
       const inner = r-width;
       point(b,x*inner,y*inner,b.tint,0);
       point(b,x*r,y*r,hot,alpha);
@@ -94,7 +103,7 @@ export function impacts(scene) {
       right.crossVectors(UP,normal).normalize();
       up.crossVectors(normal,right);
       const r = b.r, flash = Math.max(0,1-3*t);
-      if (b.rays > 6) wave(b,r*(.31+.61*travel),r*.28*fade,.92*fade);
+      if (b.rays > 6 && !b.flat) wave(b,r*(.31+.61*travel),r*.28*fade,.92*fade);
       for (let i = 0; i < b.rays; i++) {
         const a = b.phase+i*2*PI/b.rays+.09*sin(i*7);
         const x = cos(a), y = sin(a);

@@ -42,19 +42,21 @@ export function batches(scene) {
 
 // The reflection is the same softbox that shows up in the glass and eyes.
 // Simulate the longer light path at the lip without a second refraction pass.
-export function jelly() {
+/** Lime by itself. With `dyed` the rim keeps the color of whoever it belongs to. */
+export function jelly(dyed = false) {
   const mat = new T.MeshPhysicalMaterial({
     roughness: .20, clearcoat: .62, clearcoatRoughness: .13, ior: 1.4,
   });
   mat.onBeforeCompile = shader => {
     shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
       float rim = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
-      vec3 amberGreen = vec3(1.06, .99, .48);
+      vec3 edge = ${dyed ? 'vec3(1.)' : 'vec3(1.06, .99, .48)'};
       outgoingLight = outgoingLight * .78 +
-        diffuseColor.rgb * (.18 + 1.65 * rim * rim) * amberGreen
-        + vec3(.85,1.,.54) * (.54 * pow(rim, 6.));
+        diffuseColor.rgb * (.18 + 1.65 * rim * rim) * edge
+        + ${dyed ? 'mix(vec3(1.), diffuseColor.rgb, .4)' : 'vec3(.85,1.,.54)'} * (.54 * pow(rim, 6.));
       #include <opaque_fragment>`);
   };
+  mat.customProgramCacheKey = () => 'jelly' + dyed;
   return mat;
 }
 

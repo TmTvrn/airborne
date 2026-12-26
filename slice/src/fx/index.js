@@ -9,6 +9,8 @@ import { liquid } from './liquid.js';
 import { contacts } from './contact.js';
 import { flight } from './flight.js';
 import { makeMarks } from './marks.js';
+import { makeTreat } from './treat.js';
+import { makeNotes } from './notes.js';
 
 const SOIL = '#64405c';
 
@@ -25,7 +27,7 @@ export function makeFx({ scene }) {
   const seed = batch('chaff', 350, new T.IcosahedronGeometry(1), new T.MeshStandardMaterial({ roughness: .82 }));
   const shade = contacts(batch);
   const wind = flight(scene,seed);
-  const blast = impacts(scene), marks = makeMarks(scene);
+  const blast = impacts(scene), marks = makeMarks(scene), treat = makeTreat(batch,seed), notes = makeNotes(batch);
   const dir = V();
   const bits = Array.from({length: 300}, () => ({p: V(),v: V()}));
   const pieces = Object.assign(new WeakMap(),{ next: 0 }); // which of them a throw turned out to be
@@ -52,9 +54,11 @@ export function makeFx({ scene }) {
       if (i%3 === 0) b.color = '#996680';
     }
   }
-  function on(e) {
+  function on(e, w) {
     wind.on(e);
     blast.on(e);
+    treat.on(e);
+    notes.on(e, w);
     const p = e.p ?? e.foe?.p;
     switch (e.type) {
       case 'start': active = 0; marks.clear(); rnd = makeRandom(66); break;
@@ -208,8 +212,10 @@ export function makeFx({ scene }) {
     wind.draw(w,dt);
     blast.draw(dt);
     marks.draw(w,dt);
+    treat.draw(w,dt);
+    notes.draw(w,dt);
     debris(dt);
     pools.end();
   }
-  return { on, draw };
+  return { on, draw, get light() { return treat.light; } };
 }
