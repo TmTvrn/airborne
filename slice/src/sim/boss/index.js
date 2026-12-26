@@ -30,6 +30,7 @@ export const GUESTS = Object.keys(BOSSES);
 const TENNIS = { PHASES: SETS, make: opponent }; // the double again, with other plans for the evening
 
 const IN = 2.6, CHANGE = 2.8, FALL = 3.4; // seconds to arrive, to change, to fall apart
+const ECHOES = 3; // on Ferocious
 const LINK = 8; // so much damage is worth one link of the chain
 
 export function makeBoss(g) {
@@ -48,8 +49,8 @@ export function makeBoss(g) {
   }
   /** May this attack be stopped by hurting it? Never two in a row, or nobody would ever see what they had planned. */
   const stop = (e) => { if (e.wise) return false; e.wise = g.mode.sly ? 3 : 1; return true; };
-  /** On Ferocious every other attack is followed by the same again, with a warning of its own but without the pause. True: do not lean back yet. */
-  const twice = (e) => (e.echo = g.mode.sly && !e.echo);
+  /** On Ferocious an attack comes three times in a row, each with a warning of its own but without the pause. True: do not lean back yet. */
+  const twice = (e) => g.mode.sly && (e.echo = ((e.echo ?? 0) + 1) % ECHOES) > 0;
   const tools = { at, part, spill, stop, twice };
 
   function bar() {
@@ -63,7 +64,7 @@ export function makeBoss(g) {
   }
   /** `hp` makes the short visit in the feast shorter than the great evening. */
   function boss(kind, phase = 1, hp = 1) {
-    size = hp; ending = 0; brain = book(kind).make(g, tools);
+    size = hp * (g.mode.sly ? w.level.stout : 1); ending = 0; brain = book(kind).make(g, tools);
     const e = g.spawn(kind, { a: 0, d: 60, boss: true, limp: IN, dizzy: 0, crew: false, parts: [], tip: 0 });
     w.boss = { foe: e, name: KIND[kind].name, phase, phases: 3, hp: 3, max: 3, line: '' };
     begin(phase); update(e, 0); tell('bossIn', { foe: e, line: w.boss.line });

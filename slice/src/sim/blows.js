@@ -4,13 +4,16 @@ import { V, abs, clamp, hypot, max, min } from '../core/math.js';
 
 export const MERCY = 0.8; // after a hit nothing else counts for this long
 const GLOAT = 1.7; // seconds a boss admires its own hit. Its weak spots enjoy the view as well
+const AFRAID = 2.2; // with one heart left you are cornered, and nobody likes to be close to something cornered: they aim and rest so much longer
 export const LEAST = 0.9; // no warning is ever shorter, whatever the difficulty says
 export const LATE = 0.8; // from here on in a warning, stopping it is a last-moment save
+const ENCORE = 2.4; // on Ferocious a boss waits that much longer before it lands the next one. It wants to be admired, and it hits often enough
 const OVER = 0.8; // how far past full a ball has to be held to be worth a bonus
 const FACE = 0.42; // seconds before it lands that a swat counts as close
 export function makeBlows(g) {
   const { w } = g, { tell } = w;
 
+  const cornered = () => (w.health === 1 && !w.endless ? AFRAID : 1);
   function kill(e, by) {
     if (e.dead) return;
     const saved = e.s === 'tell' && e.wind > LATE;
@@ -43,19 +46,21 @@ export function makeBlows(g) {
   function hurtYou(p, by) {
     if (w.state !== 'play') return;
     if (w.mercy > 0) { tell('swat', { p: p.clone(), mercy: true }); return; }
-    w.hurt = 1; w.shake = 1; w.stop = 0.07; w.mercy = MERCY; w.calm = w.t + g.mode.breather; g.endChain();
+    const proud = by?.boss ? by : by?.by?.boss ? by.by : null, sly = g.mode.sly;
+    w.hurt = 1; w.shake = 1; w.stop = 0.07; w.mercy = MERCY; w.calm = w.t + g.mode.breather * (proud && sly ? ENCORE : 1); g.endChain();
     // The roar: small ones jump back, and whoever is winding up on the ground loses the thread. Only what already flies still comes.
     for (const e of w.foes) {
       if (!g.here(e) || e.pull || g.flies(e) || e.boss) continue;
       if (g.small(e) && e.d < 15) e.panic = max(e.panic, 0.6);
       if (e.s === 'tell') { e.wind = 0; e.timer = 0; e.s = 'aim'; if (e.slot?.by === e) e.slot.at = 0; }
     }
-    const proud = by?.boss ? by : by?.by?.boss ? by.by : null; if (proud && !proud.dead) { proud.dizzy = max(proud.dizzy ?? 0, GLOAT); tell('gloat', { foe: proud, p: proud.p.clone() }); }
+    if (proud && !proud.dead) { proud.dizzy = max(proud.dizzy ?? 0, sly ? GLOAT / 2 : GLOAT); tell('gloat', { foe: proud, p: proud.p.clone() }); }
     g.house.hurt?.(p, by);
     if (w.has('bib') && w.belly.ready) { const lost = w.belly.list.splice(0); w.belly.ready = false; tell('spill', { p: p.clone(), lost, by }); if (w.combo('revenge')) g.burst(V(14, 2, p.z * 0.6), lost); return; }
     w.stats.hits++; if (w.foes.some((e) => e.kind === 'piper' && e.playing && !e.dead)) w.stats.hitsInTune++;
     g.present.hit(by); tell('ouch', { p: p.clone(), by });
-    if (--w.health <= 0) { w.state = 'lost'; w.stats.time = w.t; w.crumbs = g.crumbs(); g.present.offer(); tell('lost'); }
+    if (--w.health === 1 && !w.endless) tell('cornered', { by });
+    if (w.health <= 0) { w.state = 'lost'; w.stats.time = w.t; w.crumbs = g.crumbs(); g.present.offer(); tell('lost'); }
   }
 
   /** Books the moment a blow would land. Two blows never share the same 0.8 seconds: whoever asks second has to wait. */
@@ -121,5 +126,5 @@ export function makeBlows(g) {
     if (w.has('pepper') && x.by && !x.by.dead && !x.net) { const v = x.by.p.clone().sub(x.p), T0 = clamp(v.length() / 34, 0.2, 2); x.back = true; x.t = 0; x.g = 0; x.v.copy(v.divideScalar(T0)); } else x.dead = true;
   }
 
-  Object.assign(g, { kill, harm, hurtYou, claim, boom, toss, splash, throws, swat, bomb: (p, v, grav) => ({ p, v, g: grav, t: 0, bomb: true, hp: 1, r: 2.2 }) });
+  Object.assign(g, { cornered, kill, harm, hurtYou, claim, boom, toss, splash, throws, swat, bomb: (p, v, grav) => ({ p, v, g: grav, t: 0, bomb: true, hp: 1, r: 2.2 }) });
 }

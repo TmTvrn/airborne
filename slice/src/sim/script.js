@@ -19,7 +19,7 @@ export const ROOM = 36; // so many on stage are still readable. Everybody else w
 const FLOCK = 1.7; // seconds between two gliders of one flock: long enough to turn from one to the next
 const BOLD = 16; // where every second squad forms up: right under your nose. A buffet for the vacuum, for as long as the captain has not whistled
 const WIDE = 0.95 * HALF, MIDDLE = 0.08, BEND = 0.85, BLOW = 9; // how far out an angle of 1 is · where 0 is · less than 1 spreads the middle · strength of a gust
-const SWAPPED = 6; // small ones in exchange for somebody with wings or a basket
+const SWAPPED = 6; // small ones in exchange for a flock and its friend
 const MIXED = { brute: 'roof', roof: 'brute', packer: 'digger', dragon: 'glider', hauler: 'dragon', digger: 'piper' }; // who is swapped in for one of three
 export function makeScript(g) {
   const { w, rnd, seed } = g, { tell } = w, patience = { ...g.mode }; let gust = null, act = null;
@@ -31,8 +31,10 @@ export function makeScript(g) {
   function twist(what, n, o) {
     const turn = (turns[what] = (turns[what] ?? 0) + 1) % 2 === 0;
     if (what === 'rush') {
-      const feint = o.feint ?? (turn && !o.audience ? 1 : 0), swap = w.level.swap; if (!swap || o.audience || n < 6 || turns.rush % swap) return { ...o, feint };
-      const side = (o.a ?? 0) > 0 ? -1 : 1; const flock = w.level.flock; call(turns.rush / swap % 2 || flock > 1 ? 'glider' : 'packer', flock, { a: side * 0.6, spread: 0.7, stop: 24 }); return { ...o, feint, fewer: SWAPPED }; // six of them stay at home, and somebody else comes from the other side
+      const feint = o.feint ?? (turn && !o.audience ? 1 : 0), { swap, flock, plot } = w.level; if (!swap || o.audience || n < 6 || turns.rush % swap) return { ...o, feint };
+      const side = (o.a ?? 0) > 0 ? -1 : 1, more = plot[(turns.rush / swap) % plot.length]; call('glider', flock, { a: side * 0.6, spread: 0.7 });
+      if (more !== 'gust') call(more, 1, { a: -side * 0.3 }); else if (!gust) call('gust', 1, { dir: -side, time: 6 });
+      return { ...o, feint, fewer: SWAPPED }; // six of them stay at home, and somebody with wings comes from the other side
     }
     if (what === 'netter') return turn && !o.grand ? { ...o, stop: 46 } : o;
     return n > 2 && MIXED[what] && !o.band ? { ...o, guest: MIXED[what] } : o;
@@ -82,7 +84,7 @@ export function makeScript(g) {
   }
   /** A boss changes without a pause: the next act of its level begins, and the evening may start from here again. */
   function nextPhase(phase) {
-    act = g.phaseOf(w.boss.foe.kind, phase); w.actT = w.next = 0; if (g.mode.heal) w.health = min(w.maxHealth, w.health + (g.mode.sly || w.endless ? 1 : 2)); if (w.endless) return; // a boss has three acts and no quiet between them
+    act = g.phaseOf(w.boss.foe.kind, phase); w.actT = w.next = 0; if (g.mode.heal === 1) w.health = min(w.maxHealth, w.health + (w.endless ? 1 : 2)); if (w.endless) return; // on Ferocious only what is left. Everywhere else two hearts: a boss has three acts and no quiet between them
     w.act++; tell('act', { act: w.act, name: act.name }); save();
   }
   /** An act that has begun can be started again: score and numbers of that moment are kept. */

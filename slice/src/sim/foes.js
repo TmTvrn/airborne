@@ -36,8 +36,8 @@ export function makeFoes(g) {
 
   /** Rests, books a landing time, warns. True on the frame the blow leaves. `flight` is how long it stays in the air after that. */
   function windUp(e, dt, rest, seconds, flight) {
-    e.timer += dt; const D = max(LEAST, seconds * g.mode.warn);
-    if (e.timer < rest * g.mode.rest || (!e.wind && !g.claim(e, D + flight))) { e.s = 'aim'; e.wind = 0; return false; }
+    e.timer += dt; const fear = g.cornered(), D = max(LEAST, seconds * g.mode.warn * fear);
+    if (e.timer < rest * g.mode.rest * fear || (!e.wind && !g.claim(e, D + flight))) { e.s = 'aim'; e.wind = 0; return false; }
     e.s = 'tell'; const slow = e.stuck && w.has('honey') ? 0.5 : 1; if (slow < 1 && e.slot) e.slot.at += dt * (1 - slow); // up to the knees in honey nobody is quick
     e.wind = min(1, e.wind + dt * slow / D); if (e.wind < 1) return false;
     e.wind = 0; e.timer = 0; e.s = 'aim'; return true;
@@ -146,7 +146,7 @@ export function makeFoes(g) {
     /** Not this time. It pulls up, swings round and lines up again from the other side. */
     glider(e, dt, go) {
       if (e.s === 'warn') {
-        e.wind = clamp(e.t / max(LEAST, 1.7 * g.mode.warn));
+        if (e.t > 0) e.wind = min(1, e.wind + dt / max(LEAST, 1.7 * g.mode.warn * g.cornered()));
         if (e.veer !== undefined) e.a += clamp(e.veer - e.a, -dt * 0.9, dt * 0.9);
         if (e.entry) { e.d = mix(e.entry, FAR + 4, e.wind); e.y = mix(24, e.cruise, ease(e.wind)); }
         if (e.wind >= 1) { e.s = 'dive'; w.due.push({ at: w.t + (e.d - 4) / 24, by: e }); tell('dive', { foe: e }); }

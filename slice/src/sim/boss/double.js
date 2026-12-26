@@ -6,7 +6,7 @@
 //   inhale   foe.inhale 0..1. It breathes in small puddles, small balls, its own runners. foe.belly [kinds]. A full ball is too much for it: it chokes
 //   snipe    foe.glint 0..1. A clear flash on the bell, then it hurts. Hit the nose first and it goes off into the ceiling
 //   return   with three in the belly it knows what comes next. They do not enjoy it as much as yours
-// On Ferocious a stone hides behind its goop. One is for the vacuum, the other for the acid.
+// On Ferocious a stone hides behind every other ball of goop. One is for the vacuum, the other for the acid.
 // 1  two ports, goop and curiosity     2  the other two ports, and it has learned to eat     3  the hide is off, everybody paddles: foe.beat
 //    says which pair of ports is open (0|1), no more pauses, all four verbs one after the other
 // The end: with half of the last port left it takes the deepest breath of its life (foe.final 1, event 'lastBreath' with a line).
@@ -51,7 +51,7 @@ export function make(g, { at, part, spill }) {
     if (e.final) return deep(e, dt);
     if (e.volley === 'inhale') return inhale(e, dt);
     e.inhale = max(0, e.inhale - dt * 4); const rest = REST[e.phase - 1] + e.look; e.look = max(0, e.look);
-    if (e.volley === 'goop' && g.windUp(e, dt, rest, 1.4, 1.75)) { g.toss(e, nose(e).p.clone(), V(0, 6.2, 0), 16.5, true, { goop: true, hp: 9, r: 2.4 }); if (g.mode.sly) e.behind = 0.45; done(e); }
+    if (e.volley === 'goop' && g.windUp(e, dt, rest, 1.4, 1.75)) { g.toss(e, nose(e).p.clone(), V(0, 6.2, 0), 16.5, true, { goop: true, hp: 9, r: 2.4 }); if (g.mode.sly && e.step % 2) e.behind = 0.95; done(e); }
     else if (e.volley === 'snipe') {
       const fire = g.windUp(e, dt, rest, 1.95, 0); e.glint = fire ? 0 : e.wind;
       if (fire) { tell('glare', { foe: e, from: nose(e).p.clone(), p: w.nose.base.clone() }); g.hurtYou(nose(e).p, e); done(e); }
