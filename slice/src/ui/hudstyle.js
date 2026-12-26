@@ -3,9 +3,10 @@ import { bonusStyle } from './bonus.js';
 import { bossStyle } from './bossbar.js';
 import { chainStyle } from './chain.js';
 import { headingStyle } from './heading.js';
+import { houseStyle } from './house.js';
 import { sightStyle } from './sight.js';
 
-export const hudStyle = `${sightStyle}${chainStyle}${bossStyle}${headingStyle}${bonusStyle}
+export const hudStyle = `${sightStyle}${chainStyle}${bossStyle}${headingStyle}${bonusStyle}${houseStyle}
 #hud { font:800 max(.95em,14px)/1.1 var(--text); text-shadow:0 .1em .12em #16051b }
 #hud.held { visibility:hidden }
 #hud.held * { animation-play-state:paused!important }

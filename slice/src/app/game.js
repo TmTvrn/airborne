@@ -129,7 +129,7 @@ export function makeGame({ root, view, sound, save, makeUi, quality, input: hand
     },
     /** The key for it opens and closes the card. */
     toggle() { if (top() === 'pause') { noise('back'); go.resume(); } else go.pause(); },
-    pause(on = true) { if (practice && on) return leave(); if (on && playing() && world.state === 'play') open('pause', held = { title: run.feast ? 'Midnight Feast' : `${world.level.name} · ${world.level.acts[world.act].name}`, mark: !!run.mark?.act }); else if (!on && top() === 'pause') go.resume(); },
+    pause(on = true) { if (practice && on) return leave(); if (on && playing() && world.state === 'play') open('pause', held = { title: run.feast ? 'Midnight Feast' : world.level.rule ? `${world.level.name}. ${world.level.rule}` : `${world.level.name} · ${world.level.acts[world.act].name}`, mark: !!run.mark?.act }); else if (!on && top() === 'pause') go.resume(); },
     after: {
       next() { if (after.story) tell(after.story, () => (after.next ? branch(after.next.id) : show(['title', 'credits']))); else if (after.next) { branch(after.next.id); go.look(after.next.id); } else branch(run.id); },
       again, mark: () => play(run.id, { ...run.asked, seed: undefined, from: run.mark, first: run.first }), branch: () => branch(run.feast ? undefined : run.id),

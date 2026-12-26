@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { DOORS } from '../src/sim/doors.js';
 import { LEVELS } from '../src/sim/levels.js';
 import { SNACKS } from '../src/sim/kit.js';
 import { STORY, LEAF_BONUS, ahead, bind, buy, dayOf, done, feastOpen, finish, finishFeast, fresh, isNew, isOpen, leaves, mend, pack, record, restart, seedOf, setSetting, slots } from '../src/app/campaign.js';
@@ -25,6 +26,16 @@ test('finishing opens the next level, keeps leaves over runs and never takes one
   assert.equal(gain.opened, null);
   assert.deepEqual(record(state, 'rim'), { leaves: [true, true, true], best: 100, crown: true });
   assert.equal(ahead(state).id, 'parcel');
+});
+test('a side door opens with its level, keeps its own leaves and leads nowhere else', () => {
+  assert.ok(DOORS.length > 0);
+  for (const door of DOORS) {
+    const n = LEVELS.findIndex((l) => l.id === door.after); assert.ok(n >= 0, door.id); assert.ok(!isOpen(until(n), door.id)); assert.ok(isOpen(until(n + 1), door.id));
+    assert.equal(win(until(n), door.after).gain.door.id, door.id);
+    const { state, gain } = win(until(n + 1), door.id, { goals: [true, true, false] });
+    assert.deepEqual([gain.opened, gain.door, gain.story], [null, null, null]); assert.equal(leaves(state), n + 3); assert.equal(ahead(state).id, ahead(until(n + 1)).id);
+    assert.deepEqual(mend(JSON.parse(JSON.stringify(state))).levels[door.id], state.levels[door.id]);
+  }
 });
 test('losing gives a few crumbs and no progress', () => {
   const { state, gain } = finish(fresh(), { id: 'rim', won: false, score: 900, crumbs: 40, goals: [true, true, true] });

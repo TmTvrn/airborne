@@ -1,5 +1,5 @@
 // The map: one branch, twelve stops, a few crooked doors in between, one nose that cannot wait.
-import { DOORS } from '../app/doors.js';
+import { DOORS } from '../sim/doors.js';
 import { LEVELS } from '../sim/levels.js';
 import { EVENINGS, PLACES, ahead, eveningOf, feastOpen, isOpen, leaves, record, tempted } from '../app/campaign.js';
 import { twos } from '../sim/world.js';

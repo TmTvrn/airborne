@@ -8,6 +8,7 @@ import { bossHtml, makeBossBar } from './bossbar.js';
 import { chainHtml, makeChain } from './chain.js';
 import { face } from './faces.js';
 import { headingHtml, makeHeading } from './heading.js';
+import { houseHtml, makeHouse } from './house.js';
 import { hudStyle } from './hudstyle.js';
 import { put, thousands } from './parts.js';
 import { makeSight, sight } from './sight.js';
@@ -20,11 +21,11 @@ const NEAR = 24; // somebody this close needs the middle of the picture
 
 export const hud = `<div id="hud" hidden>
   <div class="hurt"></div>
-  <div class="vitals patch"><div id="hp"></div>${meter('wet', 'Acid')}<div class="precision"><b><kbd data-g="focus"></kbd>Longshot</b><span></span></div></div>
+  <div class="vitals patch"><div id="hp"></div>${meter('wet', 'Acid')}<div class="precision"><b><kbd data-g="focus"></kbd>Longshot</b><span></span></div><div class="how"></div></div>
   <div class="gust patch" hidden><svg viewBox="0 0 60 30"><path d="M4 11H38q9 0 8 -6M4 18H48q8 0 6 7M10 25H30" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></svg><span>Wind</span></div>
   ${sight}<div class="dot" hidden><svg viewBox="-22 -22 44 44" fill="none" stroke-linecap="round"><circle class="rail" r="17"/><circle class="arc" r="17" pathLength="1" stroke-dasharray="0 1" transform="rotate(-90)"/></svg><i></i></div>
   <div class="tally"><div class="score"></div><div class="wave"></div></div>
-  ${chainHtml}${bossHtml}${headingHtml}${bonusHtml}
+  ${chainHtml}${bossHtml}${headingHtml}${houseHtml}${bonusHtml}
   <div class="charge patch"><p class="return"><b>Give them back</b><kbd data-g="goop"></kbd></p><div class="belly">${'<i></i>'.repeat(6)}</div>${meter('goop', 'Goop')}</div>
   <div class="notice patch" hidden></div><div class="course" hidden></div>
 </div>`;
@@ -34,7 +35,7 @@ export { hudStyle };
 export function makeHud(root, { key, lessons, coach }) {
   const box = root.querySelector('#hud'), $ = (s) => box.querySelector(s);
   const hp = $('#hp'), note = $('.notice'), hurt = $('.hurt'), acid = $('#wet'), goop = $('#goop'), seats = [...box.querySelectorAll('.belly i')], charge = $('.charge'), gust = $('.gust'), dot = $('.dot'), arc = $('.dot .arc'), menu = $('.course');
-  const aim = makeSight(box), notices = makeNotices(), chain = makeChain(box), bonus = makeBonus(box), boss = makeBossBar(box), heading = makeHeading(box);
+  const aim = makeSight(box), notices = makeNotices(), chain = makeChain(box), bonus = makeBonus(box), boss = makeBossBar(box), heading = makeHeading(box), house = makeHouse(box, key);
   let shown = 0, served = 0, blows = 1, plate = '', written = '', hearty = 0, told = false;
   const again = (el, name) => { el.classList.remove(name); void el.offsetWidth; el.classList.add(name); };
   const say = notices.say;
@@ -93,9 +94,10 @@ export function makeHud(root, { key, lessons, coach }) {
     const n = w.nose; aim(n, camera, w.plug > 0);
     dot.hidden = !!n.focus; if (dot.hidden) return;
     dot.style.left = (n.cursorX ?? pointed.x) * 50 + 50 + '%'; dot.style.top = 50 - (n.cursorY ?? pointed.y) * 50 + '%';
-    const mode = w.plug > 0 && !n.charge ? 'plugged' : n.charge > 0 ? (n.charge >= 1 ? 'full' : 'filling') : n.dry ? 'dry' : n.wet < LOW ? 'low' : '';
+    const tickle = w.rules.sneeze; // it is held like a ball of goop, so it is shown like one
+    const mode = tickle ? (tickle >= 0.8 ? 'full' : 'filling') : w.plug > 0 && !n.charge ? 'plugged' : n.charge > 0 ? (n.charge >= 1 ? 'full' : 'filling') : n.dry ? 'dry' : n.wet < LOW ? 'low' : '';
     if (dot.dataset.mode !== mode) dot.dataset.mode = mode;
-    if (mode) arc.setAttribute('stroke-dasharray', `${mode === 'plugged' ? w.plug / 3 : n.charge || n.wet} 2`);
+    if (mode) arc.setAttribute('stroke-dasharray', `${mode === 'plugged' ? w.plug / 3 : tickle || n.charge || n.wet} 2`);
     dot.classList.toggle('on', !!(n.locked || n.swat)); dot.classList.toggle('sending', !!w.belly?.ready && n.charge > 0);
   }
   function belly(w) {
@@ -118,6 +120,7 @@ export function makeHud(root, { key, lessons, coach }) {
         case 'bossIn': heading.show({ over: w.endless ? 'A guest of honor' : 'Somebody large', name: w.boss.name, line: e.line }); break;
         case 'phase': heading.show({ over: `Round ${w.boss.phase} of ${w.boss.phases}`, name: w.endless ? w.boss.name : w.level.acts[w.act]?.name ?? w.boss.name, line: e.line }); break;
         case 'bossDown': heading.show({ name: LAST[e.foe.kind] ?? 'Down it comes', seconds: 3 }); break;
+        case 'rules': if (w.endless && e.id) heading.show({ over: 'The chef’s surprise', name: e.name, line: e.line }); break;
         case 'snipe': if (e.foe?.dead && e.foe.load === 'ram') say('Return to sender', 'flavor', 1.6); else if (e.foe && !e.foe.dead && !e.far && !e.foe.boss) say('Too close for a longshot', 'event', 1.4); break;
         case 'gust': blows = e.dir; break;
         case 'unplug': say(e.blown ? 'Bless you' : 'That took a while', 'flavor', 1.4); break;
@@ -129,7 +132,7 @@ export function makeHud(root, { key, lessons, coach }) {
     draw(w, dt, camera, pointed) {
       if (served > 0 && (served -= dt) <= 0) menu.hidden = true;
       const n = w.nose;
-      health(w); numbers(w, dt); pointer(w, camera, pointed); belly(w); chain.draw(w, dt); bonus.draw(dt, camera); boss.draw(w, dt, camera); words(w, dt);
+      health(w); numbers(w, dt); pointer(w, camera, pointed); belly(w); chain.draw(w, dt); house.draw(w); bonus.draw(dt, camera); boss.draw(w, dt, camera); words(w, dt);
       acid.parentElement.classList.toggle('dry', n.dry || w.plug > 0); goop.parentElement.classList.toggle('full', n.charge === 1);
       acid.style.transform = `scaleX(${n.wet})`; goop.style.transform = `scaleX(${n.charge})`;
       hurt.style.opacity = w.hurt * 0.8;

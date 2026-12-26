@@ -6,7 +6,10 @@ import { glyph, keyName } from '../src/ui/glyphs.js';
 import { KEYS } from '../src/app/campaign.js';
 import { LEVELS } from '../src/sim/levels.js';
 import { SNACKS } from '../src/sim/kit.js';
-import { STOPS } from '../src/ui/panorama.js';
+import { DOORS } from '../src/sim/doors.js';
+import { gauge } from '../src/ui/house.js';
+import { makeWorld } from '../src/sim/world.js';
+import { STOPS, ledges } from '../src/ui/panorama.js';
 import { HOST } from '../src/ui/critters.js';
 
 const box = (name, left, top, width = 100, height = 30) => ({ name, box: { left, top, width, height } });
@@ -38,4 +41,18 @@ test('every level has a stop, a host and three goals', () => {
   assert.equal(STOPS.length, LEVELS.length);
   for (const l of LEVELS) { assert.ok(HOST[l.id], l.id); assert.equal(l.goals.length, 3); assert.ok(l.line && l.name); }
   assert.equal(SNACKS.length, 12);
+});
+test('every side door has a ledge of its own on the map, a rule that fits on its card and three goals', () => {
+  const at = ledges(DOORS.map((d) => LEVELS.findIndex((l) => l.id === d.after)));
+  assert.equal(new Set(at.map((p) => p.x)).size, DOORS.length);
+  for (const d of DOORS) { assert.ok(d.rule.length <= 90, d.id); assert.equal(d.goals.length, 3); assert.ok(d.name && d.line); }
+  for (const { x } of at) for (const s of STOPS) assert.ok(Math.abs(x - s) >= 180);
+});
+test('the number that matters behind a door can always be shown, and an ordinary evening has none', () => {
+  assert.equal(gauge(makeWorld({ level: 'rim' })), null);
+  for (const d of DOORS) {
+    const w = makeWorld({ level: d.id, seed: 2 }); w.start(); const g = gauge(w);
+    if (g) { assert.equal(typeof g.name, 'string', d.id); if (g.max) assert.ok(g.value >= 0 && g.value <= g.max, d.id); }
+    for (const verb of Object.keys(w.rules.how)) assert.ok(['acid', 'goop', 'vacuum', 'longshot', 'return'].includes(verb), d.id);
+  }
 });

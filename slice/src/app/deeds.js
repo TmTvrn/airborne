@@ -3,7 +3,7 @@
 //
 // moment { state, tally (this evening included), stats, evening: '' | 'won' | 'lost', feast, daily, health, streak: Set of verbs, practice }
 //   `count` and `of`: a number to reach, shown as progress on the shelf · `when`: something that simply happens
-import { DOORS } from './doors.js';
+import { DOORS } from '../sim/doors.js';
 import { LEVELS } from '../sim/levels.js';
 import { SNACKS } from '../sim/kit.js';
 

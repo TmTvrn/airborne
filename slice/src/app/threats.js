@@ -11,6 +11,7 @@ const CARE = {
   carrier: 'Bomb above', line: 'Glider lining up', lane: 'The dragon lines up', dirt: 'Digger throwing', grab: 'Too close. Vacuum them', plug: 'Nose plugged. Full goop blows it out',
   pods: 'They let the next ones down', music: 'A piper makes them quick', dry: 'Dry. Wait, or eat somebody',
 };
+const ADVICE = { grab: 'vacuum', dry: 'acid', net: 'acid', goop: 'vacuum', drop: 'longshot' }; // the verb a line tells people to use
 // What a boss is up to, by the name its own file gives the attack.
 const VOLLEY = { stomp: 'foot', bomb: 'bomb', run: 'run', hatch: 'hatch', ballast: 'ballast', pods: 'pods', chairs: 'chairs', goop: 'goop', snipe: 'snipe', return: 'back' };
 
@@ -38,6 +39,8 @@ function find(w) {
 }
 /** The one threat worth a word: { id, kind: 'danger' | 'care', text }, or null. */
 export function threat(w) {
-  const id = w.state === 'play' ? find(w) : '';
+  let id = w.state === 'play' ? find(w) : '';
+  // Behind a side door the usual advice may be the wrong one, and in a match every ball is a danger.
+  if (w.rules.id && ((ADVICE[id] && !w.rules.verbs[ADVICE[id]]) || w.rules.tennis)) id = '';
   return id ? { id, kind: DANGER[id] ? 'danger' : 'care', text: DANGER[id] ?? CARE[id] } : null;
 }

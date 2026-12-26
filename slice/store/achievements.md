@@ -27,4 +27,4 @@ Written by `node store/art.mjs deeds` from `src/app/deeds.js`. Pictures: `achiev
 | `DEED_NIGHT` | Tenth Helping | Survive ten courses of the Midnight Feast. |
 | `DEED_DAILY` | Regular Customer | Eat a Dish of the Day. |
 | `DEED_CROWNS` | Royally Unreasonable | Collect four crowns on Ferocious. |
-| `DEED_TREE` | The Whole Tree | Earn all 36 leaves. |
+| `DEED_TREE` | The Whole Tree | Earn all 60 leaves. |

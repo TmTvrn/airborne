@@ -45,7 +45,8 @@ export const pause = {
 #ui .pause .pair button:last-child { grid-column:1/-1; justify-self:center }
 #ui .goals .off { opacity:.55; text-decoration:line-through }
 #ui .goals small { font-size:.86em; color:var(--thread) }
-#ui .pause .goals { width:100% }`,
+#ui .pause .goals { width:100% }
+#ui .pause .hint { text-align:center; line-height:1.35; text-wrap:balance }`,
   make(el, { go, goals }) {
     let said = null; // what it was told last. Whoever comes back from the settings brings nothing along
     return {

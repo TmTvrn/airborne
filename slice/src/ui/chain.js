@@ -78,7 +78,8 @@ export function makeChain(hud) {
         if (n !== before) { put(much, `×${times.toFixed(1)}`); if (n > before) again(el, 'up'); }
         time.style.transform = `scaleX(${Math.max(0, t)})`;
       } else if (n > 0 && !(ending > 0)) el.hidden = true;
-      if (used !== verbs) { verbs = used; signs.innerHTML = w.chain.verbs.map((v) => `<svg viewBox="-12 -12 24 24">${SIGN[v]}</svg>`).join(''); again(signs, 'fresh'); }
+      // Where there is only one verb, changing it is no advice.
+      if (used !== verbs) { verbs = used; signs.innerHTML = w.rules.byKind ? '' : w.chain.verbs.map((v) => `<svg viewBox="-12 -12 24 24">${SIGN[v]}</svg>`).join(''); again(signs, 'fresh'); }
       before = n; row = w.chain.count || row; hit = false;
     },
   };

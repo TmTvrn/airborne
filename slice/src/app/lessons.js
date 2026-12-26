@@ -40,6 +40,10 @@ export const LESSONS = [
   { id: 'chain', text: 'Change what you use. Every change counts double', when: (w) => w.chain.n >= 6 && w.level.n > 1, done: (e) => e.type === 'chain' && e.n >= 14 },
 ];
 
+const VERB = { acid: 'acid', goop: 'goop', suck: 'vacuum', focus: 'longshot' };
+/** Behind a side door some keys do nothing or something else. Nobody is taught the usual thing there. */
+const usual = (l, { rules }) => !rules?.id || [...l.text.matchAll(/\[(\w+)\]/g)].every(([, key]) => rules.verbs[VERB[key]] && !rules.how[VERB[key]]);
+
 const LINGER = 1.2; // seconds a line stays when its moment flickers, and how long "Exactly" is shown after it was done
 export const GAP = 10; // seconds from one lesson to the next. Nobody learns two things at once
 const REST = 3; // and at least this long after the last one went away
@@ -71,7 +75,7 @@ export function makeLessons({ known, learn }) {
         end();
       }
       if (since < GAP || gone < REST || w.state !== 'play') return;
-      now = LESSONS.find((l) => open(l) && l.when(w)) ?? null;
+      now = LESSONS.find((l) => open(l) && usual(l, w) && l.when(w)) ?? null;
       if (now) { quiet = LINGER; since = 0; }
     },
   };

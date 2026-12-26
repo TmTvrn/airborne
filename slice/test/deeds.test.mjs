@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { DEEDS, earned, progress, steam } from '../src/app/deeds.js';
 import { count, favorite, mendTally, nemesis } from '../src/app/tally.js';
 import { award, fresh, mend } from '../src/app/campaign.js';
+import { DOORS } from '../src/sim/doors.js';
 import { LEVELS } from '../src/sim/levels.js';
 import { SNACKS } from '../src/sim/kit.js';
 import { makeWorld } from '../src/sim/world.js';
@@ -18,7 +19,7 @@ test('twenty-four trophies with names, lines and Steam names of their own', () =
 });
 test('a first start has earned nothing', () => assert.deepEqual(earned(moment()), []));
 test('every trophy can be earned, and only once', () => {
-  const levels = Object.fromEntries(LEVELS.map((l) => [l.id, { leaves: [true, true, true], best: 1, crown: true }]));
+  const levels = Object.fromEntries([...LEVELS, ...DOORS].map((l) => [l.id, { leaves: [true, true, true], best: 1, crown: true }]));
   let state = mend({ levels, owned: SNACKS.map((s) => s.id) });
   const much = Object.fromEntries(Object.keys(state.tally).filter((k) => typeof state.tally[k] === 'number').map((k) => [k, 999]));
   state = { ...state, tally: { ...state.tally, ...much } };

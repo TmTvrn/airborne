@@ -3,7 +3,7 @@
 //
 // state  { v, levels: { id: { leaves: [bool x3], best, crown } }, crumbs, owned: [snack], packed: [snack],
 //          mode, seen: [story card], taught: [lesson], tally (see tally.js), deeds: [trophy], endless: { best, courses }, daily: { day, best }, settings }
-import { DOORS } from './doors.js';
+import { DOORS } from '../sim/doors.js';
 import { LEVELS, MODES } from '../sim/levels.js';
 import { SNACKS } from '../sim/kit.js';
 import { LESSONS } from './lessons.js';
