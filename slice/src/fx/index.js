@@ -110,7 +110,7 @@ export function makeFx({ scene }) {
       case 'lastBreath': thud(p, 5, 44, 12); pop(p,'#8a5a3a',26,18,.5,false,4); pop(p,'#f3e4c4',18,14,.4,false,6); break;
       case 'hiccup': pop(p,'#ffd071',20,15,.42,true); pop(p,BONE,10,12,.3); break;
       case 'checkpoint': // the way back is safe from here on: a wreath of petals goes up around you
-        for (let i = 0; i < 5; i++) pop(dir.set(5+3*sin(i*2.5),.4,-7+3.5*i),i%2 ? '#ffd9ec' : BONE,9,13,.34);
+        for (let i = 0; i < 5; i++) pop(dir.set(7+3*sin(i*2.5),.4,-7+3.5*i),i%2 ? '#ffb3d1' : BONE,14,15,.42);
         break;
       case 'ouch': pop(p, '#cc8553', 14, 9, .38); break;
     }

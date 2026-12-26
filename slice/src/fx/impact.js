@@ -50,7 +50,7 @@ export function impacts(scene) {
         fire(p,17,.72,YOU,20,true,.7).flat = true; fire(p,11,.5,'#fff3c4',20,true,1.4);
         break;
       case 'feast': fire(w.nose.tip,7,.5,YOU,16); break;
-      case 'checkpoint': fire(spot.set(4,.7,0),16,.95,BONE,18,true).flat = true; break;
+      case 'checkpoint': fire(spot.set(4,.7,0),13,.95,BONE,0,true).flat = true; break;
       case 'lastBreath': fire(p,15,.7,'#ffd071',20,true,3); break;
       case 'hiccup': fire(p,7,.4,'#ffd071',18); break;
       case 'burp': fire(p,15,.6,YOU,16,true,-3); break;
