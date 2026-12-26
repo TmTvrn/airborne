@@ -111,7 +111,7 @@ export function makeHud(root, { key, lessons }) {
     const mode = w.plug > 0 && !n.charge ? 'plugged' : n.charge > 0 ? (n.charge >= 1 ? 'full' : 'filling') : n.dry ? 'dry' : n.wet < LOW ? 'low' : '';
     if (dot.dataset.mode !== mode) dot.dataset.mode = mode;
     if (mode) arc.setAttribute('stroke-dasharray', `${mode === 'plugged' ? w.plug / 3 : n.charge || n.wet} 2`);
-    dot.classList.toggle('on', !!(n.locked || n.swat)); dot.classList.toggle('return', !!w.belly?.ready && n.charge > 0);
+    dot.classList.toggle('on', !!(n.locked || n.swat)); dot.classList.toggle('sending', !!w.belly?.ready && n.charge > 0);
   }
   function belly(w) {
     const list = w.belly?.list ?? [];

@@ -1,4 +1,4 @@
-// The plain screens: title, pause, how to play, settings, credits.
+// The plain screens: title, pause, how to play, settings.
 import { controls, practice } from './help.js';
 import { theatre, theatreStyle } from './rehearsal.js';
 import { logo, paintTitle, scenery } from './scenery.js';
@@ -69,11 +69,13 @@ export const settings = {
   html: `<div class="menu"><h2>House rules</h2><div class="two">
       <div class="list"><h3>Sound</h3>${slider('master', 'Everything').replace('<button', '<button data-first')}${slider('music', 'Music')}${slider('effects', 'Splashes, shouting')}
         <h3>Picture</h3>${option('quality', 'Quality')}${option('fullscreen', 'Fullscreen')}${slider('shake', 'Screen shake')}</div>
-      <div class="list"><h3>Play</h3>${option('mode', 'Difficulty')}${slider('aim', 'Controller aim')}
+      <div class="list"><h3>Play</h3>${option('mode', 'Next try is')}${slider('aim', 'Controller aim')}<button type="button" class="set" data-do="relearn"><span>Explain everything again</span><span class="value"><b></b></span></button>
         <h3>Keys and mouse</h3><div class="binds">${Object.entries(ACTIONS).map(([a, label]) => `<p><span>${label}</span>${[0, 1].map((i) => `<button type="button" class="key" data-do="bind" data-id="${a}" data-slot="${i}"></button>`).join('')}</p>`).join('')}</div>
         <button type="button" class="set plain" data-do="unbind"><span>Put the keys back</span></button></div>
-    </div><div class="actions">${button('back', 'Done')}</div></div>${footer(hint('side', 'Change'), hint('back', 'Done', 'back'))}`,
+    </div><div class="actions">${button('back', 'Done')}${hint('side', 'Change')}</div></div>`,
   style: `
+#ui .settings .actions { width:100%; justify-items:center }
+#ui .settings .hint-key { position:absolute; left:2.9em; bottom:2.5em; display:flex; align-items:center; gap:.5em; font-size:.84em; color:#e5c5dd }
 #ui .settings .menu { gap:1.1em; padding:1.6em 2.4em 1.7em!important }
 #ui .two { display:grid; grid-template-columns:21em 21em; gap:2.6em }
 #ui .list { display:grid; gap:.34em; align-content:start }
@@ -105,6 +107,7 @@ export const settings = {
         const name = row.dataset.set, v = value(name), range = RANGE[name], text = row.querySelector('b');
         if (range) { put(text, `${Math.round(v * 100)} %`); row.querySelector('.track i').style.width = `${((v - range[0]) / (range[1] - range[0])) * 100}%`; } else put(text, name === 'fullscreen' ? (v ? 'On' : 'Off') : WORDS[v]);
       }
+      put(el.querySelector('[data-do=relearn] b'), state().taught.length ? 'Please' : 'Will do');
       for (const b of keys) { const code = state().settings.keys[b.dataset.id][b.dataset.slot]; put(b, waiting === b ? 'Press a key' : code ? keyName(code) : '·'); b.classList.toggle('wait', waiting === b); }
     }
     function change(name, sign) {
@@ -137,23 +140,9 @@ export const settings = {
       act(name, b, e) {
         if (b.dataset.set) { if (!e?.target.closest('.track') && !(RANGE[b.dataset.set] && e?.detail)) change(b.dataset.set, e?.target.tagName === 'U' && !e.target.nextElementSibling ? 1 : e?.target.tagName === 'U' ? -1 : 1); return true; }
         if (name === 'bind') { waiting = b; refresh(); return true; }
+        if (name === 'relearn') { go.learn(); refresh(); return true; }
         if (name === 'unbind') { go.unbind(); refresh(); return true; }
       },
     };
   },
-};
-
-export const credits = {
-  name: 'credits',
-  html: `<div class="menu"><h2>Whose fault is this</h2>
-    <p class="line">Airborne was made by TmTvrn and a small, furious crew of agents.</p>
-    <p class="line">Every leaf, stitch, splash and shout is made of code while you play. No pictures and no recordings were harmed.</p>
-    <p class="line">Set in motion with three.js. Thank you.</p>
-    <p class="line small">The cake was real.</p>
-    <div class="actions">${button('back', 'Good night', 'data-first')}</div></div>`,
-  style: `
-#ui .credits .menu { width:30em; gap:1em; text-align:center }
-#ui .credits .line { font:600 1.12em/1.42 Georgia,serif; color:#f7e3ef }
-#ui .credits .small { font-style:italic; font-size:.95em; color:var(--thread) }`,
-  make: () => ({ enter() {} }),
 };

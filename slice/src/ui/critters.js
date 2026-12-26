@@ -45,8 +45,8 @@ export function critters(brush) {
   }
   const crossArms = (coat, y) => limb(`M-16 ${y}Q-20 ${y + 14} 2 ${y + 13}M16 ${y}Q18 ${y + 16} -6 ${y + 11}`, coat);
 
-  /** Anyone small. arms: 'shake' (default), 'cross', 'up', 'none'. */
-  function small(kind, { t = 0, mad = 0, seed = 0, glad = false, arms = 'shake', hold = null, coat = COAT[PLAIN[kind]] } = {}) {
+  /** Anyone small. arms: 'shake' (default), 'cross', 'up', 'wide', 'push', 'none'. `hat` marks the one whose birthday it is. */
+  function small(kind, { t = 0, mad = 0, seed = 0, glad = false, arms = 'shake', hold = null, hat = false, coat = COAT[PLAIN[kind]] } = {}) {
     const j = t + seed, hop = mad * Math.abs(s(j * 9)) * 9, sway = s(j * 2.3) * 0.03;
     at(0, 0, 0, 1, () => {
       c.save(); c.translate(0, 1); c.scale(1, 0.2); oval(0, 0, 25 - hop * 0.5, 25 - hop * 0.5, '#1a081c66'); c.restore();
@@ -65,6 +65,8 @@ export function critters(brush) {
       for (let i = 0; i < 6; i++) at(-9 + (i % 3) * 9, -50 + Math.floor(i / 3) * 13, 3.14 + (i % 3 - 1) * 0.24, 1, () => petal(17, 7, coat, (i + 1) % 2));
       if (arms === 'cross') crossArms(coat, -57);
       else if (arms === 'up') { const w = s(j * 8) * 5; limb(`M-14 -56Q-34 -70 ${-31 + w} -94M14 -56Q34 -70 ${31 + w} -94`, coat); }
+      else if (arms === 'wide') { const w = s(j * 9) * 3; limb(`M-14 -54Q-34 -58 -46 ${-60 + w}M14 -54Q34 -58 46 ${-60 - w}`, coat); }
+      else if (arms === 'push') limb(`M-14 -56Q-34 -50 -46 ${-46 + s(j * 9) * 3}M10 -50Q-16 -38 -40 ${-34 + s(j * 9) * 3}`, coat);
       else if (arms === 'shake') {
         // One fist goes up, the other stays on the hip. That is how you talk to a nose.
         const w = s(j * 14) * (2 + 9 * mad), up = 20 + mad * 24;
@@ -74,6 +76,7 @@ export function critters(brush) {
       }
       hold?.(j);
       head(-2, -83, 24, coat, { t: j, mad, glad, tilt: s(j * 3.1) * 0.06 });
+      if (hat) at(4, -112, 0.12 + s(j * 3.1) * 0.05, 1, () => { paint('M-19 8L2 -44L21 6Q2 15 -19 8', dye(-18, 0, 20, 0, '#fff0c4', '#ff8bb8', '#a22d62'), INK, 2.6); line('M-13 -6L14 -9M-6 -24L9 -26', '#4a86ff', 4); oval(2, -46, 6.5, 6.5, '#f5c338', INK, 2); });
       if (kind === 'captain') line(`M-10 -104Q-22 -128 ${-34 + s(j * 5) * 4} -130M2 -105Q-2 -130 ${-10 + s(j * 5 + 1) * 4} -142`, coat[1], 3.4);
     });
   }
@@ -91,7 +94,7 @@ export function critters(brush) {
     });
   }
   /** Four legs, a coat of leaves, no sense of humour. */
-  function big(kind, { t = 0, mad = 0, seed = 0, coat = COAT[PLAIN[kind]], step = 0 } = {}) {
+  function big(kind, { t = 0, mad = 0, glad = false, seed = 0, coat = COAT[PLAIN[kind]], step = 0 } = {}) {
     const j = t + seed, breath = s(j * 2) * 2, lift = (k) => Math.max(0, s(j * 5 + k)) * 10 * Math.max(step, mad * 0.6);
     c.save(); c.scale(1, 0.16); oval(8, 0, 92, 90, '#1a081c66'); c.restore();
     for (const [x, k, back] of [[-34, 0, 1], [62, 2, 1], [-54, 3.1, 0], [44, 5.1, 0]]) {
@@ -100,7 +103,7 @@ export function critters(brush) {
     }
     oval(6, -78 - breath, 82, 48, light(-20, -112, 120, ...coat), INK, 3.5);
     for (let row = 0; row < 4; row++) for (let i = 0; i < 6; i++) at(-46 + i * 21 + (row % 2) * 9, -110 + row * 18 - Math.abs(i - 2.5) * -3 - breath, 2.5 + s(j * 3 + i) * 0.04, 1, () => petal(34, 13, coat, (i + row) % 2));
-    head(-74, -104 - breath, 35, coat, { t: j, mad, crest: 9, tilt: -0.06 + s(j * 2.2) * 0.05 });
+    head(-74, -104 - breath, 35, coat, { t: j, mad, glad, crest: 9, tilt: -0.06 + s(j * 2.2) * 0.05 });
   }
   function basket(t, load) {
     at(12, -118, 0, 1, () => {
@@ -122,6 +125,8 @@ export function critters(brush) {
   });
 
   const draw = {
+    /** Only a head, for windows. */
+    face: (o) => head(0, 0, 24, COAT[o.coat] ?? COAT.green, o),
     floater, brute: (o) => big('brute', o),
     packer: (o) => { big('packer', o); basket(o.t, (t) => { for (const x of [-18, 17]) head(x, -20 + s(t * 6 + x) * 3, 17, x < 0 ? COAT.green : COAT.blue, { t: t + x, mad: o.mad, crest: 5 }); }); },
     dragon(o) {

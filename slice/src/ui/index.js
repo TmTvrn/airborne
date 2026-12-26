@@ -2,7 +2,8 @@
 import { card } from './card.js';
 import { hud, hudStyle, makeHud } from './hud.js';
 import { map } from './map.js';
-import { credits, help, pause, settings, title } from './menus.js';
+import { credits } from './credits.js';
+import { help, pause, settings, title } from './menus.js';
 import { makeNav } from './nav.js';
 import { pantry } from './pantry.js';
 import { offer, result } from './result.js';

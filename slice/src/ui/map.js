@@ -104,7 +104,17 @@ export const map = {
         b.classList.toggle('shut', !open); b.title = open ? '' : 'Opens after level 6';
       }
     }
-    el.addEventListener('focusin', (e) => { const i = stops.indexOf(e.target); if (i >= 0 && i !== at) select(i); });
+    el.addEventListener('focusin', (e) => { const i = stops.indexOf(e.target); if (i >= 0) select(i); });
+    // What the four buttons are for, in the same frame that describes the stops.
+    const ASIDE = {
+      pantry: ['Pantry', 'Twelve jars. They change how you play, not how much.'], settings: ['Settings', 'Louder, softer, other keys.'],
+      feast: ['Midnight Feast', 'Courses without end, a snack after every second one.'], daily: ['Dish of the Day', 'One menu for everybody, until midnight.'],
+    };
+    el.addEventListener('focusin', (e) => {
+      const [name, line] = ASIDE[e.target.dataset?.do] ?? []; if (!name) return;
+      const shut = ['feast', 'daily'].includes(e.target.dataset.do) && !feastOpen(state());
+      put($('.pick h3'), name); put($('.pick .line'), shut ? 'Opens after level 6. They are still laying the table.' : line); put($('.order'), shut ? 'Still shut' : '');
+    });
     // Along the branch left and right are the neighbours, wherever the picture stands. Up leads to the four buttons.
     const side = [...el.querySelectorAll('nav button')];
     el.addEventListener('step', (e) => {

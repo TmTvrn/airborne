@@ -2,6 +2,7 @@
 // Screens are a stack. The rules know nothing about it.
 import { LEVELS, levelOf } from '../sim/levels.js';
 import { PLACES } from '../place/moods.js';
+import { KIND } from '../core/config.js';
 import { SNACKS } from '../sim/kit.js';
 import { ACTORS, WARMUP } from '../actors/index.js';
 import { makePilot, makeWorld } from '../sim/world.js';
@@ -47,7 +48,7 @@ export function makeGame({ root, view, sound, save, makeUi, quality, input: hand
     if (!still) sew(Infinity);
     world = makeWorld(asked);
     world.start();
-    run = { id: asked.level, asked, day: opts.day ?? null, feast, first: opts.first ?? opts.from ?? 0, mark: null, open: [] };
+    run = { id: asked.level, asked, day: opts.day ?? null, feast, first: opts.first ?? opts.from ?? 0, mark: null, open: [], blame: {} };
     // Some goals are earned on the way ("eat 15"), others can only be lost ("no more than one hit").
     run.limits = feast ? [] : world.level.goals.filter((g, i) => i && g.test(world.stats, world));
     run.open = feast ? [] : world.level.goals.filter((g, i) => i && !campaign.record(state, asked.level).leaves[i] && !g.test(world.stats, world));
@@ -63,7 +64,12 @@ export function makeGame({ root, view, sound, save, makeUi, quality, input: hand
     keep(next);
     after = { next: campaign.nextOf(id), story: gain.story };
     const words = remark({ won, boss: !!level.boss, mode: world.mode, health: world.health, feast, courses, stats }, (world.t * 7.13) % 1);
-    show(['play', 'results'], { won, feast, level, stats, gain, courses, score: world.score, leaves: campaign.record(state, id).leaves, next: after.next, mark: won || !run.mark?.act ? null : { name: level.acts[run.mark.act]?.name }, remark: words });
+    show(['play', 'results'], { won, feast, level, stats, gain, courses, score: world.score, leaves: campaign.record(state, id).leaves, next: after.next, mark: won || !run.mark?.act ? null : { name: level.acts[run.mark.act]?.name }, remark: words, lost: won || feast ? '' : verdict() });
+  }
+  /** How far it went and whose fault it was. The one useful sentence after a defeat. */
+  function verdict() {
+    const { acts } = world.level, worst = Object.entries(run.blame).sort((a, b) => b[1] - a[1])[0];
+    return `Got as far as “${acts[world.act]?.name}”, ${world.act + 1} of ${acts.length}.${worst ? ` Mostly the ${worst[0]}’s fault.` : ''}`;
   }
   const again = () => play(run.id, { ...run.asked, seed: undefined, day: run.day, from: run.first });
   function branch(id, jump = true) { world = makeWorld({ seed: 1 }); run = null; show(['map'], { id, jump }); }
@@ -128,7 +134,7 @@ export function makeGame({ root, view, sound, save, makeUi, quality, input: hand
 
   function pass(e, see) {
     if (e.type === 'checkpoint') run.mark = structuredClone(world.saved);
-    if (e.type === 'ouch') pad.rumble(0.8, 0.4, 180);
+    if (e.type === 'ouch') { pad.rumble(0.8, 0.4, 180); const who = KIND[e.by?.kind]?.name; if (who) run.blame[who] = (run.blame[who] ?? 0) + 1; }
     if (e.type === 'boom') pad.rumble(0.5, 0.2, 140);
     if (e.type === 'return') pad.rumble(0.3, 0.7, 220);
     if (e.type === 'won' || e.type === 'lost') over = LINGER[e.type];
@@ -136,7 +142,7 @@ export function makeGame({ root, view, sound, save, makeUi, quality, input: hand
   }
   let look = 0, asked = null;
   /** Three snacks between two courses. Meanwhile the feast moves on, it wanders through the whole tree. */
-  function serve(list) { open('offer', (list.list ?? list).map((x) => x.id ?? x)); moveTo(PLACES[++nights % PLACES.length]); }
+  function serve(list) { open('offer', { list: (list.list ?? list).map((x) => x.id ?? x), kit: world.kit }); moveTo(PLACES[++nights % PLACES.length]); }
   /** `see` off keeps effects from piling up while a tool plays ahead without drawing. */
   function step(dt, see = true) {
     pilot?.(world, hands.input, view.camera, dt);

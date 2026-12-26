@@ -24,7 +24,7 @@ export const STORY = [
   { id: 'follow', after: 'airship', line: 'It followed its nose. There was a lot of it to follow.' },
   { id: 'alarm', after: 'tower', line: 'They sounded the alarm. Then the other alarm.' },
   { id: 'build', after: 'kite', line: 'They built a better monster. It said please.' },
-  { id: 'cake', after: 'double', line: 'It was a birthday. There was one more plate.' },
+  { id: 'cake', after: 'double', line: 'And there was one more plate.' },
 ];
 
 export const KEYS = {

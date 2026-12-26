@@ -7,7 +7,7 @@ import { jars } from './jars.js';
 
 const FEAST = {
   feast: { name: 'Midnight Feast', order: 'No end in sight', line: 'Courses keep coming until you cannot. Every second one, you may pick a snack.' },
-  daily: { name: 'Dish of the Day', order: 'The same for everybody, until midnight', line: 'One menu, one day, one score to be unreasonable about.' },
+  daily: { name: 'Dish of the Day', order: 'The same for everybody, until midnight', line: 'One menu, one day, one score to be unreasonable about. Six hearts, no snacks from home.' },
 };
 const MOOD = { gentle: 'Eight hearts, more warning. They are just as angry.', proper: 'Six hearts. The way they would like it.', ferocious: 'Four hearts, bigger crowds, no manners. There is a crown in it.' };
 
@@ -41,7 +41,7 @@ export const card = {
 #ui button.pocket::before { opacity:.3 }
 #ui button.pocket img { height:3.2em }
 #ui button.pocket.none { justify-content:center; text-align:center; color:#d3b3cb; font-weight:600 }
-#ui .card .actions { display:flex; justify-content:space-between; align-items:center; gap:1em }
+#ui .card .actions { margin-top:.35em; display:flex; justify-content:space-between; align-items:center; gap:1em }
 #ui .card .actions .main { flex:1; font-size:1.4em }
 #ui .card .actions .minor { min-width:8em }`,
 
@@ -53,6 +53,8 @@ export const card = {
       put($('.order'), feast ? feast.order : `${l.n} · ${PLACES.find((p) => p.id === l.place).name}`);
       put($('h2'), (feast ?? l).name); put($('.line'), (feast ?? l).line);
       $('.goals').hidden = !!feast;
+      // The daily is the same for everybody, so there is nothing to choose.
+      for (const f of el.querySelectorAll('.field')) f.hidden = what.id === 'daily';
       let best = '';
       if (feast) {
         const today = s.daily.day === dayOf(new Date()) ? s.daily.best : 0;
@@ -64,7 +66,7 @@ export const card = {
       }
       $('.best').innerHTML = best;
       for (const b of el.querySelectorAll('.modes button')) { b.classList.toggle('on', b.dataset.id === s.mode); b.setAttribute('aria-pressed', b.dataset.id === s.mode); }
-      put($('.mood'), MOOD[s.mode]);
+      put($('.mood'), MOOD[s.mode]); put($('.actions .main span'), feast ? 'Dig in' : 'Break in');
       const room = slots(s), pics = jars();
       put(el.querySelectorAll('.label')[1], s.packed.length ? 'In the bib' : s.owned.length ? 'The bib is empty. The pantry is not' : 'The bib is empty');
       // Full pockets first, then the holes that could still be filled. All of them lead to the pantry.

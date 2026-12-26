@@ -7,6 +7,7 @@ export const hudStyle = `${sightStyle}
 #hud .vitals { top:1.25em; left:1.25em; min-width:12.6em }
 #hud .charge { bottom:1.25em; right:1.25em }
 #hud .tally { position:absolute; top:1em; right:1.4em; text-align:right }
+#hud .tally::before { content:''; position:absolute; z-index:-1; inset:-3.5em -4em -4.5em -6em; background:radial-gradient(closest-side at 62% 44%,#1b0822b0,#1b082266 55%,#1b082200) }
 #hud .score { font:900 1.9em/1 Georgia,serif; color:#ffe9c0; font-variant-numeric:tabular-nums; text-shadow:0 .06em 0 #4a1c2c,0 0 .5em #1b0822 }
 #hud .wave { margin-top:.35em; font-size:.92em; color:#f3dcee }
 #hud .scene { position:absolute; right:0; top:100%; margin-top:.25em; white-space:nowrap }
@@ -87,7 +88,7 @@ export const hudStyle = `${sightStyle}
 #hud .dot[data-mode=plugged] .arc { stroke:#7ff0c0 }
 #hud .dot[data-mode=full] svg { animation:thump .3s ease-out; filter:drop-shadow(0 0 .3em var(--lime)) }
 #hud .dot[data-mode=full] .arc { stroke:#f4ffd0; stroke-width:4 }
-#hud .dot.return[data-mode=full] svg { width:4em; height:4em; left:-2em; top:-2em }
+#hud .dot.sending[data-mode=full] svg { width:4em; height:4em; left:-2em; top:-2em }
 #hud .earned { position:absolute; right:1.4em; top:38%; display:flex; align-items:center; gap:.6em; font-size:1.02em; max-width:17em; text-align:right; animation:slip .3s ease-out; text-shadow:0 0 .4em #1b0822,0 .1em .1em #1b0822 }
 #hud .earned .leaf { width:2em; flex:none }
 /* On the left are only spectators. */

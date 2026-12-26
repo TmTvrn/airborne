@@ -63,7 +63,7 @@ export const result = {
       $('.new').classList.remove('on');
       $('.goals').hidden = !!feast || !won;
       $('.goals').innerHTML = feast ? '' : level.goals.map((g, i) => `<li class="${gain.leaves.includes(i) ? 'wait fresh' : ''}">${leaf(run.leaves[i])}<span>${g.text}</span></li>`).join('');
-      $('.opened').innerHTML = feast ? `${run.courses} course${run.courses === 1 ? '' : 's'}` : gain.crown ? `${crown}A crown, for being unreasonable` : '';
+      $('.opened').innerHTML = feast ? `${run.courses} course${run.courses === 1 ? '' : 's'}` : gain.crown ? `${crown}A crown, for being unreasonable` : won ? '' : run.lost;
       // Next stands first after a win. After a loss the way back in does.
       $('.actions').innerHTML = won && !feast ? button('next', run.next ? 'Next' : 'The end', 'data-first') + minor('again', 'Again') + minor('branch', 'Branch')
         : run.mark ? button('mark', `Back to “${run.mark.name}”`, 'data-first') + '<i class="row"></i>' + minor('again', 'From the start') + minor('branch', 'Branch')
@@ -91,18 +91,22 @@ export const result = {
 /** Midnight Feast, between courses: one of three. */
 export const offer = {
   name: 'offer', over: 'play',
-  html: `<div class="menu"><h2>Something small in between?</h2><p class="remark">One of these. The others will be offended.</p><div class="three"></div></div>${footer(hint('ok', 'Eat it'))}`,
+  html: `<div class="menu"><h2>Something small in between?</h2><p class="remark">One of these. The others will be offended.</p><div class="three"></div><p class="kit"></p></div>${footer(hint('ok', 'Eat it'))}`,
   style: `
 #ui .offer .menu { gap:1em }
 #ui .offer .three { display:grid; grid-template-columns:repeat(3,14em); gap:1.1em }
 #ui .offer .three button { min-width:0; padding:.9em 1em 1.2em; display:grid; justify-items:center; gap:.4em; font-size:1em; color:var(--bone); background:linear-gradient(#46265a,#2b1434); align-content:start }
 #ui .offer .three img { width:6.6em }
 #ui .offer .three b { font:900 1.25em/1.1 Georgia,serif; color:var(--thread) }
+#ui .offer .kit:empty { display:none }
+#ui .offer .kit { display:flex; align-items:center; gap:.3em; font-size:.9em; color:#e5c5dd; min-height:2.6em }
+#ui .offer .kit img { height:2.6em }
 #ui .offer .three small { font:600 .92em/1.3 'Trebuchet MS',sans-serif }`,
   make(el, { go }) {
     return {
-      enter(list) {
+      enter({ list, kit }) {
         const pics = jars();
+        el.querySelector('.kit').innerHTML = kit.length ? `Already on board ${kit.map((id) => `<img src="${pics[id]}" alt="">`).join('')}` : '';
         el.querySelector('.three').innerHTML = list.map((id) => SNACKS.find((s) => s.id === id)).filter(Boolean).map((s) => `<button type="button" data-do="take" data-id="${s.id}"><img src="${pics[s.id]}" alt=""><b>${s.name}</b><small>${s.line}</small></button>`).join('');
       },
       act(name, b) { if (name === 'take') { go.take(b.dataset.id); return true; } },
