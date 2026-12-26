@@ -15,7 +15,7 @@ test('every boss is one skinned draw inside the budget and keeps its joints in e
     const a = makeActor({ kind }), meshes = [];
     a.root.traverse((o) => o.isMesh && meshes.push(o));
     assert.ok(meshes.length === 1 && meshes[0].isSkinnedMesh, kind + ' has a body of its own');
-    assert.ok(meshes[0].geometry.index.count / 3 < 72000, `${kind} ${meshes[0].geometry.index.count / 3}`);
+    assert.ok(meshes[0].geometry.index.count / 3 <= 60000, `${kind} ${meshes[0].geometry.index.count / 3}`);
     const moods = [{}, { parts: parts() }, { s: 'tell', wind: 0.8, parts: parts(2) }, { phase: 2, flash: 1, parts: parts(3) }, { phase: 3, v: V(-4), parts: parts(6), timer: -0.3 }, ...[0, 0.4, 0.9, 1.4, 2.2, 3.4].map((down) => ({ phase: 3, down, parts: parts(7) }))];
     for (const mood of moods) for (const time of [0.2, 5.6]) {
       const e = boss(kind, mood);

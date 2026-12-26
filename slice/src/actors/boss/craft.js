@@ -35,7 +35,7 @@ export function hole(m, b, [x,y,z], r, squeeze = 1, color = ink) {
 }
 
 const button = (m, b, x, y, z, r) => {
-  m.ball(b,cream,[x,y,z],[r*.35,r,r],0,8,HIDE);
+  m.ball(b,cream,[x,y,z],[r*.35,r,r],0,7,HIDE);
   m.ball(b,ink,[x-r*.3,y-r*.05,z],[r*.24,r*.55,r*.55],0,6,GLASS);
 };
 /** A seed-balloon of radius 1 with its knot at y = -1.25. Patchwork gores, a net, and the face somebody painted on it. */
@@ -47,11 +47,11 @@ export function balloon(m, b, color, mood) {
   };
   for (let i=0;i<gores;i++) {
     const patchy = m.rand()>.8;
-    m.patch(b,i%2 ? cream : patchy ? 0xd7b98a : color,WING,4,9,(u,v)=>{
+    m.patch(b,i%2 ? cream : patchy ? 0xd7b98a : color,WING,4,8,(u,v)=>{
       const a = PI+tau*(i+u-.5)/gores;
       return [skin(a,v),.62+.4*sin(PI*v)-.2*abs(2*u-1)**6];
     });
-    m.rod(b,flax,Array.from({length:8},(_,k)=>skin(PI+tau*(i+.5)/gores,.06+k*.12,1.015)),.028,.028,CORD,9,3);
+    m.rod(b,flax,Array.from({length:8},(_,k)=>skin(PI+tau*(i+.5)/gores,.06+k*.12,1.015)),.028,.028,CORD,7,3);
   }
   for (const v of [.3,.72]) m.rod(b,twig,loop(18,a=>skin(a,v+.02*sin(3*a),1.03)),.03,.03,CORD,18,3);
   // One patch nobody got the color right for.
@@ -60,8 +60,8 @@ export function balloon(m, b, color, mood) {
   for (const s of sides) m.rod(b,plum,[[-.99,.5+.09*mood*s,s*.2],[-1.03,.6,s*.34],[-.94,.56-.12*mood,s*.52]],.045,.03,HIDE,5,5);
   m.rod(b,plum,[-2,-1,0,1,2].map(k=>[-1.03+.025*k*k,-.14-.055*k*k*(mood>0 ? 1 : -1)+.05*k*(1-abs(mood)),k*.1]),.05,.05,HIDE,8,5);
   // Dandelion down on top, the reason why it flies.
-  for (let i=0;i<10;i++) {
-    const a = i*2.4, r = .12+.3*sqrt(i/10);
+  for (let i=0;i<8;i++) {
+    const a = i*2.4, r = .12+.3*sqrt(i/8);
     m.leaf(b,i%3 ? 0xfff6df : flax,[0,.98,0],[r*cos(a)*1.7,1.62-.5*r,r*sin(a)*1.7],.07,[cos(a+1),.2,sin(a+1)]);
   }
   m.rod(b,bark,loop(8,a=>[.13*cos(a),-1.17,.13*sin(a)]),.06,.06,CORD,12,5);
@@ -85,8 +85,8 @@ export function hut(m, b, wall, roof, r = 1, tall = 1.25) {
     return [[q*cos(a),v*tall,q*sin(a)],.55+.5*v];
   });
   for (let i=0;i<7;i++) { const a = tau*(i+.5)/7; rod(b,bark,[[r*.92*cos(a),0,r*.92*sin(a)],[r*1.03*cos(a),tall*.5,r*1.03*sin(a)],[r*.92*cos(a),tall,r*.92*sin(a)]],.07,.06,BARK,4,5); }
-  for (let row=0;row<4;row++) for (let i=0;i<11-row*2;i++) {
-    const n = 11-row*2, a = tau*(i+.5*(row%2))/n, q = r*(1.36-.32*row), y = tall+.02+.34*row;
+  for (let row=0;row<4;row++) for (let i=0;i<10-row*2;i++) {
+    const n = 10-row*2, a = tau*(i+.5*(row%2))/n, q = r*(1.36-.32*row), y = tall+.02+.34*row;
     leaf(b,row%2 ? roof[0] : roof[(i+row)%2],[q*.42*cos(a),y+.58,q*.42*sin(a)],[q*1.06*cos(a),y-.22,q*1.06*sin(a)],.33*r,[cos(a)*.6,1,sin(a)*.6],.42);
   }
   ball(b,roof[1],[0,tall+1.42,0],[.16,.24,.16],0,8,LEAF);

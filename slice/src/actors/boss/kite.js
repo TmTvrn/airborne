@@ -120,7 +120,7 @@ export function kite({ kind }) {
       const lost = going ? stage(down, 0.5, 1.1) : 0, high = max(0, (root.position.y - 1.2) / root.scale.x), sink = going ? high * clamp((down - 1.1) / 1.6) ** 1.3 : 0;
       p.head.position.set(0, 0.22 * sin(t * 2.1) - sink, going ? 2.4 * sin(max(0, down - 1.1) * 3.6) * clamp((2.9 - down) * 2) : 0);
       p.head.rotation.set(going ? 0.75 * sin(max(0, down - 1.1) * 3.6 + 1) * clamp((2.8 - down) * 2) : 0.08 * sin(t * 1.7), (going ? PI * 0.8 * sin(PI * clamp((down - 0.45) / 0.9)) : 0) + 0.12 * sin(t * 1.3), 0.08 * sin(t * 2.3) - 0.12 * w + (going ? 0.35 * stage(down, 2.5, 2.8) : 0));
-      p.head.scale.setScalar(1.18 + 0.12 * anger); if (going) p.head.scale.y *= 1 - 0.55 * stage(down, 2.55, 2.8);
+      p.head.scale.setScalar(1.55 + 0.15 * anger); if (going) p.head.scale.y *= 1 - 0.55 * stage(down, 2.55, 2.8);
       p.jaw.rotation.z = 0.12 + 0.14 * abs(sin(t * 4)) * (1 - w) + 0.45 * w + 0.3 * anger * abs(sin(t * 6)) + 0.35 * lost;
       const shut = going ? stage(down, 2.6, 2.8) : 0;
       for (const s of sides) {
@@ -134,7 +134,7 @@ export function kite({ kind }) {
       tone('head', 0.22 * w, 0, e.flash * 0.35);
 
       let scaleOf = 1;
-      prev.copy(p.head.position).add(at.set(0.4, 0.1, 0));
+      prev.copy(p.head.position).add(at.set(0.55, 0.15, 0));
       for (let i = 0; i < LENGTH; i++) {
         const part = parts[i], n = '_' + i, j = (k) => p[k + n], m = part ? mind.of(part) : { age: -1, open: 0, hit: 0 }, dead = !!part?.dead || going;
         const wave = 0.5 * sin(t * 2.2 - i * 0.8), age = part?.dead ? m.age : going ? 9 : -1;
@@ -149,7 +149,7 @@ export function kite({ kind }) {
           here.y += part ? 0.12 * wave : 0;
           dir.copy(prev).sub(here); if (dir.lengthSq() < 1e-4) dir.set(-1, 0, 0);
           face(turn, at.copy(dir).normalize()); ease[i].q.copy(turn);
-          const size = part ? clamp(part.r / root.scale.x / 1.35, 0.8, 1.35) : 1, reach = 1.05 * size;
+          const size = part ? clamp(part.r / root.scale.x / 1.2, 0.9, 1.6) : 1, reach = 1.05 * size;
           j('piece').position.copy(here); j('piece').quaternion.copy(turn); j('piece').rotateX(0.16 * sin(t * 2.4 - i * 0.9)); j('piece').scale.setScalar(size * (1 + 0.1 * m.hit));
           const front = here.clone().addScaledVector(at, reach * 0.9), link = p['link' + i], gap = prev.clone().sub(front);
           link.position.copy(front); link.scale.set(1, max(0.05, gap.length()), 1); link.quaternion.setFromUnitVectors(UP, gap.normalize());

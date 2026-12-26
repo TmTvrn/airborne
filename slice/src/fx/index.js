@@ -3,7 +3,7 @@ import * as T from 'three';
 import { BONE, RED, YOU } from '../core/config.js';
 import { about } from '../actors/about.js';
 import { V, sin, cos, PI, makeRandom } from '../core/math.js';
-import { batches, burr, clod, net } from './forms.js';
+import { batches, burr, clod, furniture, net } from './forms.js';
 import { liquid } from './liquid.js';
 import { contacts } from './contact.js';
 import { flight } from './flight.js';
@@ -25,12 +25,14 @@ export function makeFx({ scene }) {
   // Flying things that do not wear thorns: a woven net and a spoonful of ground. The red parts still say what they do.
   const handmade = new T.MeshStandardMaterial({ vertexColors: true, roughness: .8, emissive: RED, emissiveIntensity: .1, side: T.DoubleSide });
   const nets = batch('thrown nets', 12, net(), handmade), clods = batch('thrown clods', 12, clod(), handmade);
+  const overboard = ['chair','kettle','clock'].map((what) => batch('thrown '+what,8,furniture(what),handmade));
   const seed = batch('chaff', 350, new T.IcosahedronGeometry(1), new T.MeshStandardMaterial({ roughness: .82 }));
   const shade = contacts(batch);
   const wind = flight(scene,seed);
   const blast = impacts(scene), marks = makeMarks(scene);
   const dir = V();
   const bits = Array.from({length: 300}, () => ({p: V(),v: V()}));
+  const pieces = Object.assign(new WeakMap(),{ next: 0 }); // which of them a throw turned out to be
   let active = 0, rnd = makeRandom(66);
 
   function pop(origin, color, count, speed, size, wet = false, dy = 0) {
@@ -186,6 +188,13 @@ export function makeFx({ scene }) {
         const r = (s.r ?? 1.9)*.85;
         clods(s.p,r,r,r,null,dir.set(sin(s.t*3),cos(s.t*3),.3).normalize(),s.t*5);
         if (dt && rnd() < .5) pop(s.p,SOIL,1,2,.3);
+        continue;
+      }
+      // The ship shoots pods as long as it has any. After that it is whatever is nearest.
+      if (s.kind === 'airship' && !s.bomb && (s.by?.phase ?? 1) >= 3) {
+        const r = (s.r ?? 1.6)*.95;
+        if (!pieces.has(s)) pieces.set(s,pieces.next++ % 3);
+        overboard[pieces.get(s)](s.p,r,r,r,null,dir.set(sin(s.t*3.1),cos(s.t*3.1),.3).normalize(),s.t*4);
         continue;
       }
       const r = s.bomb ? 2.2 : 1.1;

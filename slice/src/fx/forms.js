@@ -132,6 +132,32 @@ export function clod() {
   return merge();
 }
 
+// What goes overboard when a village needs to weigh less. Radius 1 each, with the corners that hurt in red.
+export function furniture(what) {
+  const { part, merge } = pieces(), box = (x, y, z, w, h, d, tint) => part(new T.BoxGeometry(w,h,d,2,2,2).toNonIndexed().translate(x,y,z),tint);
+  const spike = (x, y, z) => part(new T.ConeGeometry(.13,.4,6).toNonIndexed().rotateZ(y < 0 ? PI : 0).translate(x,y,z),RED);
+  if (what === 'chair') {
+    box(0,0,0,.95,.14,.95,'#c9704f');
+    for (const x of [-1,1]) for (const z of [-1,1]) { box(x*.38,-.38,z*.38,.13,.7,.13,'#7c4a3a'); spike(x*.38,-.85,z*.38); }
+    for (const z of [-1,1]) { box(.41,.5,z*.38,.13,1,.13,'#e3a548'); spike(.41,1.1,z*.38); }
+    for (const y of [.42,.78]) box(.41,y,0,.09,.2,.8,'#e3a548');
+  } else if (what === 'kettle') {
+    part(new T.SphereGeometry(.66,14,10).toNonIndexed(),'#6fa7a0');
+    part(new T.CylinderGeometry(.34,.4,.12,14).toNonIndexed().translate(0,.6,0),'#f3e4c4');
+    part(new T.SphereGeometry(.13,8,6).toNonIndexed().translate(0,.74,0),RED);
+    part(new T.TubeGeometry(new T.CatmullRomCurve3([V(-.5,-.1,0),V(-.85,.1,0),V(-.95,.5,0)]),8,.12,7).toNonIndexed(),'#6fa7a0');
+    part(new T.TorusGeometry(.17,.07,5,10).toNonIndexed().rotateX(PI/2).translate(-.95,.52,0),RED);
+    part(new T.TorusGeometry(.42,.07,6,16,PI*1.1).toNonIndexed().rotateZ(-PI*.55).translate(.45,.02,0),'#8a5a3a');
+  } else {
+    box(0,-.05,0,.6,1.5,.72,'#8a5a3a'); box(0,.78,0,.72,.14,.86,'#e3a548'); box(0,-.82,0,.72,.16,.86,'#e3a548');
+    part(new T.CylinderGeometry(.27,.27,.08,18).toNonIndexed().rotateZ(PI/2).translate(-.32,.36,0),'#fff3da');
+    box(-.38,.43,0,.03,.2,.05,'#1b1226'); box(-.38,.36,.07,.03,.05,.16,'#1b1226');
+    box(-.31,-.3,0,.03,.55,.36,'#3a1f3a'); part(new T.SphereGeometry(.1,8,6).toNonIndexed().translate(-.36,-.42,0),'#f8bc61');
+    for (const z of [-1,1]) spike(0,1.03,z*.34);
+  }
+  return merge();
+}
+
 // A woven seed pod bound in three cords. Thorn tips reach the collision radius.
 export function burr() {
   const { part, merge } = pieces();

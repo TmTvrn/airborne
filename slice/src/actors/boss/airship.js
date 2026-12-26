@@ -12,7 +12,7 @@ import { AMBER } from '../../core/config.js';
 const { sin, cos, abs, max, min, PI, sqrt } = Math;
 const DYES = [0xd98a8f, 0x8fb7d9, 0xe07a4f, 0xd9a441, 0x9fb26a, 0x6fb5ad, 0xc98ab8];
 const ROOFS = [[0x9aa84a, 0x5d7a35], [0xc96f45, 0x8f3f35], [0x6fa7a0, 0x376a6d]];
-const HALF = 6.1, MOST = 5; // half the length of the hull · hatches we have carpentry for
+const HALF = 6.1, MOST = 3; // half the length of the hull · hatches we have carpentry for
 const DECK = 1.05, BIG = 1.15;
 export const ANCHORS = [[-4.6, 5.3], [0, 5.0], [4.6, 5.3], [-6.4, 8.9], [-2.2, 9.3], [2.2, 9.1], [6.5, 8.7]]; // z, y of the balloons when nobody says otherwise
 const hatchAt = (i, n) => [-2.25, -0.75, (i - (n - 1) / 2) * min(2.9, 9 / n)];
@@ -26,17 +26,17 @@ const skin = (a, v, out = 1) => {
 
 function hull(m, b) {
   const { patch, rod, ball, leaf } = m;
-  patch(b, 0x4a2a26, HIDE, 36, 7, (u, v) => [skin(u * tau, v, 0.955), 0.35 + 0.3 * v]);
+  patch(b, 0x4a2a26, HIDE, 28, 5, (u, v) => [skin(u * tau, v, 0.955), 0.35 + 0.3 * v]);
   patch(b, 0x8a5a3a, BARK, 20, 4, (u, v) => { const [x, , z] = skin(u * tau, 1, 0.97 * v); return [[x, DECK - 0.12 + 0.02 * sin(z * 9), z], 0.85]; });
   // Woven for real: every row goes over one upright and under the next.
   const rows = 13, posts = 30;
   for (let k = 0; k < rows; k++) {
     const v = 0.03 + 0.93 * k / (rows - 1);
-    rod(b, [twig, 0xb98150, bark, 0xc79a63][k % 4], loop(45, (a) => skin(a, v, 1 + 0.018 * cos(a * posts / 2 + PI * k))), 0.135, 0.135, BARK, 45, 4);
+    rod(b, [twig, 0xb98150, bark, 0xc79a63][k % 4], loop(45, (a) => skin(a, v, 1 + 0.018 * cos(a * posts / 2 + PI * k))), 0.135, 0.135, BARK, 45, 3);
   }
   for (let i = 0; i < posts; i++) rod(b, i % 3 ? bark : 0x7a4b30, [0, 0.35, 0.7, 1].map((v) => skin(tau * (i + 0.5) / posts, v, 1.012)), 0.07, 0.06, BARK, 5, 3);
   for (const y of [0, 0.22]) rod(b, y ? flax : twig, loop(40, (a) => { const p = skin(a, 1, 1.03); return [p[0], p[1] + y, p[2]]; }), y ? 0.09 : 0.2, y ? 0.09 : 0.2, y ? CORD : BARK, 40, 6);
-  for (let i = 0; i < 26; i++) { const a = tau * i / 26, p = skin(a, 1, 1.04); rod(b, flax, [[p[0], p[1] - 0.25, p[2]], [p[0] * 1.08, p[1] + 0.05, p[2] * 1.02], [p[0], p[1] + 0.32, p[2]]], 0.045, 0.045, CORD, 3, 3); }
+  for (let i = 0; i < 18; i++) { const a = tau * i / 18, p = skin(a, 1, 1.04); rod(b, flax, [[p[0], p[1] - 0.25, p[2]], [p[0] * 1.08, p[1] + 0.05, p[2] * 1.02], [p[0], p[1] + 0.32, p[2]]], 0.045, 0.045, CORD, 3, 3); }
   // Fences, doors and one bed frame nailed over the leaks.
   for (const [z, y, tilt, c] of [[-4.6, -0.3, 0.3, 0xb7654b], [-3.1, -1.6, -0.2, 0x6fa7a0], [4.7, -0.5, -0.35, 0xd9a441], [3.2, -1.7, 0.25, 0xc9b28a], [0.2, -2.0, 0.1, 0xb7654b]]) {
     const x = -sqrt(max(0.05, 1 - (z / 6.4) ** 2)) * 2.52 * (y < -1 ? 0.8 : 1) - 0.1;
