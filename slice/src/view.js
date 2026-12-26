@@ -9,9 +9,11 @@ import { makeHero } from './hero/index.js';
 import { makePlace } from './place/index.js';
 import { studio } from './skin/studio.js';
 import { makeFx } from './fx/index.js';
+import { makeScenes } from './scenes/index.js';
 export function makeView(canvas) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(CAMERA.fov, 1, 0.5, 260), ctx = { scene, renderer }, place = makePlace(ctx), hero = makeHero(ctx), fx = makeFx(ctx), troupe = makeTroupe(ctx); scene.add(hero.root);
+  const scenes = makeScenes({ renderer, scene, hero, place, troupe });
   studio(renderer, scene);
   // Shadows are drawn some forty times a second, never in a picture in which the puppets take a new pose: those have enough to do.
   // The soft patches under the feet follow every picture, so nobody comes off the ground in between.
@@ -22,7 +24,7 @@ export function makeView(canvas) {
   function rehearse() {
     const shy = []; scene.traverse((o) => { if (o.isMesh && !o.visible) shy.push(o); });
     for (const o of shy) { o.visible = true; if (o.isInstancedMesh && !o.count) { o.count = 1; o.userData.shy = true; } }
-    renderer.shadowMap.needsUpdate = true; troupe.parade(camera);
+    renderer.shadowMap.needsUpdate = true; troupe.parade(camera); scenes.rehearse();
     for (const o of shy) { o.visible = false; if (o.userData.shy) { o.count = 0; delete o.userData.shy; } }
   }
   // Sewing takes time. One small job per frame while a menu covers the clearing, never in play.
@@ -35,7 +37,7 @@ export function makeView(canvas) {
   };
   const still = () => { camera.position.set(...CAMERA.at); camera.lookAt(...CAMERA.to); camera.updateMatrixWorld(); }; still();
   return {
-    renderer, scene, camera, size, bodies: troupe.bodies, troupe,
+    renderer, scene: scenes, set: scene, camera, size, bodies: troupe.bodies, troupe,
     on(e, w) {
       if (e.type === 'start') since = 1; // a new evening begins with shadows
       troupe.on(e, w);
@@ -43,10 +45,11 @@ export function makeView(canvas) {
       fx.on(e, w);
     },
     draw(w, dt) {
+      if (scenes.draw(dt)) { titleDrawn = false; return; }
       // The illustrated title covers the world. Keep one frame for the help
       // scrim and spend the next ones preparing the reusable puppets.
       if (w.state === 'title' && titleDrawn) {
-        chores.shift()?.();
+        const chore = chores.shift(); if (chore) chore(); else scenes.work();
         return;
       }
       titleDrawn = w.state === 'title';
@@ -57,7 +60,7 @@ export function makeView(canvas) {
       // Exposure belongs to the place. Effects only dip or lift it for the length of a breath.
       const daylight = renderer.toneMappingExposure; renderer.toneMappingExposure = daylight * fx.light;
       shadows(time, dt); renderer.render(scene, camera);
-      renderer.toneMappingExposure = daylight;
+      renderer.toneMappingExposure = daylight; scenes.veil(dt);
     },
   };
 }

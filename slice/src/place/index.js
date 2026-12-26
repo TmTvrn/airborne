@@ -35,7 +35,7 @@ function lamps(scene) {
   scene.add(sky,sun,sun.target,fill);
   let soft = 1;
   const deep = new T.Color('#0d0b24');
-  return { flash(f) { fill.intensity = soft*(1+f); }, set(m, dark = 0) {
+  return { sky, sun, fill, flash(f) { fill.intensity = soft*(1+f); }, set(m, dark = 0) {
     soft = m.fill[1]*(1-.55*dark);
     sky.color.set(m.sky[0]); sky.groundColor.set(m.sky[1]); sky.intensity = m.sky[2]*(1-.45*dark);
     sun.color.set(m.sun[0]); sun.intensity = m.sun[1]*(1-.84*dark); sun.position.set(...m.sun[2]);
@@ -61,7 +61,7 @@ export function makePlace({ scene, renderer }) {
 
   function build(id) {
     if (!SCENERY[id] || own[id]) return false;
-    scene.add(own[id] = new T.Group()); SCENERY[id](own[id], breeze); own[id].visible = id === now;
+    scene.add(own[id] = new T.Group()); own[id].userData.solid = true; SCENERY[id](own[id], breeze); own[id].visible = id === now;
     return true;
   }
   function enter(id) {
@@ -80,6 +80,8 @@ export function makePlace({ scene, renderer }) {
     return true;
   }
   enter('glade');
+  // What stays when a scene clears the stage. The arc on the floor belongs to the play.
+  for (const o of scene.children) o.userData.solid = o.name !== 'Spray reach';
   /** Somebody blows out the lanterns, or finds the switch. */
   function dim(k) {
     if (k === dark) return;
@@ -91,6 +93,8 @@ export function makePlace({ scene, renderer }) {
 
   return scene.userData.place = {
     life,
+    /** The lamps of the set, for scenes that move them, and `relight` to have them where the place wants them. */
+    lamps: light, relight() { light.set(MOODS[now], dark); },
     get now() { return now; },
     enter,
     /** Builds one thing that will be needed later, while the title is up. Answers whether there was anything left to do. */
@@ -116,7 +120,7 @@ export function makePlace({ scene, renderer }) {
       // At a checkpoint every lamp in the galleries burns brighter for a moment.
       if (flare > 0) { flare = Math.max(0, flare - dt * 0.7); paint(breeze.u.uGlow.value, m.glow).multiplyScalar(1 + 1.3 * Math.sin(Math.PI * flare)); }
       dim(night.tick(w));
-      breeze.tick(w, dt, m.calm); sheet(air.tick(w, dt)); crowd.tick(w, time, dt); life.tick(w, time);
+      breeze.tick(w, dt, m.calm); sheet(air.tick(w, dt)); crowd.tick(w, time, dt); if (!w.staged) life.tick(w, time);
     },
   };
 }

@@ -39,9 +39,13 @@ export function makeHero() {
     turned = null,
     haul = 0,
     drag = 0;
-  return {
+  const self = {
     root,
+    parts: { body, tail, layers, head, lids, ears, crests, pupils, cheeks, jaw },
     on: moods.on,
+    /** In a scene somebody else decides how it feels. No springs, so the same second always looks the same. */
+    stage(w, t, dt, feel) { Object.assign(mood, feel); self.pose(w, t); belly(w.belly.list, t, dt, feel.strain, feel.strain + feel.guilt); },
+    rest: moods.reset,
     pose(w, t) {
       const n = w.nose,
         sting = w.hurt,
@@ -145,4 +149,5 @@ export function makeHero() {
       for (const crest of crests) crest.rotation.z += 0.55 * wag;
     },
   };
+  return self;
 }

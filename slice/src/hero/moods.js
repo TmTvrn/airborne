@@ -14,7 +14,7 @@ export function makeMoods() {
   // Up quickly, held, and down again.
   const wave = (age, length) => clamp(age * 7) * clamp((length - age) * 4);
   return {
-    now: m,
+    now: m, reset,
     on(e, w) {
       if (e.type === 'start') reset();
       if (e.type === 'gulp') {

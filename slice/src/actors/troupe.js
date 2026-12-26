@@ -182,6 +182,8 @@ export function makeTroupe({ scene, renderer }) {
     bodies, home, wrecks, on,
     /** Puts one body of a kind into the wardrobe, so nobody has to be sewn while the game runs. */
     sew(kind) { give(take(kind, null)); },
+    /** For a scene: a body from the wardrobe, and back into it. It comes back as it went. */
+    lend: (kind) => take(kind, null), back(body) { body.root.rotation.order = 'XYZ'; give(body); },
     /** Lets the graphics card see the whole cast once, shadows included. The first one on stage should not cost a frame. */
     parade(camera) {
       const cast = [...wardrobe.values()].map((rack) => rack[0]?.root).filter(Boolean);
