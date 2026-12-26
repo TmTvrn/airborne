@@ -1,44 +1,35 @@
-// Let the player try the attack inputs on the instructions card without starting a wave.
-const rows = [
-  ['Hold left mouse', 'Spray acid at flyers'],
-  ['Hold right or Space', 'Release goop on the ground'],
-  ['Hold F', 'Vacuum small ones to refill acid'],
-  ['Hold Shift', 'Release when the ring fills'],
-  ['Esc or P', 'Pause or resume'],
-];
-export const controls = `<div class="controls">${rows.map(([key, action]) => `<p><b>${key}</b>${action}</p>`).join('')}</div>`;
+// The instructions, and a small stage to try them on without starting a level.
+import { rehearse } from './rehearsal.js';
 
-export function practice(card) {
-  const keys = [...card.querySelectorAll('.controls p')];
-  const set = (i, on) => {
-    const modes = ['acid', 'goop', 'suck', 'focus'];
-    keys[i].classList.toggle('active', on);
-    if (on) card.dataset.mode = modes[i];
-    else if (card.dataset.mode === modes[i]) card.dataset.mode = i === 1 ? 'lob' : '';
-  };
-  const clear = () => {
-    card.dataset.mode = '';
-    keys.forEach((el) => el.classList.remove('active'));
-  };
+const rows = [
+  ['acid', 'Acid', 'for everything in the air. It runs dry.'],
+  ['goop', 'Goop', 'for the ground and for armor. Hold, let go.'],
+  ['suck', 'Vacuum', 'for small ones close by. They refill your acid.'],
+  ['focus', 'Longshot', 'for far away. Let go when the ring is full.'],
+];
+export const controls = `<div class="controls">${rows.map(([key, name, use]) => `<p><kbd data-g="${key}"></kbd><span><b>${name}</b> ${use}</span></p>`).join('')}
+  <p class="rule">Swallow three, then let go of a full goop ball. They all come out again. That is a <b>Return</b>.<br>Change weapons often. The chain likes it, and so does the score.</p></div>`;
+
+const MODES = ['acid', 'goop', 'suck', 'focus'];
+export function practice(card, keys) {
+  const lines = [...card.querySelectorAll('.controls p')], down = new Set(), stage = rehearse(card.querySelector('.theatre'));
+  function show(held) {
+    const mode = MODES.find((m) => held[m]) ?? '';
+    lines.forEach((el, i) => el.classList.toggle('active', !!mode && MODES[i] === mode));
+    stage.set(mode);
+  }
+  const fold = () => show(Object.fromEntries(MODES.map((m) => [m, keys()[m].some((k) => k && down.has(k))])));
+  const clear = () => { down.clear(); fold(); };
   const key = (e) => {
-    if (card.hidden || (e.code !== 'Space' && e.code !== 'KeyF' && e.key !== 'Shift')) return;
+    if (card.hidden || card.inert || !MODES.some((m) => keys()[m].includes(e.code))) return;
     e.preventDefault();
-    // Forward releases so holding a key on entry cannot latch the live input.
-    if (e.type === 'keydown') e.stopPropagation();
-    set(e.code === 'Space' ? 1 : e.code === 'KeyF' ? 2 : 3, e.type === 'keydown');
+    if (e.type === 'keydown') { e.stopPropagation(); down.add(e.code); } else down.delete(e.code);
+    fold();
   };
-  window.addEventListener('keydown', key, true);
-  window.addEventListener('keyup', key, true);
-  card.addEventListener('pointerdown', (e) => {
-    if (!e.target.closest('button') && [0, 2].includes(e.button)) {
-      card.setPointerCapture(e.pointerId);
-      set(e.button === 0 ? 0 : 1, true);
-    }
-  });
-  card.addEventListener('pointerup', (e) => {
-    if (card.hasPointerCapture(e.pointerId)) set(e.button === 0 ? 0 : 1, false);
-  });
-  card.addEventListener('pointercancel', clear);
-  window.addEventListener('blur', clear);
-  return clear;
+  addEventListener('keydown', key, true);
+  addEventListener('keyup', key, true);
+  card.addEventListener('pointerdown', (e) => { if (!e.target.closest('button')) { down.add('Mouse' + e.button); fold(); } });
+  addEventListener('pointerup', (e) => { if (down.delete('Mouse' + e.button)) fold(); });
+  addEventListener('blur', clear);
+  return { clear, show, draw: stage.draw };
 }

@@ -26,6 +26,8 @@ export function makeInput({ canvas, pad, settings, playing, onPause, onMute }) {
     if (e.code !== 'F11') device = 'keys';
     if (e.code === 'KeyM' && !actionOf('KeyM')) onMute();
     if (playing() && (e.code === 'Space' || e.code === 'Tab' || e.code.startsWith('Alt'))) e.preventDefault();
+    // The same key also closes the pause card. It must not do both at once.
+    if (playing() && actionOf(e.code) === 'pause') e.stopImmediatePropagation();
     press(e.code);
   });
   addEventListener('keyup', (e) => { down.delete(e.code); fold(); });

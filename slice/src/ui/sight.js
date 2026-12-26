@@ -19,7 +19,8 @@ export const sightStyle = `
 #hud .sight.ready {color:var(--lime)}
 #hud .sight.ready span {border-color:var(--lime)}
 #hud .precision {display:flex;gap:1em;justify-content:space-between;margin-top:.5em;padding-top:.4em;border-top:1px dashed #cc947d77;font-size:.78em}
-#hud .precision b {color:var(--thread)}
+#hud .precision b {color:var(--thread);display:flex;gap:.5em;align-items:center}
+#hud .precision {align-items:center}
 #hud .precision span {color:var(--lime)}
 `;
 

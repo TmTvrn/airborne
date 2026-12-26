@@ -1,165 +1,97 @@
-// Screens consume simulation events. They never advance the game or arm a weapon.
-import { HEALTH } from '../core/config.js';
-import { ACTS } from '../sim/acts.js';
-import { scenery, logo, paintTitle } from './scenery.js';
-import { controls, practice } from './help.js';
-import { theatre, demonstration } from './rehearsal.js';
-import { result } from './result.js';
-import { sight, sightStyle, makeSight } from './sight.js';
+// All screens, sewn onto one page. A screen shows what it is told and asks `go` for everything else.
+import { card } from './card.js';
+import { hud, hudStyle, makeHud } from './hud.js';
+import { map } from './map.js';
+import { credits, help, pause, settings, title } from './menus.js';
+import { makeNav } from './nav.js';
+import { pantry } from './pantry.js';
+import { offer, result } from './result.js';
+import { story } from './story.js';
+import { relabel, glyph } from './glyphs.js';
 import { style } from './style.js';
 
-const button = (action, label) => `<button type="button" data-do="${action}">${label}</button>`;
-const screen = (at, content, actions) => `<section class="${at}" hidden>
-  ${at === 'title' ? scenery() : ''}<div class="menu">${content}<div class="actions">${actions}</div></div>
-</section>`;
-const meter = (id, name) => `<div class="bar"><span>${name}</span><div class="track"><i id="${id}"></i></div></div>`;
+const SCREENS = [title, map, card, pantry, story, help, settings, pause, result, offer, credits];
+// One gold for every leaf that was earned.
+const dyes = '<svg width="0" height="0" style="position:absolute"><linearGradient id="gold" x2=".4" y2="1"><stop stop-color="#fff0b8"/><stop offset=".5" stop-color="#f2b052"/><stop offset="1" stop-color="#c25a35"/></linearGradient></svg>';
 
-// A live attack wins over a wind-up, even if the waiting glider spawned first.
-const alerts = {
-  drop: 'Hauler dropping a Ram!',
-  cannon: 'Ram firing!',
-  bomb: 'Bomb incoming!',
-  dive: 'Glider dive!',
-  carrier: 'Bomb above!',
-  line: 'Glider lining up!',
-  grab: 'Hold F to vacuum!',
-  dry: 'Acid refilling',
-};
-function threat(w) {
-  if (w.throws.some((x) => x.bomb && x.v.x < 0)) return 'bomb';
-  if (w.foes.some((e) => e.s === 'dive')) return 'dive';
-  if (w.foes.some((e) => e.load === 'bomb' && e.wind > 0)) return 'carrier';
-  if (w.foes.some(e => e.load === 'ram' && e.wind > 0)) return 'drop';
-  if (w.foes.some(e => e.kind === 'ram' && e.wind > .3)) return 'cannon';
-  if (w.foes.some((e) => e.s === 'warn' && e.wind > 0)) return 'line';
-  if (w.foes.some((e) => e.s === 'tell' && e.wind > 0.45 && e.d <= 10)) return 'grab';
-  return w.nose.dry ? 'dry' : '';
-}
-
-export function makeUi({ root, go }) {
+/**
+ * go       everything a button can ask for, see app/game.js
+ * state    () => progress and settings        sound  (what) => a small noise for a small thing
+ */
+export function makeUi({ root, go, state, sound, goals }) {
   root.id = 'ui';
-  const again = button('start', 'Again');
-  root.innerHTML = `<style>${style}${demonstration}${sightStyle}</style>
-    <div id="hud" hidden>
-      <div class="hurt"></div>
-      <div class="vitals patch"><div id="hp">${'<i>♥</i>'.repeat(HEALTH)}</div>${meter('wet', 'Acid')}<div class="precision"><b>Shift · Longshot</b><span></span></div></div>
-      ${sight}
-      <div class="wave patch"></div>
-      <div class="charge patch">${meter('goop', 'Goop')}</div>
-      <div class="alarm patch" hidden><span></span></div><div class="notice patch" hidden></div>
-    </div>
-    ${screen('title', logo(), button('start', 'Break in') + button('help', 'How to play'))}
-    ${screen('help', '<h2>How to play</h2><p class="hint">Aim with the mouse. Longshots hit hardest beyond the green arc.</p>' + theatre + controls, button('start', 'Break in') + button('back', 'Back'))}
-    ${screen('pause', '<h2>Paused</h2>' + controls, button('resume', 'Resume') + button('start', 'Restart') + button('sound', 'Sound on · M'))}
-    ${screen('won', result(true), again)}
-    ${screen('lost', result(false), again)}`;
-  paintTitle(root);
-  const $ = (s) => root.querySelector(s);
-  const screens = [...root.querySelectorAll('section')],
-    hearts = [...$('#hp').children];
-  const hud = $('#hud'),
-    alarm = $('.alarm'),
-    note = $('.notice'),
-    hurt = $('.hurt');
-  const warningText = alarm.querySelector('span');
-  const acid = $('#wet'),
-    goop = $('#goop'),
-    wave = $('.wave');
-  const aim = makeSight(hud);
-  const clearKeys = practice($('.help'));
-  let shown = '',
-    help = false,
-    left = 0;
+  root.innerHTML = `<style>${style}${hudStyle}${SCREENS.map((s) => s.style ?? '').join('')}</style>${dyes}${hud}${SCREENS.map((s) => `<section class="${s.name}" hidden>${s.html}</section>`).join('')}`;
+  const viewport = { width: innerWidth, height: innerHeight, ratio: devicePixelRatio }, keys = () => state().settings.keys;
+  const box = Object.fromEntries(SCREENS.map((s) => [s.name, root.querySelector(`section.${s.name}`)]));
+  const play = makeHud(root, { key: (name) => glyph(name, device, keys()) }), plate = root.querySelector('#hud');
+  const made = Object.fromEntries(SCREENS.map((s) => [s.name, s.make(box[s.name], { go, state, sound, goals, viewport, keys })])), rest = {};
+  let stack = [], device = 'keys', hover = false;
+  const top = () => stack.at(-1), base = () => [...stack].reverse().find((n) => SCREENS.find((s) => s.name === n)?.base || n === 'play');
+  const nav = makeNav({ screen: () => box[top()] ?? root, sound, onBack: () => (made[top()]?.back ? made[top()].back() : go.back()) });
 
-  function show(at) {
-    if (at === shown) return;
-    if (shown === 'help') clearKeys();
-    shown = at;
-    hud.hidden = at !== 'play';
-    for (const s of screens) s.hidden = !s.classList.contains(at);
-    if (hud.hidden) $('section:not([hidden]) button').focus({ preventScroll: true });
+  function act(b, e) {
+    const name = b.dataset.do ?? 'set';
+    sound(name === 'back' ? 'back' : 'press');
+    if (made[top()]?.act?.(name, b, e)) return;
+    go[name]?.(b.dataset.id);
   }
-  function toggleSound() {
-    const muted = go.toggleSound();
-    $('[data-do=sound]').textContent = muted ? 'Sound off · M' : 'Sound on · M';
-    if (shown === 'play') say(muted ? 'Sound off' : 'Sound on', .7);
-  }
-  root.addEventListener('click', (e) => {
-    const action = e.target.closest('button')?.dataset.do;
-    if (!action) return;
-    help = action === 'help';
-    if (action === 'sound') return toggleSound();
-    if (action === 'start') go.start();
-    else if (action === 'resume') go.pause(false);
-    else show(help ? 'help' : 'title');
+  root.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && box[top()]?.contains(b)) act(b, e); });
+  // The mouse and the keys share one focus, so there is never a second thing lit up. Stops on the map only wave.
+  root.addEventListener('pointerover', (e) => { const b = hover && e.target.closest('button:not([tabindex="-1"])'); if (b && !b.matches('.stop') && document.activeElement !== b && box[top()]?.contains(b)) { nav.focus(b); sound('move'); } });
+  addEventListener('pointermove', (e) => { if (e.movementX || e.movementY) hover = true; });
+  // A click next to a button must not leave the screen without a focus.
+  root.addEventListener('mousedown', (e) => { if (!e.target.closest('button')) e.preventDefault(); });
+  const WAY = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right' };
+  addEventListener('keydown', (e) => {
+    if (!top() || top() === 'play' || e.defaultPrevented) return;
+    if (WAY[e.code]) { e.preventDefault(); hover = false; nav.step(WAY[e.code]); }
+    if (e.code === 'Escape' && !e.repeat) { e.stopImmediatePropagation(); nav.back(); }
+    if (e.code === 'Enter' && e.repeat) e.preventDefault();
   });
-  window.addEventListener('keydown', (e) => {
-    if (!e.repeat && e.code === 'KeyM' && (shown === 'play' || shown === 'pause')) return toggleSound();
-    if (help && e.code === 'Escape') {
-      help = false;
-      show('title');
-      return;
-    }
-    if (e.repeat || shown === 'play' || !shown) return;
-    if (e.code === 'ArrowUp' || e.code === 'ArrowDown') {
-      const buttons = [...$('section:not([hidden])').querySelectorAll('button')];
-      const offset = e.code === 'ArrowUp' ? -1 : 1;
-      buttons[(buttons.indexOf(document.activeElement) + offset + buttons.length) % buttons.length].focus();
-    }
-  });
-  function say(text, duration = 2, tutorial = false) {
-    note.classList.toggle('lesson', tutorial);
-    note.textContent = text;
-    note.hidden = false;
-    left = duration;
-  }
+  addEventListener('resize', () => { Object.assign(viewport, { width: innerWidth, height: innerHeight, ratio: devicePixelRatio }); if (made.map.fit && stack.includes('map')) made.map.fit(); });
+
   return {
-    on(e, w) {
-      if (e.type === 'start') {
-        help = false;
-        left = 0;
-        note.hidden = true;
+    say: play.say, earn: play.earn,
+    /** Shows a stack of screens: the last one is in front, the last full picture below it stays visible. */
+    show(next, data) {
+      const before = top(), back = stack.length > next.length;
+      if (before && box[before]?.contains(document.activeElement)) rest[before] = document.activeElement;
+      if (before !== next.at(-1)) made[before]?.leave?.();
+      stack = [...next];
+      const now = top(), under = base();
+      plate.hidden = now !== 'play';
+      for (const [name, el] of Object.entries(box)) {
+        el.hidden = name !== now && name !== under;
+        el.classList.toggle('under', name === under && name !== now);
+        el.inert = name !== now;
       }
-      if (e.type === 'act') say(e.name);
-      if (e.type === 'arrive' && e.foe.kind === 'hauler' && w.act === 0 && !w.stats.sniped)
-        say('Aim at the moth · Hold Shift, then release', 4, true);
-      if (e.type === 'snipe') {
-        if (!e.foe) say('Missed!', .7);
-        else if (e.foe.dead && e.foe.load === 'ram') say('Drop prevented!', 1.4);
-        else if (e.foe.dead && e.far) say('Longshot!', .9);
-        else if (!e.far) say('Close hit · Reduced power', 1);
-      }
-      if (e.type === 'breath') say('Catch your breath');
-      if (e.type === 'won' || e.type === 'lost') {
-        const { eaten, melted, hits, sniped = 0 } = w.stats;
-        const counts = [eaten, melted, sniped, hits];
-        $('.' + e.type + ' .sum')
-          .querySelectorAll('b')
-          .forEach((item, i) => {
-            item.textContent = counts[i];
-          });
-      }
+      if (now === 'play') { document.activeElement?.blur(); return; }
+      if (under !== now) made[under]?.prepare?.();
+      const first = made[now].enter?.(data);
+      hover = false;
+      nav.enter(first ?? (back ? rest[now] : null));
+      relabel(root, device, keys());
     },
-    draw(w, dt, paused, camera) {
-      show(paused ? 'pause' : help && w.state === 'title' ? 'help' : w.state);
-      if (hud.hidden) return;
-      if (left > 0 && (left -= dt) <= 0) note.hidden = true;
-      const label = `Wave ${w.act + 1} / ${ACTS.length}`;
-      if (wave.textContent !== label) wave.textContent = label;
-      aim(w.nose, camera);
-      const warning = threat(w);
-      if (note.classList.contains('lesson') && (w.nose.focus || warning)) note.hidden = true;
-      if (alarm.dataset.threat !== warning) {
-        alarm.dataset.threat = warning;
-        warningText.textContent = alerts[warning] ?? '';
-        alarm.hidden = !warning;
-      }
-      acid.parentElement.classList.toggle('dry', w.nose.dry);
-      goop.parentElement.classList.toggle('full', w.nose.charge === 1);
-      hearts.forEach((el, i) => el.classList.toggle('out', i >= w.health));
-      acid.style.transform = `scaleX(${w.nose.wet})`;
-      goop.style.transform = `scaleX(${w.nose.charge})`;
-      hurt.style.opacity = w.hurt * 0.8;
+    /** Progress changed while a screen is open. */
+    refresh(what) { made[top()]?.refresh?.(); if (stack.includes('map')) made.map.refresh(); if (what === 'bought') made.pantry.ate(); relabel(root, device, keys()); },
+    device(name) { if (name !== device) { device = name; relabel(root, device, keys()); } },
+    /** One reading of the controller, while a menu is open. */
+    pad(read) {
+      if (top() === 'help') made.help.held(read.down);
+      if (read.used) hover = false;
+      if (read.move) nav.step(read.move);
+      if (read.pressed.has('ok')) nav.press();
+      if (read.pressed.has('back') || (read.pressed.has('pause') && top() === 'pause')) { sound('back'); nav.back(); }
+    },
+    get busy() { return !!made.settings.busy; },
+    get top() { return top(); },
+    /** Paint what will be needed soon. One picture per call, answers whether something is left to do. */
+    prepare() { const next = ['map', 'pantry'].find((n) => !made[n].done); if (!next) return false; made[next].prepare(); made[next].done = true; return true; },
+    on(e, w) { play.on(e, w); },
+    draw(w, dt, camera, pointed) {
+      const now = top(), under = base();
+      if (now === 'play') play.draw(w, dt, camera, pointed);
+      else { made[now]?.draw?.(dt); if (under !== now) made[under]?.draw?.(dt, now === 'card'); }
     },
   };
 }

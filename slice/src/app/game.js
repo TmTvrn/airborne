@@ -1,0 +1,181 @@
+// The flow of the whole game: which screen is open, which world is running, and what happens in between.
+// Screens are a stack. The rules know nothing about it.
+import { LEVELS } from '../sim/levels.js';
+import { SNACKS } from '../sim/kit.js';
+import { makePilot, makeWorld } from '../sim/world.js';
+import { leaf } from '../ui/parts.js';
+import { remark } from '../ui/remarks.js';
+import * as campaign from './campaign.js';
+
+const LINGER = { won: 2.1, lost: 1.5 }; // seconds to enjoy or regret it before the results come
+
+export function makeGame({ view, sound, save, makeUi, quality, input: hands, pad, ask, still }) {
+  let state = save.load(), world = makeWorld({ seed: 1 }), stack = [], run = null, over = 0, pilot = null, after = null, told = null;
+  const top = () => stack.at(-1), playing = () => top() === 'play';
+  const noise = (what) => sound.on({ type: 'ui', what }, world);
+
+  function keep(next, what) {
+    if (next === state) return false;
+    state = next; save.write(state); hear(); ui.refresh(what);
+    return true;
+  }
+  const hear = () => { const { master, music, effects, muted } = state.settings; sound.volumes?.({ master: muted ? 0 : master, music, effects }); };
+
+  function show(next, data) {
+    stack = next;
+    hands.release();
+    document.body.classList.toggle('playing', playing());
+    ui.show(stack, data);
+    sound.on({ type: 'screen', name: top(), place: world.level?.place, boss: !!world.level?.boss }, world);
+  }
+  const open = (name, data) => show([...stack, name], data);
+
+  /** Starts a level at once. opts: { kit, mode, seed, from (a saved checkpoint or an act), endless, day } */
+  function play(id, opts = {}) {
+    const feast = !!(opts.endless || opts.day), seed = opts.seed ?? (opts.day ? campaign.seedOf(opts.day) : (Number(ask.get('seed')) || Date.now()) >>> 0);
+    const asked = { seed, level: id ?? 'rim', kit: opts.kit ?? state.packed, mode: opts.mode ?? state.mode, endless: feast, from: opts.from ?? 0 };
+    sound.wake();
+    world = makeWorld(asked);
+    world.start();
+    run = { id: asked.level, asked, day: opts.day ?? null, feast, first: opts.first ?? opts.from ?? 0, mark: null, open: [] };
+    // Some goals are earned on the way ("eat 15"), others can only be lost ("no more than one hit").
+    run.limits = feast ? [] : world.level.goals.filter((g, i) => i && g.test(world.stats, world));
+    run.open = feast ? [] : world.level.goals.filter((g, i) => i && !campaign.record(state, asked.level).leaves[i] && !g.test(world.stats, world));
+    over = 0;
+    show(['play']);
+  }
+
+  /** The level is over: progress first, then the picture of it. */
+  function settle() {
+    const { stats, level } = world, won = world.state === 'won', { feast, id } = run, courses = world.course ?? world.act + 1;
+    const base = { won, score: world.score, crumbs: world.crumbs || Math.floor(world.score / 150), mode: world.mode };
+    const { state: next, gain } = feast ? campaign.finishFeast(state, { ...base, courses, day: run.day }) : campaign.finish(state, { ...base, id, goals: level.goals.map((g) => world.goals.includes(g.id)) });
+    keep(next);
+    after = { next: campaign.nextOf(id), story: gain.story };
+    const words = remark({ won, boss: !!level.boss, mode: world.mode, health: world.health, feast, courses, stats }, (world.t * 7.13) % 1);
+    show(['play', 'results'], { won, feast, level, stats, gain, courses, score: world.score, leaves: campaign.record(state, id).leaves, next: after.next, mark: won || !run.mark?.act ? null : { name: level.acts[run.mark.act]?.name }, remark: words });
+  }
+  const again = () => play(run.id, { ...run.asked, seed: undefined, day: run.day, from: run.first });
+  function branch(id, jump = true) { world = makeWorld({ seed: 1 }); run = null; show(['map'], { id, jump }); }
+
+  const go = {
+    // title
+    start() { if (campaign.isNew(state)) tell('smell', () => play('rim')); else branch(); },
+    title() { show(['title']); },
+    help: () => open('help'), settings: () => open('settings'), credits: () => open('credits'),
+    // map and card
+    look(id) { if (campaign.isOpen(state, id)) open('card', { id }); else noise('no'); },
+    feast() { if (campaign.feastOpen(state)) open('card', { id: 'feast' }); else noise('no'); },
+    daily() { if (campaign.feastOpen(state)) open('card', { id: 'daily' }); else noise('no'); },
+    pantry: () => open('pantry'),
+    begin({ id }) { if (id === 'daily') play('rim', { day: campaign.dayOf(new Date()), mode: 'proper', kit: [] }); else if (id === 'feast') play('rim', { endless: true }); else play(id); },
+    mode: (id) => keep(campaign.setMode(state, id)),
+    pack: (id) => keep(campaign.pack(state, id)),
+    snack(id) {
+      if (!state.owned.includes(id)) { const bought = campaign.buy(state, id); if (keep(bought, 'bought')) noise('buy'); else noise('no'); } else go.pack(id);
+    },
+    // during and after a level
+    resume: () => show(['play']),
+    pause(on = true) { if (on && playing() && world.state === 'play') open('pause', { title: run.feast ? 'Midnight Feast' : `${world.level.name}, ${world.level.acts[world.act].name}`, mark: !!run.mark?.act }); else if (!on && top() === 'pause') go.resume(); },
+    after: {
+      next() { if (after.story) tell(after.story, () => (after.next ? branch(after.next.id) : show(['title', 'credits']))); else if (after.next) { branch(after.next.id); open('card', { id: after.next.id }); } else branch(); },
+      again, mark: () => play(run.id, { ...run.asked, seed: undefined, from: run.mark, first: run.first }), branch: () => branch(run.feast ? undefined : run.id),
+    },
+    take(id) { world.take?.(id); noise('buy'); show(['play']); },
+    told() { const then = told; told = null; then?.(); },
+    // settings
+    set(name, value) { keep(campaign.setSetting(state, name, value)); if (name === 'fullscreen') fullscreen(value); if (name === 'quality') quality.apply(); if (name === 'master' || name === 'effects') noise('count'); },
+    bind: (action, slot, code) => keep(campaign.bind(state, action, slot, code)),
+    unbind: () => keep(campaign.setSetting(state, 'keys', campaign.KEYS)),
+    mute() { keep(campaign.setSetting(state, 'muted', !state.settings.muted)); if (!sound.volumes) sound.toggle(); if (playing()) ui.say(state.settings.muted ? 'Sound off' : 'Sound on', 0.8); },
+    back() {
+      if (top() === 'title') return;
+      if (top() === 'map') return go.title();
+      if (top() === 'pause') return go.resume();
+      if (top() === 'results') return go.after.branch();
+      if (top() === 'offer') return;
+      show(stack.slice(0, -1));
+    },
+  };
+  function tell(id, then) { told = then; keep(campaign.see(state, id)); world = makeWorld({ seed: 1 }); show(['story'], id); }
+  function fullscreen(on) {
+    if (on === !!document.fullscreenElement) return;
+    (on ? document.documentElement.requestFullscreen?.() : document.exitFullscreen?.())?.catch?.(() => {});
+  }
+  document.addEventListener('fullscreenchange', () => keep(campaign.setSetting(state, 'fullscreen', !!document.fullscreenElement)));
+  /** For the pause card: what is still open and what is safe. */
+  function goals() {
+    if (!run || run.feast) return '';
+    const had = campaign.record(state, run.id).leaves;
+    return world.level.goals.map((g, i) => {
+      const fits = i > 0 && g.test(world.stats, world), limit = run.limits.includes(g);
+      return `<li class="${!had[i] && limit && !fits ? 'off' : ''}">${leaf(had[i] || (fits && !limit))}<span>${g.text}${!had[i] && limit && fits ? ' <small>so far, so good</small>' : ''}</span></li>`;
+    }).join('');
+  }
+  const ui = makeUi({ root: document.querySelector('#screens'), go, state: () => state, sound: noise, goals });
+
+  function pass(e, see) {
+    if (e.type === 'checkpoint') run.mark = structuredClone(world.saved);
+    if (e.type === 'offer') open('offer', e.list);
+    if (e.type === 'ouch') pad.rumble(0.8, 0.4, 180);
+    if (e.type === 'boom') pad.rumble(0.5, 0.2, 140);
+    if (e.type === 'return') pad.rumble(0.3, 0.7, 220);
+    if (e.type === 'won' || e.type === 'lost') over = LINGER[e.type];
+    for (const x of see || e.type === 'start' ? [view, ui, sound] : [ui]) x.on(e, world);
+  }
+  let look = 0;
+  /** `see` off keeps effects from piling up while a tool plays ahead without drawing. */
+  function step(dt, see = true) {
+    pilot?.(world, hands.input, view.camera, dt);
+    world.step(dt, hands.input, view.camera, innerWidth, innerHeight);
+    for (const e of world.events.splice(0)) pass(e, see);
+    if ((look += dt) > 0.4 && world.state === 'play') { look = 0; run.open = run.open.filter((g) => { if (!g.test(world.stats, world)) return true; ui.earn(g.text); noise('leaf'); return false; }); }
+    if (over > 0 && (over -= dt) <= 0) settle();
+  }
+  /** `see` off: everything moves, only the clearing is not drawn. Tools use it to hurry. */
+  function frame(dt, see = true) {
+    const read = pad.poll(dt);
+    if (read) {
+      if (read.lost && playing()) go.pause();
+      if (playing()) { hands.steer(read, dt, world, view.camera, innerWidth / innerHeight); if (read.pressed.has('pause')) go.pause(); } else if (read.used) { hands.touchedPad(); sound.wake(); if (!ui.busy) ui.pad(read); } else if (top() === 'help') ui.pad(read);
+    }
+    ui.device(hands.device);
+    if (playing()) step(dt);
+    // A full picture on top means the clearing is not visible. The view uses that time to sew.
+    const covered = world.state === 'title', shake = world.shake;
+    world.shake = shake * state.settings.shake;
+    if (see) view.draw(world, playing() ? dt : 0);
+    world.shake = shake;
+    if (covered && !still && top() === 'title') ui.prepare();
+    ui.draw(world, dt, view.camera, hands.input);
+    sound.draw(world, dt);
+  }
+
+  addEventListener('blur', () => go.pause());
+  document.addEventListener('visibilitychange', () => { if (document.hidden) go.pause(); });
+  addEventListener('pointerdown', () => { sound.wake(); if (state.settings.fullscreen && !document.fullscreenElement) fullscreen(true); });
+  addEventListener('keydown', () => sound.wake());
+  hear();
+
+  return {
+    frame, go, play, step,
+    get world() { return world; }, get state() { return state; }, get now() { return top(); },
+    playing, settings: () => state.settings,
+    watch(on = true, skill) { pilot = on ? makePilot(skill ? { skill } : {}) : null; },
+    /** Opens any screen directly, for pictures and tests. `data`: level id for map and card, card id for story, { won } for results. */
+    screen(name, data) {
+      if (name === 'results' || name === 'pause' || name === 'offer' || name === 'play') {
+        if (!run) play(data?.id ?? 'rim', { seed: 2 });
+        if (name === 'pause') go.pause();
+        if (name === 'offer') open('offer', data ?? SNACKS.slice(2, 5).map((s) => s.id));
+        if (name === 'results') { world.goals = data?.won === false ? [] : world.level.goals.map((g) => g.id); world.state = data?.won === false ? 'lost' : 'won'; settle(); }
+      } else if (name === 'story') { told = go.title; show(['story'], data ?? 'smell'); } else if (name === 'title') go.title(); else if (name === 'map') branch(data); else if (name === 'card') { branch(data === 'feast' || data === 'daily' ? undefined : data ?? 'rim'); open('card', { id: data ?? 'rim' }); } else { if (!stack.length) go.title(); open(name, data); }
+    },
+    /** Pretends that the first `n` levels are done. Never saved by tools, because ?still has nowhere to save. */
+    progress(n, more = {}) {
+      const levels = Object.fromEntries(LEVELS.slice(0, n).map((l, i) => [l.id, { leaves: [true, i % 3 !== 1, i % 4 === 0], best: 18400 + i * 7310, crown: i === 2 }]));
+      state = campaign.mend({ ...state, levels, crumbs: 340, seen: ['smell'], ...more });
+      ui.refresh();
+    },
+  };
+}

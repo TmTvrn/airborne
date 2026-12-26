@@ -1,48 +1,37 @@
-import { makeWorld, makePilot } from './sim/world.js';
-import { makeView } from './view.js';
-import { makeUi } from './ui/index.js';
+// Puts the parts together. The flow of the game is in app/game.js, the rules are in sim/.
+import { makeGame } from './app/game.js';
+import { makeInput } from './app/input.js';
+import { makePad } from './app/pad.js';
+import { makeQuality } from './app/quality.js';
+import { makeSave } from './app/save.js';
 import { makeSound } from './sound/index.js';
-const canvas = document.querySelector('canvas'), ask = new URLSearchParams(location.search), input = { x: 0.3, y: 0, acid: false, goop: false, suck: false, focus: false };
-let world = makeWorld({ seed: Number(ask.get('seed')) || Date.now() }), paused = false, pilot = ask.has('watch') ? makePilot() : null;
-function releaseInputs() {
-  input.acid = input.goop = input.suck = input.focus = false;
-}
-const view = makeView(canvas), sound = makeSound(), go = {
-  start() {
-    sound.wake();
-    releaseInputs();
-    paused = false;
-    world = makeWorld({ seed: Number(ask.get('seed')) || Date.now() });
-    world.start();
-  },
-  toggleSound: sound.toggle,
-  pause(on) {
-    if (world.state !== 'play') return;
-    paused = on;
-    sound.pause(on);
-    releaseInputs();
-    world.nose.focus = 0;
-  },
-}, ui = makeUi({ root: document.querySelector('#screens'), go });
-const point = (e) => { input.x = (e.clientX / innerWidth) * 2 - 1; input.y = 1 - (e.clientY / innerHeight) * 2; };
-addEventListener('pointermove', point); addEventListener('contextmenu', (e) => e.preventDefault()); addEventListener('blur', () => go.pause(true));
-canvas.addEventListener('pointerdown', (e) => { point(e); if (e.button === 2) input.goop = true; else input.acid = true; }); addEventListener('pointerup', (e) => { if (e.button === 2) input.goop = false; else input.acid = false; });
-const key = (on) => (e) => {
-  if (on && !e.repeat && (e.code === 'Escape' || e.code === 'KeyP')) go.pause(!paused);
-  if (paused || world.state !== 'play') return;
-  if (e.code === 'Space') { e.preventDefault(); input.goop = on; }
-  if (e.code === 'KeyF') input.suck = on;
-  if (e.key === 'Shift' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') input.focus = on;
-};
-addEventListener('keydown', key(true));
-addEventListener('keyup', key(false));
-const fit = () => view.size(innerWidth, innerHeight, Math.min(devicePixelRatio, 1.75)); addEventListener('resize', fit); fit();
-function frame(dt) {
-  if (!paused) { pilot?.(world, input, view.camera, dt); world.step(dt, input, view.camera, innerWidth, innerHeight); }
-  for (const e of world.events.splice(0)) for (const x of [view, ui, sound]) x.on(e, world);
-  view.draw(world, paused ? 0 : dt); ui.draw(world, dt, paused, view.camera); sound.draw(world, dt);
-}
+import { makeUi } from './ui/index.js';
+import { makeView } from './view.js';
+
+const canvas = document.querySelector('canvas'), ask = new URLSearchParams(location.search), still = ask.has('still');
+let game = null;
+const settings = () => game.settings(), pad = makePad(), view = makeView(canvas);
+const input = makeInput({ canvas, pad, settings, playing: () => game.playing(), onPause: () => game.go.pause(), onMute: () => game.go.mute() });
+const quality = makeQuality(view, () => (still ? 'high' : settings().quality));
+// Pictures and tests start fresh every time and leave nothing behind.
+game = makeGame({ view, sound: makeSound(), save: makeSave(still ? null : undefined), makeUi, quality, input, pad, ask, still });
+addEventListener('resize', quality.apply);
+quality.apply();
+if (ask.has('watch')) game.watch();
+if (ask.has('level')) game.play(ask.get('level'), { mode: ask.get('mode') ?? undefined, kit: ask.get('kit')?.split(','), from: Number(ask.get('from')) || 0 });
+else game.go.title();
+
 // ?still : nothing moves by itself, tools drive it through window.game
-if (ask.has('still')) window.game = { frame, input, go, view, get world() { return world; }, watch: (s) => { pilot = makePilot(); if (world.state === 'title') go.start(); for (let i = 0; i < s * 30; i++) { pilot(world, input, view.camera, 1 / 30); world.step(1 / 30, input, view.camera, innerWidth, innerHeight); for (const e of world.events.splice(0)) ui.on(e, world); } frame(1 / 30); } };
-else { let last = 0; view.renderer.setAnimationLoop((now) => { const dt = Math.min(0.04, (now - last) / 1000 || 0.016); last = now; frame(dt); }); }
+if (still) window.game = {
+  frame: game.frame, input: input.input, go: game.go, view, play: game.play, screen: game.screen, progress: game.progress, pilot: game.watch,
+  get world() { return game.world; }, get state() { return game.state; }, get now() { return game.now; },
+  /** Lets the pilot play for `s` seconds. Only the last few frames are drawn. */
+  watch(s, skill) { game.watch(true, skill); if (!game.playing()) game.play('rim'); for (let i = 0; i < s * 30 - 12 && game.playing(); i++) game.step(1 / 30, false); for (let i = 0; i < 12; i++) game.frame(1 / 30); },
+  /** Lets a screen move for `s` seconds. */
+  wait(s) { for (let i = 0; i < s * 30; i++) game.frame(1 / 30, false); game.frame(1 / 30); },
+};
+else {
+  let last = 0;
+  view.renderer.setAnimationLoop((now) => { const real = (now - last) / 1000 || 0.016; last = now; if (game.playing()) quality.watch(real); game.frame(Math.min(0.04, real)); });
+}
 document.body.classList.add('ready');
