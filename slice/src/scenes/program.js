@@ -8,5 +8,6 @@ import { GLADE } from './glade.js';
 import { LANTERN } from './lantern.js';
 import { STORM } from './storm.js';
 import { HEART } from './heart.js';
+import { DOORS } from './doors.js';
 
-export const SCENES = Object.fromEntries(Object.entries({ ...GLADE, ...LANTERN, ...STORM, ...HEART }).map(([id, x]) => [id, { id, ...x }]));
+export const SCENES = Object.fromEntries(Object.entries({ ...GLADE, ...LANTERN, ...STORM, ...HEART, ...DOORS }).map(([id, x]) => [id, { id, ...x }]));

@@ -20,10 +20,10 @@ export function makeMixer() {
     const k = key(name, take); let b = buffers.get(k); if (b) return b;
     const s = samples(name, take); b = ctx.createBuffer(1, s.length, RATE); b.copyToChannel(s, 0); buffers.set(k, b); return b;
   }
+  const orders = () => queue ??= Object.entries(BANK).flatMap(([name, x]) => (x.rare || (x.same && x.same !== name) ? [] : Array.from({ length: x.takes }, (_, take) => [name, take])));
   /** Bakes for at most `ms`. Nothing left to do: false. */
   function ahead(ms) {
-    queue ??= Object.entries(BANK).flatMap(([name, x]) => (x.same && x.same !== name ? [] : Array.from({ length: x.takes }, (_, take) => [name, take])));
-    const until = performance.now() + ms;
+    orders(); const until = performance.now() + ms;
     while (performance.now() < until) {
       if (!work) { let next; do next = queue.shift(); while (next && baked.has(key(...next))); if (!next) return false; work = { k: key(...next), run: baking(...next) }; }
       const r = work.run.next(); if (r.done) { baked.set(work.k, r.value); work = null; }
@@ -84,7 +84,10 @@ export function makeMixer() {
   }
 
   return {
-    get ctx() { return ctx; }, get desk() { return desk; }, get now() { return ctx?.currentTime ?? 0; }, ahead, play, stop, loop, ease,
+    get ctx() { return ctx; }, get desk() { return desk; }, get now() { return ctx?.currentTime ?? 0; }, ahead,
+    /** Something `rare` will be needed soon: it is baked next, and forgotten when it is over. */
+    order(name) { if (BANK[name] && !baked.has(key(name, 0))) orders().unshift([name, 0]); }, forget(name) { baked.delete(key(name, 0)); buffers.delete(key(name, 0)); },
+    play, stop, loop, ease,
     wake() { if (!globalThis.AudioContext) return; if (!ctx) open(); if (ctx.state !== 'running') ctx.resume?.().catch?.(() => {}); },
     sleep() { ctx?.suspend?.().catch?.(() => {}); },
     volume(v) { Object.assign(wish, v); faders(0.04); },

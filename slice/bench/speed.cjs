@@ -19,7 +19,7 @@ const inPage = {
     // three counts from zero again after the shadows: they are kept in window.shade.
     const { renderer } = window.game.view, shadows = renderer.shadowMap.render; window.shade = 0;
     renderer.shadowMap.render = function (...a) { const from = renderer.info.render.triangles; shadows.apply(this, a); window.shade = renderer.info.render.triangles - from; };
-    window.parts = {}; const { view } = window.game, scene = view.scene;
+    window.parts = {}; const { view } = window.game, scene = view.set;
     const wrap = (name, o, key) => { const real = o[key]; o[key] = function (...a) { const t = performance.now(), r = real.apply(this, a); window.parts[name] = (window.parts[name] ?? 0) + performance.now() - t; return r; }; };
     wrap('draw', view, 'draw'); wrap('troupe', view.troupe, 'draw'); wrap('render', view.renderer, 'render'); wrap('place', scene.userData.place, 'tick');
   },
@@ -66,7 +66,7 @@ const inPage = {
     return `${place}: ${draws} draws, ${tris} triangles and ${shade} for shadows, ${s.filter((x) => x.ms > 8).length} of ${s.length} over 8 ms\n   95 of 100 under ${s[Math.floor(s.length * .95)].ms.toFixed(1)} ms\n   median ${say(s[s.length >> 1])}\n   worst  ${say(s.at(-1))}`;
   },
   leak(ids) {
-    const g = window.game, r = g.view.renderer, out = [], count = () => { let nodes = 0; g.view.scene.traverse(() => nodes++); return { geometries: r.info.memory.geometries, textures: r.info.memory.textures, programs: r.info.programs.length, nodes, listeners: window.listeners }; };
+    const g = window.game, r = g.view.renderer, out = [], count = () => { let nodes = 0; g.view.set.traverse(() => nodes++); return { geometries: r.info.memory.geometries, textures: r.info.memory.textures, programs: r.info.programs.length, nodes, listeners: window.listeners }; };
     window.cards.on = false; for (const id of ids) { g.pilot(true, 'ace'); g.play(id, { seed: 2 }); for (let i = 0; i < 40 * 30 && g.now === 'play'; i++) (i % 6 ? g.skip : g.frame)(1 / 30); out.push([id, count()]); } return out;
   },
 };

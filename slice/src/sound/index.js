@@ -4,6 +4,7 @@ import { LANDS, REVEAL } from '../actors/boss/entrance.js';
 import { KIND } from '../core/config.js';
 import { clamp, hypot, makeRandom } from '../core/math.js';
 import { about } from '../actors/about.js';
+import { listen } from '../scenes/ears.js';
 import { FALL } from '../fx/fall.js';
 import { BANK, WARNING } from './bank.js';
 import { makeMixer } from './mixer.js';
@@ -167,6 +168,15 @@ export function makeSound() {
     const loaded = live && (n.focus >= 1 || n.charge >= 1); if (loaded && !full) play(n.charge >= 1 ? 'full' : 'ready'); full = loaded;
   }
 
+  // While a scene runs the band leaves the stage to a phrase of its own, and what happens in it is heard like everything else.
+  let film = null, phrase = null;
+  listen((e) => {
+    if (e.type === 'prepare') mixer.order(`film:${e.id}`);
+    else if (e.type === 'play') { mixer.clear(); film = e.id; phrase = play(`film:${film}`, { after: 0.1 }); }
+    else if (e.type === 'cue') { const [, name, how] = e.cue; play(name, how); }
+    else if (film) { if (phrase) mixer.stop(phrase, 0.08); if (e.type === 'end') { mixer.forget(`film:${film}`); film = null; } phrase = null; }
+  });
+
   if (globalThis.document?.addEventListener) document.addEventListener('visibilitychange', () => (document.hidden ? mixer.sleep() : mixer.wake()));
   return {
     wake: mixer.wake, volume: mixer.volume, volumes: mixer.volume, mixer, music,
@@ -183,7 +193,7 @@ export function makeSound() {
       } else {
         const end = screen === 'credits' || (screen === 'story' && page >= 0), place = end ? 'tender' : (screen === 'pause' || screen === 'results') && w.level ? w.level.place : 'menu';
         // Nobody plays while somebody is about to sneeze.
-        mixer.hold(end && page >= 0 && page < 2 && screen === 'story' ? 0.02 : screen === 'pause' ? 0.4 : screen === 'title' || end ? 0.9 : 0.7); music.want(place, SCREEN[screen] ?? 0.3);
+        mixer.hold(film ? 0 : end && page >= 0 && page < 2 && screen === 'story' ? 0.02 : screen === 'pause' ? 0.4 : screen === 'title' || end ? 0.9 : 0.7); music.want(place, SCREEN[screen] ?? 0.3);
       }
       // The tape for now comes first, then every effect, in a small share of the frame. A slow machine gets a longer turn,
       // and a full clearing needs its frames for itself: quiet moments are for baking.

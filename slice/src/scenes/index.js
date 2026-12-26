@@ -16,6 +16,7 @@
 //
 // `set` is the three.js scene everything stands on. `traverse` and `userData` are its own, for whoever still calls the set `scene`.
 import { SCENES } from './program.js';
+import { tell } from './ears.js';
 import { makeCurtain } from './curtain.js';
 import { makeLens } from './lens.js';
 import { makeStage } from './stage.js';
@@ -24,39 +25,37 @@ const OPEN = 0.5, CLOSE = 0.42, HURRY = 0.2; // seconds the iris takes, and when
 
 export function makeScenes({ renderer, scene: set, hero, place, troupe }) {
   const stage = makeStage({ renderer, set, hero, place, troupe }), lens = makeLens(renderer), curtain = makeCurtain(renderer);
-  let now = null, t = 0, cut = Infinity, onEnd = null, after = 0, listener = null, chores = []; const known = new Set(), waiting = new Set();
+  let now = null, t = 0, cut = Infinity, onEnd = null, after = 0, chores = []; const known = new Set(), waiting = new Set();
   const seconds = () => now?.seconds ?? 0;
 
-  function finish(tell = true) {
+  function finish(report = true) {
     const then = onEnd; stage.leave(); now = null; onEnd = null; after = OPEN;
-    lens.dispose(); listener?.({ type: 'end' }); if (tell) then?.();
+    lens.dispose(); tell({ type: 'end' }); if (report) then?.();
   }
   /** What is left to do before `id` can start without a hitch, in bites of one picture each. */
   function prepare(id) {
     if (known.has(id) || waiting.has(id) || !SCENES[id]) return;
-    waiting.add(id); const film = SCENES[id];
+    waiting.add(id); tell({ type: 'prepare', id }); const film = SCENES[id];
     chores.push(...stage.chores(film), () => { waiting.delete(id); known.add(id); if (now) return; stage.enter(film); stage.pose(0.5, 0); lens.shoot(set, stage.camera, stage.shot, false); stage.leave(); });
   }
   const api = {
     get active() { return !!now; }, get id() { return now?.id ?? null; }, get t() { return t; }, get seconds() { return seconds(); },
     ids: Object.keys(SCENES), has: (id) => !!SCENES[id], prepare,
     ready: (id) => known.has(id),
-    /** Sound listens here: { type: 'play' | 'cue' | 'end', id?, cue? }. */
-    listen(f) { listener = f; },
     play(id, { onEnd: then } = {}) {
       if (now) finish(false);
       const film = SCENES[id]; if (!film) { then?.(); return false; }
       now = film; t = 0; cut = film.seconds - CLOSE; onEnd = then ?? null; after = 0;
-      stage.enter(film); listener?.({ type: 'play', id, film });
+      stage.enter(film); tell({ type: 'play', id });
       return true;
     },
-    skip() { if (now && cut > t && t < seconds() - CLOSE) cut = t; },
+    skip() { if (now && cut > t && t < seconds() - CLOSE) { cut = t; tell({ type: 'skip' }); } },
     stop() { if (now) finish(false); after = 0; },
     /** One picture. Answers false when no scene is running and the view has to draw the clearing itself. */
     draw(dt) {
       if (!now) return false;
       const before = t; t += dt;
-      for (const cue of now.cues ?? []) if (cue[0] >= before && cue[0] < t && t < cut + CLOSE) listener?.({ type: 'cue', cue });
+      for (const cue of now.cues ?? []) if (cue[0] >= before && cue[0] < t && t < cut + CLOSE) tell({ type: 'cue', cue });
       const close = cut < seconds() - CLOSE - 0.001 ? HURRY : CLOSE, left = 1 - (t - cut) / close;
       if (left <= 0) { finish(); return false; }
       stage.pose(t, dt); lens.shoot(set, stage.camera, stage.shot, true);

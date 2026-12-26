@@ -4,6 +4,8 @@
 // loud   how loud it ends up, measured the way ears do it (see loudness in tools.js). Warnings stand above everything else.
 // takes  how many different versions, so the tenth splat does not sound like the first
 // every  seconds before the same sound may start again
+import { SCENES } from '../scenes/program.js';
+import { phrase, secondsOf } from './phrases.js';
 import { hertz, notebook as strip, settle } from './tools.js';
 import { VOICES, lengthOf, speak } from './voices.js';
 
@@ -170,8 +172,10 @@ for (const [kind, who] of Object.entries(VOICES)) for (const mood of ['call', 'y
   const heavy = who.head < 1.1, loud = { call: .06, yelp: .1, huff: .055 }[mood] * (heavy ? 1.3 : 1);
   voices[`${kind}:${mood}`] = { same: Object.keys(VOICES).find((k) => VOICES[k] === who) + ':' + mood, loud, every: mood === 'yelp' ? .05 : .35, takes: rows.length, make: (take) => speak(strip(lengthOf(rows[take]), RATE, 40 + take), who, rows[take]) };
 }
-/** name → { bus, loud, every, takes, loop, same, make(take) → strip } */
-export const BANK = { ...FX, ...LOOPS, tune, ...voices, ...Object.fromEntries(Object.entries(WARN).map(([k, v]) => [`warn:${k}`, v])) };
+// The phrases of the scenes. `rare`: baked when a scene is ordered and forgotten after it, together they are longer than everything else.
+const films = Object.fromEntries(Object.values(SCENES).map((f) => [`film:${f.id}`, { bus: 'ui', sort: 'tune', rare: true, loud: .13, make: make(secondsOf(f.tune), (s) => phrase(s, f.tune)) }]));
+/** name → { bus, sort, loud, every, takes, loop, rare, same, make(take) → strip } */
+export const BANK = { ...FX, ...LOOPS, tune, ...voices, ...films, ...Object.fromEntries(Object.entries(WARN).map(([k, v]) => [`warn:${k}`, v])) };
 // Who shares a turn with whom. The mixer lets only a few of each sort sound at once.
 const SORTS = { march: ['oom', 'pah'],
   crowd: ['gasp', 'jeer', 'boo', 'cheer', 'oooh', 'party', 'charge'], step: ['step', 'scurry'],
@@ -179,7 +183,7 @@ const SORTS = { march: ['oom', 'pah'],
   tune: ['link', 'flourish', 'feast', 'heal', 'goal', 'checkpoint', 'act', 'won', 'lost', 'learned', 'tune', 'ready', 'full'],
 };
 const sortOf = (name, x) => (x.bus === 'ui' ? 'ui' : Object.keys(SORTS).find((k) => SORTS[k].includes(name)) ?? (x.bus === 'warn' ? 'warn' : name.includes(':') ? 'voice' : 'blow'));
-for (const [name, x] of Object.entries(BANK)) { x.bus ??= 'fx'; x.takes ??= 1; x.every ??= 0.03; x.sort = sortOf(name, x); }
+for (const [name, x] of Object.entries(BANK)) { x.bus ??= 'fx'; x.takes ??= 1; x.every ??= 0.03; x.sort ??= sortOf(name, x); }
 /** Bakes one version of a sound in bites. Gives back the samples at the end. */
 export function* baking(name, take = 0) {
   const x = BANK[name], s = x.make(take);

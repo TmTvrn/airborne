@@ -17,7 +17,7 @@ function play([id, skill, until, draw]) {
     w.health = Math.max(w.health, 3); (draw ? g.frame : g.skip)(1 / 30); window.reel += 1 / 30;
     const s = Math.floor(window.reel); busy[s] = Math.max(busy[s] ?? 0, w.foes.length + w.throws.length * 2 + w.shots.length + w.events.length / 2);
   }
-  R.render = window.drawn; if (draw) g.view.renderer.render(g.view.scene, g.view.camera); return busy;
+  R.render = window.drawn; if (draw) g.view.renderer.render(g.view.set, g.view.camera); return busy;
 }
 /** Two early, the two busiest and the two quietest of what is left, never closer than six seconds. */
 function choose(busy) {

@@ -7,8 +7,8 @@ const parade = {
   place: 'heart', seconds: 5.7, cast: { a: ['runner', 0.4], x: ['brute', 0.2], y: ['brute', 0.2], z: ['packer', 0.2] }, props: ['flag'],
   shots: [
     { at: 0, eye: [20, 2.4, -3], eyeTo: [20, 2.6, 0], to: [40, 4, -2], toTo: [40, 4, 1], fov: 38, open: 1.1 },
-    { at: 2.2, eye: [26, 3.4, 5], to: [38, 3.4, 5.2], fov: 32, focus: [37, 3, 5.4] },
-    { at: 3.75, eye: [23, 1.4, 8], eyeTo: [23, 1.5, 9.5], to: [38, 2.7, 8.4], toTo: [38, 2.7, 10], fov: 36, open: 1.5 },
+    { at: 2.2, eye: [25, 3.4, 1.5], to: [38, 3.6, 1.7], fov: 32, focus: [37, 3, 1.6] },
+    { at: 3.75, eye: [23, 1.4, 3], eyeTo: [23, 1.5, 3.6], to: [38, 2.8, 3], toTo: [38, 2.8, 3.6], fov: 36, open: 1.5 },
   ],
   act(s, t) {
     const speed = 2.7, stop = 2.2, z = -5 + speed * Math.min(t, stop) + 0.7, on = t >= 3.55, flat = on ? thud(t, 3.55, 0.3) : 0, mz = (k) => -5 - 7.5 - 8 * k + (t < 3.75 ? speed * 1.28 * t : speed * 1.28 * 3.75 + 3.2 * (t - 3.75));
@@ -17,7 +17,7 @@ const parade = {
     if (t < stop) s.who('a').walk(t, [[0, 37, -4.3], [stop, 37, -4.3 + speed * stop]], {}, all(hands(0.55, 0.1), (p) => { p.thigh1.rotation.z *= 1.2; p.head.rotation.z -= 0.25; }));
     else if (!on) s.who('a').at(37, z, 0, {}, all(hands(0.55, 0.1, 1), hands(wave + 0.3, 0.5, -1), head(0.25 * sin(t * 6), -0.15), mouth(0.4), eyes(t > 3.35 ? 1.4 : 0.7), t > 3.35 ? head(-0.6, -0.5) : null));
     else s.who('a').at(36.6, z + 0.2, 0, {}, all(press(0.72 + flat), eyes(1.5), (p, root) => { root.position.y -= 0.9; }));
-    const pole = s.prop('flag'); if (!on) pole.at(35.7, 1.8, z + 0.6, { yaw: 0.2, roll: 0.08 * sin(t * 9) }); else pole.at(35.6, 0.2, z + 0.9, { yaw: 0.2, roll: 0.25 + 0.4 * flat });
+    const pole = s.prop('flag'); if (!on) pole.at(35.7, 1.8, z + 1.05, { yaw: 0.2, roll: 0.08 * sin(t * 9) }); else pole.at(35.6, 0.2, z + 0.9, { yaw: 0.2, roll: 0.25 + 0.4 * flat });
     if (t < stop) pole.at(35.7, 1.8, -4.3 + speed * t + 0.8, { yaw: 0.2, roll: 0.08 * sin(t * 9) });
     ['x', 'y', 'z'].forEach((n, k) => { const at = mz(k), me = s.who(n); me.at(39.4, at, Math.PI / 2, { d: -at, y: 0.35 * abs(sin(at * 0.9)) }, null); me.e.v.set(0, 0, 3); });
   },
@@ -36,9 +36,9 @@ const kitchen = {
   act(s, t) {
     const lift = span(t, 1.75, 2.15), burp = t > 3.1 && t < 3.6 ? 1 : 0, shut = span(t, 4.6, 4.85), look = t > 4.0;
     s.prop('plate').at(37.8, 0, 0, { size: 1.15 });
-    s.prop('cloche').at(37.8 + 0.6 * lift * (1 - shut), 0.35 + 5.2 * lift * (1 - shut) + 0.12 * thud(t, 4.85, 1), 0.6 * lift * (1 - shut), { roll: 0.35 * lift * (1 - shut), size: 1.12 });
+    s.prop('cloche').at(37.8 + 0.9 * lift * (1 - shut), 0.35 + 3.3 * lift * (1 - shut) + 0.12 * thud(t, 4.85, 1), 1.7 * lift * (1 - shut), { roll: 0.62 * lift * (1 - shut), size: 1.12 });
     // Under the lid: no cake, and somebody who knows where it is.
-    if (t > 1.7 && shut < 0.95) s.who('c').at(37.8, 0, 0.1, { y: 0.35, daze: 1, size: 0.72 }, all(stuffed(0.75), burp ? all(mouth(1), eyes(0.3), head(0, -0.3)) : t < 2.7 ? all(eyes(0.12), head(0.1, 0.1)) : all(eyes(t > 3.6 ? 1.3 : 1), head(t > 3.6 ? 0.35 * sin(t * 5) : 0, 0)), (p) => { p['arm-1'].rotation.set(0.35, 0, -0.75); p.arm1.rotation.set(-0.35, 0, -0.75); }));
+    if (t > 1.7 && shut < 0.95) s.who('c').at(37.8, 0, 0.1, { y: 0.35, daze: 1, size: 0.72 }, all(stuffed(1.5), burp ? all(mouth(1), eyes(0.3), head(0, -0.3)) : t < 2.7 ? all(eyes(0.12), head(0.1, 0.1)) : all(eyes(t > 3.6 ? 1.3 : 1), head(t > 3.6 ? 0.35 * sin(t * 5) : 0, 0)), (p) => { p['arm-1'].rotation.set(0.35, 0, -0.75); p.arm1.rotation.set(-0.35, 0, -0.75); }));
     s.who('boss').at(39.8, 3.7, -0.55, {}, all(hands(lift && !shut ? 0.86 : 0.45, 0.1), head(lift ? -0.15 : 0, lift ? (look ? 0 : 0.35) : -0.25), look && !shut ? all(eyes(1.35), mouth(0.6)) : null, shut ? all(head(0.5, -0.15), hands(0.05, 0.6)) : null));
     [['a', -3.3, 0.7], ['b', -5.4, 0.7]].forEach(([n, z, yaw], i) => s.who(n).at(38.4, z, yaw, { y: t < 1.7 ? 0.35 * abs(sin(t * 9 + i)) : 0 }, all(t < 1.7 ? all(hands(0.55, -0.2), mouth(0.4)) : null, lift ? all(eyes(1.3), mouth(t < 3 ? 0.8 : 0.1), hands(0.1)) : null, look ? head(shut ? -0.7 : 0.1, shut ? -0.1 : 0.1) : null)));
   },
@@ -75,7 +75,7 @@ const entrance = {
   shots: [
     { at: 0, eye: [25, 2, 0], to: [37, 2.6, 0.4], fov: 32, focus: [36.5, 2.6, 0], light: { dip: 0.5 } },
     { at: 1.35, eye: [13, 2.2, -5], eyeTo: [15, 2.4, -4], to: [46, 10, 0], fov: 50, open: 0.6 },
-    { at: 3.4, eye: [19, 10, -4], eyeTo: [20.5, 10.4, -3], to: [44, 11, 0], fov: 42, open: 0.8 },
+    { at: 3.4, eye: [19, 15.5, -9], eyeTo: [20.5, 15.8, -8.6], to: [44, 10.4, -1], fov: 42, open: 0.8 },
   ],
   act(s, t) {
     if (t < 1.35) s.light({ dip: 0.55 });
@@ -100,7 +100,7 @@ const won = {
   ],
   act(s, t) {
     const touched = span(t, 2.2, 2.6) * (1 - span(t, 3.7, 3.9)), bite = span(t, 4.45, 4.65), gone = t >= 4.65, chew = gone && t < 5.4 ? abs(sin(t * 12)) : 0;
-    s.hero.at(43, 0).act({ tip: gone ? [6.6, 4.6, -4.4] : [6.4, 6.8 - 3.2 * bite, -4.6 + 1.2 * bite], bend: [5.2, 5.8, -1.4], belly: ['runner'], stuff: gone ? 0.6 : 0.2, suck: t > 4.4 && !gone ? 1 : 0, gulps: gone && t < 5.3 ? [{ u: 1 - line(t, 4.65, 5.3), kind: t < 4.95 ? 'captain' : 'runner' }] : [], laugh: t < 2.1 ? 0.1 : touched ? 0.5 : gone ? 0.2 + 0.5 * chew : 0.9, lids: t < 2.1 ? 0.35 : touched > 0.2 ? 0.05 : gone ? (t > 5.5 ? 0.08 : 0.8) : 0.3, eyes: t < 2.1 || (t > 4.2 && !gone) ? [-0.2, -0.4] : [0.05, 0.1], look: [0, 0], heave: 0.2 * hump(t, 4.65, 5.0),
+    s.hero.at(43, 0).act({ tip: gone ? [6.6, 4.6, -4.4] : [6.4, 6.8 - 3.2 * bite, -4.6 + 1.2 * bite], bend: [5.2, 5.8, -1.4], belly: ['runner'], stuff: gone ? 0.6 : 0.2, suck: t > 4.4 && !gone ? 1 : 0, gulps: gone && t < 5.3 ? [{ u: 1 - line(t, 4.65, 5.3), kind: 'runner' }] : [], laugh: t < 2.1 ? 0.1 : touched ? 0.5 : gone ? 0.2 + 0.5 * chew : 0.9, lids: t < 2.1 ? 0.35 : touched > 0.2 ? 0.05 : gone ? (t > 5.5 ? 0.08 : 0.8) : 0.3, eyes: t < 2.1 || (t > 4.2 && !gone) ? [-0.2, -0.4] : [0.05, 0.1], look: [0, 0], heave: 0.2 * hump(t, 4.65, 5.0),
       also: (p) => { p.ears.forEach((x) => { x.rotation.z += 0.25 * touched; }); p.head.rotation.x += 0.12 * touched; p.pupils.forEach((x) => { x.scale.setScalar(1 + 0.16 * touched); }); } });
     // Both arms up, twice his own weight. And then without a cake, and without anything.
     const carry = t < 1.7 ? s.who('a').walk(t, [[0, 36.4, 11], [1.7, 36.4, 2.4]], { yaw: Math.PI - 0.7, cake: true }) : s.who('a').at(36.4, 2.4, Math.PI - 0.7, { cake: !gone }, gone ? all(head(0, t > 5.2 ? 0 : -0.5), hands(0.9, 0.3)) : head(0, -0.35));
@@ -119,15 +119,15 @@ const lost = {
     { at: 4.0, eye: [17, 4.4, 1], to: [42, 6.4, 0], fov: 44, open: 0.7 },
   ],
   act(s, t) {
-    const lid = 1 - line(t, 4.7, 5.05) ** 2, pop = t > 3.4 ? line(t, 3.4, 3.6) : 0, ay = 6.3 - 6 * pop * pop;
+    const away = span(t, 4.45, 4.85), lid = 1 - line(t, 4.7, 5.05) ** 2, pop = t > 3.4 ? line(t, 3.4, 3.6) : 0, ay = 6.3 - 6 * pop * pop;
     s.hero.at(43, 0, 0, { y: 0.55, size: 0.86 }).act({ tip: [6.4, 5.0, -4.2], bend: [5.2, 5.6, -1.3], laugh: 0.75 - 0.5 * pop, guilt: 0.3, lids: t > 2.6 && t < 2.75 ? 1 : t > 4.4 ? 0.02 : 0.38, eyes: t < 2.3 ? [0.25 * sin(t * 3), 0] : t < 3.4 ? [0.05, 0] : t < 4.4 ? [-0.2, -0.35] : [0, 0.4], look: [0, 0], also: (p) => { p.crests.forEach((x) => { x.rotation.z += 0.3; }); } });
     s.prop('plate').at(48, 0.1, 0, { size: [5.2, 2.2, 4.4] }); s.prop('bonds').at(43, 0.55, 0, { yaw: Math.PI, size: 0.86 });
     // The apple belongs into the mouth. He spits it out, somebody has to look for it.
     if (pop < 1) s.hero.tie(s.prop('apple'), 0.985).root.scale.setScalar(0.92); else s.prop('apple').at(33.5 - 1.5 * line(t, 3.6, 4.2), 0.9, 4 + 3 * line(t, 3.6, 4.2), { roll: 5 * line(t, 3.6, 4.2), size: 0.9 });
     if (pop > 0 && pop < 1) s.prop('apple').at(37 - 3.5 * pop, ay - 1, 3.4 + 0.6 * pop, { size: 0.9 });
     for (const [k, z] of [[1, -9.6], [2, 9.6]]) s.prop(`candle:${k}`).at(39, 0, z, { size: 2.1 }).parts.flame.scale.set(1, 1 + 0.25 * sin(t * 25 + k), 1);
-    [['a', -6.6, 35.5], ['b', -8.6, 37], ['c', 6.2, 35.5], ['d', 8.4, 37], ['boss', 11.4, 38]].forEach(([n, z, x], i) => s.who(n).at(x, z, Math.sign(-z) * 1.9, { y: bob(t, 6 + i * 0.5, t < 4 ? 0.35 : 0.1) }, all(hands(0.55 + 0.3 * abs(sin(t * 9 + i)), 0.15), head(0, t > 4.4 ? -0.6 : -0.2))));
-    if (t > 4.2) s.prop('cloche').at(45, 1 + 24 * lid + 0.2 * thud(t, 5.05, 1), 0, { size: 6.4 });
+    [['a', -6.6, 35.5], ['b', -8.6, 37], ['c', 6.2, 35.5], ['d', 8.4, 37], ['boss', 11.4, 38]].forEach(([n, z, x], i) => s.who(n).at(x - 5 * away, z * (1 + 0.55 * away), Math.sign(-z) * 1.9 * (away && away < 1 ? -1 : 1), { y: bob(t, 6 + i * 0.5, t < 4 ? 0.35 : 0.1) }, all(hands(0.55 + 0.3 * abs(sin(t * 9 + i)), 0.15), head(0, t > 4.4 ? -0.6 : -0.2))));
+    if (t > 4.2) s.prop('cloche').at(45, 1 + 24 * lid + 0.2 * thud(t, 5.05, 1), 0, { size: 5.1 });
   },
   cues: [[0.3, 'cheer', { gain: 0.7 }], [1.0, 'wardOn'], [1.5, 'wardOn', { rate: 1.1 }], [2.65, 'tick', { gain: 2 }], [3.4, 'unplug'], [3.65, 'bowl'], [3.9, 'runner:yelp'], [4.5, 'drop', { rate: 0.7 }], [5.05, 'wardOff', { gain: 2.4, rate: 0.6 }], [5.1, 'land']],
   tune: 'heart 0.26 C4 . G4 . E4 . C4 . . . D#4 D4 C4 . . G3 . . . C3',
@@ -138,7 +138,7 @@ const wall = Object.fromEntries(Array.from({ length: 14 }, (_, i) => [`w${i}`, [
 const finale = {
   place: 'heart', seconds: 6.4, cast: { ...wall, tiny: ['runner', 0.4], big: ['brute', 0.4], ram: ['ram', 0.7] }, props: ['cake', 'feather'], box: 24,
   shots: [
-    { at: 0, eye: [24, 4.6, 0], eyeTo: [27, 4.4, 0], to: [40, 3.6, 0], fov: 32, light: { dip: 0.9 }, focus: [38, 3.6, 0] },
+    { at: 0, eye: [24, 4.6, 0], eyeTo: [27, 4.4, 0], to: [40, 3.6, 0], fov: 32, light: { sky: 0.12, dip: 0.72 }, focus: [38, 3.6, 0] },
     { at: 1.6, eye: [27, 6.8, -4], eyeTo: [28.4, 6.8, -3.6], to: [41, 6.5, 0], fov: 32, focus: [42, 7, 0], open: 1.6 },
     { at: 3.0, eye: [19, 3.4, 0], eyeTo: [17.5, 3.8, 0], to: [41, 4.4, 0], fov: 42, open: 0.8 },
     { at: 4.7, eye: [25.5, 2.9, 1.4], to: [36, 2.6, 0], fov: 32, focus: [35, 2.4, 0], open: 2 },
