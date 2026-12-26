@@ -89,7 +89,7 @@ test('an act can be started again with the score it began with', () => {
   const b = makeWorld({ seed: 2, level: 'rim', from: a.saved }); b.start(); assert.equal(b.act, 1); assert.equal(b.score, 700); assert.equal(b.stats.eaten, 4); assert.equal(b.health, b.maxHealth);
 });
 test('every level names people who exist, in order of time, and has three goals', () => {
-  assert.equal(LEVELS.length, 12); const stageWords = ['rush', 'bomb', 'gust', 'clear', 'hush'];
+  assert.equal(LEVELS.length, 12); const stageWords = ['rush', 'bomb', 'gust', 'clear', 'hush', 'gold', 'cavein'];
   for (const l of LEVELS) {
     assert.equal(l.goals.length, 3); assert.equal(l.goals[0].id, 'done');
     for (const act of l.acts) act.list.forEach(([at, what], i, all) => { assert.ok(KIND[what] || stageWords.includes(what), what); assert.ok(!i || at >= all[i - 1][0], `${l.id}, ${act.name}: ${what} at ${at} comes too late in the list`); });
