@@ -46,7 +46,7 @@ export function face(m, neck, color, socket, [x,y,z], [a,b,c], mood) {
   }
 }
 
-function eyes({ ball,joint }, parent, [x,y,z], r, rim, name) {
+export function eyes({ ball,joint }, parent, [x,y,z], r, rim, name) {
   for (const s of sides) {
     const b=joint(name+s,parent,x,y,s*z);
     const n = name==='lids' ? 14 : 9;

@@ -54,8 +54,10 @@ export function makeSmall({kind}) {
   function pose(e,time) {
     root.geometry=e.d>36?far:near;
     const q=time+e.seed, rhythm=q%8;
-    const drop=e.s==='fall', panic=drop||e.pull>0, sail=e.sail&&!panic, angry=e.s==='tell';
-    const wind=angry?clamp(e.wind)**2:0, jab=angry&&e.wind<0?clamp(-e.wind/.42)**3:0;
+    const drop=e.s==='fall', panic=drop||e.pull>0, fist=e.fist||0, sail=e.sail&&!panic, angry=e.s==='tell'||e.s==='whistle';
+    // Seeing stars: hips on the ground, legs out in front, head on a slow circle.
+    const daze=panic?0:Math.min(1,(e.daze||0)*3), seat=e.fist==null?0:daze;
+    const wind=angry?clamp(e.s==='whistle'?e.whistle:e.wind)**2:0, jab=angry&&e.wind<0?clamp(-e.wind/.42)**3:0;
     const moving=!sail&&!blue&&!panic&&!angry&&hypot(e.v.x,e.v.z)>.1;
     const running=moving?1:0, rush=e.rush&&moving?1:0;
     // Distance along the approach determines foot travel, even in a sticky puddle.
@@ -68,22 +70,24 @@ export function makeSmall({kind}) {
     const tuck=clamp((approach-.63)/.31);
     const flap=q*9.4, stroke=flap+.27*sin(flap);
     const flinch=e.flash*(2-e.flash);
-    const yelp=panic?1:Math.max(flinch,boss?abs(sin(8*q))**5:0);
+    const yelp=panic?1:Math.max(flinch,fist*abs(sin(q*21)),.3*daze,e.s==='whistle'?.8:0,boss?abs(sin(8*q))**5:0);
     const swing=sin(q*3.1), kick=sin(q*22), legs=sin(tau*cycle);
     const tilt=(blue?(dive?1.12+.34*tuck+.09*sin(stroke):.035):
       panic?.32*kick:sail?-.08+.16*swing:.21*running+.19*rush-.38*wind+.65*jab)-.24*flinch;
     const hip=blue?-.034:boss?-.531:-.183;
     const bounce=running*(.072*sin(2*tau*cycle+.42)-.061);
-    const height=hip+bounce-.21*wind-.09*flinch+.014*sin(q*4)+(sail?.13*swing:blue?-.11*cos(flap-.52)*(1-tuck):0);
+    const height=hip-.62*seat*Number(!blue)+bounce-.21*wind-.09*flinch+.014*sin(q*4)+(sail?.13*swing:blue?-.11*cos(flap-.52)*(1-tuck):0);
     b.body.position.set(0,height,0);
     b.body.rotation.set(blue?.36*swing*(1-tuck):panic?.47*kick:sail?.24*swing:.1*legs,0,tilt);
     b.head.position.set(-.045,boss?1.198:1.136,0);
     b.head.rotation.set(.24*glance+.067*swing+.29*flinch,glance*(blue?.98:.66)-.1*legs,
       -.239-.84*tilt+.28*nod-(panic?.47:0)+.17*wind-.25*flinch+(blue?.31*glance:0));
+    b.head.rotation.x+=daze*.34*sin(q*7)-fist*.1*sin(q*31);
+    b.head.rotation.z+=daze*.26*cos(q*7);
     b.crest.rotation.set(0,.1*swing,.09*swing-.18*wind);
     b.mouth.position.x=.006*yelp;
     b.mouth.scale.set(1,1+2.4*yelp+1.1*wind,1);
-    const blink=panic?1:Math.max(.065,1-1.25*beat(q%3.4,2.48,.21));
+    const blink=panic?1:Math.max(.065,1-.62*daze-1.25*beat(q%3.4,2.48,.21));
     material.emissive.set(e.flash?'#ffeacf':jab?RED:AMBER);
     material.emissiveIntensity=e.flash*.74+jab*.65+wind*.24;
     target=.4*tilt-.11*legs+e.flash*.6+.13*kick*Number(panic);
@@ -96,7 +100,7 @@ export function makeSmall({kind}) {
       if(blue) {
         const wing=b['wing'+s];
         wing.position.set(0,.682,s*.304);
-        wing.rotation.set(-s*(.079+.41*sin(stroke)*(1-.83*tuck)+.29*flinch+.53*e.pull),
+        wing.rotation.set(-s*(.079+.41*sin(stroke)*(1-.83*tuck)+.29*flinch+.53*e.pull-(e.fist!=null&&s===1?.75:0)),
           s*(.15+.44*tuck+.67*e.pull+.11*cos(stroke)),dive?-.94-.22*tuck:0);
         for(const i of [2,3]) {
           const key='bell'+s+':'+i;
@@ -118,6 +122,8 @@ export function makeSmall({kind}) {
       arm.rotation.set(-s*(hold?1.18:panic?(boss?2.71:green&&e.kind==='floater'?2.28:1.51)+.59*s*kick:
         point?1.24+.49*nod:boss?1.03:.51),0,
         hold?-.11:panic?.74*sin(q*22+s*1.2):point?-.31-.47*yelp:.84*s*legs+.68*wind-1.35*jab+.44*flinch);
+      if(fist&&s===1) arm.rotation.set(s*.42*fist,0,-2.5*fist+.5*sin(q*27));
+      if(seat) arm.rotation.z+=.9*seat;
       elbow.position.y=-.43;
       elbow.rotation.set(hold?-1.76:0,0,hold?.08:panic?-.41:-.12-.64*running-.91*wind);
       hand.position.y=-.44;
@@ -132,6 +138,7 @@ export function makeSmall({kind}) {
         x=.25*sin(q*4+s)+(panic?.39*s*kick:.04);
         y=height-.97+(panic?.29*s*cos(q*22):.097*sin(q*3+s));
       }
+      if(seat&&!running) { x-=.62*seat; y+=.06*seat; }
       const length=boss?.453:.616;
       if(panic||sail) y=Math.max(y,height-Math.sqrt(4*length*length-x*x));
       const dy=height-y;

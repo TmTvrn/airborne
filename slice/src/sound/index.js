@@ -1,7 +1,7 @@
 // Bake short, original effects on the first user gesture. Each layer combines
 // a pitch sweep with filtered noise. All shots reuse the same few buffers.
 import { makeRandom } from '../core/math.js';
-import { KIND } from '../core/config.js';
+import { about } from '../actors/about.js';
 
 // delay, seconds, start/end Hz, body gain, noise gain, noise cutoff Hz
 const bank = {
@@ -87,7 +87,7 @@ export function makeSound() {
       case 'toss': play('cannon',p); break;
       case 'swat': case 'snip': play('pop',p); break;
       case 'gone':
-        if (e.by !== 'bomb') play(KIND[e.foe.kind].size>2 ? 'boom' : 'pop',p,e.by==='snipe' ? .065 : 0);
+        if (e.by !== 'bomb') play(about(e.foe.kind).size>2 ? 'boom' : 'pop',p,e.by==='snipe' ? .065 : 0);
         break;
     }
   }

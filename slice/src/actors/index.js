@@ -14,16 +14,23 @@ import { walker } from './big/walkers.js';
 import { hauler } from './big/hauler.js';
 import { ram } from './big/ram.js';
 import { dragon } from './big/dragon.js';
+import { roof } from './team/roof.js';
+import { digger } from './team/digger.js';
+import { piper } from './team/piper.js';
+import { netter } from './team/netter.js';
 export const ACTORS = {
   floater: makeSmall, runner: makeSmall, captain: makeSmall, glider: makeSmall,
   brute: walker, packer: walker, dragon, hauler, ram,
+  roof, digger, piper, netter,
 };
 export const makeActor = (ctx) => (ACTORS[ctx.kind] ?? standIn)(ctx);
 
 // These are the same cache entries makeActor uses. No live joints, animation,
 // or random simulation state need to exist before the first arrival.
-export function warmCast() {
-  warmBig();
-  paint();
-  for (const kind of SMALL) mold(kind);
-}
+// One step takes a few milliseconds, so a menu can spread them over its frames.
+export const WARMUP = [
+  ...warmBig,
+  paint,
+  ...SMALL.map((kind) => () => mold(kind)),
+];
+export const warmCast = () => WARMUP.forEach((step) => step());

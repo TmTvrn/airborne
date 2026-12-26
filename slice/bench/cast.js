@@ -2,9 +2,10 @@
 import * as T from 'three';
 import { makeActor } from '../src/actors/index.js';
 import { KIND } from '../src/core/config.js';
-import { twos } from '../src/sim/world.js';
 import { studio } from '../src/skin/studio.js';
 
+// The same twelve poses a second as in play, without pulling the rules in.
+const twos = t => Math.floor(t*12)/12;
 const cast = ['hauler', 'ram', 'brute', 'packer', 'dragon', 'floater', 'runner', 'captain', 'glider'];
 // Height above ground, target relative to the hips, space around the silhouette.
 const framing = {

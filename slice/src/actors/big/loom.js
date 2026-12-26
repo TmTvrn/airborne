@@ -81,7 +81,8 @@ function sculpt(build) {
   function blend(b, child, weight) {
     for (let i=0;i<ids.length;i+=4) {
       if (ids[i]!==b) continue;
-      const t=weight(positions[3*i/4+2]);
+      const t=weight(positions[3*i/4+2],positions[3*i/4]);
+      if (!t) continue;
       ids[i+1]=child;
       weights[i]=1-t; weights[i+1]=t;
     }
@@ -115,7 +116,7 @@ export function puppet(kind, build) {
   const paint = fabric.clone(), body = new T.SkinnedMesh(g,paint);
   // Scatter some of the dyed light through the thin pulp. Keep the
   // eyes black and give warning tips a readable core in shadow.
-  const flying = KIND[kind].fly;
+  const flying = KIND[kind]?.fly || kind==='piper'; // seen from far away, all of them
   paint.customProgramCacheKey = () => flying ? 'airborne' : 'walker';
   paint.onBeforeCompile = shader => {
     shader.fragmentShader = shader.fragmentShader

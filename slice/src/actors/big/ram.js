@@ -120,6 +120,8 @@ export function ram() {
       p.stem.rotation.z = 0;
       p.body.position.set(.23*kick+.14*hit,y,0);
       p.body.rotation.set(walk ? .06*sin(phase*tau):0,0,.13*fold-.17*kick+.07*w);
+      if(e.daze) p.body.rotation.x+=.25*sin(8*t);
+      if(e.fist) p.barrel.rotation.y=.5*sin(26*t); else p.barrel.rotation.y=0;
       p.barrel.position.x=-1.26-.23*w+.32*kick+.048*sin(6*t);
       p.barrel.rotation.z=-.14-.1*w-.13*kick+.06*cos(4*t)+.28*fold;
       p.shot.scale.setScalar(e.s==='tell' ? .4+.78*w+.08*sin(30*t):.0001);

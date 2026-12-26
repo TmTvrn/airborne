@@ -1,5 +1,6 @@
 import * as T from 'three';
-import { BONE, CAMERA, KIND, YOU } from '../core/config.js';
+import { BONE, CAMERA, YOU } from '../core/config.js';
+import { about } from '../actors/about.js';
 import { V, UP, PI, sin, cos, clamp } from '../core/math.js';
 
 // A short white snap, then a pressure front and detached, slowing splinters.
@@ -46,13 +47,13 @@ export function impacts(scene) {
       case 'boom': fire(p,9,.51,'#ff893c',20,true,1.1); break;
       case 'splash': fire(p,e.r ?? 3+4.2*e.big,.39,YOU,16,true,.55); break;
       case 'gone': {
-        const k = KIND[e.foe.kind];
+        const k = about(e.foe.kind);
         fire(p,2.4+1.28*k.size,.37,k.color,k.small ? 10 : 16);
         break;
       }
       case 'hit': {
         if (e.by === 'snipe') break; // The beam draws its own contact.
-        const size = KIND[e.foe.kind].size;
+        const size = about(e.foe.kind).size;
         const b = fire(p,1.3+.7*size,.15,e.by === 'bomb' ? '#ffb277' : YOU,6);
         b.p.addScaledVector(normal.subVectors(eye,p).normalize(),size*1.2);
         break;

@@ -123,7 +123,10 @@ export function walker({kind}) {
       const brace = w*w, flinch = hit*(2-hit);
       const lean = brace*.22-recoil*.31+flinch*.16, y = height+bob-.26*brace-.18*flinch;
       p.body.position.set(.32*brace-.27*recoil+.15*flinch,y+floor,.09*roll);
-      p.body.rotation.set(.09*roll,.048*roll,-lean);
+      // Up close there is nothing to throw. It rears up and the front feet carry the warning.
+      const stomp = !pack && e.s==='tell' && e.d<14 ? w : 0, rear = stomp ? .5*Math.min(1,stomp*2.2)*(1+.08*sin(t*30)) : 0;
+      p.body.rotation.set(.09*roll,.048*roll,-lean-rear-.26*brace*(stomp ? -1 : 0));
+      p.body.position.y += .75*rear;
       for (const x of sides) for (const s of sides) {
         const id = x+':'+s, foot = p['foot'+id], leg = p['leg'+id];
         const cycle = phase+(x*s>0?.5:0)+(x>0 ? .04 : 0), u = cycle-Math.floor(cycle);
@@ -131,7 +134,7 @@ export function walker({kind}) {
         const step = !walk && e.d == null ? 0 : stride*(u-h/2 - swing*swing*(3-2*swing));
         const ax = x*(pack ? .93 : 1.23)+.15, z = s*(pack ? .79 : 1.03);
         const settling = e.timer >= 0 ? max(0,1-e.timer*5) : 0;
-        const lift = (.52+.11*cos(PI*swing))*sin(PI*swing)*(walk ? 1 : settling);
+        const lift = (.52+.11*cos(PI*swing))*sin(PI*swing)*(walk ? 1 : settling)+(x<0 ? 2.1*rear : 0);
         foot.position.set(ax+step, floor+lift,z);
         const dx = ax*.9+p.body.position.x-foot.position.x, dy = y-.29-lift-ax*lean;
         leg.position.set(foot.position.x,floor+.29+lift,z);
@@ -140,8 +143,12 @@ export function walker({kind}) {
       const peek = max(0,sin(.81*t))**9, snort = max(0,cos(.81*t))**12;
       blink(p,t,hit,w);
       p.neck.rotation.set(flinch*.28+.09*sin(t*2)-.12*roll,.23*sin(2.2*t)+.34*peek*sin(3*t),.071*sin(2*t)+.26*brace+.25*snort*sin(t*13)-.36*flinch+.18*recoil+(walk?.09*sin(beat-.92):0));
+      const daze = Math.min(1,(e.daze || 0)*3), fist = e.fist || 0;
+      p.neck.rotation.x += daze*.42*sin(t*8);
+      p.neck.rotation.z += daze*.2*cos(t*8)+fist*.16*sin(t*29);
+      p.neck.rotation.y += fist*.5*sin(t*24);
       p.neck.scale.y = 1-.07*hit;
-      paint.emissive.setRGB(hit*.88,hit*.64,hit*.32);
+      paint.emissive.setRGB(hit*.88+stomp*.3,hit*.64+stomp*.13,hit*.32);
       if (!pack) {
         p.rider.scale.setScalar(e.crew ? 1.23 : .0001);
         for (const s of sides) p['cape'+s].rotation.z = .24*sin(t*6+s*.4)+.57*w-.39*recoil+.32*flinch;
@@ -159,12 +166,13 @@ export function walker({kind}) {
           // Cock the throwing arm, then sweep the hand through on release.
           const throwing = sign === s;
           const reach = throwing ? w*(pack ? .21 : .63) : -.27*w;
+          const shake = fist*(pack ? 1 : 0);
           arm.rotation.set(-s*((pack ? .48 : .16)+.16*sin(t*5+i)+reach),0,
-            throwing ? -.38*w+.98*recoil : .22*w);
+            (throwing ? -.38*w+.98*recoil : .22*w)+shake*.7*sin(t*27+s));
         }
         const shot = p[name+'shot'], arm = p[name+'hand'+sign];
         shot.position.set(-.26,.25,.6*sign).applyQuaternion(arm.quaternion).add(arm.position);
-        shot.scale.setScalar(w ? .42+w*1.12+.07*sin(t*30) : .0001);
+        shot.scale.setScalar(w && !stomp ? .42+w*1.12+.07*sin(t*30) : .0001);
       }
       drag = lean+hit*.36-bob;
       (pack ? p.bag : p.rider).rotation.z = drag*.74;

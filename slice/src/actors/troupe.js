@@ -1,0 +1,153 @@
+// Everybody on stage who is not the intruder: foes, the ones on their way home after a
+// splash, and the passengers of a Return. Bodies come from a wardrobe and go back into it.
+import * as T from 'three';
+import { V, clamp, sin } from '../core/math.js';
+import { makeActor, ACTORS } from './index.js';
+import { follow, remember } from './farewell.js';
+import { about } from './about.js';
+
+const HOMEWARD = 12, HEAVY = 4, SPARE = 10; // on their way home at once · big ones among them · kept per kind
+const DULL = new T.Color('#6d5f80'), LEAF_FLIGHT = 0.42;
+
+export function makeTroupe({ scene, renderer }) {
+  const bodies = new Map(), wardrobe = new Map(), parting = new Map(), home = [], leaves = [], riders = new Map();
+  const at = V(), turn = new T.Quaternion(), axis = V(0.4, 0.2, 1).normalize();
+
+  function take(kind, foe) {
+    const body = wardrobe.get(kind)?.pop() ?? makeActor({ scene, renderer, kind, foe, size: 1024 });
+    body.kind = kind;
+    body.full ??= body.root.scale.x;
+    body.root.scale.setScalar(body.full);
+    body.root.rotation.set(0, 0, 0);
+    scene.add(body.root);
+    return body;
+  }
+  function give(body) {
+    scene.remove(body.root);
+    dye(body, 0);
+    const rack = wardrobe.get(body.kind) ?? [];
+    wardrobe.set(body.kind, rack);
+    // Stand-ins grow parts as they need them, so they are never worn twice.
+    if (rack.length < SPARE && ACTORS[body.kind]) rack.push(body);
+    else body.dispose?.();
+  }
+  // Out of the game also means out of the light: no color of a farewell competes with a threat.
+  function dye(body, amount) {
+    if (!body.paints) {
+      if (!amount) return;
+      const found = new Set();
+      body.root.traverse((o) => o.material && found.add(o.material));
+      body.paints = [...found].map((m) => ({ m, color: m.color.clone() }));
+    }
+    for (const { m, color } of body.paints) m.color.copy(color).multiply(tint.setRGB(1, 1, 1).lerp(DULL, amount));
+  }
+  const tint = new T.Color();
+
+  function sendHome(body, foe, by) {
+    const heavy = about(foe.kind).size > 2.2;
+    if (home.length >= HOMEWARD) give(home.shift().body);
+    if (heavy && home.filter((f) => f.heavy).length >= HEAVY) {
+      const i = home.findIndex((f) => f.heavy);
+      give(home.splice(i, 1)[0].body);
+    }
+    home.push(Object.assign(remember(foe, by), { body, heavy }));
+  }
+  function on(e) {
+    if (e.type === 'start') {
+      for (const list of [bodies, riders]) { for (const body of list.values()) give(body); list.clear(); }
+      for (const list of [home, leaves]) for (const f of list.splice(0)) give(f.body);
+      parting.clear();
+    }
+    if (e.type === 'gone' || e.type === 'strip') parting.set(e.foe.id, e);
+  }
+
+  function foes(w, time, dt) {
+    const seen = new Set();
+    for (const e of w.foes) {
+      if (e.t < 0 || e.dead) continue; // the rules keep the dead around while the hit freezes
+      seen.add(e.id);
+      let b = bodies.get(e.id);
+      if (!b) bodies.set(e.id, b = take(e.kind, e));
+      b.root.position.copy(e.p);
+      if (e.pull) {
+        b.root.rotation.set(time * 5, e.yaw, time * 7);
+        b.root.scale.setScalar(b.full * clamp(1.15 - e.pull, 0.3));
+      } else {
+        b.root.rotation.set(0, e.yaw, e.s === 'fall' ? time * 9 : 0);
+        b.root.scale.setScalar(b.full);
+      }
+      b.pose(e, time);
+      b.tick(dt, e);
+    }
+    for (const [id, b] of bodies) {
+      if (seen.has(id)) continue;
+      const bye = parting.get(id);
+      bodies.delete(id);
+      // A glider that crashed into the nose, or anybody that close, would only be in the way.
+      if (bye?.type === 'strip') leaves.push({ body: b, from: bye.foe.p.clone(), foe: { ...bye.foe, roof: 0.4, leafOnly: true, flash: 0 }, age: 0 });
+      else if (bye && bye.by !== 'crash' && bye.foe.p.x > 6 && !bye.foe.boss) sendHome(b, bye.foe, bye.by);
+      else give(b);
+    }
+    parting.clear();
+  }
+  function farewells(time, dt) {
+    for (let i = home.length - 1; i >= 0; i--) {
+      const f = home[i];
+      if (!follow(f, dt, f.body.root, f.body.full)) { give(f.body); home.splice(i, 1); continue; }
+      dye(f.body, clamp(f.age * 6) * 0.86);
+      f.body.pose(f.ghost, time);
+      f.body.tick(dt, f.ghost);
+    }
+  }
+  // A leaf that lost its four pairs of hands goes straight up the nose.
+  function flutter(w, time, dt) {
+    for (let i = leaves.length - 1; i >= 0; i--) {
+      const l = leaves[i], u = (l.age += dt) / LEAF_FLIGHT;
+      if (u >= 1) { give(l.body); leaves.splice(i, 1); continue; }
+      const { root, full } = l.body;
+      root.position.lerpVectors(l.from, w.nose.tip, u * u);
+      root.position.y += 5 * sin(Math.PI * u);
+      root.rotation.set(u * 9, l.foe.yaw, -u * 7);
+      root.scale.setScalar(full * (1 - 0.75 * u * u));
+      l.body.pose(l.foe, time);
+    }
+  }
+  // Curled up inside the ball while it flies, then bowling across the clearing on their own.
+  function passengers(w, time, dt) {
+    const seen = new Set();
+    function ride(id, kind, p, spin, size) {
+      const as = kind === 'floater' ? 'runner' : kind;
+      seen.add(id);
+      let b = riders.get(id);
+      if (b && b.kind !== as) { give(b); b = null; }
+      if (!b) riders.set(id, b = take(as, null));
+      const e = b.ghost ??= { kind: as, p: V(), v: V(), d: 20, a: 0, yaw: 0, seed: id.length, s: 'fall', wind: 0, flash: 0, pull: 0.5, vy: 0, up: 1, roof: 0, timer: 1 };
+      e.t = w.t;
+      b.root.position.copy(p);
+      b.root.quaternion.copy(turn.setFromAxisAngle(axis, spin));
+      b.root.scale.setScalar(b.full * size);
+      b.pose(e, time);
+      b.tick(dt, e);
+    }
+    w.shots.forEach((s, k) => s.riders?.forEach((kind, i) => {
+      const a = i * 2.4 + w.t * 9, y = 1 - (i + 0.5) * 2 / s.riders.length, r = s.r * 0.72;
+      ride(`ball${k}:${i}`, kind, at.set(Math.cos(a) * Math.sqrt(1 - y * y) * r, y * r, Math.sin(a) * Math.sqrt(1 - y * y) * r).add(s.p), w.t * 8 + i, 0.62);
+    }));
+    for (const x of w.passengers ?? []) if (!x.dead) ride('out' + x.id, x.kind, x.p, x.t * (x.spin ?? 8), 1);
+    for (const [id, b] of riders) if (!seen.has(id)) { give(b); riders.delete(id); }
+  }
+
+  return {
+    bodies, home, on,
+    /** Puts one body of a kind into the wardrobe, so nobody has to be sewn while the game runs. */
+    sew(kind) { give(take(kind, null)); },
+    /** Lets the graphics card see the whole cast once. The first one on stage should not cost a frame. */
+    compile(camera) {
+      const cast = [...wardrobe.values()].map((rack) => rack[0]?.root).filter(Boolean);
+      for (const root of cast) scene.add(root);
+      renderer?.compile(scene, camera);
+      for (const root of cast) scene.remove(root);
+    },
+    draw(w, time, dt) { foes(w, time, dt); farewells(time, dt); flutter(w, time, dt); passengers(w, time, dt); },
+  };
+}

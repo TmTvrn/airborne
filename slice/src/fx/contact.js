@@ -2,7 +2,8 @@
 // These soft patches account for the indirect light blocked close to a foot,
 // and keep a faint, vertical depth cue below moving targets.
 import * as T from 'three';
-import { KIND, MOST } from '../core/config.js';
+import { MOST } from '../core/config.js';
+import { about } from '../actors/about.js';
 import { V, clamp } from '../core/math.js';
 
 export function contacts(batch) {
@@ -34,7 +35,7 @@ export function contacts(batch) {
     }
   }
   return w => {
-    for (const e of w.foes) if (e.s !== 'warn') shade(e, KIND[e.kind].size);
+    for (const e of w.foes) if (e.s !== 'warn') shade(e, about(e.kind).size);
     for (const s of w.shots) if (s.big) shade(s, s.r);
     for (const s of w.throws) shade(s, s.bomb ? 2.2 : 1.1);
   };

@@ -125,6 +125,8 @@ export function hauler() {
       p.body.position.y = slack*(-.18*cos(a)+.13*hit);
       p.body.rotation.set(.11*sin(2*t)*slack,.14*sin(1.7*t),-.28*climb+.068*sin(a)*slack);
       p.head.rotation.set(.18*peek,.27*peek,.17+.49*wind-.36*hit+.084*sin(a-.5));
+      if (e.daze) p.head.rotation.x += .4*sin(t*8);
+      if (e.fist) p.head.rotation.y += .6*sin(t*24);
       for(const s of sides) {
         p['eye'+s].scale.y = max(.06,1-blink-.36*wind-.45*hit);
         p['comb'+s].rotation.set(s*(.18*sin(a-.9+s*.1)+.48*wind-.4*hit),0,-.35*peek);

@@ -142,6 +142,8 @@ export function dragon({kind}) {
       p.load.rotation.x=-bank*.91;
       blink(p,t,hit,w);
       p.neck.rotation.set(-bank*.7,.31*glance-.15*sin(t*1.65),.18*sin(a-1.12)+.31*glance-.23*yawn-.41*flinch+.14*w);
+      p.neck.rotation.x += (e.daze ? .4*sin(t*8) : 0);
+      p.neck.rotation.y += (e.fist || 0)*.6*sin(t*24);
       for (const s of sides) {
         p['wing'+s].rotation.set(s*(-.16+lift+.31*flinch-.15*leave-.15*brace),s*(.21*cos(stroke-.6)+.09*w),.19*drive);
         const tip=p['wrist'+s], flex=s*(.53*sin(stroke-1.32)-.08+.24*flinch);

@@ -1,6 +1,7 @@
 import { impacts } from './impact.js';
 import * as T from 'three';
-import { BONE, KIND, RED, YOU } from '../core/config.js';
+import { BONE, RED, YOU } from '../core/config.js';
+import { about } from '../actors/about.js';
 import { V, sin, cos, PI, makeRandom } from '../core/math.js';
 import { batches, burr } from './forms.js';
 import { liquid } from './liquid.js';
@@ -56,7 +57,7 @@ export function makeFx({ scene }) {
         pop(p, YOU, Math.round(17+e.big*22), 7+e.big*7, .36+e.big*.23, true);
         break;
       case 'gone': {
-        const k = KIND[e.foe.kind], big = k.size > 2;
+        const k = about(e.foe.kind), big = k.size > 2;
         pop(p, k.color, big ? 22 : 9, big ? 11 : 7, big ? .48 : .32);
         if (e.by === 'acid' || e.by === 'goop') pop(p,YOU,5,7,.23,true);
         break;
@@ -96,7 +97,28 @@ export function makeFx({ scene }) {
       }
     }
   }
-  function draw(w,dt) {
+  // Goop that has not come off yet, stars round the head, dust from the heels.
+  function parting(home, t, dt) {
+    for (const f of home) {
+      const { p } = f.ghost, size = about(f.ghost.kind).size, wet = f.by === 'acid' || f.by === 'goop' || f.by === 'fall' || f.by === 'return';
+      const top = p.y+(f.small ? 1.75-.75*f.ghost.daze : size*.62), gone = f.body.root.scale.x/f.body.full;
+      if (wet) for (let i = 0; i < 5; i++) {
+        const a = i*2.4+f.a, r = size*(.16+.1*sin(i*5)), slide = Math.min(1.6,f.age*(1.1+.5*sin(i*3)));
+        dir.set(p.x+cos(a)*size*.3,top-slide*size*.55*(i ? 1 : .2),p.z+sin(a)*size*.3);
+        goo.drop(dir,r*1.25*gone,r*(.55+slide*.5)*gone,r*1.25*gone,i%2 ? '#465c1c' : '#566f26');
+      }
+      if (f.ghost.daze > .05) for (let i = 0; i < 4; i++) {
+        const a = i*PI/2+t*7;
+        dir.set(p.x+cos(a)*size*.62,top+size*.42+.18*sin(a*2),p.z+sin(a)*size*.62);
+        seed(dir,.2*f.ghost.daze,.2*f.ghost.daze,.2*f.ghost.daze,'#d8c9a8',null,t*9+i);
+      }
+      if (f.ghost.v.x && !f.flies && (f.dust = (f.dust ?? 0)-dt) < 0) {
+        f.dust = .06;
+        pop(dir.copy(p).setY(.4),'#7d6287',f.small ? 1 : 2,3,f.small ? .34 : .5);
+      }
+    }
+  }
+  function draw(w,dt,home = []) {
     pools.begin();
     shade(w);
     for (const s of w.throws) {
@@ -105,6 +127,7 @@ export function makeFx({ scene }) {
       pod(s.p,r,r,r,null,dir,s.t*7);
     }
     goo.draw(w);
+    parting(home,w.t,dt);
     wind.draw(w,dt);
     blast.draw(dt);
     debris(dt);
