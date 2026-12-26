@@ -105,7 +105,7 @@ export function makeHud(root, { key, lessons }) {
   }
   /** How full, where the eyes are: a thin ring around the pointer, only while it has something to say. */
   function pointer(w, camera, pointed) {
-    const n = w.nose; aim(n, camera);
+    const n = w.nose; aim(n, camera, w.plug > 0);
     dot.hidden = !!n.focus; if (dot.hidden) return;
     dot.style.left = (n.cursorX ?? pointed.x) * 50 + 50 + '%'; dot.style.top = 50 - (n.cursorY ?? pointed.y) * 50 + '%';
     const mode = w.plug > 0 && !n.charge ? 'plugged' : n.charge > 0 ? (n.charge >= 1 ? 'full' : 'filling') : n.dry ? 'dry' : n.wet < LOW ? 'low' : '';

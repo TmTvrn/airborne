@@ -92,7 +92,7 @@ export const hudStyle = `${sightStyle}
 #hud .earned { position:absolute; right:1.4em; top:38%; display:flex; align-items:center; gap:.6em; font-size:1.02em; max-width:17em; text-align:right; animation:slip .3s ease-out; text-shadow:0 0 .4em #1b0822,0 .1em .1em #1b0822 }
 #hud .earned .leaf { width:2em; flex:none }
 /* On the left are only spectators. */
-#hud .course { position:absolute; left:1.4em; top:8.2em; width:17.5em; padding:1em 1.2em 1.1em; display:grid; gap:.35em; text-align:center; color:#3b1a28; text-shadow:none; background:var(--weave),linear-gradient(#fff6dc,#f0d6ab); border-radius:.4em .6em .5em .7em; box-shadow:0 0 0 .14em #2a1526,0 .5em 1em #12061a99,inset 0 0 0 .28em #fff6dc,inset 0 0 0 .34em #b9763f }
+#hud .course { position:absolute; left:1em; top:9.2em; font-size:.84em; width:15.5em; padding:.8em 1em .9em; display:grid; gap:.35em; text-align:center; color:#3b1a28; text-shadow:none; background:var(--weave),linear-gradient(#fff6dc,#f0d6ab); border-radius:.4em .6em .5em .7em; box-shadow:0 0 0 .14em #2a1526,0 .5em 1em #12061a99,inset 0 0 0 .28em #fff6dc,inset 0 0 0 .34em #b9763f }
 #hud .course.in { animation:serve 3.6s both }
 #hud .course small { font-size:.8em; letter-spacing:.06em; color:#9a4a3a }
 #hud .course b { font:900 1.55em/1.05 Georgia,serif }

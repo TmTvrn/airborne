@@ -28,10 +28,10 @@ export function makeSight(hud) {
   const ring = hud.querySelector('.sight'), label = ring.querySelector('span');
   const sweep = ring.querySelector('.sweep'), readout = hud.querySelector('.precision span');
   const projected = new Vector3();
-  return (n, camera) => {
+  return (n, camera, plugged) => {
     const locked = n.locked && !n.locked.dead ? n.locked : null;
     const ready = n.focus >= 1;
-    const state = n.reload > 0 ? n.reload.toFixed(1)+'s' : n.dry || n.wet < SIP ? 'Low acid' :
+    const state = plugged ? 'Plugged' : n.reload > 0 ? n.reload.toFixed(1)+'s' : n.dry || n.wet < SIP ? 'Low acid' :
       ready ? 'Release' : n.focus ? 'Aiming' : 'Ready';
     if (state !== readout.textContent) readout.textContent = state;
     ring.hidden = !n.focus;

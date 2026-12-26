@@ -9,7 +9,7 @@
 // The page itself: ?level=id starts a level at once (&mode=ferocious &kit=mint,dough &from=2 &seed=3), ?watch lets the pilot play.
 // ?still stops the clock and hands over window.game:
 //   play(levelId, { mode, kit, from, seed, endless })   screen(name, data)   progress(levelsDone)
-//   watch(seconds, 'ace'|'human'|'clumsy')   wait(seconds)   frame(dt)   world   state   now (the open screen)   go (every button)
+//   watch(seconds, 'ace'|'human'|'clumsy')   wait(seconds)   frame(dt)   world   state   now (the open screen)   go (every button)   step(dt, false): the rules alone
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), page = (n) => 'file://' + path.join(__dirname, 'dist', n);
 (async () => {
   const [what, out, ...rest] = process.argv.slice(2), b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), bad = [];
