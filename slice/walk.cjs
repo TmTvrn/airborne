@@ -35,9 +35,9 @@ const [, , what = 'keys'] = process.argv, OK = 0, BACK = 1, START = 9, HASTE = 4
     await frames(); await at('title'); await choose(); await at('story');
     while (await now() === 'story') await choose();
     for (let n = 1; n <= 12; n++) {
-      if (n === 2) await p.evaluate(() => window.game.go.set('films', 'never')); // the first level shows both kinds, drawing them all takes minutes here
       await pass(); await at('play', `level ${n} did not start`);
       await frames(20); await over('won'); await ended(); await pass(); await at('results');
+      if (n === 1) await p.evaluate(() => window.game.go.set('films', 'never')); // the first level shows both kinds, drawing them all takes minutes here
       await choose(); while (await now() === 'story') await choose();
       if (n === 12) break;
       if (await now() === 'map') { await frames(60); await choose(); }
