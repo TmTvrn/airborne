@@ -1,112 +1,142 @@
-// Bake short, original effects on the first user gesture. Each layer combines
-// a pitch sweep with filtered noise. All shots reuse the same few buffers.
-import { makeRandom } from '../core/math.js';
+// What the game sounds like: which event makes which sound, what lasts, and how exciting the music may be.
+// The sounds are in bank.js and voices.js, the tunes in score.js, everything technical in mixer.js.
+import { KIND } from '../core/config.js';
+import { clamp, hypot, makeRandom } from '../core/math.js';
 import { about } from '../actors/about.js';
 import { FALL } from '../fx/fall.js';
+import { BANK, WARNING } from './bank.js';
+import { makeMixer } from './mixer.js';
+import { makeMusic } from './music.js';
 
-// delay, seconds, start/end Hz, body gain, noise gain, noise cutoff Hz
-const bank = {
-  spray: [[0,.087,530,138,.16,.1,2400],[.018,.06,420,930,.04,.03,4400]],
-  lob: [[0,.25,260,48,.47,.18,960],[.035,.15,119,470,.14,.06,1800]],
-  ready: [[0,.115,590,1520,.075,.025,4800]],
-  snipe: [[0,.12,2200,210,.18,.38,7800],[.008,.34,196,43,.6,.17,1300],[.068,.32,770,100,.09,.075,2400]],
-  hit: [[0,.085,890,258,.12,.25,4200]],
-  pop: [[0,.13,370,75,.33,.2,2800],[.033,.086,590,990,.075,.05,3900]],
-  splash: [[0,.29,159,47,.39,.26,1540],[.04,.37,390,71,.06,.19,3800]],
-  boom: [[0,.15,430,60,.34,.55,5500],[.009,.57,117,32,.65,.32,660],[.07,.74,65,36,.25,.31,440]],
-  cannon: [[0,.22,183,53,.36,.36,1900]],
-  land: [[0,.29,106,36,.39,.26,780]],
-  gulp: [[0,.17,145,465,.18,.07,700]],
-  ouch: [[0,.24,250,59,.31,.25,940],[.072,.18,133,44,.16,.16,1600]],
-};
-const CRASH = { rip: ['pop'], dust: ['land'], thud: ['land','boom'], party: ['ready','pop'] };
-
-export function bake(layers, rate, rand) {
-  const samples = new Float32Array(Math.ceil(rate*Math.max(...layers.map(([d,s])=>d+s))));
-  for (const [delay, seconds, start, end, gain, noise, cutoff] of layers) {
-    let phase = 0, low = 0;
-    const offset = Math.round(delay*rate), count = Math.floor(seconds*rate);
-    for (let i=0; i<count; i++) {
-      const u = i/count;
-      phase += 2*Math.PI/rate * (end + (start-end)*(1-u)**4);
-      low += (rand(-1,1)-low)*Math.min(1,cutoff*5/rate);
-      const envelope = Math.min(1,i/(rate*.002))*(1-u)**2.6;
-      samples[offset+i] += (Math.sin(phase)*gain + low*noise*2)*envelope;
-    }
-  }
-  for (let i=0; i<samples.length; i++) samples[i] = Math.tanh(samples[i]);
-  return samples;
-}
+const CRASH = { rip: ['rip'], dust: ['land'], thud: ['bigfall'], party: ['party', 'cheer'] };
+const STRIDE = { brute: 2.9, packer: 2.2, ram: 2.4, roof: 2, tower: 3.4, double: 3.4 }; // how far they walk between two footsteps
+const BELLY = [0, 2, 4, 7, 9, 12], SCALE = [0, 3, 5, 7, 10]; // steps for gulps and for links of a chain
+const SCREEN = { title: 0.6, credits: 0.6, story: 0.45, results: 0.12, pause: 0 }; // how much of the band plays behind a screen
+const tone = (steps) => 2 ** (steps / 12);
 
 export function makeSound() {
-  const rand = makeRandom(182), buffers = {}, active = new Set();
-  let ctx, bus, muted = false, ready = false, paused = false;
-  function wake() {
-    if (!globalThis.AudioContext) return;
-    if (!ctx) {
-      ctx = new AudioContext();
-      bus = ctx.createGain();
-      bus.gain.value = .52;
-      const compressor = ctx.createDynamicsCompressor();
-      compressor.threshold.value = -14;
-      compressor.attack.value = .003;
-      compressor.release.value = .15;
-      bus.connect(compressor).connect(ctx.destination);
-      for (const [name,layers] of Object.entries(bank)) {
-        const samples = bake(layers,ctx.sampleRate,rand);
-        const buffer = ctx.createBuffer(1,samples.length,ctx.sampleRate);
-        buffer.copyToChannel(samples,0);
-        buffers[name] = buffer;
+  const mixer = makeMixer(), music = makeMusic(mixer), rnd = makeRandom(9), { play } = mixer;
+  const warned = new Map(), walked = new Map();
+  let screen = 'title', full = false, heat = 0, hushed = 0, chatter = 0;
+
+  const say = (kind, mood, p, after = 0, gain = 1) => play(`${BANK[`${kind}:${mood}`] ? kind : 'runner'}:${mood}`, { p, after, gain, rate: rnd(0.93, 1.08) });
+  function clear() { mixer.clear(); warned.clear(); walked.clear(); hushed = 0; chatter = 0; }
+
+  // A yelp for everybody would be a wall of noise, so in a crowd only some are heard.
+  function gone(e) {
+    const { foe, by } = e, p = foe.p, big = about(foe.kind).size > 2;
+    if (by !== 'bomb') play(big ? 'thump' : 'pop', { p, after: by === 'snipe' ? 0.05 : 0 });
+    if (chatter > 5 && !big) return;
+    chatter += big ? 2 : 1; say(foe.kind, 'yelp', p, 0.03);
+    if (rnd() < (big ? 0.8 : 0.3)) say(foe.kind, 'huff', p, 0.55, 0.9);
+  }
+  const ON = {
+    start() { clear(); heat = 0; },
+    act: () => play('act'), breath: () => play('checkpoint', { gain: 0.7 }), checkpoint: () => play('checkpoint'), goal: () => play('goal', { after: 0.5 }),
+    won() { mixer.duck(0.05, 1, 3.4); play('won', { after: 0.15 }); play('boo', { after: 1.4, gain: 0.8 }); },
+    lost() { mixer.duck(0.03, 0.8, 3.2); play('lost', { after: 0.25 }); play('cheer', { after: 0.5 }); },
+    // the verbs
+    lob: (e) => (e.riders ? play('heave') : play('lob', { gain: 0.6 + 0.5 * (e.big ?? 0.5), rate: 1.25 - 0.4 * (e.big ?? 0.5) })),
+    splash: (e) => { if (e.by !== 'return') play(e.big > 0.6 ? 'splat' : 'splash', { p: e.p, rate: 1.1 - 0.2 * (e.big ?? 0) }); },
+    drip: (e) => play('drip', { p: e.p }), dry: () => play('dry'), burp: () => play('burp'), sip: (e) => play('sip', { p: e.p }),
+    snipe: () => play('snipe'), grab: (e) => { if (chatter < 4) { chatter++; say(e.foe.kind, 'yelp', e.foe.p, 0, 0.6); } },
+    gulp: (e, w) => play('gulp', { rate: 0.86 * tone(BELLY[clamp((w?.belly?.list.length ?? 1) - 1, 0, 5)]) }),
+    // the others
+    arrive: (e) => { if (e.foe.t >= 0 && rnd() < (about(e.foe.kind).small ? 0.25 : 0.9)) say(e.foe.kind, 'call', e.foe.p, rnd(0.3)); },
+    hit: (e) => play('tick', { p: e.p ?? e.foe?.p }), gone, shed: (e) => play('shed', { p: e.foe?.p }),
+    snip: (e) => play('snip', { p: e.foe?.p }), swat: (e) => play('swat', { p: e.p }), boom: (e) => { play('boom', { p: e.p }); mixer.duck(0.5, 1, 0.3); },
+    dive: (e) => say('glider', 'call', e.foe?.p), toss: (e) => play('toss', { p: e.p, rate: e.foe?.kind === 'digger' ? 1.2 : 1 }),
+    drop: (e) => { if (e.what === 'floater') return; play('drop', { p: e.foe?.p }); play('gasp', { after: 0.1 }); },
+    land: (e) => { if (e.foe?.kind === 'ram') play('land', { p: e.foe.p }); else if (e.foe && about(e.foe.kind).small) play('scurry', { p: e.foe.p, gain: 2 }); else play('step', { p: e.foe?.p }); },
+    stomp: (e) => play('land', { p: e.p }), whistle: (e) => play('whistle', { p: e.foe?.p }), charge: (e) => play('charge', { p: e.foe?.p }), lostStep: (e) => say('runner', 'huff', e.foe?.p),
+    exposed: (e) => say('packer', 'yelp', e.foe?.p), strip: (e) => { play('strip', { p: e.p }); play('charge', { p: e.p, after: 0.35, gain: 0.5, rate: 1.25 }); },
+    digup: (e) => { play('digup', { p: e.foe?.p }); say('digger', 'call', e.foe?.p, 0.15); }, digdown: (e) => play('digdown', { p: e.foe?.p }), flip: (e) => { play('flip', { p: e.foe?.p }); say('digger', 'yelp', e.foe?.p, 0.08); },
+    tune: (e) => play('tune', { p: e.foe?.p }), silence: (e) => { play('silence', { p: e.foe?.p }); mixer.duck(0.12, 1, 0.75); }, ward: (e) => play(e.on ? 'wardOn' : 'wardOff', { p: e.foe?.p }),
+    // you
+    ouch: () => { play('ouch'); play('jeer', { after: 0.2 }); mixer.duck(0.3, 1, 0.5); }, spill: () => play('spill'), heal: () => play('heal'),
+    plug: () => { play('plug'); play('jeer', { after: 0.35, gain: 0.7 }); }, unplug: (e) => play(e.blown ? 'sneeze' : 'unplug'), gust: (e) => play('gustIn', { p: { x: 10, z: -(e.dir ?? 1) * 30 } }),
+    // the belly
+    feast: () => { play('feast'); mixer.duck(0.5, 0.8, 0.5); },
+    return: (e) => { if (e.burst) { hushed = 0; play('burst', { p: e.p }); play('cheer', { after: 0.4, gain: 0.8 }); } else { hushed = 1.6; play('hush', { after: 0.18 }); play('gasp', { after: 0.12 }); } },
+    passenger: (e, w) => (e.foe ? play('bowl', { p: e.p, rate: tone(SCALE[(w?.returnHits ?? 0) % 5] + 12 * Math.min(1, Math.floor((w?.returnHits ?? 0) / 5))) }) : play('boing', { p: e.p })),
+    home: (e) => say(e.who?.kind ?? 'runner', 'huff', e.p, 0.1),
+    chain: (e) => { if (e.n > 1) play('link', { rate: tone(SCALE[(e.n - 2) % 5] + 12 * Math.min(1, Math.floor((e.n - 2) / 5)) - 5) }); if (e.n && e.n % 10 === 0) play('flourish', { rate: tone(Math.min(7, e.n / 10)) }); if (e.n === 20 || e.n === 50) play('oooh', { after: 0.2 }); },
+    // bosses
+    bossIn: () => { mixer.duck(0.05, 0.8, 3.1); play('bossIn'); play('oooh', { after: 2.2 }); },
+    partGone: (e) => { const p = e.part?.p ?? e.p ?? e.foe?.p; play('crack', { p }); say(e.foe?.kind, 'yelp', p, 0.1); play('gasp', { after: 0.15 }); },
+    phase: (e) => { mixer.duck(0.15, 1, 1.5); play('phase'); say(e.foe?.kind, 'huff', e.foe?.p, 0.5); },
+    // Falls apart in the rhythm of its body.
+    bossDown: (e) => { mixer.duck(0.05, 1, 3); for (const [at, what] of FALL[e.foe?.kind] ?? []) for (const name of CRASH[what]) play(name, { p: e.foe.p, after: at }); },
+    ui: (e) => { if (BANK[e.what]?.bus === 'ui') play(e.what); },
+    screen: (e) => { screen = e.name; if (screen !== 'play') { clear(); full = false; } },
+  };
+
+  // One warning per blow, stretched so that it ends when the blow lands. Whoever is stopped, stops.
+  function warnings(w, dt) {
+    for (const e of w.foes) {
+      const threat = !e.dead && e.t >= 0 && (e.s === 'tell' || (e.s === 'warn' && e.kind === 'glider')) && e.wind > 0 && e.wind < 1, mine = warned.get(e.id);
+      if (!threat) { if (mine) { if (mine.wind < 0.9) mixer.stop(mine.handle); warned.delete(e.id); } continue; }
+      if (!mine) { warned.set(e.id, { wind: e.wind, handle: null }); continue; }
+      if (!mine.handle && !mine.tried && e.wind > mine.wind && dt > 0) {
+        // The second frame tells how long the whole warning is going to be.
+        const seconds = dt / (e.wind - mine.wind); mine.tried = true;
+        mine.handle = play(BANK[`warn:${e.kind}`] ? `warn:${e.kind}` : 'warn:brute', { p: e.p, rate: clamp(WARNING / seconds, 0.55, 1.6) }); mixer.duck(0.45, 0.6, Math.min(1.1, seconds * 0.7));
       }
+      mine.wind = e.wind;
     }
-    ctx.resume().catch(()=>{});
+    for (const [id, mine] of warned) if (!w.foes.some((e) => e.id === id)) { if (mine.wind < 0.9) mixer.stop(mine.handle); warned.delete(id); }
   }
-  function play(name, p, delay=0) {
-    if (!ctx || muted || paused || active.size >= 20) return;
-    const source = ctx.createBufferSource();
-    source.buffer = buffers[name];
-    source.playbackRate.value = rand(.925,1.075);
-    if (p && ctx.createStereoPanner) {
-      const pan = ctx.createStereoPanner();
-      pan.pan.value = Math.max(-.8,Math.min(.8,p.z/(12+Math.abs(p.x))));
-      source.connect(pan).connect(bus);
-    } else source.connect(bus);
-    active.add(source);
-    source.onended = () => active.delete(source);
-    source.start(ctx.currentTime+delay);
-  }
-  function clear() {
-    for (const source of active) source.stop();
-    active.clear();
-    ready = false;
-  }
-  function on(e) {
-    const p = e.p ?? e.foe?.p;
-    switch (e.type) {
-      case 'start': clear(); paused = false; break;
-      case 'spray': case 'lob': case 'snipe': case 'gulp': case 'ouch': play(e.type); break;
-      case 'boom': case 'splash': case 'hit': play(e.type,p); break;
-      case 'land': if (e.foe.kind === 'ram') play('land',p); break;
-      case 'toss': play('cannon',p); break;
-      case 'swat': case 'snip': play('pop',p); break;
-      // A part of a boss comes off: a crack, and something rolling away.
-      case 'partGone': play('boom',e.part?.p ?? p); play('pop',e.part?.p ?? p,.12); play('pop',p,.21); break;
-      case 'phase': play('cannon',p); play('land',p,.16); break;
-      // Falls apart in the rhythm of its body.
-      case 'bossDown': for (const [at,what] of FALL[e.foe?.kind] ?? []) for (const name of CRASH[what]) play(name,p,at); break;
-      case 'gone':
-        if (e.by !== 'bomb') play(about(e.foe.kind).size>2 ? 'boom' : 'pop',p,e.by==='snipe' ? .065 : 0);
-        break;
+  function footsteps(w, dt) {
+    let small = 0;
+    for (const e of w.foes) {
+      if (e.dead || e.t < 0 || e.pull || e.s === 'drop' || e.s === 'under') continue;
+      const way = hypot(e.v.x, e.v.z) * dt; if (way < 0.001 || way > 1) continue;
+      if (about(e.kind).small && !KIND[e.kind].fly) { small += e.d < 40 ? 1 : 0; continue; }
+      const stride = STRIDE[e.kind]; if (!stride) continue;
+      const far = (walked.get(e.id) ?? 0) + way; walked.set(e.id, far % stride);
+      if (far >= stride) play(e.kind === 'roof' ? 'scurry' : 'step', { p: e.p, rate: e.kind === 'packer' ? 1.3 : e.kind === 'tower' ? 0.72 : 1, gain: e.kind === 'roof' ? 2 : 1.1 });
     }
+    if (small && rnd() < dt * (4 + small * 1.5)) play('scurry');
   }
+  /** How much is going on, 0..1. Rises at once, calms down slowly. */
+  function danger(w) {
+    let sum = w.boss ? 0.45 + 0.1 * (w.boss.phase ?? 1) : 0;
+    for (const e of w.foes) if (!e.dead && e.t >= 0) sum += (about(e.kind).size > 2 ? 0.075 : 0.03) * (e.d < 30 ? 1.4 : 0.8) + (e.s === 'tell' || e.s === 'dive' ? 0.1 : 0);
+    if (w.passengers?.length) sum += 0.35;
+    if ((w.health ?? 9) <= 2) sum += 0.12;
+    return w.rest > 0 ? 0 : clamp(sum);
+  }
+  function lasting(w) {
+    const n = w.nose, live = w.state === 'play', stuffed = live && n.charge > 0 && w.belly?.ready;
+    mixer.loop('acid', live && n.spray ? 1 : 0, 0.8 + 0.3 * (n.wet ?? 1));
+    mixer.loop('suck', live ? n.suck ?? 0 : 0, 0.8 + 0.35 * (n.suck ?? 0));
+    mixer.loop('squeeze', live && n.charge > 0 && n.charge < 1 ? 0.5 + 0.5 * n.charge : 0, 0.7 + n.charge * (stuffed ? 0.5 : 0.9));
+    mixer.loop('strain', stuffed ? 0.35 + 0.65 * n.charge : 0, 0.8 + 0.4 * n.charge);
+    mixer.loop('aim', live && n.focus > 0 ? 0.4 + 0.6 * n.focus : 0, 0.6 + n.focus);
+    mixer.loop('wind', live ? Math.min(1, w.gust ?? 0) : 0, 0.8 + 0.4 * (w.gust ?? 0));
+    const loaded = live && (n.focus >= 1 || n.charge >= 1); if (loaded && !full) play(n.charge >= 1 ? 'full' : 'ready'); full = loaded;
+  }
+
+  if (globalThis.document?.addEventListener) document.addEventListener('visibilitychange', () => (document.hidden ? mixer.sleep() : mixer.wake()));
   return {
-    wake, on,
-    pause(on) { paused = on; if (paused) clear(); },
-    toggle() { muted = !muted; if (muted) clear(); else wake(); return muted; },
-    draw(w) {
-      const full = w.nose.focus >= 1 || w.nose.charge >= 1;
-      if (full && !ready) play('ready');
-      ready = full;
+    wake: mixer.wake, volume: mixer.volume, volumes: mixer.volume, mixer, music,
+    on(e, w) { ON[e.type]?.(e, w); },
+    draw(w, dt = 1 / 60) {
+      const live = screen === 'play'; chatter = Math.max(0, chatter - dt * 6);
+      if (live) {
+        const d = danger(w); heat += (d - heat) * Math.min(1, dt * (d > heat ? 3 : 0.5));
+        if (dt) { warnings(w, dt); footsteps(w, dt); }
+        lasting(w); hushed = Math.max(0, hushed - dt);
+        // The world holds its breath while the ball is in the air.
+        mixer.hold(hushed ? 0.06 : w.belly?.ready && w.nose.charge > 0.3 ? 0.45 : 1);
+        music.want(w.boss ? 'boss' : w.level?.place ?? 'glade', w.state === 'play' ? heat : 0);
+      } else {
+        const place = (screen === 'pause' || screen === 'results') && w.level ? w.level.place : 'menu';
+        mixer.hold(screen === 'pause' ? 0.4 : screen === 'title' ? 0.9 : 0.7); music.want(place, SCREEN[screen] ?? 0.3);
+      }
+      mixer.tick(); music.tick(live ? 2 : 5);
+      // The tape for now comes first, then every effect, a few milliseconds per frame.
+      if (music.now || !mixer.ctx) mixer.ahead(live ? 1 : 5);
     },
   };
 }
