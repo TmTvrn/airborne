@@ -8,8 +8,10 @@ export const RANK = { danger: 5, lesson: 4, care: 3, event: 2, flavor: 1 };
 export const READ = 1.2; // nothing leaves before it can have been read, unless somebody is in danger
 const FRESH = { event: 3, flavor: 0.8 }; // seconds a said thing is still worth saying
 
+const CALM = 0.5; // a danger keeps the place this long after it has passed. Often there is a second one right behind it
+
 export function makeNotices() {
-  let now = null, queue = [];
+  let now = null, queue = [], calm = CALM;
   const first = () => queue.reduce((a, b) => (!a || RANK[b.kind] > RANK[a.kind] ? b : a), null);
 
   function show(next) {
@@ -20,7 +22,7 @@ export function makeNotices() {
   }
   return {
     get now() { return now; },
-    clear() { now = null; queue = []; },
+    clear() { now = null; queue = []; calm = CALM; },
     say(text, kind = 'event', seconds = 2) {
       // The same thing twice is one thing.
       if (now?.text === text || queue.some((m) => m.text === text)) return;
@@ -31,8 +33,9 @@ export function makeNotices() {
       queue = queue.filter((m) => (m.wait += dt) <= FRESH[m.kind]);
       const live = states.filter(Boolean), same = now && live.find((m) => m.id === now.id && m.kind === now.kind);
       if (now) { now.age += dt; if (same) { now.text = same.text; now.done = same.done; } }
+      calm = live.some((m) => m.kind === 'danger') ? 0 : calm + dt;
       const next = [...live.filter((m) => m !== same), first()].filter(Boolean).reduce((a, b) => (!a || RANK[b.kind] > RANK[a.kind] ? b : a), null);
-      const over = now && (now.seconds ? now.age >= now.seconds : !same && now.age >= READ);
+      const over = now && (now.seconds ? now.age >= now.seconds : !same && now.age >= READ && (now.kind !== 'danger' || next?.kind === 'danger' || calm >= CALM));
       if (!now || over) { if (over) now.seconds = 0; show(next); } else if (next && RANK[next.kind] > RANK[now.kind] && (next.kind === 'danger' || now.age >= READ)) show(next);
       return now;
     },

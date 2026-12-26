@@ -65,8 +65,8 @@ export const shelf = {
 #ui .shelf .sums { top:8.4em; left:50%; width:52em; margin-left:-26em; grid-template-columns:1fr 1fr; gap:.62em 3em; justify-items:stretch; padding:1.9em 2.6em!important }
 #ui .shelf .sums p { display:flex; justify-content:space-between; align-items:baseline; gap:1em; padding-bottom:.42em; border-bottom:.07em dashed #c7935f66; font-size:1em; color:#f0d9ea }
 #ui .shelf .sums b { font:900 1.25em/1 Georgia,serif; color:var(--thread); white-space:nowrap; font-variant-numeric:tabular-nums }
-#ui .shelf .pictures { top:8.4em; left:50%; width:58em; margin-left:-29em; display:flex; flex-wrap:wrap; justify-content:center; gap:1.2em 1.5em }
-#ui button.picture { min-width:0; width:18em; padding:.55em .55em .7em; font-size:1em; border-radius:.5em .7em .6em .5em; background:var(--weave),linear-gradient(#d08a58,#7a3f30); transform:rotate(-.6deg) }
+#ui .shelf .pictures { top:8.4em; left:50%; width:52em; margin-left:-26em; display:flex; flex-wrap:wrap; justify-content:center; gap:1.1em 1.5em }
+#ui button.picture { min-width:0; width:15.4em; padding:.55em .55em .7em; font-size:1em; border-radius:.5em .7em .6em .5em; background:var(--weave),linear-gradient(#d08a58,#7a3f30); transform:rotate(-.6deg) }
 #ui button.picture:nth-child(2n) { transform:rotate(.7deg) }
 #ui button.picture::before { display:none }
 #ui .picture canvas { width:100%; display:block; border-radius:.25em; box-shadow:0 0 0 .13em #2a1526 }

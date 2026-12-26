@@ -71,7 +71,7 @@ export function makeUi({ root, go, state, sound, goals, coach, moment }) {
   return {
     say: play.say,
     /** A leaf is safe before the level is over, and so is a trophy. */
-    earn: toast.leaf, deed: toast.deed,
+    earn: toast.leaf, deeds: toast.deeds,
     /** Shows a stack of screens: the last one is in front, the last full picture below it stays visible. */
     show(next, data) {
       const before = top(), back = stack.length > next.length;

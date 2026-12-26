@@ -5,9 +5,9 @@ import { put } from './parts.js';
 
 export const bossHtml = `<div class="boss" hidden><canvas width="180" height="180"></canvas><div><span class="name"></span><span class="round"></span><div class="pieces"></div></div></div>`;
 export const bossStyle = `
-#hud .boss { position:absolute; top:1em; left:50%; transform:translateX(-50%); width:31em; display:grid; grid-template-columns:4.6em 1fr; align-items:center; gap:.7em }
+#hud .boss { position:absolute; top:1em; left:50%; transform:translateX(-50%); width:29em; display:grid; grid-template-columns:4.2em 1fr; align-items:center; gap:.7em }
 #hud .boss::before { content:''; position:absolute; z-index:-1; inset:-2.5em -4em -2em; background:radial-gradient(closest-side,#1b0822c4,#1b082288 60%,#1b082200) }
-#hud .boss canvas { width:4.6em; height:4.6em; border-radius:50%; background:radial-gradient(#8a5a92,#35193f); box-shadow:0 0 0 .13em #2a1526,0 0 0 .24em #e1b679,0 .3em .7em #12061a }
+#hud .boss canvas { width:4.2em; height:4.2em; border-radius:50%; background:radial-gradient(#8a5a92,#35193f); box-shadow:0 0 0 .13em #2a1526,0 0 0 .24em #e1b679,0 .3em .7em #12061a }
 #hud .boss.hit canvas { animation:flinch .22s ease-out }
 #hud .boss > div { display:grid; grid-template-columns:1fr auto; gap:.36em .8em; align-items:baseline }
 #hud .boss .name { font:900 1.42em/1 Georgia,serif; color:#ffe9c0; text-shadow:0 .07em 0 #4a1c2c,0 0 .5em #1b0822; white-space:nowrap }

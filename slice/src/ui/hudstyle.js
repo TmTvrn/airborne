@@ -14,13 +14,13 @@ export const hudStyle = `${sightStyle}${chainStyle}${bossStyle}${headingStyle}
 #hud .score { font:900 1.9em/1 Georgia,serif; color:#ffe9c0; font-variant-numeric:tabular-nums; text-shadow:0 .06em 0 #4a1c2c,0 0 .5em #1b0822 }
 #hud .wave { margin-top:.35em; font-size:.92em; color:#f3dcee }
 /* One sentence at a time, on cloth that nothing shines through. */
-#hud .notice { left:50%; bottom:1.25em; translate:-50% 0; white-space:nowrap; padding:.6em 1.3em; font-size:1.12em; background:var(--weave),linear-gradient(165deg,#593154,#351932 62%,#241525); --line:#c7935f; border-color:var(--line); box-shadow:0 .12em 0 #1c0923,0 .3em .9em #12061a }
+#hud .notice { left:46%; bottom:1.25em; translate:-50% 0; width:max-content; max-width:28em; text-align:center; text-wrap:balance; line-height:1.3; padding:.5em 1.3em; font-size:1.12em; background:var(--weave),linear-gradient(165deg,#593154,#351932 62%,#241525); --line:#c7935f; border-color:var(--line); box-shadow:0 .12em 0 #1c0923,0 .3em .9em #12061a }
 #hud .notice.in { animation:rise .22s cubic-bezier(.3,1.6,.5,1) }
 #hud .notice[data-kind=flavor] { font-style:italic; color:#f7e3ef }
 #hud .notice[data-kind=care] { color:var(--amber); --line:var(--amber) }
 #hud .notice[data-kind=danger] { font-size:1.3em; color:#fff3dc; --line:var(--red); background:var(--weave),linear-gradient(#94304a,#54162f) }
 #hud .notice[data-kind=danger].in { animation:alarm .32s ease-out }
-#hud .notice[data-kind=lesson] { font-size:1.3em; --line:var(--thread); box-shadow:0 .12em 0 #1c0923,0 .3em .9em #12061a,0 0 0 .22em #f7cf9440 }
+#hud .notice[data-kind=lesson] { font-size:1.22em; --line:var(--thread); box-shadow:0 .12em 0 #1c0923,0 .3em .9em #12061a,0 0 0 .22em #f7cf9440 }
 #hud .notice kbd { font-size:.94em; margin:0 .16em; padding:.26em .5em; background:linear-gradient(#ffedb8,#efb36c); color:#231329; box-shadow:0 .16em #6d3a24,inset 0 .06em .06em #fffbe3; animation:press 1.1s ease-in-out infinite }
 #hud .notice small { margin-right:.9em; font-size:.74em; color:var(--thread) }
 #hud .notice.done { color:var(--lime); --line:var(--lime) }
@@ -29,7 +29,8 @@ export const hudStyle = `${sightStyle}${chainStyle}${bossStyle}${headingStyle}
 @keyframes press { 0%,55%,100% { transform:none } 70%,85% { transform:translateY(.13em); box-shadow:0 .03em #6d3a24 } }
 #hud .gust { top:1.25em; left:16.4em; display:flex; gap:.5em; align-items:center }
 #hud .return { display:none; margin:0 0 .55em; align-items:center; justify-content:space-between; gap:.7em; white-space:nowrap }
-#hud .return b { color:var(--lime); font:900 1.12em/1 Georgia,serif }
+#hud .return kbd { font-size:.8em }
+#hud .return b { color:var(--lime); font:900 1.08em/1 Georgia,serif }
 #hud .ready .return { display:flex }
 #hud .bar { display:flex; align-items:center; justify-content:space-between; gap:.6em }
 #hud .track { position:relative; display:block; background:#1c0b1f; height:.82em; width:7em; border-radius:1em; overflow:hidden; border:.08em solid #e1b679 }

@@ -17,7 +17,7 @@ test('danger speaks at once, and what it interrupted gets a second try', () => {
   n.say('Bless you', 'event', 2);
   assert.equal(run(n, 0.2).text, 'Bless you');
   assert.equal(n.draw(DT, [danger('bomb')]).id, 'bomb');
-  assert.equal(run(n, READ + 0.1).text, 'Bless you');
+  assert.equal(run(n, READ + 0.6).text, 'Bless you');
 });
 test('everything can be read: whoever is shown stays long enough, unless there is danger', () => {
   const n = makeNotices(), seen = [];
@@ -50,7 +50,7 @@ test('the dragon is not a glider, and every attack of a boss has its own words',
   for (const [kind, volleys] of [['airship', ['pods', 'ballast', 'hatch', 'chairs']], ['tower', ['stomp', 'bomb', 'run']], ['double', ['goop', 'snipe', 'return']]]) {
     assert.ok(BOSSES[kind]);
     const b = makeWorld({ level: kind }); b.start();
-    for (const volley of volleys) { Object.assign(b.boss.foe, { volley, wind: 0.5 }); assert.equal(threat(b).kind, 'danger'); assert.notEqual(threat(b).id, 'boss', volley); }
+    for (const volley of volleys) { Object.assign(b.boss.foe, { volley, wind: 0.5 }); assert.notEqual(threat(b).id, 'boss', volley); }
   }
 });
 test('lessons only cover threats that exist', () => {

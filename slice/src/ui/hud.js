@@ -1,5 +1,6 @@
 // What you need to know while everything is happening. It reads the world and never changes it.
 // Everything has one place at the edge, and every sentence goes through one queue: app/notices.js.
+import { PLACES } from '../app/campaign.js';
 import { makeNotices } from '../app/notices.js';
 import { threat } from '../app/threats.js';
 import { bossHtml, makeBossBar } from './bossbar.js';
@@ -13,6 +14,7 @@ import { makeSight, sight } from './sight.js';
 const meter = (id, name) => `<div class="bar"><span>${name}</span><div class="track"><i id="${id}"></i></div></div>`;
 const hearts = (n) => '<i><svg viewBox="0 0 30 27"><path d="M15 25C-3 14 1 1 9 2Q14 2 15 8Q16 2 21 2C29 1 33 14 15 25Z"/></svg></i>'.repeat(n);
 const SERVED = 3.6, LOW = 0.4; // seconds a menu card stays · below this much acid the ring at the pointer appears
+const LAST = { airship: 'It sinks, politely', tower: 'Timber', kite: 'Agreed, then', double: 'There is only one of you' };
 const NEAR = 24; // somebody this close needs the middle of the picture
 
 export const hud = `<div id="hud" hidden>
@@ -32,7 +34,7 @@ export function makeHud(root, { key, lessons, coach }) {
   const box = root.querySelector('#hud'), $ = (s) => box.querySelector(s);
   const hp = $('#hp'), note = $('.notice'), hurt = $('.hurt'), acid = $('#wet'), goop = $('#goop'), seats = [...box.querySelectorAll('.belly i')], charge = $('.charge'), gust = $('.gust'), dot = $('.dot'), arc = $('.dot .arc'), menu = $('.course');
   const aim = makeSight(box), notices = makeNotices(), chain = makeChain(box), boss = makeBossBar(box), heading = makeHeading(box);
-  let shown = 0, served = 0, blows = 1, plate = '', written = '', hearty = 0;
+  let shown = 0, served = 0, blows = 1, plate = '', written = '', hearty = 0, told = false;
   const again = (el, name) => { el.classList.remove(name); void el.offsetWidth; el.classList.add(name); };
   const say = notices.say;
   /** The card of the next course comes while the clearing is still empty, so that nobody arrives behind it. */
@@ -42,22 +44,22 @@ export function makeHud(root, { key, lessons, coach }) {
     menu.hidden = false; served = SERVED; again(menu, 'in');
   }
   function begin(w) {
-    notices.clear(); chain.on({ type: 'start' }); boss.clear(); heading.clear(); plate = written = ''; served = hearty = 0; note.hidden = menu.hidden = true; shown = w.score ?? 0;
+    notices.clear(); chain.on({ type: 'start' }); boss.clear(); heading.clear(); plate = written = ''; served = hearty = 0; told = false; note.hidden = menu.hidden = true; shown = w.score ?? 0;
     if (w.practice) heading.show({ name: 'Practice corner', line: 'Everybody on this stage is paid.' });
-    else if (!w.endless && !w.level.boss) heading.show({ over: w.act ? `${w.level.name}, ${w.act + 1} of ${w.level.acts.length}` : 'You are not invited', name: w.act ? w.level.acts[w.act].name : w.level.name, line: w.act ? '' : w.level.line });
+    else if (!w.endless && !w.level.boss) heading.show({ over: w.act ? `${w.level.name}, ${w.act + 1} of ${w.level.acts.length}` : PLACES.find((p) => p.id === w.level.place).name, name: w.act ? w.level.acts[w.act].name : w.level.name, line: w.act ? '' : w.level.line });
   }
   /** Between two acts nobody is there yet: the right time to say what is next. */
   function between(w) {
     const next = w.endless ? null : w.level.acts[w.act + 1];
     if (next?.menu) serve(next.menu);
-    else if (next) heading.show({ over: `${w.act + 2} of ${w.level.acts.length}`, name: next.name, line: 'Quiet for a moment. You may start again from here.' });
+    else if (next) { heading.show({ over: `${w.act + 2} of ${w.level.acts.length}`, name: next.name, line: told ? '' : 'Quiet for a moment. You may start again from here.' }); told = true; }
   }
 
   /** One sentence at the bottom. Danger first, then a lesson, then whatever just happened. */
   function words(w, dt) {
     const practice = coach();
     if (!practice) lessons.draw(w, dt);
-    const l = practice ?? lessons.now, danger = threat(w);
+    const l = practice ?? lessons.now, danger = practice ? null : threat(w);
     const lesson = l && { id: l.id, kind: 'lesson', text: l.done ? l.praise ?? 'Exactly' : l.text, done: l.done, count: l.of ? `${l.step} of ${l.of}` : '' };
     const m = notices.draw(dt, [danger && !l?.covers?.includes(danger.id) ? danger : null, lesson]);
     const look = m ? `${m.kind}|${m.text}|${m.count ?? ''}|${key('goop')}` : '';
@@ -114,13 +116,13 @@ export function makeHud(root, { key, lessons, coach }) {
         case 'breath': between(w); break;
         case 'bossIn': heading.show({ over: w.endless ? 'A guest of honor' : 'Somebody large', name: w.boss.name, line: e.line }); break;
         case 'phase': heading.show({ over: `Round ${w.boss.phase} of ${w.boss.phases}`, name: w.endless ? w.boss.name : w.level.acts[w.act]?.name ?? w.boss.name, line: e.line }); break;
-        case 'bossDown': heading.show({ name: 'Down it comes', seconds: 3 }); break;
+        case 'bossDown': heading.show({ name: LAST[e.foe.kind] ?? 'Down it comes', seconds: 3 }); break;
         case 'snipe': if (e.foe?.dead && e.foe.load === 'ram') say('Return to sender', 'flavor', 1.6); else if (e.foe && !e.foe.dead && !e.far && !e.foe.boss) say('Too close for a longshot', 'event', 1.4); break;
         case 'gust': blows = e.dir; break;
         case 'unplug': say(e.blown ? 'Bless you' : 'That took a while', 'flavor', 1.4); break;
         case 'spill': say('The bib caught it. Everybody is out again', 'event', 2); break;
         case 'heal': say('That did you good. One heart back', 'event', 1.8); break;
-        case 'home': if (!w.passengers.some((x) => !x.dead) && w.returnHits >= 4) say(`${w.returnHits} with one Return`, 'event', 1.8); break;
+        case 'home': if (!w.passengers.some((x) => !x.dead) && w.returnHits >= 8) say(`${w.returnHits} with one Return`, 'event', 1.8); break;
       }
     },
     draw(w, dt, camera, pointed) {

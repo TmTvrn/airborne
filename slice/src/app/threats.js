@@ -5,11 +5,11 @@ import { KIND } from '../core/config.js';
 const DANGER = {
   drop: 'Hauler dropping a Ram', cannon: 'Ram firing', bomb: 'Bomb coming', net: 'Net! Swat it', dive: 'Glider diving', goop: 'Your own goop! Breathe it in', final: 'It takes a very deep breath. Feed it',
   swoop: 'They all agree! Shoot its nose', knot: 'That knot glows. Shoot it', foot: 'It lifts a foot. Goop it', run: 'They run at you with the bomb', hatch: 'A hatch opens. Shoot into it',
-  ballast: 'Ballast overboard', pods: 'Seeds and trouble', chairs: 'They throw the furniture', snipe: 'It takes aim. Hit its nose', back: 'It gives them back. All of them', boss: 'Here it comes',
+  ballast: 'Ballast overboard', chairs: 'They throw the furniture', snipe: 'It takes aim. Hit its nose', back: 'It gives them back. All of them', boss: 'Here it comes',
 };
 const CARE = {
   carrier: 'Bomb above', line: 'Glider lining up', lane: 'The dragon lines up', dirt: 'Digger throwing', grab: 'Too close. Vacuum them', plug: 'Nose plugged. Full goop blows it out',
-  music: 'A piper makes them quick', dry: 'Dry. Wait, or eat somebody',
+  pods: 'They let the next ones down', music: 'A piper makes them quick', dry: 'Dry. Wait, or eat somebody',
 };
 // What a boss is up to, by the name its own file gives the attack.
 const VOLLEY = { stomp: 'foot', bomb: 'bomb', run: 'run', hatch: 'hatch', ballast: 'ballast', pods: 'pods', chairs: 'chairs', goop: 'goop', snipe: 'snipe', return: 'back' };

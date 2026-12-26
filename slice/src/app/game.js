@@ -76,7 +76,7 @@ export function makeGame({ root, view, sound, save, makeUi, quality, input: hand
   function applaud(how) {
     const ids = earned(moment(how)); if (!ids.length) return;
     keep(campaign.award(state, ids)); noise('leaf');
-    for (const id of ids) { ui.deed(deedOf(id)); shell.deed(steam(id)); }
+    ui.deeds(ids.map(deedOf)); for (const id of ids) shell.deed(steam(id));
   }
 
   /** The level is over: progress first, then the picture of it. */

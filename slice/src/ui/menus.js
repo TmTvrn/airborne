@@ -78,7 +78,7 @@ const MODES = ['gentle', 'proper', 'ferocious'], WORDS = { auto: 'By itself', hi
 export const settings = {
   name: 'settings',
   html: `<div class="menu"><h2>House rules</h2><div class="two">
-      <div class="list"><h3>Sound</h3>${slider('master', 'Everything').replace('<button', '<button data-first')}${slider('music', 'Music')}${slider('effects', 'Splashes, shouting')}
+      <div class="list"><h3>Sound</h3>${slider('master', 'Everything').replace('<button', '<button data-first')}${slider('music', 'Music')}${slider('effects', 'Splashes, shouts')}
         <h3>Picture</h3>${option('quality', 'Quality')}${option('fullscreen', 'Fullscreen')}${slider('shake', 'Screen shake')}</div>
       <div class="list"><h3>Play</h3>${option('mode', 'Next try is')}${slider('aim', 'Controller aim')}<button type="button" class="set" data-do="relearn"><span>Explain everything again</span><span class="value"><b></b></span></button>
         <h3>Keys and mouse</h3><div class="binds">${Object.entries(ACTIONS).map(([a, label]) => `<p><span>${label}</span>${[0, 1].map((i) => `<button type="button" class="key" data-do="bind" data-id="${a}" data-slot="${i}"></button>`).join('')}</p>`).join('')}</div>

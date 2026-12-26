@@ -9,6 +9,7 @@ export const theatreStyle = `
 #ui .theatre { width:100%; border-radius:.9em 1.1em 1em 1.2em; box-shadow:0 0 0 .13em #2a1526,0 0 0 .2em #b17254 }
 #ui .help .menu { width:39em; gap:.95em; padding:1.5em 2.4em 1.6em!important }
 #ui .help h2 { font-size:2.1em }
+#ui .help .actions { display:flex; align-items:center; gap:1.4em }
 `;
 const GOOP = ['#fdffbe', '#b8f23c', '#6d8c1a'];
 
