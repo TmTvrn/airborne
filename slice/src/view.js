@@ -37,6 +37,7 @@ export function makeView(canvas) {
   return {
     renderer, scene, camera, size, bodies: troupe.bodies, troupe,
     on(e, w) {
+      if (e.type === 'start') since = 1; // a new evening begins with shadows
       troupe.on(e, w);
       hero.on?.(e, w);
       fx.on(e, w);

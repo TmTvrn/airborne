@@ -11,11 +11,13 @@ import { makeStruck } from './struck.js';
 import { makeAntics } from './antics.js';
 
 const HOMEWARD = 12, HEAVY = 4, SPARE = 10; // on their way home at once · big ones among them · kept per kind
+const CROWD = 24; // from here on it is a crowd, see calm
 const WRECK = 5.5; // seconds a beaten boss stays to be looked at, longer when it was the last thing to beat
 const DULL = new T.Color('#6d5f80'), SOOT = new T.Color('#1d1822'), LEAF_FLIGHT = 0.42, NIGHT = new T.Color('#423e8a'), LAMP = new T.Color(1.9, 2.5, 1.15); // what is left of a color out there, and what goop light makes of it
 
 export function makeTroupe({ scene, renderer }) {
   const bodies = new Map(), wardrobe = new Map(), parting = new Map(), home = [], leaves = [], wrecks = [], riders = new Map(), antics = makeAntics();
+  let picture = 0;
   const at = V(), turn = new T.Quaternion(), axis = V(0.4, 0.2, 1).normalize();
 
   function take(kind, foe) {
@@ -70,7 +72,11 @@ export function makeTroupe({ scene, renderer }) {
     if (e.type === 'gone' || e.type === 'strip' || e.type === 'bossDown') { if (e.foe) parting.set(e.foe.id, e); }
   }
 
+  // In a crowd the ones who only walk move their limbs in every second picture, half of them each time. They hold every pose for five
+  // pictures anyway. Whoever is a danger, is hit, plays a gag or stands close is always up to date, and everybody walks on smoothly.
+  const calm = (e) => !e.boss && e.t > 1 && e.d > 20 && e.s === 'in' && !(e.flash > 0 || e.daze > 0 || e.pull > 0 || e.panic > 0 || e.wind > 0) && !antics.now.get(e.id)?.what;
   function foes(w, time, dt) {
+    const crowded = w.foes.length > CROWD; picture++;
     const seen = new Set(); antics.plan(w, time);
     for (const e of w.foes) {
       if (e.t < 0 || e.dead) continue; // the rules keep the dead around while the hit freezes
@@ -89,9 +95,8 @@ export function makeTroupe({ scene, renderer }) {
       }
       if (e.sunk > 0 && b.root.position.y < 2) b.root.position.y -= 0.32 * about(e.kind).size * clamp((2 - e.p.y) / 3.4); // up to the belly, the rules only say that it is stuck
       if (w.rules?.dark > 0) { dye(b, w.rules.dark, shine.copy(NIGHT).lerp(LAMP, clamp((e.lit ?? 0) * 1.4 - 0.2))); b.dim = true; } else if (b.dim) { dye(b, 0); b.dim = false; }
-      b.pose(antics.seen(e), time);
-      b.tick(dt, e);
-      antics.play(e, b, time);
+      b.owed = (b.owed ?? 0) + dt;
+      if (!(crowded && calm(e) && (e.id + picture) % 2)) { b.pose(antics.seen(e), time); b.tick(b.owed, e); b.owed = 0; antics.play(e, b, time); }
       b.struck.watch(e, w.nose.tip); b.struck.apply(dt);
       enter(b.root, e);
     }

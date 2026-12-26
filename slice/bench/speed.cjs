@@ -3,7 +3,7 @@
 //   node bench/speed.cjs crowd [heart,glade]                   48 foes, a boss and a Return at once, in every place
 //   node bench/speed.cjs cpu [heart,glade]                     the same crowd in processor time: right even on a busy machine
 //   node bench/speed.cjs leak                                  ten level changes: what stays behind
-// DIST=folder reads the page from there. Budgets: 8 ms of script, 150 draws, 1.1 million triangles.
+// DIST=folder reads the page from there. PASSES=9 plays the crowd more often, for a machine with neighbours. Budgets: 8 ms of script, 150 draws, 1.1 million triangles.
 // Software drawing would drown everything else, so draw calls are counted and then dropped. The first pass over
 // a level only lets the engine compile its code. Then the same evening is played three times, and every frame counts
 // with its quicker time: what is slow every time is ours, what is slow once was the machine.
@@ -76,7 +76,7 @@ const inPage = {
     const p = await b.newPage({ viewport: { width: 640, height: 360 } }); p.setDefaultTimeout(300000); p.on('pageerror', (e) => bad.push(e.stack.slice(0, 400)));
     await p.addInitScript(() => { window.listeners = 0; const add = EventTarget.prototype.addEventListener, less = EventTarget.prototype.removeEventListener; EventTarget.prototype.addEventListener = function (...a) { window.listeners++; return add.apply(this, a); }; EventTarget.prototype.removeEventListener = function (...a) { window.listeners--; return less.apply(this, a); }; });
     await p.goto('file://' + root + '/index.html?still&seed=2'); await p.waitForSelector('body.ready', { state: 'attached' }); await p.evaluate(inPage.prepare); await p.evaluate(`window.crowdFrame = function ${inPage.frame}`);
-    if (what === 'crowd') for (const place of places) { let said; for (let i = 0; i < 4; i++) { await p.evaluate(inPage.fill, place); said = await p.evaluate(inPage.crowd, place); } console.log(said); }
+    if (what === 'crowd') for (const place of places) { let said; for (let i = 0; i < +(process.env.PASSES ?? 4); i++) { await p.evaluate(inPage.fill, place); said = await p.evaluate(inPage.crowd, place); } console.log(said); }
     else if (what === 'cpu') {
       const c = await p.context().newCDPSession(p), clock = async () => (await c.send('Performance.getMetrics')).metrics.find((m) => m.name === 'ThreadTime').value * 1000;
       await c.send('Performance.enable', { timeDomain: 'threadTicks' });
