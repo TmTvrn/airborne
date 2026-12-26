@@ -1,6 +1,7 @@
 // The flow of the whole game: which screen is open, which world is running, and what happens in between.
 // Screens are a stack. The rules know nothing about it.
-import { LEVELS } from '../sim/levels.js';
+import { LEVELS, levelOf } from '../sim/levels.js';
+import { PLACES } from '../place/moods.js';
 import { SNACKS } from '../sim/kit.js';
 import { makePilot, makeWorld } from '../sim/world.js';
 import { leaf } from '../ui/parts.js';
@@ -12,6 +13,10 @@ const LINGER = { won: 2.1, lost: 1.5 }; // seconds to enjoy or regret it before 
 export function makeGame({ view, sound, save, makeUi, quality, input: hands, pad, ask, still }) {
   let state = save.load(), world = makeWorld({ seed: 1 }), stack = [], run = null, over = 0, pilot = null, after = null, told = null;
   const top = () => stack.at(-1), playing = () => top() === 'play';
+  const place = view.scene.userData.place;
+  // The clearing is rearranged behind a picture, a moment after the picture has settled.
+  let move = null, nights = 0;
+  const moveTo = (id) => { move = { id, wait: 0.45 }; };
   const noise = (what) => sound.on({ type: 'ui', what }, world);
 
   function keep(next, what) {
@@ -41,7 +46,7 @@ export function makeGame({ view, sound, save, makeUi, quality, input: hands, pad
     // Some goals are earned on the way ("eat 15"), others can only be lost ("no more than one hit").
     run.limits = feast ? [] : world.level.goals.filter((g, i) => i && g.test(world.stats, world));
     run.open = feast ? [] : world.level.goals.filter((g, i) => i && !campaign.record(state, asked.level).leaves[i] && !g.test(world.stats, world));
-    over = 0;
+    over = nights = 0; move = null;
     show(['play']);
   }
 
@@ -64,7 +69,7 @@ export function makeGame({ view, sound, save, makeUi, quality, input: hands, pad
     title() { show(['title']); },
     help: () => open('help'), settings: () => open('settings'), credits: () => open('credits'),
     // map and card
-    look(id) { if (campaign.isOpen(state, id)) open('card', { id }); else noise('no'); },
+    look(id) { if (campaign.isOpen(state, id)) { open('card', { id }); moveTo(levelOf(id).place); } else noise('no'); },
     feast() { if (campaign.feastOpen(state)) open('card', { id: 'feast' }); else noise('no'); },
     daily() { if (campaign.feastOpen(state)) open('card', { id: 'daily' }); else noise('no'); },
     pantry: () => open('pantry'),
@@ -78,7 +83,7 @@ export function makeGame({ view, sound, save, makeUi, quality, input: hands, pad
     resume: () => show(['play']),
     pause(on = true) { if (on && playing() && world.state === 'play') open('pause', { title: run.feast ? 'Midnight Feast' : `${world.level.name} · ${world.level.acts[world.act].name}`, mark: !!run.mark?.act }); else if (!on && top() === 'pause') go.resume(); },
     after: {
-      next() { if (after.story) tell(after.story, () => (after.next ? branch(after.next.id) : show(['title', 'credits']))); else if (after.next) { branch(after.next.id); open('card', { id: after.next.id }); } else branch(); },
+      next() { if (after.story) tell(after.story, () => (after.next ? branch(after.next.id) : show(['title', 'credits']))); else if (after.next) { branch(after.next.id); go.look(after.next.id); } else branch(); },
       again, mark: () => play(run.id, { ...run.asked, seed: undefined, from: run.mark, first: run.first }), branch: () => branch(run.feast ? undefined : run.id),
     },
     take(id) { world.take?.(id); noise('buy'); show(['play']); },
@@ -116,12 +121,12 @@ export function makeGame({ view, sound, save, makeUi, quality, input: hands, pad
 
   function pass(e, see) {
     if (e.type === 'checkpoint') run.mark = structuredClone(world.saved);
-    if (e.type === 'offer') open('offer', e.list);
+    if (e.type === 'offer') { open('offer', e.list); moveTo(PLACES[++nights % PLACES.length]); } // the feast wanders through the whole tree
     if (e.type === 'ouch') pad.rumble(0.8, 0.4, 180);
     if (e.type === 'boom') pad.rumble(0.5, 0.2, 140);
     if (e.type === 'return') pad.rumble(0.3, 0.7, 220);
     if (e.type === 'won' || e.type === 'lost') over = LINGER[e.type];
-    for (const x of see || e.type === 'start' ? [view, ui, sound] : [ui]) x.on(e, world);
+    for (const x of see || e.type === 'start' ? [view, place, ui, sound] : [ui]) x.on(e, world);
   }
   let look = 0;
   /** `see` off keeps effects from piling up while a tool plays ahead without drawing. */
@@ -146,7 +151,8 @@ export function makeGame({ view, sound, save, makeUi, quality, input: hands, pad
     world.shake = shake * state.settings.shake;
     if (see) view.draw(world, playing() ? dt : 0);
     world.shake = shake;
-    if (covered && !still && top() === 'title') ui.prepare();
+    if (covered && !still && top() === 'title' && !ui.prepare()) place.ahead();
+    if (move && !playing() && (move.wait -= dt) <= 0) { place.prepare(move.id, view.camera); move = null; }
     ui.draw(world, dt, view.camera, hands.input);
     sound.draw(world, dt);
   }

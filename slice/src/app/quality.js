@@ -13,6 +13,7 @@ export function makeQuality(view, wish) {
     view.size(innerWidth, innerHeight, Math.min(devicePixelRatio, ratio));
     if (name === now) return;
     now = name;
+    view.scene.userData.place?.quality(name);
     view.scene.traverse((o) => {
       if (!o.isDirectionalLight || !o.castShadow) return;
       o.shadow.mapSize.set(shadow, shadow);

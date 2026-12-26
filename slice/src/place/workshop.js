@@ -6,7 +6,7 @@ import { CAMERA } from '../core/config.js';
 import { skin } from '../skin/index.js';
 import { PI, V, sin, cos, mix } from '../core/math.js';
 
-export function workshop(scene) {
+export function workshop(scene, breeze) {
   const batches = new Map(), paint = new T.Color();
   const lights = [];
   function piece(geometry, kind, tint, stain) {
@@ -28,6 +28,8 @@ export function workshop(scene) {
       // Fog normally uses camera-space Z. Around a curved stage this
       // makes the ends of the same gallery much darker than its center.
       mat.onBeforeCompile = shader => {
+        breeze.grade(shader);
+        breeze.sway(shader, kind === 'leaf');
         shader.vertexShader = shader.vertexShader.replace('#include <fog_vertex>', `
           #include <fog_vertex>
           #ifdef USE_FOG
@@ -45,7 +47,7 @@ export function workshop(scene) {
     batches.clear();
 
     // The lanterns share one faint bloom, drawn in a single instanced pass.
-    const halo = new T.PlaneGeometry(1,1,10,10);
+    const halo = new T.PlaneGeometry(1,1,6,6);
     const color = [];
     const p = halo.attributes.position;
     for(let i=0; i<p.count; ++i) {
@@ -54,6 +56,7 @@ export function workshop(scene) {
     }
     halo.setAttribute('color', new T.Float32BufferAttribute(color,3));
     const mat = new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,blending:T.AdditiveBlending,fog:false});
+    mat.onBeforeCompile = shader => { breeze.grade(shader, 'uGlow'); breeze.sway(shader); };
     const flares = new T.InstancedMesh(halo,mat,lights.length);
     flares.name = 'Lanterns';
     const o = new T.Object3D();
@@ -89,7 +92,8 @@ export function workshop(scene) {
   function shelf(at, r, tint, tilt = 0) {
     const cap = r<3 ? .19+.14*sin(3*r+at.x):0;
     const profile = [[.05,-.97],[.26,-.63],[.48,-.39],[.85,-.15],[1,-.06],[1,0],[.91,.067+cap*.47],[.69,.11+cap*.78],[.32,.14+cap],[0,.15+cap]];
-    const g = new T.LatheGeometry(profile.map(([x,y]) => new T.Vector2(x,y)), r<1.4 ? 9 : r<3 ? 15 : r<5 ? 24 : 32);
+    if(r<1.4) profile.splice(7,2,[.5,.13+cap*.93]); // too small for anybody to count the steps
+    const g = new T.LatheGeometry(profile.map(([x,y]) => new T.Vector2(x,y)), r<1.4 ? 8 : r<3 ? 13 : r<5 ? 20 : 28);
     const {position: p, uv} = g.attributes;
     for (let i=0; i<p.count; ++i) {
       const a = uv.getX(i)*2*PI, t = uv.getY(i);
@@ -120,7 +124,7 @@ export function workshop(scene) {
   function frond(base,end,width,tint) {
     const axis = end.clone().sub(base);
     const right = V(-axis.z,0,axis.x).normalize();
-    const g = new T.PlaneGeometry(1,1,2,5);
+    const g = new T.PlaneGeometry(1,1,2,width > .5 ? 5 : 3);
     const { position:p, uv } = g.attributes;
     for(let i=0; i<p.count; ++i) {
       const u = uv.getX(i)*2-1, v = uv.getY(i);

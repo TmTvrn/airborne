@@ -4,21 +4,14 @@ import { sin, cos, PI, makeRandom } from '../core/math.js';
 
 // The last rows of the forest are painted onto the inside of a cyclorama.
 // Distance here is arc length, with the center of the clearing at x = 0.
-function paintForest() {
-  // A geometry-only test or inspector has no drawing canvas.
-  if(typeof document === 'undefined') return null;
-  const rnd = makeRandom(91);
-  const canvas = document.createElement('canvas');
-  canvas.width = 2880;
-  canvas.height = 768;
-  const c = canvas.getContext('2d');
-  if (!c) return null;
+// `ink` holds the colors of the mood, `ink.more` what only this place has in the distance.
+function paintForest(canvas, ink) {
+  const rnd = makeRandom(91), c = canvas.getContext('2d');
+  c.setTransform(1,0,0,1,0,0);
   c.translate(1440,672);
   c.scale(9.6,-9.6);
   const haze = c.createLinearGradient(0,0,0,50);
-  haze.addColorStop(0,'#735282');
-  haze.addColorStop(.5,'#b38dbe');
-  haze.addColorStop(1,'#ecc4dd');
+  ink.haze.forEach((tone,i) => haze.addColorStop(i/2,tone));
   c.fillStyle = haze;
   c.fillRect(-150,-10,300,80);
   function twig(x,y,a,len,r,depth) {
@@ -39,16 +32,17 @@ function paintForest() {
       }
     }
   }
+  ink.behind?.(c,rnd);
   c.lineCap = 'round';
   for(let i=0;i<26;i++) {
-    c.strokeStyle = '#46244e48';
-    c.fillStyle = i%3===0 ? '#ac598c55' : '#57306840';
-    twig(i*12-150,-3,rnd(-.48,.48),rnd(13,24),rnd(2,6),3);
+    c.strokeStyle = ink.trees[0];
+    c.fillStyle = i%3===0 ? ink.trees[1] : ink.trees[2];
+    twig(i*12-150,-3,rnd(-.48,.48) + (ink.slant ?? 0),rnd(13,24),rnd(2,6),3);
   }
   // A high, far gallery. Broken strokes of light pick out heads and hands.
   const height = x=>26+5*sin(x*.062)+2*cos(x*.14);
   c.lineWidth=2.6;
-  c.strokeStyle='#532952';
+  c.strokeStyle=ink.bridge;
   c.beginPath();
   for(let x=-150;x<150;x++) c.lineTo(x,height(x));
   c.stroke();
@@ -68,7 +62,7 @@ function paintForest() {
   }
   for(let x=-150;x<150;x+=rnd(.58,1.37)) {
     const y=height(x)+rnd(1.65,2.5);
-    c.fillStyle='#51244b';
+    c.fillStyle=ink.bridge;
     c.beginPath();
     c.ellipse(x,y,.39,.72,rnd(-.6,.6),0,PI*2);
     c.fill();
@@ -78,34 +72,33 @@ function paintForest() {
     c.lineTo(x,y-.3);
     c.lineTo(x+.57,y+rnd(.8));
     c.stroke();
-    c.fillStyle='#fcaab2';
+    c.fillStyle=ink.rim;
     c.fillRect(x,y+.45,.35,.22);
   }
   const mist = c.createLinearGradient(0,0,0,52);
-  mist.addColorStop(0,'#765480ee');
-  mist.addColorStop(.6,'#a17ab48a');
-  mist.addColorStop(1,'#d19eb785');
+  [0,.6,1].forEach((at,i) => mist.addColorStop(at,ink.mist[i]));
   c.fillStyle=mist;
   c.fillRect(-150,-10,300,80);
-  const sun = c.createRadialGradient(43,45,4,43,45,70);
-  sun.addColorStop(0,'#ffe9e0');
-  sun.addColorStop(.3,'#ffd0d87a');
-  sun.addColorStop(1,'#daaad900');
+  const [sx,sy,sr] = ink.sunAt, sun = c.createRadialGradient(sx,sy,4,sx,sy,sr);
+  [0,.3,1].forEach((at,i) => sun.addColorStop(at,ink.sun[i]));
   c.fillStyle=sun;
   c.fillRect(-150,-10,300,80);
   for(let i=0;i<3200;i++) {
-    c.fillStyle=i%3?'#f8b9d42d':'#ffe0c955';
+    c.fillStyle=ink.dust[i%3?0:1];
     c.beginPath();
     c.arc(rnd(-150,150),rnd(3,64),rnd(.04,.26),0,PI*2);
     c.fill();
   }
-  const map = new T.CanvasTexture(canvas);
-  map.colorSpace = T.SRGBColorSpace;
-  return map;
+  ink.more?.(c,rnd,height);
 }
 
+/** Gives back `paint(ink)`: one canvas and one texture, repainted for every mood. */
 export function canopy(scene) {
-  const map = paintForest();
+  // A geometry-only test or inspector has no drawing canvas.
+  const canvas = typeof document === 'undefined' ? null : document.createElement('canvas');
+  if(canvas) { canvas.width = 2880; canvas.height = 768; }
+  const map = canvas && new T.CanvasTexture(canvas);
+  if(map) map.colorSpace = T.SRGBColorSpace;
   const cloth = new T.PlaneGeometry(300,80,64,1);
   const p = cloth.attributes.position;
   const [x,,z] = CAMERA.at;
@@ -121,6 +114,7 @@ export function canopy(scene) {
   sky.position.set(...CAMERA.at).multiplyScalar(1 - sky.scale.x);
   sky.name = 'Far gallery';
   scene.add(sky);
+  return { sky, paint(ink) { if(canvas) { paintForest(canvas,ink); map.needsUpdate = true; } } };
 }
 
 // Pools on the moss and dust above them share the same openings in the leaves.
@@ -169,4 +163,5 @@ export function sunbeams(scene) {
   const veil = new T.Mesh(rays,mat);
   veil.name = 'Canopy dust';
   scene.add(veil);
+  return veil;
 }

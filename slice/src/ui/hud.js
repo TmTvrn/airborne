@@ -112,7 +112,7 @@ export function makeHud(root, { key }) {
   const box = root.querySelector('#hud'), $ = (s) => box.querySelector(s);
   const hp = $('#hp'), alarm = $('.alarm'), note = $('.notice'), hurt = $('.hurt'), acid = $('#wet'), goop = $('#goop'), chain = $('.chain'), boss = $('.boss'), belly = [...box.querySelectorAll('.belly i')], charge = $('.charge'), gust = $('.gust'), dot = $('.dot'), earned = $('.earned'), menu = $('.course');
   const aim = makeSight(box);
-  let left = 0, shown = 0, links = 0, taught = false, praise = 0, served = 0;
+  let left = 0, shown = 0, links = 0, taught = false, praise = 0, served = 0, blows = 1;
   function say(text, seconds = 2, lesson = false) { note.classList.toggle('lesson', lesson); put(note, text); note.hidden = false; left = seconds; }
   function serve({ course, dish, hint }) {
     menu.innerHTML = `<small>${course}</small><b>${dish}</b><em>${hint}</em>`;
@@ -129,6 +129,7 @@ export function makeHud(root, { key }) {
         case 'arrive': if (e.foe.kind === 'hauler' && !taught && !w.stats.sniped) { taught = true; say(`Aim at the moth. Hold ${key('focus')}, let go when the ring is full`, 4.5, true); } break;
         case 'snipe': if (e.foe?.dead && e.foe.load === 'ram') say('Return to sender', 1.4); else if (e.foe && !e.foe.dead && !e.far) say('Too close for a longshot', 1.2); break;
         case 'feast': say(`${w.belly?.list.length ?? 3} in the belly. Hold ${key('goop')} all the way`, 2.6); break;
+        case 'gust': blows = e.dir; break;
         case 'breath': say('Catch your breath'); break;
         case 'unplug': say('Bless you', 1.2); break;
         case 'phase': if (e.line) say(e.line, 2.6); break;
@@ -178,7 +179,7 @@ export function makeHud(root, { key }) {
         if (pips.children.length !== marks) pips.innerHTML = '<i></i>'.repeat(marks);
       }
       const windy = w.gust > 0.05; gust.hidden = !windy || !!warning;
-      if (windy) gust.classList.toggle('left', (w.wind?.z ?? 0) < 0);
+      if (windy) gust.classList.toggle('left', blows < 0);
       hurt.style.opacity = w.hurt * 0.8;
     },
   };
