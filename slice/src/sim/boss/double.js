@@ -19,18 +19,18 @@ export const PHASES = [
   { name: 'It has your appetite', line: 'Now it eats them too. They had not been told.', cap: 12, again: 2, list: [
     [3, 'rush', 8, { a: 0.8, to: 0.2 }], [10, 'digger', 1, { a: -0.5 }], [13, 'floater', 6, { a: -0.7, spread: 0.6, d: 27, y: 12, gap: 0.5 }], [17, 'glider', 1, { a: 0.6 }], [20, 'rush', 8, { a: -0.8 }], [28, 'clear', 4]] },
   { name: 'Everybody paddle', line: 'The hide is off. There are a lot of you in there.', cap: 13, again: 1, list: [
-    [4, 'floater', 6, { a: 0.7, spread: 0.6, d: 27, y: 12, gap: 0.5 }], [12, 'rush', 8, { a: -0.8 }], [16, 'glider', 2, { a: 0, spread: 1.6, gap: 4 }], [22, 'bomb', 1, { a: -0.6 }], [24, 'rush', 10, { a: 0.8 }], [30, 'clear', 5]] },
+    [4, 'floater', 6, { a: 0.7, spread: 0.6, d: 27, y: 12, gap: 0.5 }], [12, 'rush', 8, { a: -0.8 }], [16, 'glider', 2, { a: 0, spread: 1.6, gap: 4 }], [22, 'floater', 7, { a: 0, spread: 0.8, d: 17, y: 16, gap: 0.2, steep: true }], [24, 'rush', 10, { a: 0.8 }], [30, 'clear', 5]] },
 ];
 const SPOTS = [[5, 4.2, -3], [5, 4.2, 3], [4.6, 7.4, -3.2], [4.6, 7.4, 3.2]];
 const PLAN = [['goop', 'look', 'goop', 'snipe'], ['inhale', 'goop', 'snipe', 'goop'], ['goop', 'snipe', 'inhale', 'goop', 'return']];
-const REST = [2, 0.8, 0.7], LOOK = [2.8, 2.4, 0], BREATHE = 3.2, DEEP = 7, BIG = 2.2;
+const REST = [1.7, 0.9, 1.1], LOOK = [2.8, 2.4, 0], BREATHE = 3.2, DEEP = 7, BIG = 2.2;
 
 export function make(g, { at, part, spill }) {
   const { w, rnd } = g, { tell } = w, nose = (e) => e.parts.find((x) => x.id === 'nose'), ports = (e) => e.parts.filter((x) => x.id !== 'nose');
 
   function enter(e, phase) {
     if (!e.parts.length) e.parts = [...SPOTS.map((_, i) => part(e, 'p' + i, 1.7, i < 2 ? 150 : 205)), part(e, 'nose', 2, 1, { counts: false })];
-    if (phase === 3) e.parts = [...SPOTS.map((_, i) => part(e, 'q' + i, 1.7, 124)), part(e, 'nose', 2, 1, { counts: false })];
+    if (phase === 3) e.parts = [...SPOTS.map((_, i) => part(e, 'q' + i, 1.7, 112)), part(e, 'nose', 2, 1, { counts: false })];
     ports(e).forEach((x, i) => { const mine = phase === 3 || (i < 2) === (phase === 1); x.counts = mine; x.idle = !mine; if (phase === 2 && i < 2) x.dead = true; });
     Object.assign(e, { y: 2, belly: e.belly ?? [], step: 0, volley: PLAN[phase - 1][0], inhale: 0, glint: 0, look: 0, breath: 0, beat: 0, timer: 0, final: 0, hiccups: 0 });
   }

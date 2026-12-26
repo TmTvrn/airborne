@@ -13,7 +13,7 @@ export const MUSIC = [
   ] },
   { name: 'Behind the big ones', list: [
     [0.6, 'brute', 4, { a: 0.1, spread: 1.5 }], [1, 'piper', 1, { a: 0.1 }], [3, 'packer', 1, { a: 0 }], [10, 'rush', 14, { a: 0.9, to: 0.2 }], [14, 'clear', 6],
-    [15, 'hauler', 2, { a: 0, spread: 1.7, gap: 9 }], [16, 'piper', 2, { a: 0, spread: 1.8 }], [18, 'floater', 9, { a: 0, spread: 0.8, d: 17, y: 18, gap: 0.2, steep: true }], [19, 'rush', 17, { a: 0, form: 'row' }], [22, 'packer', 1, { a: 0.6 }], [24, 'bomb', 1, { a: 0.2 }], [26, 'rush', 16, { a: -0.9, to: -0.2 }],
+    [15, 'hauler', 1, { a: -0.6 }], [16, 'piper', 2, { a: 0, spread: 1.8 }], [18, 'floater', 9, { a: 0, spread: 0.8, d: 17, y: 18, gap: 0.2, steep: true }], [19, 'rush', 17, { a: 0, form: 'row' }], [22, 'packer', 1, { a: 0.6 }], [24, 'bomb', 1, { a: 0.2 }], [26, 'rush', 16, { a: -0.9, to: -0.2 }],
   ] },
   { name: 'An evening of flute', list: [ // one soloist, forty people who have paid for it, and a very rude longshot
     [0.5, 'hush'], [1, 'piper', 1, { a: 0.1, stop: 52 }], [1.4, 'rush', 13, { a: -0.55, form: 'row', hold: 36, wait: 13, audience: true }], [1.8, 'rush', 13, { a: 0.7, form: 'row', hold: 36, wait: 13.5, audience: true }], [2.2, 'rush', 9, { a: 0.1, form: 'row', hold: 42, wait: 14, audience: true }], [2.4, 'hush'], [7, 'hauler', 1, { a: -1, pass: 1, lane: 40 }], [16, 'clear', 4],
@@ -55,6 +55,6 @@ export const LOOM = [
   ] },
   { name: 'It is a cardigan', list: [
     [0.6, 'netter', 3, { a: 0, spread: 1.8 }], [2, 'digger', 4, { a: 0, spread: 1.6 }], [5, 'glider', 2, { a: 0, spread: 1.7, gap: 1.8 }], [9, 'rush', 18, { a: -0.7 }], [9.5, 'rush', 16, { a: 0.8 }], [10, 'gust', 1, { dir: 1, time: 5 }], [16, 'clear', 8],
-    [17, 'hush'], [20, 'brute', 4, { a: 0, spread: 1.7 }], [20.5, 'packer', 1, { a: 0 }], [21, 'rush', 16, { a: 0.9, to: 0.2 }], [22, 'netter', 3, { a: 0, spread: 1.2 }], [25, 'piper', 1, { a: 0.7 }], [28, 'rush', 19, { a: 0, form: 'row' }], [33, 'glider', 1, { a: -0.4 }], [35, 'bomb', 3, { a: 0, spread: 1.5, gap: 6 }], [36, 'netter', 1, { a: 0, stop: 46 }], [38, 'packer', 3, { a: 0, spread: 1.6 }], [40, 'glider', 2, { a: 0.3, spread: 1.2, gap: 2.4 }], [41, 'brute', 4, { a: 0, spread: 1.4 }], [43, 'roof', 4, { a: 0.3, spread: 1.4 }], [44, 'packer', 4, { a: 0, spread: 1.6 }], [46, 'bomb', 2, { a: 0, spread: 1.4, gap: 7 }],
+    [17, 'hush'], [20, 'brute', 4, { a: 0, spread: 1.7 }], [20.5, 'packer', 1, { a: 0 }], [21, 'rush', 16, { a: 0.9, to: 0.2 }], [22, 'netter', 3, { a: 0, spread: 1.2 }], [25, 'piper', 1, { a: 0.7 }], [28, 'rush', 19, { a: 0, form: 'row' }], [33, 'glider', 1, { a: -0.4 }], [35, 'bomb', 3, { a: 0, spread: 1.5, gap: 6 }], [36, 'netter', 1, { a: 0, stop: 46 }], [38, 'packer', 2, { a: 0, spread: 1.6 }], [40, 'glider', 2, { a: 0.3, spread: 1.2, gap: 2.4 }], [41, 'brute', 3, { a: 0, spread: 1.4 }], [43, 'roof', 4, { a: 0.3, spread: 1.4 }], [44, 'packer', 2, { a: 0, spread: 1.6 }], [46, 'bomb', 2, { a: 0, spread: 1.4, gap: 7 }],
   ] },
 ];

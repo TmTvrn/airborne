@@ -19,9 +19,10 @@ export const PARADE = [
     [15, 'floater', 22, { a: 0, spread: 1.9, d: 34, y: 18, gap: 0.5 }], [17, 'gold', 1, { side: 1 }], [18, 'packer', 4, { a: 0, spread: 1.7 }],
   ] },
   { name: 'The very end of the parade', list: [
-    [0.5, 'hush'], [2.5, 'piper', 2, { a: 0, spread: 1.3 }], [3.5, 'brute', 4, { a: 0, spread: 1.6, gap: 0 }], [4, 'packer', 1, { a: 0 }], [11, 'rush', 17, { a: 0.9, to: 0.1 }], [14, 'glider', 3, { a: 0, spread: 1.8, gap: 2 }], [20, 'clear', 5],
-    [21, 'hauler', 2, { a: 0, spread: 1.6, gap: 12 }], [23, 'roof', 2, { a: 0, spread: 1.6 }], [27, 'brute', 3, { a: 0.7, spread: 0.6 }], [29, 'rush', 18, { a: 0, form: 'row' }], [33, 'clear', 7],
-    [34, 'brute', 4, { a: 0, spread: 1.7, gap: 0 }], [34.5, 'packer', 1, { a: 0 }], [35, 'piper', 1, { a: 0 }], [37, 'bomb', 2, { a: 0, spread: 1.5, gap: 7 }], [44, 'digger', 2, { a: 0, spread: 1.8 }], [44.5, 'packer', 2, { a: 0, spread: 1.8 }], [45, 'glider', 2, { a: 0, spread: 1.7, gap: 2 }], [47, 'rush', 17, { a: -0.8, to: 0 }], [48, 'brute', 4, { a: 0.6, spread: 1 }], [49, 'packer', 2, { a: 0.6, spread: 0.6 }], [51, 'glider', 2, { a: 0, spread: 1.8, gap: 2 }], [53, 'rush', 17, { a: 0.9, to: 0.2 }],
+    [0.5, 'hush'], [2.5, 'piper', 2, { a: 0, spread: 1.3 }], [3.5, 'brute', 4, { a: 0, spread: 1.6, gap: 0 }], [4, 'packer', 1, { a: 0 }], [11, 'rush', 17, { a: 0.9, to: 0.1 }], [14, 'glider', 3, { a: 0, spread: 1.8, gap: 2 }], ] },
+  { name: 'And once more, for the ones at the back', list: [
+    [0.8, 'hauler', 2, { a: 0, spread: 1.6, gap: 12 }], [2.8, 'roof', 2, { a: 0, spread: 1.6 }], [6.8, 'brute', 3, { a: 0.7, spread: 0.6 }], [8.8, 'rush', 18, { a: 0, form: 'row' }], [12.8, 'clear', 7],
+    [13.8, 'brute', 4, { a: 0, spread: 1.7, gap: 0 }], [14.3, 'packer', 1, { a: 0 }], [14.8, 'piper', 1, { a: 0 }], [16.8, 'bomb', 2, { a: 0, spread: 1.5, gap: 7 }], [23.8, 'digger', 2, { a: 0, spread: 1.8 }], [24.3, 'packer', 2, { a: 0, spread: 1.8 }], [24.8, 'glider', 2, { a: 0, spread: 1.7, gap: 2 }], [26.8, 'rush', 17, { a: -0.8, to: 0 }], [27.8, 'brute', 4, { a: 0.6, spread: 1 }], [28.8, 'packer', 2, { a: 0.6, spread: 0.6 }], [30.8, 'glider', 2, { a: 0, spread: 1.8, gap: 2 }], [32.8, 'rush', 17, { a: 0.9, to: 0.2 }],
   ] },
 ];
 
@@ -45,5 +46,5 @@ export const KITCHEN = [
   // Not a course any more. The evening is over, and somebody has to pay for it.
   { name: 'The bill', menu: card('Afterwards', 'The bill', 'Everybody pays'), list: [
     [0.8, 'hush'], [1.6, 'gold', 1, { side: 1 }], [2.1, 'gold', 1, { side: -1 }], [2.6, 'gold', 1, { side: 1 }], [3.1, 'gold', 1, { side: -1 }], [3.6, 'gold', 1, { side: 1 }], [4.1, 'gold', 1, { side: -1 }], [4.2, 'hush'], // the dessert trolley has been let go of
-    [7.6, 'piper', 1, { a: 0.2 }], [8.1, 'brute', 4, { a: 0, spread: 1.7, gap: 0 }], [8.4, 'packer', 1, { a: 0 }], [9.6, 'netter', 1, { a: -0.4 }], [11.6, 'dragon', 4, { a: 0, spread: 1.8 }], [14.6, 'bomb', 3, { a: 0, spread: 1.5, gap: 7 }], [15.6, 'packer', 3, { a: 0, spread: 1.7 }], [16.6, 'rush', 22, { a: 0 }], [17.6, 'brute', 4, { a: 0, spread: 1.5 }], [19.6, 'clear', 9], [20.6, 'glider', 3, { a: 0, spread: 1.7, gap: 1.8 }], [21.1, 'floater', 24, { a: 0, spread: 2, d: 36, y: 18, gap: 0.5 }], [22.6, 'brute', 6, { a: 0, spread: 1.8, gap: 0 }], [24.6, 'packer', 4, { a: 0, spread: 1.7 }], [26.6, 'bomb', 2, { a: 0, spread: 1.5, gap: 7 }], [28.6, 'digger', 4, { a: 0, spread: 1.7 }] ] },
+    [7.6, 'piper', 1, { a: 0.2 }], [8.1, 'brute', 4, { a: 0, spread: 1.7, gap: 0 }], [8.4, 'packer', 1, { a: 0 }], [9.6, 'netter', 1, { a: -0.4 }], [11.6, 'dragon', 4, { a: 0, spread: 1.8 }], [14.6, 'bomb', 3, { a: 0, spread: 1.5, gap: 7 }], [15.6, 'packer', 3, { a: 0, spread: 1.7 }], [16.6, 'rush', 22, { a: 0 }], [17.6, 'brute', 3, { a: 0, spread: 1.5 }], [19.6, 'clear', 9], [20.6, 'glider', 3, { a: 0, spread: 1.7, gap: 1.8 }], [21.1, 'floater', 24, { a: 0, spread: 2, d: 36, y: 18, gap: 0.5 }], [22.6, 'brute', 4, { a: 0, spread: 1.8, gap: 0 }], [24.6, 'packer', 4, { a: 0, spread: 1.7 }], [26.6, 'bomb', 2, { a: 0, spread: 1.5, gap: 7 }], [28.6, 'digger', 4, { a: 0, spread: 1.7 }] ] },
 ];

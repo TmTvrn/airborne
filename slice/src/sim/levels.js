@@ -48,7 +48,7 @@ export const LEVELS = [
 export const levelOf = (id) => LEVELS.find((l) => l.id === id) ?? DOORS.find((l) => l.id === id) ?? LEVELS[0];
 
 /** The further in, the less patient they are. Multiplied with the difficulty. A level's own `pace` is how fast its clock runs, its `press` how much harder than the others it has to try: warnings and pauses that much shorter, feet that much faster. `bite` takes its place on Ferocious, and `swap` is every how many squads a `flock` of so many gliders comes from the other side instead of six of them, and with it, in turns, somebody from the `plot`, or a gust. `stout` is how much a boss can take there. */
-export const HEAT = { glade: { warn: 1, speed: 1 }, lantern: { warn: 0.9, speed: 1.15 }, storm: { warn: 0.8, speed: 1.25 }, heart: { warn: 0.86, speed: 1.15 } };
+export const HEAT = { glade: { warn: 1, speed: 1 }, lantern: { warn: 0.9, speed: 1.15 }, storm: { warn: 0.8, speed: 1.25 }, heart: { warn: 1.05, speed: 1.2 } };
 
 /** Difficulty changes time and character, never the rules. `sly`: they feint, shoot twice and mix their teams, see twist() in script.js. `haste` is the clock of the acts, `rest` the pause between two blows of one of them. `heal`: one heart back after every so many acts. `swift`: how much faster whatever they throw flies. `breather`: seconds after a hit in which no other blow may land. `warn` stretches every warning, `crowd` every squad. */
 export const MODES = {

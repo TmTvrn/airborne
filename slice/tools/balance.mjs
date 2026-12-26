@@ -3,6 +3,7 @@
 //   --table   the rows of docs/balance.md, every difficulty and every missing verb
 //   --curve   one short line per level: every attempt from the start, and `4x`: won within four attempts, each from the last checkpoint, as people play
 //             --only proper,ferocious picks the difficulties
+//   --walls   from every checkpoint with full hearts: how often the next one is reached. One act far below the others is a wall. --skill clumsy by default
 //   --field   who stands where: angle by distance, seconds per foe        --pairs   what they did to each other by accident
 //   --first   the first seed, 1 unless told otherwise. Tune on low ones, report on high ones
 //   --acts    where the hits happen, act by act          --check   compare with the target table of GAME.md, exit 1 when one misses
@@ -15,15 +16,15 @@ import { makePilot, SKILL } from '../src/sim/pilot.js';
 import { makeWorld } from '../src/sim/world.js';
 
 const args = process.argv.slice(2), value = (name, or) => (args.includes(name) ? args[args.indexOf(name) + 1] : or);
-const named = args.filter((x, i) => !x.startsWith('--') && !(args[i - 1]?.startsWith('--') && !['--acts', '--check', '--table', '--field', '--pairs', '--curve'].includes(args[i - 1])));
+const named = args.filter((x, i) => !x.startsWith('--') && !(args[i - 1]?.startsWith('--') && !['--acts', '--check', '--table', '--field', '--pairs', '--curve', '--walls'].includes(args[i - 1])));
 const [which = 'all', mode = 'proper'] = named, seeds = Number(value('--seeds', 8)), first = Number(value('--first', 1)), without = value('--without', null), kit = value('--kit', '').split(',').filter(Boolean);
 const camera = new T.PerspectiveCamera(CAMERA.fov, 16 / 9, 0.5, 260); camera.position.set(...CAMERA.at); camera.lookAt(...CAMERA.to); camera.updateMatrixWorld(); frameCamera(camera, 16 / 9);
 
 const ANGLES = [-1.1, -0.6, -0.3, 0, 0.3, 0.6], DISTANCES = [0, 14, 22, 32, 44, 60];
-export function play({ level, skill, seed, mode = 'proper', without = null, kit = [], endless = false, from = 0, defeats = 0, gift = null, limit = 600 }) {
+export function play({ level, skill, seed, mode = 'proper', without = null, kit = [], endless = false, from = 0, defeats = 0, gift = null, one = false, limit = 600 }) {
   const w = makeWorld({ level, seed, mode, kit, endless, from, defeats, gift }), pilot = makePilot({ skill, seed: seed * 7 + 1, without }), input = { x: 0, y: 0 }, by = {}, acts = {}, plugs = { n: 0 }, marks = [0], pairs = {}, field = ANGLES.map(() => DISTANCES.map(() => 0)); let most = 0, height = 0;
   w.start();
-  for (let i = 0; i < limit * 60 && w.state === 'play'; i++) {
+  for (let i = 0; i < limit * 60 && w.state === 'play' && !(one && w.act !== from); i++) {
     pilot(w, input, camera, 1 / 60); w.step(1 / 60, input, camera); most = Math.max(most, w.foes.length); height += w.chain.times;
     if (i % 15 === 0) for (const e of w.foes) if (e.t >= 0 && !e.boss) { const a = ANGLES.findLastIndex((x) => e.a >= x), d = DISTANCES.findLastIndex((x) => e.d >= x); if (a >= 0 && d >= 0) field[a][d] += 0.25; }
     if (w.offer) w.pick(w.offer[0]);
@@ -80,7 +81,14 @@ function curve(l) {
   }
   return out;
 }
-if (import.meta.url === `file://${process.argv[1]}` && args.includes('--curve')) for (const l of chosen()) console.log(curve(l));
+function walls(l) {
+  l.acts.forEach((act, from) => {
+    const runs = Array.from({ length: seeds }, (_, i) => play({ level: l.id, skill: value('--skill', 'clumsy'), seed: first + i, mode, from, one: true }));
+    console.log(`${l.id.padEnd(9)} ${from + 1} ${act.name.slice(0, 30).padEnd(30)} ${String(Math.round(100 * mean(runs, (r) => r.w.state !== 'lost'))).padStart(3)} %  hits ${mean(runs, (r) => r.w.stats.hits).toFixed(1)}  ${Math.round(mean(runs, (r) => r.w.t))} s  ${show(merge(runs.map((r) => r.by)))}`);
+  });
+}
+if (import.meta.url === `file://${process.argv[1]}` && args.includes('--walls')) for (const l of chosen()) walls(l);
+else if (import.meta.url === `file://${process.argv[1]}` && args.includes('--curve')) for (const l of chosen()) console.log(curve(l));
 else if (import.meta.url === `file://${process.argv[1]}` && args.includes('--table')) for (const l of chosen()) console.log(row(l));
 else if (import.meta.url === `file://${process.argv[1]}`) {
   let missed = 0;
