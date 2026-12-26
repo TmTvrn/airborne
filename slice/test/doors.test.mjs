@@ -25,7 +25,7 @@ test('eight doors, two in every place, each opened by a level of that place and 
   assert.equal(DOORS.length, 8); assert.equal(new Set(DOORS.map((d) => d.twist)).size, 8);
   for (const place of ['glade', 'lantern', 'storm', 'heart']) assert.equal(DOORS.filter((d) => d.place === place).length, 2);
   for (const d of DOORS) {
-    assert.ok(d.door && d.rule && d.line && d.idea && d.goals.length === 3 && d.goals[0].id === 'done' && d.acts.length >= 3, d.id); const l = LEVELS.find((x) => x.id === d.after);
+    d.acts.forEach((a) => a.list?.forEach(([at], i, all) => assert.ok(!i || at >= all[i - 1][0], `${d.id}: ${a.name}`))); assert.ok(d.door && d.rule && d.line && d.idea && d.goals.length === 3 && d.goals[0].id === 'done' && d.acts.length >= 3, d.id); const l = LEVELS.find((x) => x.id === d.after);
     assert.equal(l.place, d.place); assert.equal(l.n, d.n); assert.ok(!LEVELS.some((x) => x.id === d.id)); assert.equal(levelOf(d.id), d); assert.ok(TWISTS[d.twist]);
   }
 });

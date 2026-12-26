@@ -41,7 +41,7 @@ Eight evenings that change a rule instead of a number. They are in `src/sim/door
 Ten courses are one round, always in the same rhythm: two light dishes, a chef's surprise, three that mean it, another surprise, a heavy one, the dessert trolley, a guest of honor.
 There are twelve dishes, each a small scene (a soufflé that collapses, a salad tossed by the wind, a roast that marches past). None comes twice in a round before all others have been on the table.
 Once the second round means it there are two dishes on one plate. A surprise is a scene from behind a side door with its rule, for one course. Match Point stays at home.
-From course 21 on they fight as on Ferocious. From course 31 on nobody gives hearts back and after every second course one is gone for good: last orders.
+From course 21 on they fight as on Ferocious. From course 26 on nobody gives hearts back and after every second course one is gone for good: last orders.
 
 Seven pairs of snacks do something together (`COMBOS` in `src/sim/kit.js`), and every snack is in at least one of them.
 

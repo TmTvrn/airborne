@@ -21,7 +21,7 @@ export const ACTS = [
   { name: 'Two of them', list: [ // when they meet, it is one
     [0.6, 'snowball', 10, { a: -0.9 }], [0.8, 'snowball', 10, { a: 0.9 }], [6, 'brute', 3, { a: 0.1, spread: 1.2 }], [11, 'rush', 8, { a: 0, form: 'row' }], [14, 'clear', 7], [15, 'floater', 8, { a: -0.3, spread: 1.2, d: 34, y: 14, gap: 0.5 }], [16, 'rush', 10, { a: -0.5, form: 'row', hold: 40, wait: 7 }], [17, 'snowball', 12, { a: 0.7 }], [21, 'ram', 1, { a: -0.2 }], [22, 'glider', 2, { a: 0, spread: 1.5 }]] },
   { name: 'Avalanche', list: [
-    [0.4, 'hush'], [1.4, 'rush', 7, { a: 0.6, form: 'row', hold: 44, wait: 9 }], [2, 'brute', 5, { a: 0, spread: 1.7, stop: 30 }], [3, 'snowball', 20, { a: -0.9 }], [16, 'clear', 9], [17, 'packer', 3, { a: 0, spread: 1.4 }], [18, 'snowball', 13, { a: 0.9 }], [19, 'snowball', 10, { a: -0.9 }], [25, 'roof', 4, { a: 0.1, spread: 1.4 }], [28, 'rush', 12, { a: 0, form: 'row' }], [29, 'snowball', 8, { a: 0.9 }], [32, 'brute', 3, { a: 0, spread: 1.4 }]] },
+    [0.4, 'hush'], [1.4, 'rush', 7, { a: 0.6, form: 'row', hold: 44, wait: 9 }], [2, 'brute', 4, { a: 0, spread: 1.7, stop: 32 }], [3, 'snowball', 20, { a: -0.9 }], [16, 'clear', 9], [21, 'packer', 2, { a: 0, spread: 1.4 }], [21, 'snowball', 13, { a: 0.9 }], [21, 'snowball', 10, { a: -0.9 }], [27, 'roof', 3, { a: 0.1, spread: 1.4 }], [28, 'rush', 12, { a: 0, form: 'row' }], [29, 'snowball', 8, { a: 0.9 }], [32, 'brute', 3, { a: 0, spread: 1.4 }]] },
 ];
 
 export function make(g) {

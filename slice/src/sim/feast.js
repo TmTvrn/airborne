@@ -9,7 +9,7 @@ import { GUESTS } from './boss/index.js';
 import { floor, makeRandom, max, min } from '../core/math.js';
 import { TWISTS } from './house.js';
 
-export const LATE = 20, CLOSING = 30; // from here on hearts come back only after every fourth course, and everybody hurries · not at all, and there is one less of them after every second course
+export const LATE = 20, CLOSING = 25; // from here on hearts come back only after every fourth course, and everybody hurries · not at all, and there is one less of them after every second course
 const BY = 10, SURPRISES = [2, 6], TROLLEY = 8; // of every ten
 const FIRST = 1.15, GROW = 0.13, STEEP = 0.03; // how much is on the first plate · more on every course · and that again, squared, once the first guest of honor has left
 
