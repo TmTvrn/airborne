@@ -117,5 +117,8 @@ test('the feast cooks the same course for the same day, starts small and never r
   for (let n = 0; n < 60; n++) course(n, 3).list.forEach(([at, what], i, all) => { assert.ok(KIND[what] || ['rush', 'bomb', 'clear'].includes(what)); assert.ok(!i || at >= all[i - 1][0]); });
   const w = makeWorld({ seed: 3, endless: true }); w.start();
   for (let i = 0; i < 60 * 60 && w.act < 2; i++) { w.foes.length = w.throws.length = 0; w.step(1 / 60, { x: 0, y: 0 }, camera); }
+  assert.equal(w.act, 1); assert.equal(w.offer.length, 3); w.pick('nothing'); assert.ok(w.offer);
+  const id = w.offer[1]; w.pick(id); assert.equal(w.offer, null); assert.deepEqual(w.kit, [id]);
+  for (let i = 0; i < 60 * 9 && w.act < 2; i++) w.step(1 / 60, { x: 0, y: 0 }, camera);
   assert.equal(w.act, 2); assert.equal(w.state, 'play');
 });

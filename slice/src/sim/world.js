@@ -13,6 +13,7 @@
 // world.throws     what they shoot: { p, v, r, bomb, net, dirt, back, kind, by }
 // world.splats     goop on the ground: { p, r, t }
 // world.nose       { base, bend, tip, aim, charge, fired, kick, suck, wet, dry, spray, locked: the foe under the pointer, swat: the thrown thing under it, gulps: [{ u 1..0, kind }] }
+// world.offer      in the feast after every second course: three snack ids. The clock stands until pick(id)
 //
 // The parts: foes.js who comes and what they do · nose.js the four verbs · blows.js hits, score, chain · belly.js the Return
 //            script.js acts, wind, checkpoints, goals · levels.js the program · feast.js courses without end
@@ -40,7 +41,7 @@ export function makeWorld({ seed = 1, level = 'rim', kit = [], mode = 'proper', 
   w.tell = (type, more) => w.events.push({ type, ...more });
   w.has = (id) => w.kit.includes(id);
   const rest = () => Object.assign(w, {
-    t: 0, act: start.act, actT: 0, next: 0, rest: 0, health: w.maxHealth, shake: 0, stop: 0, hurt: 0, mercy: 0, calm: 0, plug: 0, gust: 0, wind: { x: 0, z: 0 }, boss: null, due: [],
+    t: 0, act: start.act, actT: 0, next: 0, rest: 0, health: w.maxHealth, shake: 0, stop: 0, hurt: 0, mercy: 0, calm: 0, plug: 0, gust: 0, wind: { x: 0, z: 0 }, boss: null, offer: null, due: [],
     foes: [], shots: [], throws: [], splats: [], passengers: [], events: [], stats: structuredClone(start.stats ?? stats()), score: start.score ?? 0, crumbs: 0, goals: [], returnHits: 0,
     belly: { list: [], max: 6, ready: false }, chain: { n: 0, t: 0, verb: null },
   });

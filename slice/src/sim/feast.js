@@ -28,7 +28,7 @@ const HELPINGS = 3, SECONDS = 9; // a course comes in three helpings, one entry 
 export function course(n, seed = 1) {
   const rnd = makeRandom(seed * 131 + n * 7919), open = Object.keys(PANTRY).filter((k) => PANTRY[k].from <= n), pick = (list) => list[floor(rnd(list.length * 0.9999))];
   const [name, leads] = pick(DISHES.filter(([, need]) => need.every((k) => open.includes(k)))), list = [];
-  const budget = 9 + n * 2.4 + 0.2 * max(0, n - 15) ** 2; // from course 15 on nobody is meant to get away
+  const budget = 9 + n * 2.8 + 0.3 * max(0, n - 12) ** 2; // from course 13 on nobody is meant to get away
   let side = rnd() < 0.5 ? -1 : 1, at = 0.6;
   for (let h = 0; h < HELPINGS; h++) {
     let left = (budget * (0.7 + h * 0.3)) / HELPINGS;

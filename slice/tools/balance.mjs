@@ -17,7 +17,7 @@ export function play({ level, skill, seed, mode = 'proper', without = null, kit 
   const w = makeWorld({ level, seed, mode, kit, endless }), pilot = makePilot({ skill, seed: seed * 7 + 1, without }), input = { x: 0, y: 0 }, by = {}, acts = {}, plugs = { n: 0 }; let gulps = 0, most = 0;
   w.start();
   for (let i = 0; i < limit * 60 && w.state === 'play'; i++) {
-    pilot(w, input, camera, 1 / 60); w.step(1 / 60, input, camera); most = Math.max(most, w.foes.length);
+    pilot(w, input, camera, 1 / 60); w.step(1 / 60, input, camera); most = Math.max(most, w.foes.length); if (w.offer) w.pick(w.offer[0]);
     for (const e of w.events.splice(0)) { if (e.type === 'ouch') { const k = e.by.kind ?? (e.by.bomb ? 'bomb' : '?'); by[k] = (by[k] ?? 0) + 1; acts[w.act + 1] = (acts[w.act + 1] ?? 0) + 1; } if (e.type === 'plug') plugs.n++; }
   }
   return { w, by, acts, plugs: plugs.n, most, won: w.state === 'won', stuck: w.state === 'play' };

@@ -8,6 +8,7 @@ import { APPROACH, FAR, HALF } from '../core/config.js';
 import { clamp, floor, max, min, mix } from '../core/math.js';
 import { BREATH } from './acts.js';
 import { course, hurry } from './feast.js';
+import { SNACKS } from './kit.js';
 
 /** What a score is worth in the pantry, won or lost: about one snack for every level. */
 export const crumbsOf = (score) => floor(score / 900);
@@ -55,6 +56,7 @@ export function makeScript(g) {
 
   function script(dt) {
     wind(dt);
+    if (w.offer) return; // the next course waits for the guest
     if (w.rest > 0) { w.rest -= dt; if (w.rest <= 0) { w.act++; open(); save(); } return; }
     w.actT += dt * g.mode.pace; const { list } = act, due = () => list[w.next];
     while (due() && w.actT >= due()[0]) {
@@ -66,8 +68,15 @@ export function makeScript(g) {
     if (due()) { if (!(w.next && list[w.next - 1][1] === 'hush')) w.actT = max(w.actT, due()[0] - 0.5); } // never an empty stage unless it is meant
     else if (w.throws.length === 0) finish();
   }
+  /** Three snacks the guest does not have yet. Null once the pantry is empty. */
+  function tray() {
+    const left = SNACKS.map((s) => s.id).filter((id) => !w.has(id)), out = [];
+    while (left.length && out.length < 3) out.push(left.splice(floor(rnd(left.length * 0.9999)), 1)[0]);
+    return out.length ? out : null;
+  }
+  w.pick = (id) => { if (w.offer?.includes(id)) { w.kit.push(id); w.offer = null; } };
   function finish() {
-    if (w.endless || w.act + 1 < g.acts.length) { w.rest = BREATH; gust = null; if (g.mode.heal || (w.endless && w.act % 2)) w.health = min(w.maxHealth, w.health + 1); tell('breath', { act: w.act }); return; }
+    if (w.endless || w.act + 1 < g.acts.length) { w.rest = BREATH; gust = null; if (g.mode.heal || (w.endless && w.act % 2)) w.health = min(w.maxHealth, w.health + 1); tell('breath', { act: w.act }); if (w.endless && w.act % 2) w.offer = tray(); return; }
     w.state = 'won'; w.stats.time = w.t; w.crumbs = crumbsOf(w.score);
     w.goals = w.level.goals.filter((x) => x.test(w.stats, w)).map((x) => x.id);
     for (const id of w.goals) tell('goal', { id }); tell('won');
