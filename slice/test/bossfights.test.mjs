@@ -71,7 +71,7 @@ test('the double: its goop goes down your nose and back at it, a full ball stops
 test('the last breath ends with a full ball, or with three hiccups', () => {
   for (const [by, n, times] of [['goop', 11, 1], ['return', 14, 1], ['snipe', 6, 3]]) {
     const { w, e, until, count } = meet('double', 2); until(() => !e.limp); e.parts.slice(0, 3).forEach((x) => w.harm(x, 900, 'return')); w.harm(e.parts[3], 100, 'return'); assert.equal(e.final, 1); assert.equal(count('bossDown'), 0);
-    until(() => e.inhale > .8); for (let i = 0; i < times; i++) { assert.ok(!e.dead); w.harm(e.parts[4], n, by); } assert.ok(e.dead, by); assert.equal(w.boss.hp, 0); assert.ok(until(() => w.state === 'won', {}, null, 5));
+    until(() => e.breath > 1); w.harm(e.parts[4], n, by); assert.ok(!e.dead, 'too early'); until(() => e.breath > 2.3); for (let i = 0; i < times; i++) { assert.ok(!e.dead); w.harm(e.parts[4], n, by); } assert.ok(e.dead, by); assert.equal(w.boss.hp, 0); assert.ok(until(() => w.state === 'won', {}, null, 5));
   }
 });
 test('a Return reaches a boss through closed doors', () => {

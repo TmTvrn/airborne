@@ -24,7 +24,8 @@ export function play({ level, skill, seed, mode = 'proper', without = null, kit 
     pilot(w, input, camera, 1 / 60); w.step(1 / 60, input, camera); most = Math.max(most, w.foes.length); height += w.chain.times;
     if (i % 15 === 0) for (const e of w.foes) if (e.t >= 0 && !e.boss) { const a = ANGLES.findLastIndex((x) => e.a >= x), d = DISTANCES.findLastIndex((x) => e.d >= x); if (a >= 0 && d >= 0) field[a][d] += 0.25; }
     if (w.offer) w.pick(w.offer[0]);
-    for (const e of w.events.splice(0)) { if (e.type === 'ouch') { const k = e.by.kind ?? (e.by.bomb ? 'bomb' : '?'); by[k] = (by[k] ?? 0) + 1; acts[w.act + 1] = (acts[w.act + 1] ?? 0) + 1; } if (e.type === 'plug') plugs.n++; if (e.type === 'mishap') { const k = `${e.a} > ${e.foe.kind} (${e.how})`; pairs[k] = (pairs[k] ?? 0) + 1; } if (e.type === 'phase') marks.push(w.t); }
+    for (const e of w.events.splice(0)) { if (e.type === 'ouch') { const k = e.by.kind ?? (e.by.bomb ? 'bomb' : '?'); by[k] = (by[k] ?? 0) + 1; acts[w.act + 1] = (acts[w.act + 1] ?? 0) + 1; } if (e.type === 'plug') plugs.n++; if (e.type === 'mishap') { const k = `${e.a} > ${e.b} (${e.how})`; pairs[k] = (pairs[k] ?? 0) + 1; }
+      if (e.type === 'ward' && e.on) { const k = `piper > ${e.foe.kind} (tune)`; pairs[k] = (pairs[k] ?? 0) + 1; } if (e.type === 'phase') marks.push(w.t); }
   }
   return { w, by, acts, pairs, field, times: height / (w.t * 60), plugs: plugs.n, marks, most, won: w.state === 'won', stuck: w.state === 'play' };
 }

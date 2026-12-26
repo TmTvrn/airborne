@@ -8,7 +8,7 @@
 //   first class       floaters coming down over somebody big ride along (foe.ride) and get off right in front of your nose
 //   the rest          bombs do not ask who is under them, music does something to everybody
 //
-// Everyone is told as { type: 'mishap', how: 'crash'|'net'|'timber'|'leaf'|'hole'|'lunch'|'ride'|'bomb'|'tune', a: kind that did it, foe: whom it happened to, p }.
+// Everyone is told as { type: 'mishap', how: 'crash'|'net'|'timber'|'leaf'|'hole'|'lunch'|'ride'|'bomb'|'tune', a: kind that did it, b: kind it happened to, foe, p }.
 // What falls is in world.throws with junk: the kind it came from, and back: true, because it is no danger to you.
 import { FAR, HALF, KIND } from '../core/config.js';
 import { V, abs, atan2, clamp, cos, hypot, max, min, sin } from '../core/math.js';
@@ -19,7 +19,7 @@ const TANGLED = 2.4, SEATS = 2; // seconds under a net · passengers on one back
 export function makeMishaps(g) {
   const { w, rnd } = g, { tell } = w;
   const big = (e) => KIND[e.kind].size > 2 && !g.flies(e) && !e.boss, ground = (e) => !g.flies(e) && !e.boss && e.s !== 'under';
-  const tellAll = (how, a, foe) => { w.stats.mishaps++; tell('mishap', { how, a, foe, p: foe.p.clone() }); };
+  const tellAll = (how, a, foe) => { w.stats.mishaps++; tell('mishap', { how, a, b: foe.kind, foe, p: foe.p.clone() }); };
   const near = (p, r) => w.foes.filter((e) => g.here(e) && !e.boss && !e.pull && !e.gold && hypot(e.p.x - p.x, e.p.z - p.z) < r + KIND[e.kind].size * 0.6);
   /** Stands there and thinks about it. Whatever was being aimed is forgotten. */
   function stun(e, seconds) { e.wind = 0; e.timer = min(e.timer, 0); if (e.s === 'tell') e.s = 'in'; if (g.flies(e)) { if (e.kind === 'glider') g.kill(e, 'mishap'); else e.blind = max(e.blind, seconds); } else e.daze = max(e.daze, seconds); }
@@ -30,7 +30,7 @@ export function makeMishaps(g) {
   function snag(x) { w.throws.push({ p: x.p.clone(), v: V(), g: 22, t: 0.4, hp: 1, back: true, junk: 'netter', net: true, r: x.r, reach: x.grand ? 15 : 5 }); }
   /** One moment of a fall. In the air it takes along whoever is right below. */
   function fallOn(x) {
-    if (x.p.y > 2) { const e = near(x.p, 0.6).find((o) => g.flies(o) && abs(o.p.y - x.p.y) < 2.5 && o.p.y > 3); if (!e) return; land(x, [e]); if (x.net) return; } else land(x, near(x.p, x.reach).filter((o) => o.p.y < 8));
+    if (x.p.y > 2) { const e = near(x.p, 2.4).find((o) => g.flies(o) && abs(o.p.y - x.p.y) < 3 && o.p.y > 3); if (!e) return; land(x, [e]); if (x.net) return; } else land(x, near(x.p, x.reach).filter((o) => o.p.y < 8));
     x.dead = true;
   }
   function land(x, hit) {
@@ -68,7 +68,7 @@ export function makeMishaps(g) {
   /** Somebody big right below? Then nobody walks. */
   function board(e) {
     const o = w.foes.find((o) => big(o) && g.here(o) && o.kind !== 'digger' && o.d > 19 && !(o.sunk > 0) && hypot(o.p.x - e.p.x, o.p.z - e.p.z) < 4.2 && w.foes.filter((r) => r.ride === o).length < SEATS);
-    if (!o) return; e.kind = 'runner'; e.sail = false; e.ride = o; e.seat = w.foes.filter((r) => r.ride === o && r !== e).length ? 1 : -1; e.s = 'in'; tellAll('ride', o.kind, e);
+    if (!o) return; tellAll('ride', o.kind, e); e.kind = 'runner'; e.sail = false; e.ride = o; e.seat = w.foes.filter((r) => r.ride === o && r !== e).length ? 1 : -1; e.s = 'in';
   }
   /** On somebody's back. It ends with a jump, or with the back. */
   function ride(e) {

@@ -22,7 +22,7 @@ export const PHASES = [
 ];
 const SPOTS = [[5, 4.2, -3], [5, 4.2, 3], [4.6, 7.4, -3.2], [4.6, 7.4, 3.2]];
 const PLAN = [['goop', 'look', 'goop', 'snipe'], ['inhale', 'goop', 'snipe', 'goop'], ['goop', 'snipe', 'inhale', 'goop', 'return']];
-const REST = [2, 0.8, 0.7], LOOK = [2.8, 2.4, 0], BREATHE = 3.2, DEEP = 7;
+const REST = [2, 0.8, 0.7], LOOK = [2.8, 2.4, 0], BREATHE = 3.2, DEEP = 7, BIG = 2.2;
 
 export function make(g, { at, part, spill }) {
   const { w, rnd } = g, { tell } = w, nose = (e) => e.parts.find((x) => x.id === 'nose'), ports = (e) => e.parts.filter((x) => x.id !== 'nose');
@@ -93,7 +93,8 @@ export function make(g, { at, part, spill }) {
   function takes(e, x, n, by) {
     if (e.final) {
       const p = ports(e).find((o) => !o.dead), end = () => { tell('choke', { foe: e, p: nose(e).p.clone() }); if (x === p) return 999; g.struck(p, 999, 'return'); return 0; };
-      if (x === p && n >= 900) return n; if (by === 'goop' ? n > 10.5 : by === 'return') return end();
+      if (x === p && n >= 900) return n; if (e.breath < BIG) return 0; // it has to be really full first, and everybody has to see it
+      if (by === 'goop' ? n > 10.5 : by === 'return') return end();
       if (by === 'snipe') { tell('hiccup', { foe: e, p: x.p.clone() }); e.dizzy = 0.8; if (++e.hiccups >= 3) return end(); return x === p ? min(5, x.hp - 1) : 0.001; }
       return x === p ? n * 0.5 : 0;
     }
