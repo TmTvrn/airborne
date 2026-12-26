@@ -21,7 +21,7 @@ const stripe = (j) => (j % 12 < 3 ? saffron : j % 12 < 5 ? leather : '#345264');
 const bump = (x) => exp(-x * x);
 
 export function makeBellows(root, cloth) {
-  const curve = new T.QuadraticBezierCurve3(),
+  const curve = { v0: null, v1: null, v2: null },
     center = V(),
     tangent = V(),
     top = V(),
@@ -73,19 +73,34 @@ export function makeBellows(root, cloth) {
     }
   }
   const xyz = new T.Float32BufferAttribute(vertices, 3).setUsage(T.DynamicDrawUsage);
-  const meshes = lists.map((faces, i) => {
+  // Both skins share one set of normals. They come from the neighbours in the grid, which costs a tenth of asking every face.
+  const normal = new T.BufferAttribute(new Float32Array(vertices.length), 3).setUsage(T.DynamicDrawUsage);
+  function shade() {
+    const v = xyz.array, out = normal.array;
+    for (let j = 0; j <= rows; j++) for (let i = 0; i < sides; i++) {
+      const k = (j * sides + i) * 3, a = (j * sides + (i + 1) % sides) * 3, b = (j * sides + (i + sides - 1) % sides) * 3, c = j < rows ? k + sides * 3 : k, d = j ? k - sides * 3 : k;
+      const ax = v[a] - v[b], ay = v[a + 1] - v[b + 1], az = v[a + 2] - v[b + 2], bx = v[c] - v[d], by = v[c + 1] - v[d + 1], bz = v[c + 2] - v[d + 2];
+      const x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx, len = Math.sqrt(x * x + y * y + z * z) || 1;
+      out[k] = x / len; out[k + 1] = y / len; out[k + 2] = z / len;
+    }
+    normal.needsUpdate = true;
+  }
+  const bands = Array.from({ length: rows + 1 }, (_, j) => windows.find(([a, b]) => j >= a && j <= b) ?? null);
+  lists.forEach((faces, i) => {
     const geo = new T.BufferGeometry();
     geo.setAttribute('position', xyz);
     geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
     geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+    geo.setAttribute('normal', normal);
     geo.setIndex(faces);
     const m = new T.Mesh(geo, i ? pane : fabric);
     m.name = i ? 'Window glass' : 'Bellows';
     m.castShadow = !i;
     m.frustumCulled = false;
     root.add(m);
-    return geo;
   });
+  // Reading a color from its name every time is slow, there are only a dozen of them.
+  const known = new Map(), paint = (name) => { if (!known.has(name)) known.set(name, new T.Color(name)); return known.get(name); };
   function balls(n, glow, facets = 12) {
     const pool = new T.InstancedMesh(
       new T.SphereGeometry(1, facets, Math.floor((facets * 2) / 3)),
@@ -106,7 +121,7 @@ export function makeBellows(root, cloth) {
         tmp.scale.setScalar(radius);
         tmp.updateMatrix();
         pool.setMatrixAt(pool.count, tmp.matrix);
-        pool.setColorAt(pool.count++, tint.set(color));
+        pool.setColorAt(pool.count++, paint(color));
       },
       finish() {
         pool.instanceMatrix.needsUpdate = true;
@@ -118,8 +133,10 @@ export function makeBellows(root, cloth) {
     light = balls(12, true),
     knots = balls(144, false, 6);
   function frame(u) {
-    curve.getPoint(u, center);
-    curve.getTangent(u, tangent);
+    // Written out, because the ready-made version leaves three vectors behind on every call.
+    const { v0, v1, v2 } = curve, a = (1 - u) ** 2, b = 2 * u * (1 - u), c = u * u;
+    center.set(a * v0.x + b * v1.x + c * v2.x, a * v0.y + b * v1.y + c * v2.y, a * v0.z + b * v1.z + c * v2.z);
+    tangent.set((1 - u) * (v1.x - v0.x) + u * (v2.x - v1.x), (1 - u) * (v1.y - v0.y) + u * (v2.y - v1.y), (1 - u) * (v1.z - v0.z) + u * (v2.z - v1.z)).normalize();
     side.crossVectors(tangent, UP).normalize();
     top.crossVectors(side, tangent);
   }
@@ -157,7 +174,7 @@ export function makeBellows(root, cloth) {
       for (const g of n.gulps) swell = Math.max(swell, 0.63 * bump((u - g.u) / 0.095));
       const lip = ease(clamp((u - 0.83) / 0.17));
       const ripple = n.spray ? 0.08 * sin(t * 30 - u * 24) : 0.06 * n.suck * sin(t * 22 + u * 28);
-      const band = windows.find(([a, b]) => j >= a && j <= b);
+      const band = bands[j];
       const edge = band && Math.min(j - band[0], band[1] - j);
       const hoop = edge === 0;
       const fold = j < 8 || (j > 56 && j < 62) ? 0.097 * cos((j * PI) / 2) : 0;
@@ -181,7 +198,7 @@ export function makeBellows(root, cloth) {
       }
     }
     xyz.needsUpdate = true;
-    for (const geo of meshes) geo.computeVertexNormals();
+    shade();
     if (power > 0) {
       frame(Math.min(1, lump));
       if (strain) frame(Math.min(0.9, lump));

@@ -24,7 +24,7 @@ export function makeNotes(batch) {
       for (const n of all) {
         if (n.age >= n.life) continue; n.age += dt; if (n.age < 0) continue; const u = clamp(n.age / n.life);
         if (n.fall) { n.fall += dt * 34; n.p.y -= n.fall * dt; if (n.p.y < 0.3) { n.p.y = 0.3; n.fall *= -0.4; } } else if (n.to && !n.to.dead) { n.p.lerpVectors(n.from, n.to.p, u); n.p.y += 4 * sin(Math.PI * u); } else { n.p.copy(n.from); n.p.y += 4.5 * u; n.p.z += n.side * u; n.p.x += sin(n.age * 5 + n.side) * 0.5; }
-        const s = 0.95 * Math.min(1, u * 7) * Math.min(1, (1 - u) * 4); put(n.p, s, s, s, COLORS[(n.side * 7 & 3) % 3], null, cos(w.t * 3 + n.side) * 0.9);
+        const s = 1.9 * Math.min(1, u * 7) * Math.min(1, (1 - u) * 4); put(n.p, s, s, s, COLORS[(n.side * 7 & 3) % 3], null, cos(w.t * 3 + n.side) * 0.9);
       }
     },
   };

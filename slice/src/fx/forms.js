@@ -5,7 +5,9 @@ import { RED, YOU } from '../core/config.js';
 import { PI, UP, V, cos, sin, sqrt } from '../core/math.js';
 
 export function batches(scene) {
-  const all = [], color = new T.Color(), stamp = new T.Object3D();
+  const all = [], known = new Map(), stamp = new T.Object3D();
+  // Reading a color from its name for every drop is slow, there are only a few of them.
+  const color = (tint) => { if (tint.isColor) return tint; if (!known.has(tint)) known.set(tint,new T.Color(tint)); return known.get(tint); };
   function batch(name, capacity, geo, material) {
     const mesh = new T.InstancedMesh(geo, material, capacity);
     mesh.count = 0;
@@ -22,7 +24,7 @@ export function batches(scene) {
       else stamp.quaternion.identity();
       if (roll) stamp.rotateY(roll);
       stamp.updateMatrix();
-      if (tint != null) mesh.setColorAt(mesh.count, color.set(tint));
+      if (tint != null) mesh.setColorAt(mesh.count, color(tint));
       mesh.setMatrixAt(mesh.count++, stamp.matrix);
     };
   }
