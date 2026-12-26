@@ -4,7 +4,7 @@
 import { FAR, KIND } from '../core/config.js';
 import { V, cos, hypot, max, min, sin } from '../core/math.js';
 
-const GRAVITY = 34, HOPS = 4;
+const GRAVITY = 34, HOPS = 4, KNOCKS = 5; // jumps from the ground, people one passenger can knock over
 export function makeBelly(g) {
   const { w, rnd } = g, { tell } = w; let ids = 0;
   const enough = () => (w.has('dough') ? 2 : 3);
@@ -42,7 +42,7 @@ export function makeBelly(g) {
   function burst(p, riders) {
     g.splash(p, 1, 'return', 8.8, 14); w.shake = 1; w.stop = max(w.stop, 0.09);
     riders.forEach((kind, i) => {
-      const a = (i / riders.length) * Math.PI * 2, x = { id: ++ids, kind, p: V(p.x + cos(a) * 1.5, max(2, p.y + 1), p.z + sin(a) * 1.5), v: V(), t: 0, hops: 0, spin: rnd(6, 12), seen: new Set(), aim: 0, dead: false };
+      const a = (i / riders.length) * Math.PI * 2, x = { id: ++ids, kind, p: V(p.x + cos(a) * 1.5, max(2, p.y + 1), p.z + sin(a) * 1.5), v: V(), t: 0, hops: 0, knocks: 0, spin: rnd(6, 12), seen: new Set(), aim: 0, dead: false };
       w.passengers.push(x); hop(x);
     });
     tell('return', { p: p.clone(), n: riders.length, burst: true });
@@ -54,12 +54,13 @@ export function makeBelly(g) {
       x.t += dt; x.v.y -= GRAVITY * dt; x.p.addScaledVector(x.v, dt);
       for (const e of [...w.foes]) {
         if (!g.here(e) || x.seen.has(e.id) || x.p.distanceTo(e.p) > KIND[e.kind].size + 1.9) continue;
-        x.seen.add(e.id); const before = e.hp; g.harm(e, 6, 'return');
+        x.seen.add(e.id); x.knocks++; const before = e.hp; g.harm(e, 6, 'return');
         if (e.dead || e.hp < before) { if (!e.dead) count(e); w.stop = max(w.stop, 0.028); w.shake = max(w.shake, 0.22); }
-        tell('passenger', { p: x.p.clone(), kind: x.kind, foe: e, who: x }); hop(x); break;
+        tell('passenger', { p: x.p.clone(), kind: x.kind, foe: e, who: x }); if (x.knocks >= KNOCKS) { x.dead = true; tell('home', { p: x.p.clone(), who: x }); } else hop(x); break;
       }
       for (const s of w.throws) if (!s.dead && !s.back && s.p.distanceTo(x.p) < s.r + 1.6) g.swat(s);
       if (x.p.y < 1.6 && x.v.y < 0) { x.p.y = 1.6; if (x.hops > HOPS) x.dead = true; else { tell('passenger', { p: x.p.clone(), kind: x.kind, foe: null, who: x }); hop(x); } }
+      if (x.dead) continue;
       if (x.t > 4.5 || x.p.x > 74 || x.p.x < -4) x.dead = true;
     }
   }

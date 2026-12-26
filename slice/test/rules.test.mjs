@@ -101,7 +101,7 @@ test('every snack changes the world it is packed for', () => {
     if (how === 'dry') { foes.forEach((e) => { e.d = 14; }); w.nose.wet = .01; run(.3, { acid: true }, { p: foes[2].p.clone().setY(30) }); }
     if (how === 'swat') { w.foes.length = 0; const e = w.spawn('packer', { a: 0, d: 30, stop: 30 }); while (!w.throws.length) run(.1); run(2, { acid: true }, w.throws[0]); return [Math.round(e.hp)]; }
     if (how === 'goop') { run(1, { goop: true }, foes[2]); run(9); }
-    if (how === 'belly') { w.nose.wet = .5; foes[0].d = 14; foes[1].d = 14; foes.slice(2).forEach((e) => { e.d = 40; }); run(1.2, { suck: true }, foes[1]); return [w.belly.ready]; }
+    if (how === 'belly') { w.nose.wet = .5; foes[0].d = 14; foes[1].d = 14; w.foes.length = 2; run(1.2, { suck: true }, foes[1]); return [w.belly.ready]; }
     if (how === 'stone') { w.foes.length = 0; w.spawn('packer', { a: 0, d: 30, stop: 30 }); while (!w.throws.length) run(.1); run(2, { suck: true }, { p: w.throws[0].p.clone().set(20, 6, 0) }); return [w.health]; }
     if (how === 'hit') { feed(w, 3); foes[2].d = 9; foes[2].daze = 0; run(2.5); return [w.health]; }
     if (how === 'soda') { w.health = 2; feed(w, 3); run(1.1, { goop: true }, foes[2]); run(3); return [w.health]; }
