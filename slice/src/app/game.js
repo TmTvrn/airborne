@@ -126,6 +126,8 @@ export function makeGame({ root, view, sound, save, makeUi, quality, input: hand
       aside = { world, run, stack, data: held }; run = null; streak.on({ type: 'start' }); sound.wake(); if (!still) sew(Infinity);
       practice = makePractice({ level: aside.run ? world.level.id : 'rim', kit: [] }); world = practice.world; world.start(); over = 0; show(['play']);
     },
+    /** The key for it opens and closes the card. */
+    toggle() { if (top() === 'pause') { noise('back'); go.resume(); } else go.pause(); },
     pause(on = true) { if (practice && on) return leave(); if (on && playing() && world.state === 'play') open('pause', held = { title: run.feast ? 'Midnight Feast' : `${world.level.name} · ${world.level.acts[world.act].name}`, mark: !!run.mark?.act }); else if (!on && top() === 'pause') go.resume(); },
     after: {
       next() { if (after.story) tell(after.story, () => (after.next ? branch(after.next.id) : show(['title', 'credits']))); else if (after.next) { branch(after.next.id); go.look(after.next.id); } else branch(); },
@@ -139,7 +141,7 @@ export function makeGame({ root, view, sound, save, makeUi, quality, input: hand
     set(name, value) { keep(campaign.setSetting(state, name, value)); if (name === 'fullscreen') screen.set(value); if (name === 'quality') quality.apply(); if (name === 'master' || name === 'effects') noise('count'); },
     bind: (action, slot, code) => keep(campaign.bind(state, action, slot, code)),
     unbind: () => keep(campaign.setSetting(state, 'keys', campaign.KEYS)),
-    mute() { keep(campaign.setSetting(state, 'muted', !state.settings.muted)); if (!sound.volumes) sound.toggle(); if (playing()) ui.say(state.settings.muted ? 'Sound off' : 'Sound on', 0.8); },
+    mute() { keep(campaign.setSetting(state, 'muted', !state.settings.muted)); if (!sound.volumes) sound.toggle(); const words = state.settings.muted ? 'Sound off' : 'Sound on'; if (playing()) ui.say(words, 0.8); else ui.note(words); },
     back() {
       if (top() === 'title') return;
       if (top() === 'map') return go.title();
@@ -215,8 +217,10 @@ export function makeGame({ root, view, sound, save, makeUi, quality, input: hand
     sound.draw(world, dt);
   }
 
-  addEventListener('blur', () => go.pause());
-  document.addEventListener('visibilitychange', () => { if (document.hidden) go.pause(); });
+  // Whoever looks away gets a pause. The practice corner can wait by itself, nobody there means it.
+  const away = () => { if (practice) hands.release(); else go.pause(); };
+  addEventListener('blur', away);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) away(); });
   addEventListener('pointerdown', () => { sound.wake(); if (state.settings.fullscreen) screen.set(true); });
   addEventListener('keydown', () => sound.wake());
   addEventListener('pagehide', () => bank());

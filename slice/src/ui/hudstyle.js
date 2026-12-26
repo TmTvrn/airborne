@@ -6,6 +6,8 @@ import { sightStyle } from './sight.js';
 
 export const hudStyle = `${sightStyle}${chainStyle}${bossStyle}${headingStyle}
 #hud { font:700 max(.95em,14px)/1.1 Georgia,serif; text-shadow:0 .1em .12em #16051b }
+#hud.held { visibility:hidden }
+#hud.held * { animation-play-state:paused!important }
 #hud .patch { position:absolute }
 #hud .vitals { top:1.25em; left:1.25em; min-width:12.6em }
 #hud .charge { bottom:1.25em; right:1.25em }

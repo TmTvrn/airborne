@@ -40,12 +40,14 @@ export function makePad(list = () => globalThis.navigator?.getGamepads?.() ?? []
      */
     poll(dt) {
       const all = [...list()].filter((p) => p?.connected);
-      // Stay with the one in use. A second one takes over as soon as somebody presses something on it.
-      const pad = all.find((p) => p.buttons.some((b) => b.pressed) && p.index !== index) ?? all.find((p) => p.index === index) ?? all[0];
-      const lost = this.connected && !pad;
+      // Stay with the one in use. Another one takes over when somebody presses something there and nothing here:
+      // Steam may show one controller twice, and both of them press the same button.
+      const busy = (p) => p.buttons.some((b) => b.pressed), mine = all.find((p) => p.index === index);
+      const pad = (mine && busy(mine) ? mine : all.find(busy)) ?? mine ?? all[0];
+      const lost = this.connected && !mine;
       this.connected = !!pad;
       if (!pad) { before = []; index = -1; return lost ? { lost, down: {}, pressed: new Set(), aim: { x: 0, y: 0 }, move: '', used: false } : null; }
-      if (pad.index !== index) { index = pad.index; before = pad.buttons.map((b) => b.pressed); this.brand = brand(pad.id); }
+      if (pad.index !== index) { index = pad.index; before = []; this.brand = brand(pad.id); }
       const now = pad.buttons.map((b) => b.pressed || b.value > 0.35), down = {}, pressed = new Set();
       for (const [name, i] of Object.entries(BUTTON)) { down[name] = !!now[i]; if (now[i] && !before[i]) pressed.add(name); }
       before = now;

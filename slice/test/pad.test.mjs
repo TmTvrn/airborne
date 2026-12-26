@@ -39,3 +39,18 @@ test('buttons report once, directions repeat, and the last one touched is used',
   assert.equal(brand('Xbox Wireless Controller'), 'xbox');
   assert.equal(brand('Wireless Controller (Vendor: 054c)'), 'sony');
 });
+test('one controller that shows up twice still presses once, and pulling out the one in use is noticed', () => {
+  const real = device(0), twin = device(1), pad = makePad(() => all);
+  let all = [real, twin];
+  pad.poll(0.016);
+  let times = 0;
+  for (let i = 0; i < 6; i++) { press(real, 0, i < 3); press(twin, 0, i < 3); times += pad.poll(0.016).pressed.has('ok'); }
+  assert.equal(times, 1);
+  // The first press on another one already counts.
+  press(twin, 7);
+  assert.ok(pad.poll(0.016).pressed.has('acid'));
+  press(twin, 7, false); pad.poll(0.016);
+  all = [real];
+  assert.ok(pad.poll(0.016).lost);
+  assert.ok(!pad.poll(0.016).lost);
+});

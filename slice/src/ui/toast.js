@@ -25,6 +25,8 @@ export function makeToast(root) {
       for (const d of list.slice(0, 2)) queue.push(`${badge(d.id, true)}<div><small>For the shelf</small><b>${d.name}</b><span>${d.line}</span></div>`);
       if (list.length > 2) queue.push(`${badge(list[2].id, true)}<div><small>For the shelf</small><b>And ${list.length - 2} more</b><span>They are waiting next to each other.</span></div>`);
     },
+    /** An answer to a key, at once and short. */
+    note(text) { el.innerHTML = `<b>${text}</b>`; el.hidden = true; void el.offsetWidth; el.hidden = false; left = 1; },
     draw(dt, playing) {
       el.classList.toggle('menu', !playing);
       if (left > 0) { if ((left -= dt) > 0) return; el.hidden = true; }

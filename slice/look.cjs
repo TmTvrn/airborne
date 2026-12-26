@@ -1,4 +1,4 @@
-// Pictures without a screen.
+// Pictures without a screen. walk.cjs next to it presses every button and makes no pictures.
 //   node look.cjs smoke                                    plays with the real page, fails on any page error
 //   node look.cjs game out/a.png 25 "optional code"        level 1 after 25 seconds of the pilot (0: the title)
 //   node look.cjs level out/a.png tower 25 "optional code" any level after some seconds of the pilot

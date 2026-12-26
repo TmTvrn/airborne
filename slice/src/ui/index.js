@@ -43,12 +43,13 @@ export function makeUi({ root, go, state, sound, goals, coach, moment }) {
   const made = Object.fromEntries(SCREENS.map((s) => [s.name, s.make(box[s.name], { go, state, sound, goals, moment, viewport, keys })])), rest = {};
   let stack = [], device = 'keys', hover = false, opened = 0;
   const top = () => stack.at(-1), base = () => [...stack].reverse().find((n) => SCREENS.find((s) => s.name === n)?.base || n === 'play');
-  const nav = makeNav({ screen: () => box[top()] ?? root, sound, onBack: () => (made[top()]?.back ? made[top()].back() : go.back()) });
+  const nav = makeNav({ screen: () => box[top()] ?? root, sound, onBack: () => (hasty() ? null : made[top()]?.back ? made[top()].back() : go.back()) });
 
+  /** Whoever is still hammering the mouse or Escape from the fight does not get to choose by accident. */
+  const hasty = () => HASTY.includes(top()) && performance.now() - opened < 450;
   function act(b, e) {
     const name = b.dataset.do ?? 'set';
-    // Whoever is still hammering the mouse from the fight does not get to choose by accident.
-    if (HASTY.includes(top()) && performance.now() - opened < 450) return;
+    if (hasty()) return;
     sound(name === 'back' ? 'back' : 'press');
     if (made[top()]?.act?.(name, b, e)) return;
     go[name]?.(b.dataset.id);
@@ -71,7 +72,7 @@ export function makeUi({ root, go, state, sound, goals, coach, moment }) {
   return {
     say: play.say,
     /** A leaf is safe before the level is over, and so is a trophy. */
-    earn: toast.leaf, deeds: toast.deeds,
+    earn: toast.leaf, deeds: toast.deeds, note: toast.note,
     /** Shows a stack of screens: the last one is in front, the last full picture below it stays visible. */
     show(next, data) {
       const before = top(), back = stack.length > next.length;
@@ -79,7 +80,8 @@ export function makeUi({ root, go, state, sound, goals, coach, moment }) {
       if (before !== next.at(-1)) made[before]?.leave?.();
       stack = [...next];
       const now = top(), under = base();
-      plate.hidden = now !== 'play';
+      // Under a pause the play screen holds its breath, so that a menu card goes on where it was.
+      plate.hidden = !stack.includes('play'); plate.classList.toggle('held', now !== 'play');
       for (const [name, el] of Object.entries(box)) {
         el.hidden = name !== now && name !== under;
         el.classList.toggle('under', name === under && name !== now);
@@ -95,7 +97,7 @@ export function makeUi({ root, go, state, sound, goals, coach, moment }) {
     },
     /** Progress changed while a screen is open. */
     refresh(what) { made[top()]?.refresh?.(); if (stack.includes('map')) made.map.refresh(); if (what === 'bought') made.pantry.ate(); relabel(root, device, keys()); },
-    device(name) { if (name !== device) { device = name; relabel(root, device, keys()); } },
+    device(name) { if (name !== device) { device = name; document.body.classList.toggle('padded', name !== 'keys'); relabel(root, device, keys()); } },
     /** One reading of the controller, while a menu is open. */
     pad(read) {
       if (top() === 'help') made.help.held(read.down);

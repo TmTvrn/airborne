@@ -14,11 +14,13 @@ let game = null;
 // The title first. Growing a forest takes a moment, and nobody should have to look at nothing meanwhile.
 if (!ask.has('level')) { curtain(root); document.body.classList.add('open'); await new Promise((seen) => requestAnimationFrame(() => setTimeout(seen))); }
 const settings = () => game.settings(), pad = makePad(), view = makeView(canvas);
-const input = makeInput({ canvas, pad, settings, playing: () => game.playing(), onPause: () => game.go.pause(), onMute: () => game.go.mute() });
+const input = makeInput({ canvas, pad, settings, playing: () => game.playing(), onPause: () => game.go.toggle(), onMute: () => game.go.mute() });
 const quality = makeQuality(view, () => (still ? 'high' : settings().quality));
 // Pictures and tests start fresh every time and leave nothing behind.
 game = makeGame({ root, view, sound: makeSound(), save: makeSave(still ? [] : undefined), makeUi, quality, input, pad, ask, still });
 addEventListener('resize', quality.apply);
+// The graphics driver started over. Much of the clearing was painted on the card itself and is gone, so everything is sewn anew. The save is safe.
+canvas.addEventListener('webglcontextrestored', () => location.reload());
 quality.apply();
 if (ask.has('watch')) game.watch();
 if (ask.has('level')) game.play(ask.get('level'), { mode: ask.get('mode') ?? undefined, kit: ask.get('kit')?.split(','), from: Number(ask.get('from')) || 0 });
