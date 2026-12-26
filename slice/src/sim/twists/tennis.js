@@ -1,7 +1,7 @@
 // Match Point. The double has brought one ball of varnished goop, and it wants to play. Breathe the ball in, aim, let go. It runs, it breathes it in, it lets go.
 // Hitting it is worth nothing. Put the ball where it is not: it needs a moment to turn round, and it runs back to the middle only as fast as it runs.
 // It also watches your nose while you hold the ball, and runs to wherever it points. So point left, and let go right.
-// From the second set on it throws a stone along with the ball. That one is for the acid.
+// From the second exchange on, in later sets from the first, it throws a stone along with the ball. That one is for the acid.
 // Breathe in at the very last moment (less than EARLY before you have it) and it is a smash: your ball flies so fast that it hardly gets anywhere.
 // Every exchange is quicker than the one before, and long rallies make it tired. What you miss costs a heart, what lands outside costs the point.
 //
@@ -11,9 +11,9 @@ import { V, abs, clamp, cos, hypot, max, min, sin } from '../../core/math.js';
 
 const NEED = [3, 4, 4]; // points for each set
 const COURT = { near: 22, far: 48, wide: 0.72 }; // what is in: units, units, radians
-const SPEED = [13, 15.5, 18], ARM = 6.5, REACT = 0.26, GUESS = 0.75, TIRED = 0.07; // how it runs in each set · how far its nose reaches · seconds until it understands · how fast it follows your nose while you still hold the ball · slower with every exchange
+const SPEED = [13, 16.5, 20], ARM = 6.5, REACT = 0.26, GUESS = 0.75, TIRED = 0.07; // how it runs in each set · how far its nose reaches · seconds until it understands · how fast it follows your nose while you still hold the ball · slower with every exchange
 const EARLY = 0.32, SMASH = 1.3; // seconds the nose may have been at it · how much faster a smash is
-const BALL = 15.5, FASTER = 2.4, FASTEST = 40, PAUSE = 1.7, HIT = 0.95; // speed of its shots, and what every exchange adds · seconds between two points · seconds it needs to return one
+const BALL = 17.5, FASTER = 2.8, FASTEST = 40, PAUSE = 1.7, HIT = 0.95; // speed of its shots, and what every exchange adds · seconds between two points · seconds it needs to return one
 const CALLS = ['0', '15', '30', '40', 'A'];
 export const RULES = { name: 'Match Point', line: 'Breathe the ball in, send it back. Put it where it is not.', verbs: { longshot: false }, how: { vacuum: 'Catch the ball', goop: 'Play it back' }, byKind: true, tennis: { you: 0, it: 0, need: NEED[0], rally: 0, calls: '0 : 0', court: COURT, land: null } };
 
@@ -40,7 +40,7 @@ export function opponent(g, { at, part }) {
   const pace = () => min(FASTEST, (BALL + FASTER * me().rally) * (0.75 + 0.25 * g.mode.speed));
   /** Over the net. The later it gets, the further it swings to one side before it comes to you. */
   function play() {
-    const p = e.parts[1].p.clone(), speed = pace(); ball = g.toss(e, p, V(0, 6.2, 0), speed, true, { goop: true, hp: 99, r: 2.4, tennis: true, curl: rnd(-1, 1) * min(1, me().rally * 0.2 + (e.phase - 1) * 0.3) }); e.swing = 1; if (e.phase + me().rally > 3) stone = 0.35; tell('rally', { n: me().rally, p });
+    const p = e.parts[1].p.clone(), speed = pace(); ball = g.toss(e, p, V(0, 6.2, 0), speed, true, { goop: true, hp: 99, r: 2.4, tennis: true, curl: rnd(-1, 1) * min(1, me().rally * 0.2 + (e.phase - 1) * 0.3) }); e.swing = 1; if (e.phase + me().rally > 2) stone = 0.35; tell('rally', { n: me().rally, p });
   }
   function act(foe, dt, go) {
     const t = me(); e.swing = max(0, e.swing - dt * 3); e.inhale = max(0, e.inhale - dt * 3); e.d += clamp(38 - e.d, -go * 7, go * 7);

@@ -38,10 +38,10 @@ export const MINDS = {
     const n = w.nose, flying = incoming(eyes); if (flying && !(n.charge > 0)) return { at: flying.p, acid: true };
     const foes = eyes.foes.filter((e) => !(e.fuse > 0) && !flies(e) && e.s !== 'under'), links = (e) => { const seen = new Set([e]), todo = [e]; for (let x; (x = todo.pop());) for (const o of foes) if (!seen.has(o) && flat(o, x) < 6) { seen.add(o); todo.push(o); } return seen.size; };
     const air = eyes.foes.filter((e) => flies(e) && !(e.fuse > 0) && e.d < 36), close = foes.filter((e) => e.d < 15);
-    if (n.charge > 0 || close.length) { if (!(n.charge > 0) && mem.swept > w.t) return { at: on(0, 24) }; const a = close.length ? close.reduce((s, e) => s + e.a, 0) / close.length : mem.a ?? 0; mem.a = a; mem.swept = w.t + 0.5; return { at: on(a, 21), goop: n.charge < 0.8 }; }
+    if (n.charge > 0 || close.length) { if (!(n.charge > 0) && mem.swept > w.t) return { at: on(0, 24) }; const a = close.length ? close.reduce((s, e) => s + e.a, 0) / close.length : mem.a ?? 0; mem.a = a; if (n.charge > 0) mem.swept = w.t + 0.5; return { at: on(a, 21), goop: n.charge < 0.8 }; }
     if (w.rules.meter.value >= 1 && !w.rules.blast && !eyes.foes.some((e) => e.fuse > 0)) {
       const x = best(foes.filter((e) => e.d > 15), (e) => links(e) * 3 - e.d * 0.1), n = x ? links(x) : 0, patient = w.rules.meter.value < 2.5 ? 8 : 5;
-      if (x && (n >= min(patient, foes.length) || x.d < 19)) return { at: x.p, acid: x.d < 35, focus: x.d >= 35 && w.nose.focus < 1 }; if (!foes.length && air.length) return { at: air[0].p, acid: true };
+      if (x && (n >= min(patient, foes.length * 0.6) || x.d < 19)) return { at: x.p, acid: x.d < 35, focus: x.d >= 35 && w.nose.focus < 1 }; if (!foes.length && air.length) return { at: air[0].p, acid: true };
     }
     const x = best(foes, (e) => foes.filter((o) => flat(o, e) < 13).length * 2 - abs(e.d - 28) * 0.3); if (x && foes.length > 3) { mem.a = x.a; return { at: x.p, goop: n.charge < 1 }; } return { at: x?.p ?? air[0]?.p ?? on(0, 26) };
   },
@@ -55,7 +55,7 @@ export const MINDS = {
 export function rude(w, verb, at, charge) {
   const he = w.rules.cake?.foe; if (!he || he.dead) return false; const n = w.nose;
   if (at === he) return true; const far = flat(at, he);
-  if (verb === 'goop') return far < 5 + 4.4 * charge + (w.belly.ready && charge >= 1 ? 4 : 0);
+  if (verb === 'goop') return far < 6.5 + 4.6 * charge + (w.belly.ready && charge >= 1 ? 6 : 0);
   const a = Math.atan2(at.p.z, at.p.x), aside = abs(a - he.a) * he.d; return verb === 'vacuum' ? he.p.distanceTo(n.tip) < 24 && abs(a - he.a) < 0.75 : aside < 3.4 && he.d < (at.d ?? at.p.x) + 3 && !(at.p.y > 7);
 }
 export const lost = (w, foes, rnd) => { const x = w.foes.filter((e) => !e.dead && e.t >= 0 && !flies(e) && !foes.includes(e))[Math.floor(rnd(3))]; return x && { p: V(x.p.x + rnd(-7, 7), 0.5, x.p.z + rnd(-7, 7)), dummy: true, d: clamp(x.d, 14, 50) }; };

@@ -10,7 +10,7 @@ import { V, atan2, clamp, hypot, max, min } from '../../core/math.js';
 
 const MATCHES = 3, STRIKE = 0.45, BACK = 4.2; // how many · seconds between two of them · seconds until one grows back
 const LONG = 1.7, CATCH = 0.16; // seconds a lit one runs · a fuse that catches fire from a neighbour is much shorter
-const REACH_SMALL = 6.2, REACH_BIG = 9.5, SELF = 12, SAFE = 19; // how far a bang carries · closer than this it is yours too · where a sweep puts them at least
+const REACH_SMALL = 6.2, REACH_BIG = 9.5, SELF = 12, SAFE = 22; // how far a bang carries · closer than this it is yours too · where a sweep puts them at least
 const HOLD = 1.1, GOOD = 7, GREAT = 16; // seconds a chain waits for the next bang · a chain of this many gives a match back, or all of them
 export const RULES = { name: 'Pass It On', line: 'Everybody has a bomb. Goop herds them, one drop of acid lights one.', verbs: { vacuum: false }, how: { acid: 'Lights a fuse', goop: 'Sweeps them together', longshot: 'Lights one far away' }, byKind: true, meter: { name: 'Matches', value: MATCHES, max: MATCHES } };
 

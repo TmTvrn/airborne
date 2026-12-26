@@ -31,7 +31,7 @@ export const LEVELS = [
     goals: [done('Unstack them'), goal('steady', 'Take no more than two hits', (s) => s.hits <= 2), goal('variety', 'Hold the chain at five times for ten seconds', (s) => s.topTime >= 10)] },
   { id: 'music', name: 'Shut the Band Up', place: 'storm', pace: 1.76, wind: true, line: 'It is catchy. That is the problem.', idea: 'Stop the music far away, and lean into the wind.',
     goals: [done('Get some quiet'), goal('critic', 'Longshot 18 pipers', (s) => s.critic >= 18), goal('eared', 'Take no more than three hits while a piper is playing', (s) => s.hitsInTune <= 3)] },
-  { id: 'loom', name: 'A Stitch in Time', place: 'storm', pace: 1.85, wind: true, line: 'They have knitted you something. It is not a present.', idea: 'Swat the net. If it gets you, a full goop blows it out.',
+  { id: 'loom', name: 'A Stitch in Time', place: 'storm', pace: 2.05, wind: true, line: 'They have knitted you something. It is not a present.', idea: 'Swat the net. If it gets you, a full goop blows it out.',
     goals: [done('Get out of the wool'), goal('moth', 'Swat 13 nets out of the air', (s) => s.nets >= 13), goal('sneeze', 'Blow out 2 nets with goop. Bless you', (s) => s.sneezed >= 2)] },
   { id: 'kite', name: 'The Long Argument', place: 'storm', boss: 'kite', wind: true, line: 'Seven crews, one dragon, no agreement.', idea: 'A knot glows before its part attacks. Cut it.',
     goals: [done('End the argument'), goal('calm', 'Take no more than two hits', (s) => s.hits <= 2), goal('sniper', 'Hit it with 36 longshots', (s) => s.bossShots >= 36)] },

@@ -7,7 +7,7 @@
 import { clamp, hypot, max, abs } from '../../core/math.js';
 
 const GLOW = 6.5, LAMP = 6, NOSE = 11, CHARGED = 20, SEEN = 0.35; // reach of a puddle beyond its edge, a lantern, the nose, a full ball on top of that · from here on the pointer finds somebody
-const BLINK = 1.5, BRAVE = 1.3, AWAKE = 5, ONE = 0.6; // seconds of blinking · speed in the dark · seconds until light surprises somebody again · how long one flash of light lasts
+const BLINK = 1.5, BRAVE = 1.45, AWAKE = 5, ONE = 0.6; // seconds of blinking · speed in the dark · seconds until light surprises somebody again · how long one flash of light lasts
 export const RULES = { name: 'Lights Out', line: 'Only goop glows. What you cannot see cannot be aimed at.', how: { goop: 'Makes light' }, dark: 1 };
 
 export const ACTS = [

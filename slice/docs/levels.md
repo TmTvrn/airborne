@@ -20,6 +20,31 @@ Each was looked at in real frames in the full game. What the frames could not sh
 
 `w.act` and the events `sitdown`, `leafstorm`, `cavein`, `gasp`, `gold`, `insulted` and `lastBreath` mark them for sound and camera.
 
+## Behind the side doors
+
+Eight evenings that change a rule instead of a number. They are in `src/sim/doors.js`, each rule is one file in `src/sim/twists/`, and nobody needs them to reach the end.
+*Trap* is what goes wrong when you are greedy, *trick* is what a good player finds out.
+
+| Door | Opens after | The rule | Trap | Trick |
+|---|---|---|---|---|
+| **All You Can Eat** `buffet` | parcel | Only the vacuum works. Six sizes, from runner to hauler: what you eat decides what fits next | The pink ones are hot, and coughing leaves you without a nose for 1.3 s. A hit costs a size as well as a heart | The draught holds up whoever does not fit yet, so nobody big can aim while you look at him |
+| **Boing** `boing` | airship | One huge ball hops wherever you point. Whoever it flattens makes it fatter, an empty bounce makes it thinner, and gone is a heart | Looking at a glider while it lands: it hops where you look | Press goop as it lands and the next hop is twice as wide. You can swat in the air time |
+| **Lights Out** `lights` | roofs | Only goop glows. In the dark nobody can be aimed at, and they are quicker | Shooting at giggles | Light surprises them for 1.5 s. A ball you hold is a lantern |
+| **Snowball** `snowball` | cellar | Runners roll into a ball that picks up every small one in its way | It is closer than it looks, and eating it takes time | From 14 on it rolls over brutes, rams and roofs. Goop decides where it goes. Two that meet are one |
+| **Pass It On** `fuse` | music | Everybody has a bomb. Goop sweeps, one drop lights, three matches | A bang closer than 12 is yours too | Seven in one chain give a match back, sixteen all of them. Whatever is shot out of the sky goes off for nothing |
+| **Match Point** `tennis` | loom | The double plays tennis: breathe the ball in, send it back where it is not. Three sets | Every exchange is quicker, and later a stone comes with it | It watches your nose while you hold the ball. Point left, let go right. A ball caught at the last moment is a smash |
+| **Bless You** `bless` | parade | Hold to breathe everybody in, let go to sneeze. Stones hang in the draught and fly back | Too late, and it goes off by itself and costs a heart. Crowds tickle, so it comes sooner than last time | The last fifth takes everything along, all round |
+| **Mind the Smallest One** `cake` | kitchen | Somebody small carries the cake across the battle. Nothing of yours may touch him | He stops to look at things. A Return does not | Next to him nobody fights. In the last act he walks up to you |
+
+## Midnight Feast
+
+Ten courses are one round, always in the same rhythm: two light dishes, a chef's surprise, three that mean it, another surprise, a heavy one, the dessert trolley, a guest of honor.
+There are twelve dishes, each a small scene (a soufflé that collapses, a salad tossed by the wind, a roast that marches past). None comes twice in a round before all others have been on the table.
+Once the second round means it there are two dishes on one plate. A surprise is a scene from behind a side door with its rule, for one course. Match Point stays at home.
+From course 21 on they fight as on Ferocious. From course 31 on nobody gives hearts back and after every second course one is gone for good: last orders.
+
+Seven pairs of snacks do something together (`COMBOS` in `src/sim/kit.js`), and every snack is in at least one of them.
+
 ## Who does what to whom
 
 `node tools/balance.mjs all --pairs` counts it. Over 72 evenings (human and clumsy, three seeds, all levels) 60 of the 78 pairs of kinds happened.
