@@ -2,7 +2,7 @@
 import { Vector3 } from 'three';
 import { crumb, thousands } from './parts.js';
 
-const WORDS = { nick: 'In the nick of time', close: 'Close one', bomb: 'Not today', intercept: 'Undelivered', over: 'Worth the wait' };
+const WORDS = { nick: 'In the nick of time', close: 'Close one', bomb: 'Not today', intercept: 'Undelivered', over: 'Worth the wait', mouthful: 'Mouthful' };
 const STAY = 1.25, HIGH = 3.2, EDGE = [12, 78, 20, 74]; // seconds · above whoever it was · how far to the sides, up and down it may stand, in percent
 
 export const bonusHtml = '<div class="bonus" hidden></div>'.repeat(2);

@@ -14,12 +14,12 @@ import { browser } from './browser.mjs';
 const SHOTS = [
   { name: '01-garden', level: 'rim', from: 2, t: 12 },
   { name: '02-airship', level: 'airship', t: 17 },
-  { name: '03-vacuum', level: 'roofs', from: 2, t: 8, when: 'w.nose.suck > .8 && w.foes.filter((e) => e.pull > 0).length >= 4', then: 0.75 },
+  { name: '03-vacuum', level: 'roofs', from: 2, t: 8, when: 'w.nose.suck > .8 && w.foes.filter((e) => e.pull > 0).length >= 4', then: 0.22 },
   { name: '04-tower', level: 'tower', t: 29 },
-  { name: '05-return', level: 'music', from: 2, t: 12, when: 'w.passengers.length > 2', then: 0.3 },
+  { name: '05-return', level: 'music', from: 2, t: 9, when: 'w.returnHits > 3 && w.passengers.length > 3', then: 0.55 },
   { name: '06-kite', level: 'kite', t: 15.1 },
   { name: '07-parade', level: 'parade', from: 1, t: 4.25 },
-  { name: '08-kitchen', level: 'kitchen', from: 3, t: 46.4 },
+  { name: '08-kitchen', level: 'kitchen', from: 3, t: 15, when: 'w.chain.n > 15 && w.foes.length > 9', then: 1.75 },
   { name: '09-double', level: 'double', t: 17.4 },
   { name: '10-branch', screen: 'map', data: 'tower' },
 ];
@@ -32,7 +32,7 @@ for (const s of SHOTS) {
   if (wish.length && !wish.some((x) => s.name.includes(x))) continue;
   const p = await b.newPage({ viewport: s.screen ? LARGE : SMALL });
   p.on('pageerror', (e) => { console.error(e.message); process.exitCode = 1; });
-  await p.goto(`file://${join(here, '../dist/index.html')}?still&seed=2`); await p.waitForSelector('body.ready', { state: 'attached', timeout: 60000 });
+  await p.goto(`file://${join(here, '..', process.env.DIST ?? 'dist', 'index.html')}?still&seed=2`); await p.waitForSelector('body.ready', { state: 'attached', timeout: 60000 });
   // Somebody who has seen everything already: no lessons and no trophies in the way.
   await p.evaluate(([deeds, taught]) => window.game.progress(9, { deeds, taught, seen: ['smell', 'follow', 'alarm', 'build', 'cake'] }), [DEEDS.map((d) => d.id), LESSONS.map((l) => l.id)]);
   const save = async (file) => { for (let quality = 92; quality > 40; quality -= 6) { await p.screenshot({ path: file, type: 'jpeg', quality, animations: 'allow' }); if (statSync(file).size < 600e3) break; } console.log(file, Math.round(statSync(file).size / 1000), 'KB'); };

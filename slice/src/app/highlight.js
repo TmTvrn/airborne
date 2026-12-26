@@ -11,6 +11,7 @@ const NARROW = {
   bomb: () => [27, 'You popped a bomb right in front of your nose. On purpose, you say.'],
   close: () => [9, 'One of their shots came close enough to smell. Then you popped it.'],
   intercept: (e) => [12, `You took ${the(e.foe)} out of the sky, parcel and all.`],
+  mouthful: () => [14, 'You took five of them in one breath, and you did not chew.'],
   over: () => [11, 'You held a ball until it trembled, and it was worth the wait.'],
 };
 
