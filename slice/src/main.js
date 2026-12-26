@@ -5,16 +5,19 @@ import { makePad } from './app/pad.js';
 import { makeQuality } from './app/quality.js';
 import { makeSave } from './app/save.js';
 import { makeSound } from './sound/index.js';
-import { makeUi } from './ui/index.js';
+import { curtain, makeUi } from './ui/index.js';
 import { makeView } from './view.js';
 
 const canvas = document.querySelector('canvas'), ask = new URLSearchParams(location.search), still = ask.has('still');
+const root = document.querySelector('#screens');
 let game = null;
+// The title first. Growing a forest takes a moment, and nobody should have to look at nothing meanwhile.
+if (!ask.has('level')) { curtain(root); document.body.classList.add('open'); await new Promise((seen) => requestAnimationFrame(() => setTimeout(seen))); }
 const settings = () => game.settings(), pad = makePad(), view = makeView(canvas);
 const input = makeInput({ canvas, pad, settings, playing: () => game.playing(), onPause: () => game.go.pause(), onMute: () => game.go.mute() });
 const quality = makeQuality(view, () => (still ? 'high' : settings().quality));
 // Pictures and tests start fresh every time and leave nothing behind.
-game = makeGame({ view, sound: makeSound(), save: makeSave(still ? null : undefined), makeUi, quality, input, pad, ask, still });
+game = makeGame({ root, view, sound: makeSound(), save: makeSave(still ? null : undefined), makeUi, quality, input, pad, ask, still });
 addEventListener('resize', quality.apply);
 quality.apply();
 if (ask.has('watch')) game.watch();

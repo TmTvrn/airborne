@@ -7,30 +7,44 @@ import { makeNav } from './nav.js';
 import { pantry } from './pantry.js';
 import { offer, result } from './result.js';
 import { story } from './story.js';
+import { makeLessons } from '../app/lessons.js';
 import { relabel, glyph } from './glyphs.js';
+import { paintTitle } from './scenery.js';
 import { style } from './style.js';
 
+const HASTY = ['results', 'offer'];
 const SCREENS = [title, map, card, pantry, story, help, settings, pause, result, offer, credits];
 // One gold for every leaf that was earned.
 const dyes = '<svg width="0" height="0" style="position:absolute"><linearGradient id="gold" x2=".4" y2="1"><stop stop-color="#fff0b8"/><stop offset=".5" stop-color="#f2b052"/><stop offset="1" stop-color="#c25a35"/></linearGradient></svg>';
+
+/** The title and nothing else, on the page before the clearing has even been thought about. */
+export function curtain(root) {
+
+  root.id = 'ui';
+  root.innerHTML = `<style>${style}${title.style}</style><section class="title" inert>${title.html}</section>`;
+  paintTitle(root);
+}
 
 /**
  * go       everything a button can ask for, see app/game.js
  * state    () => progress and settings        sound  (what) => a small noise for a small thing
  */
 export function makeUi({ root, go, state, sound, goals }) {
+
   root.id = 'ui';
   root.innerHTML = `<style>${style}${hudStyle}${SCREENS.map((s) => s.style ?? '').join('')}</style>${dyes}${hud}${SCREENS.map((s) => `<section class="${s.name}" hidden>${s.html}</section>`).join('')}`;
   const viewport = { width: innerWidth, height: innerHeight, ratio: devicePixelRatio }, keys = () => state().settings.keys;
   const box = Object.fromEntries(SCREENS.map((s) => [s.name, root.querySelector(`section.${s.name}`)]));
-  const play = makeHud(root, { key: (name) => glyph(name, device, keys()) }), plate = root.querySelector('#hud');
+  const play = makeHud(root, { key: (name) => glyph(name, device, keys()), lessons: makeLessons({ known: () => state().taught, learn: go.learn }) }), plate = root.querySelector('#hud');
   const made = Object.fromEntries(SCREENS.map((s) => [s.name, s.make(box[s.name], { go, state, sound, goals, viewport, keys })])), rest = {};
-  let stack = [], device = 'keys', hover = false;
+  let stack = [], device = 'keys', hover = false, opened = 0;
   const top = () => stack.at(-1), base = () => [...stack].reverse().find((n) => SCREENS.find((s) => s.name === n)?.base || n === 'play');
   const nav = makeNav({ screen: () => box[top()] ?? root, sound, onBack: () => (made[top()]?.back ? made[top()].back() : go.back()) });
 
   function act(b, e) {
     const name = b.dataset.do ?? 'set';
+    // Whoever is still hammering the mouse from the fight does not get to choose by accident.
+    if (HASTY.includes(top()) && performance.now() - opened < 450) return;
     sound(name === 'back' ? 'back' : 'press');
     if (made[top()]?.act?.(name, b, e)) return;
     go[name]?.(b.dataset.id);
@@ -65,6 +79,7 @@ export function makeUi({ root, go, state, sound, goals }) {
         el.classList.toggle('under', name === under && name !== now);
         el.inert = name !== now;
       }
+      if (now !== before) opened = performance.now();
       if (now === 'play') { document.activeElement?.blur(); return; }
       if (under !== now) made[under]?.prepare?.();
       const first = made[now].enter?.(data);

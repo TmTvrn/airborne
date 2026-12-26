@@ -2,9 +2,10 @@
 // Nothing knows about the page, the clock or where a save is kept.
 //
 // state  { v, levels: { id: { leaves: [bool x3], best, crown } }, crumbs, owned: [snack], packed: [snack],
-//          mode, seen: [story card], endless: { best, courses }, daily: { day, best }, settings }
+//          mode, seen: [story card], taught: [lesson], endless: { best, courses }, daily: { day, best }, settings }
 import { LEVELS, MODES } from '../sim/levels.js';
 import { SNACKS } from '../sim/kit.js';
+import { LESSONS } from './lessons.js';
 
 export const VERSION = 2;
 export const LEAF_BONUS = 15; // crumbs for every leaf earned for the first time
@@ -52,6 +53,7 @@ export function mend(raw) {
     v: VERSION, levels, owned, crumbs: Math.floor(number(from.crumbs)),
     mode: MODES[from.mode] ? from.mode : 'proper',
     seen: known(from.seen, STORY),
+    taught: known(from.taught, LESSONS),
     endless: { best: Math.floor(number(object(from.endless).best)), courses: Math.floor(number(object(from.endless).courses)) },
     daily: { day: typeof object(from.daily).day === 'string' ? from.daily.day : '', best: Math.floor(number(object(from.daily).best)) },
     settings: mendSettings(from.settings),
@@ -99,6 +101,8 @@ export function pack(state, id) {
 }
 export const setMode = (state, mode) => (MODES[mode] ? { ...state, mode } : state);
 export const see = (state, id) => (state.seen.includes(id) ? state : { ...state, seen: [...state.seen, id] });
+/** A lesson is done once and for all. Without an id every lesson may be given again. */
+export const learn = (state, id) => (!id ? { ...state, taught: [] } : state.taught.includes(id) ? state : { ...state, taught: [...state.taught, id] });
 
 /**
  * One level is over. run: { id, won, score, crumbs, mode, goals: [bool x3] }

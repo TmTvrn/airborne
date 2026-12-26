@@ -3,6 +3,7 @@
 import { LEVELS, levelOf } from '../sim/levels.js';
 import { PLACES } from '../place/moods.js';
 import { SNACKS } from '../sim/kit.js';
+import { ACTORS, WARMUP } from '../actors/index.js';
 import { makePilot, makeWorld } from '../sim/world.js';
 import { leaf } from '../ui/parts.js';
 import { remark } from '../ui/remarks.js';
@@ -10,13 +11,16 @@ import * as campaign from './campaign.js';
 
 const LINGER = { won: 2.1, lost: 1.5 }; // seconds to enjoy or regret it before the results come
 
-export function makeGame({ view, sound, save, makeUi, quality, input: hands, pad, ask, still }) {
+export function makeGame({ root, view, sound, save, makeUi, quality, input: hands, pad, ask, still }) {
   let state = save.load(), world = makeWorld({ seed: 1 }), stack = [], run = null, over = 0, pilot = null, after = null, told = null;
   const top = () => stack.at(-1), playing = () => top() === 'play';
   const place = view.scene.userData.place;
   // The clearing is rearranged behind a picture, a moment after the picture has settled.
   let move = null, nights = 0;
   const moveTo = (id) => { move = { id, wait: 0.45 }; };
+  // Behind every full picture the view sews one costume per drawing. Fast machines sew several, and whoever is in a hurry gets the rest at once.
+  let chores = WARMUP.length + Object.keys(ACTORS).length + 4;
+  function sew(time = 9) { for (const from = performance.now(); chores > 0 && world.state === 'title' && performance.now() - from < time; chores--) view.draw(world, 0); }
   const noise = (what) => sound.on({ type: 'ui', what }, world);
 
   function keep(next, what) {
@@ -40,6 +44,7 @@ export function makeGame({ view, sound, save, makeUi, quality, input: hands, pad
     const feast = !!(opts.endless || opts.day), seed = opts.seed ?? (opts.day ? campaign.seedOf(opts.day) : (Number(ask.get('seed')) || Date.now()) >>> 0);
     const asked = { seed, level: id ?? 'rim', kit: opts.kit ?? state.packed, mode: opts.mode ?? state.mode, endless: feast, from: opts.from ?? 0 };
     sound.wake();
+    if (!still) sew(Infinity);
     world = makeWorld(asked);
     world.start();
     run = { id: asked.level, asked, day: opts.day ?? null, feast, first: opts.first ?? opts.from ?? 0, mark: null, open: [] };
@@ -86,7 +91,9 @@ export function makeGame({ view, sound, save, makeUi, quality, input: hands, pad
       next() { if (after.story) tell(after.story, () => (after.next ? branch(after.next.id) : show(['title', 'credits']))); else if (after.next) { branch(after.next.id); go.look(after.next.id); } else branch(); },
       again, mark: () => play(run.id, { ...run.asked, seed: undefined, from: run.mark, first: run.first }), branch: () => branch(run.feast ? undefined : run.id),
     },
-    take(id) { world.take?.(id); noise('buy'); show(['play']); },
+    take(id) { (world.pick ?? world.take)?.call(world, id); noise('buy'); show(['play']); },
+    /** One thing understood. Without an id everything may be explained once more. */
+    learn(id) { state = campaign.learn(state, id); save.write(state); if (!id) ui.refresh(); },
     told() { const then = told; told = null; then?.(); },
     // settings
     set(name, value) { keep(campaign.setSetting(state, name, value)); if (name === 'fullscreen') fullscreen(value); if (name === 'quality') quality.apply(); if (name === 'master' || name === 'effects') noise('count'); },
@@ -117,23 +124,25 @@ export function makeGame({ view, sound, save, makeUi, quality, input: hands, pad
       return `<li class="${!had[i] && limit && !fits ? 'off' : ''}">${leaf(had[i] || (fits && !limit))}<span>${g.text}${!had[i] && limit && fits ? ' <small>so far, so good</small>' : ''}</span></li>`;
     }).join('');
   }
-  const ui = makeUi({ root: document.querySelector('#screens'), go, state: () => state, sound: noise, goals });
+  const ui = makeUi({ root, go, state: () => state, sound: noise, goals });
 
   function pass(e, see) {
     if (e.type === 'checkpoint') run.mark = structuredClone(world.saved);
-    if (e.type === 'offer') { open('offer', e.list); moveTo(PLACES[++nights % PLACES.length]); } // the feast wanders through the whole tree
     if (e.type === 'ouch') pad.rumble(0.8, 0.4, 180);
     if (e.type === 'boom') pad.rumble(0.5, 0.2, 140);
     if (e.type === 'return') pad.rumble(0.3, 0.7, 220);
     if (e.type === 'won' || e.type === 'lost') over = LINGER[e.type];
     for (const x of see || e.type === 'start' ? [view, place, ui, sound] : [ui]) x.on(e, world);
   }
-  let look = 0;
+  let look = 0, asked = null;
+  /** Three snacks between two courses. Meanwhile the feast moves on, it wanders through the whole tree. */
+  function serve(list) { open('offer', (list.list ?? list).map((x) => x.id ?? x)); moveTo(PLACES[++nights % PLACES.length]); }
   /** `see` off keeps effects from piling up while a tool plays ahead without drawing. */
   function step(dt, see = true) {
     pilot?.(world, hands.input, view.camera, dt);
     world.step(dt, hands.input, view.camera, innerWidth, innerHeight);
     for (const e of world.events.splice(0)) pass(e, see);
+    if (world.offer && world.offer !== asked && playing()) serve(asked = world.offer);
     if ((look += dt) > 0.4 && world.state === 'play') { look = 0; run.open = run.open.filter((g) => { if (!g.test(world.stats, world)) return true; ui.earn(g.text); noise('leaf'); return false; }); }
     if (over > 0 && (over -= dt) <= 0) settle();
   }
@@ -149,6 +158,7 @@ export function makeGame({ view, sound, save, makeUi, quality, input: hands, pad
     // A full picture on top means the clearing is not visible. The view uses that time to sew.
     const covered = world.state === 'title', shake = world.shake;
     world.shake = shake * state.settings.shake;
+    if (covered && see && !still) sew();
     if (see) view.draw(world, playing() ? dt : 0);
     world.shake = shake;
     if (covered && !still && top() === 'title' && !ui.prepare()) place.ahead();
@@ -173,7 +183,7 @@ export function makeGame({ view, sound, save, makeUi, quality, input: hands, pad
       if (name === 'results' || name === 'pause' || name === 'offer' || name === 'play') {
         if (!run) play(data?.id ?? 'rim', { seed: 2 });
         if (name === 'pause') go.pause();
-        if (name === 'offer') open('offer', data ?? SNACKS.slice(2, 5).map((s) => s.id));
+        if (name === 'offer') serve(data ?? SNACKS.slice(2, 5));
         if (name === 'results') { world.goals = data?.won === false ? [] : world.level.goals.map((g) => g.id); world.state = data?.won === false ? 'lost' : 'won'; settle(); }
       } else if (name === 'story') { told = go.title; show(['story'], data ?? 'smell'); } else if (name === 'title') go.title(); else if (name === 'map') branch(data); else if (name === 'card') { branch(data === 'feast' || data === 'daily' ? undefined : data ?? 'rim'); open('card', { id: data ?? 'rim' }); } else { if (!stack.length) go.title(); open(name, data); }
     },
