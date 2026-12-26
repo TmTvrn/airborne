@@ -163,6 +163,7 @@ export function double({ kind }) {
   const rig = bossRig(kind, buildDouble), { parts: p, tone, root } = rig, mind = memory(), flop = spring(), at = V(), a = V(), b = V();
   const show = (name, size) => p[name].scale.setScalar(max(0.0001, size));
   root.scale.multiplyScalar(BIG);
+  let hic = 0, had = 0;
   let loose = 0, bare = -1, first = true; // bare: seconds since the hide came off
   return {
     ...rig,
@@ -174,6 +175,12 @@ export function double({ kind }) {
       p.body.position.set(0.35 * kick - 0.25 * w + shiver, FLOOR + rest + bob, walking ? 0.25 * sin(step) : 0);
       p.body.rotation.set((walking ? 0.09 * sin(step) : 0.025 * sin(t * 1.7)) + 0.1 * hit * sin(t * 50) + 0.35 * sin(PI * clamp((down - 0.3) / 0.5)) * (going ? 1 : 0), 0.04 * sin(t * 0.9), -0.08 * w + 0.16 * kick);
       p.body.scale.set(1 + 0.12 * fold, 1 - 0.5 * fold, 1 + 0.22 * fold);
+      // The last breath goes in and in. The frame creaks, bulges, and every hiccup runs through all of it.
+      const full = e.final && !going ? clamp((e.breath ?? 0) / 7) * suck : 0, creak = full * (0.5 + 0.5 * sin(t * (9 + 26 * full)));
+      if (full || hic) {
+        const s = p.body.scale; s.y *= 1 + 0.2 * full + 0.03 * creak - 0.16 * hic; s.x *= 1 + 0.1 * full + 0.1 * hic; s.z *= 1 + 0.3 * full + 0.05 * creak + 0.1 * hic;
+        p.body.position.y += 0.7 * full + 1.1 * hic; p.body.rotation.z += 0.12 * full; p.body.rotation.x += 0.02 * full * sin(t * 43);
+      }
       p.body.updateMatrix(); const local = p.body.matrix.clone().invert();
       for (const x of sides) for (const s of sides) {
         const id = (x > 0 ? 'b' : 'f') + (s > 0 ? 'r' : 'l'), c = step + (x * s > 0 ? 0 : PI), lift = walking ? 0.75 * max(0, sin(c)) : 0, foot = p['foot' + id], leg = p['leg' + id], splay = kneel * 0.9;
@@ -200,12 +207,12 @@ export function double({ kind }) {
         p['pupil' + s].position.set(-0.2, 0.22 * (spin ? cos(spin) : 0.6 * sin(t * 0.9) * (1 - w)), 0.2 * (spin ? sin(spin) : sin(t * 1.1 + s * 0.6) * (1 - w) - 0.7 * s * w));
         p['lid' + s].rotation.x = s * (0.12 + 0.22 * w); p['lid' + s].position.y = (s > 0 ? 0.84 : 0.69) - 0.42 * w - 0.9 * max(0, cos(t * 1.4 + s * 0.1)) ** 60; show('lid' + s, going || hang ? 0 : 1);
         const tug = 0.5 + 0.5 * sin(t * 3 + s), ear = p['ear' + s];
-        ear.rotation.set(-s * (0.1 + 0.75 * tug * (walking ? 1 : 0.5) + 0.5 * w + 0.6 * loose), 0, 0.1 * sin(t * 2.4 + s) + 0.35 * loose + (going ? 0.8 * kneel : 0));
+        ear.rotation.set(-s * (0.1 + 0.75 * tug * (walking ? 1 : 0.5) + 0.5 * w + 0.6 * loose), 0, 0.1 * sin(t * 2.4 + s) + 0.35 * loose + (going ? 0.8 * kneel : 0) + 0.7 * full * (1 + 0.15 * sin(t * 37 + s)));
         play(p, 'puller' + s, t, going ? (down < 1.4 ? 'panic' : 'sulk') : hit > 0.2 ? 'panic' : 'pull', s, 1.05);
         a.set(0.1, -1.9, s * 0.7).applyEuler(ear.rotation).add(ear.position).multiplyScalar(1.18).applyEuler(p.head.rotation).add(p.head.position);
         stretch(p['cord' + s], b.set(0.75, 2.95 + 0.25 * tug, s * 1.85), a); if (going && down > 1) show('cord' + s, 0);
       }
-      for (const k of [-1, 0, 1]) { p['crest' + k].rotation.set(0.1 * k + 0.12 * sin(t * 2 + k * 2), 0, 0.12 * sin(t * 2.6 + k) + 0.6 * loose - 0.3 * w); show('crest' + k, now >= 2 && k === 0 ? 0 : 1); }
+      for (const k of [-1, 0, 1]) { p['crest' + k].rotation.set(0.1 * k + 0.12 * sin(t * 2 + k * 2), 0, 0.12 * sin(t * 2.6 + k) + 0.6 * loose - 0.3 * w); p['crest' + k].rotation.z += 0.9 * full; show('crest' + k, now >= 2 && k === 0 ? 0 : 1); }
 
       // Rears up to blow, droops when it is tired, and never quite points where they want.
       const raise = 0.55 * w + 0.25 * suck - 0.45 * kick, rings = going ? 1 - stage(down, 0.9, 1.5) : 1;
@@ -216,13 +223,13 @@ export function double({ kind }) {
         const lump = w ? max(0, 1 - abs(w * (RINGS + 1) - i) * 0.6) : suck ? max(0, sin(t * 14 + i * 0.9)) * 0.6 : 0;
         n.scale.setScalar(1); n.scale.y = n.scale.z = (1 + 0.16 * lump) / (i ? 1 : 1); if (i) { const before = p['ring' + (i - 1)].scale.y; n.scale.y /= before; n.scale.z /= before; }
         n.position.x = i ? -LINK * (1 + 0.1 * kick - 0.13 * w) * (0.45 + 0.55 * rings) : -0.2;
-        tone('ring' + i, 0.3 * lump, 0, hit * 0.2);
+        tone('ring' + i, 0.3 * lump + 0.5 * full * max(0, sin(t * 16 + i * 0.9)), 0, hit * 0.2);
       }
-      p.bell.scale.setScalar(1 + 0.22 * w + 0.05 * w * sin(t * 45) + 0.15 * suck * sin(t * 30));
+      p.bell.scale.setScalar(1 + 0.22 * w + 0.05 * w * sin(t * 45) + (0.15 + 0.1 * full) * suck * sin(t * 30) + 0.35 * full - 0.3 * hic);
       show('charge', w ? 0.35 + 0.95 * w : 0); tone('charge', 0.5 + 0.8 * w + 0.35 * sin(t * 25)); tone('bell', 0.4 * w, 0, hit * 0.2);
 
       // Inside.
-      const speed = naked && !going ? 6.5 : 3, seen = now >= 2 || going;
+      const speed = naked && !going ? 6.5 + 7 * full : 3, seen = now >= 2 || going;
       show('wheel', seen ? 1 : 0); p.wheel.rotation.x = -t * speed * 0.55 * (going ? 1 - fold : 1);
       show('runner', seen && !going ? 0.92 : 0);
       const c = t * speed; p.runner.rotation.y = -PI / 2 * 0; p.runner.position.y = -0.95 + 0.08 * abs(sin(c));
@@ -231,9 +238,9 @@ export function double({ kind }) {
       for (const s of sides) {
         p['cog' + s].rotation.x = s * t * (s > 0 ? 1.6 : 2.2) * speed * 0.35; show('cog' + s, seen ? 1 : 0);
         show('oar' + s, naked && !going ? 1 : 0); p['oar' + s].rotation.set(s * 0.35 * sin(t * 4.4), 0.55 * cos(t * 4.4), 0);
-        play(p, 'rower' + s, t, going ? 'sulk' : 'pull', s * 2, naked ? 1.05 : 0.0001);
+        play(p, 'rower' + s, t, going ? 'sulk' : full > 0.4 || hic > 0.2 ? 'panic' : 'pull', s * 2, naked ? 1.05 : 0.0001);
       }
-      play(p, 'chief', t, going ? (down < 1.5 ? 'panic' : 'sulk') : hit > 0.3 ? 'panic' : w ? 'point' : now === 3 ? 'argue' : 'cheer', 0, 1.25);
+      play(p, 'chief', t, going ? (down < 1.5 ? 'panic' : 'sulk') : hit > 0.3 || full > 0.4 ? 'panic' : w ? 'point' : now === 3 ? 'argue' : 'cheer', 0, 1.25);
       p.megaphone.position.set(-0.35, 4.1 + 0.1 * sin(t * 7), 0.1); p.megaphone.rotation.set(0, 0.2 * sin(t), -0.15 + 0.12 * sin(t * 9)); show('megaphone', going ? 0 : 1);
       play(p, 'peek', t, 'duck', 1, gap ? 1.1 : 0.0001); p.peek.position.set(-2.1, -2.15 + 0.35 * max(0, sin(t * 1.3)), 0);
 
@@ -254,6 +261,7 @@ export function double({ kind }) {
     },
     tick(dt, e) {
       mind.tick(dt, e.parts ?? []);
+      const many = e.hiccups ?? 0; hic = many > had ? 1 : hic > 0.02 ? hic * Math.exp(-4.5 * dt) : 0; had = many;
       loose = flop(dt, e.flash > 0.4 ? 0.8 : 0);
       // Whoever is first met without its hide lost it long ago.
       if ((e.phase || 1) < 3 && !(e.down >= 0)) bare = -1; else bare = bare < 0 ? (first ? 9 : 0) : bare + dt;

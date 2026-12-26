@@ -9,6 +9,7 @@ import { AMBER, RED } from '../../core/config.js';
 import { blink, face } from '../big/crew.js';
 import { spring } from '../big/loom.js';
 import { folk, FLOOR, reach, stand } from '../team/folk.js';
+import { above, ARRIVAL } from './entrance.js';
 import { bossRig, memory, stage } from './rig.js';
 import { bark, BARK, CORD, cream, flax, GLASS, HIDE, honey, hoop, LEAF, loop, mate, plank, play, sides, tagged, tau, twig, untagged, WING, WOOL } from './craft.js';
 
@@ -21,6 +22,7 @@ const HEAVY = [
 ];
 const STOREYS = HEAVY.length + 1, TALL = 2.95, FLOCK = 2.1, HIP = 1.75;
 const BLUE = { wool: 0x4a86ff, face: 0xa9c6ff, trim: 0x86b0ff, dark: 0x213c86 };
+const FALLS = 60; // how fast a storey picks up speed on its way down
 const BOMB = 2.7; // its radius before it swells
 
 function heavy(m, look, i) {
@@ -81,7 +83,14 @@ function flock(m) {
 
 function bomb(m) {
   const { joint, ball, rod, leaf, patch } = m, pod = joint('pod'), R = BOMB;
-  const shell = (b, v0, v1, rows) => patch(b, 0x883736, HIDE, 22, rows, (u, v) => { const f = PI * (1 - (v0 + (v1 - v0) * v)), a = u * tau; return [[R * sin(f) * cos(a), R * cos(f), R * sin(f) * sin(a)], 0.55 + 0.5 * (v0 + (v1 - v0) * v)]; });
+  // Sewn from eleven leftover hides, each one stuffed a little too full. No two were bought together.
+  const HIDES = [0x8f3a38, 0x7a2f3c, 0x9c4636, 0x883736, 0x74324a, 0x964038], GORES = 11;
+  const shell = (b, v0, v1, rows) => {
+    for (let k = 0; k < GORES; k++) patch(b, HIDES[(k * 5) % 6], HIDE, 4, rows, (u, v) => {
+      const h = v0 + (v1 - v0) * v, f = PI * (1 - h), a = tau * (k + 0.5 + u) / GORES, fat = R * (0.965 + 0.05 * sin(PI * u) * sin(f));
+      return [[fat * sin(f) * cos(a), fat * cos(f), fat * sin(f) * sin(a)], (0.5 + 0.5 * h) * (0.72 + 0.32 * sin(PI * u))];
+    });
+  };
   shell(pod, 0, 0.7, 11);
   const lid = joint('lid', pod, R * 0.8, 0.58 * R, 0), cap = joint('cap', lid, -R * 0.8, -0.58 * R, 0);
   shell(cap, 0.7, 1, 5);
@@ -95,10 +104,26 @@ function bomb(m) {
     rod(top ? up : thorns, RED, [at(0.98), at(1.3)], 0.25, 0.012, GLASS, 1, 7);
     if (!top) rod(hot, AMBER, [at(0.98), at(1.17)], 0.3, 0.1, GLASS, 1, 7);
   }
-  for (let j = 0; j < 7; j++) { const a = tau * j / 7; rod(pod, flax, [-2.6, -1.7, -0.8, 0, 0.5].map((q) => { const f = q * PI / 6; return [1.02 * R * cos(f) * cos(a), 1.02 * R * sin(f), 1.02 * R * cos(f) * sin(a)]; }), 0.06, 0.06, CORD, 8, 4); }
+  for (let j = 0; j < GORES; j++) { const a = tau * (j + 0.5) / GORES; if (cos(a) < -0.8) continue; rod(pod, flax, [-2.6, -1.7, -0.8, 0, 0.5].map((q) => { const f = q * PI / 6; return [1.02 * R * cos(f) * cos(a), 1.02 * R * sin(f), 1.02 * R * cos(f) * sin(a)]; }), 0.06, 0.06, CORD, 8, 4); }
   // Painted on by somebody who wanted it to look friendly.
-  for (const s of sides) { ball(pod, cream, [-R * 0.95, 0.4, s * 0.62], [0.16, 0.44, 0.44], 0, 10, HIDE); ball(pod, 0x1b1226, [-R * 0.95 - 0.15, 0.32, s * 0.55], [0.07, 0.22, 0.22], 0, 8, GLASS); }
-  rod(pod, cream, [-3, -2, -1, 0, 1, 2, 3].map((k) => { const z = k * 0.27, y = -0.75 + 0.06 * k * k; return [-1.03 * sqrt(R * R - z * z - y * y), y, z]; }), 0.1, 0.1, HIDE, 12, 5);
+  // Buttons for eyes, loose enough to roll, one of them from a larger coat. The brows are honest, the smile is not.
+  for (const s of sides) {
+    const big = s > 0 ? 0.56 : 0.44, eye = joint('look' + s, pod, -R * 0.96, 0.46, s * 0.68);
+    ball(eye, cream, [0, 0, 0], [0.17, big, big], 0, 12, HIDE); rod(eye, honey, loop(12, (a) => [-0.04, big * cos(a), big * sin(a)]), 0.06, 0.06, HIDE, 16, 5);
+    ball(joint('roll' + s, eye, -0.17, 0, 0), 0x1b1226, [0, 0, 0], [0.07, big * 0.5, big * 0.5], 0, 9, GLASS);
+    plank(m, joint('brow' + s, pod, -R * 0.99, 1.16, s * 0.68), bark, [0, 0, -0.55], [0, 0, 0.55], 0.26, 0.13, [1, 0, 0]);
+    ball(pod, 0xc65a52, [-R * 0.84, -0.42, s * 1.3], [0.12, 0.3, 0.36], 0, 9, HIDE);
+  }
+  const lips = [-3, -2, -1, 0, 1, 2, 3].map((k) => { const z = k * 0.3 + 0.06, y = -0.8 + 0.065 * k * k + 0.03 * k; return [-1.05 * sqrt(R * R - z * z - y * y), y, z]; });
+  rod(pod, cream, lips, 0.13, 0.09, HIDE, 14, 6);
+  for (const k of [1, 2, 4]) { const [x, y, z] = lips[k]; plank(m, pod, 0xfff3c4, [x + 0.02, y + 0.02, z], [x + 0.02, y - 0.28 - 0.04 * k, z], 0.24, 0.1, [1, 0, 0]); }
+  // Where a thorn once came through from the inside, and rivets, so that it does not happen again.
+  for (const [a, y, size, tint] of [[2.25, 0.2, 0.75, 0xc9853f], [4.35, -0.9, 0.62, 0x6fa7a0]]) {
+    const r = sqrt(R * R - y * y) * 1.03, on = (u, v, d = 1) => { const b = a + (u - 0.5) * size / r * 2, h = y + (v - 0.5) * size * 1.7, q = sqrt(R * R - h * h) * 1.035 * d; return [q * cos(b), h, q * sin(b)]; };
+    patch(pod, tint, WOOL, 4, 4, (u, v) => [on(u, v), 0.95]);
+    for (let k = 0; k < 4; k++) for (const e of [0, 1]) { rod(pod, flax, [on((k + 0.5) / 4, e - 0.12, 1.01), on((k + 0.5) / 4, e + 0.12, 1.01)], 0.04, 0.04, CORD, 1, 4); }
+  }
+  for (let k = 0; k < 16; k++) { const a = tau * (k + 0.5) / 16; ball(pod, k % 5 ? honey : 0x8c6a4a, [0.88 * R * cos(a), 0.57 * R, 0.88 * R * sin(a)], [0.11, 0.11, 0.11], 0, 6, GLASS); }
   const flowers = joint('flowers', pod, 0, 0.35 * R, 0);
   for (let i = 0; i < 7; i++) {
     const a = i * 2.4, r = 0.25 + 0.75 * sqrt(i / 7), x = r * cos(a), z = r * sin(a), h = 2.7 - 0.7 * r, c = [0xffffff, 0xffc7d9, 0xfff0a8][i % 3];
@@ -219,6 +244,11 @@ export function tower({ kind }) {
       const hold = going && down > 1 && down < 2.15 ? 0.03 * sin(down * 60) * (down - 1) : 0;
       p.pod.position.set(lean.x * (1 - drop) - lean.pitch * 3, top + (FLOOR + BOMB * 0.93 - top) * drop, lean.z * (1 - drop) + lean.roll * 3 + hold);
       p.pod.rotation.set(lean.roll * 1.3 * (1 - drop), 0, lean.pitch + 0.03 * sin(t * 2)); p.pod.scale.set(puff * (1 + 0.16 * thud), puff * (1 - 0.24 * thud + 0.1 * sin(PI * pop)), puff * (1 + 0.16 * thud));
+      for (const s of sides) {
+        p['roll' + s].position.set(-0.17, 0.2 * sin(t * 1.3 + s) - 0.1 - 0.12 * w, 0.2 * sin(t * (0.9 + 0.3 * s)) * (1 - w) - s * 0.14 * w + clamp(drift * 0.4, -0.2, 0.2));
+        p['look' + s].scale.set(1, 1 + 0.25 * w - 0.8 * max(0, cos(t * 1.1 + s * 0.2)) ** 90, 1 + 0.15 * w);
+        p['brow' + s].rotation.x = -s * (w ? 0.5 * w : -0.22) + 0.1 * sin(t * 1.7 + s); p['brow' + s].position.y = 1.16 + 0.12 * sin(t * 2.1 + s * 1.4) - 0.22 * w + (alone ? 0.15 : 0);
+      }
       p.hot.scale.setScalar(w || (going && down < 2.1) ? 1 + 0.06 * sin(t * 25) + 0.08 * w : 0.0001);
       p.thorns.scale.setScalar(going ? 1 - 0.28 * stage(down, 2.1, 2.3) : 1);
       p.upthorns.scale.copy(p.thorns.scale);
@@ -235,11 +265,11 @@ export function tower({ kind }) {
       drift = sway(dt, e.flash > 0.5 ? 1.2 : 0);
       let y = 0;
       for (let i = 0; i < STOREYS; i++) {
-        const gone = !!list[i]?.dead, h = high[i] ??= { y, v: 0, speed: 0 };
+        const gone = !!list[i]?.dead, h = high[i] ??= { y: y + (e.t < ARRIVAL && !gone ? above(i, FALLS) : 0), v: 0, speed: 0 };
         if (gone && i < STOREYS - 1) continue;
         // Falls at the speed of falling, then bounces once.
-        h.speed -= 60 * dt; h.y += h.speed * dt; h.v = max(0, h.v - dt * 4);
-        if (h.y <= y) { if (h.speed < -4) h.v = min(1, -h.speed / 18); h.speed = h.speed < -6 ? -h.speed * 0.28 : 0; h.y = y; }
+        h.speed -= FALLS * dt; h.y += h.speed * dt; h.v = max(0, h.v - dt * 4);
+        if (h.y <= y) { if (h.speed < -4) h.v = min(1, -h.speed / 18); h.speed = h.speed < -6 ? min(9, -h.speed * 0.28) : 0; h.y = y; }
         y += i < HEAVY.length ? TALL : FLOCK;
       }
     },

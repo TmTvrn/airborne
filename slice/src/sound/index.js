@@ -1,5 +1,6 @@
 // What the game sounds like: which event makes which sound, what lasts, and how exciting the music may be.
 // The sounds are in bank.js and voices.js, the tunes in score.js, everything technical in mixer.js.
+import { LANDS, REVEAL } from '../actors/boss/entrance.js';
 import { KIND } from '../core/config.js';
 import { clamp, hypot, makeRandom } from '../core/math.js';
 import { about } from '../actors/about.js';
@@ -62,7 +63,11 @@ export function makeSound() {
     home: (e) => say(e.who?.kind ?? 'runner', 'huff', e.p, 0.1),
     chain: (e) => { if (e.n > 1) play('link', { rate: tone(SCALE[(e.n - 2) % 5] + 12 * Math.min(1, Math.floor((e.n - 2) / 5)) - 5) }); if (e.n && e.n % 10 === 0) play('flourish', { rate: tone(Math.min(7, e.n / 10)) }); if (e.n === 20 || e.n === 50) play('oooh', { after: 0.2 }); },
     // bosses
-    bossIn: () => { mixer.duck(0.05, 0.8, 3.1); play('bossIn'); play('oooh', { after: 2.2 }); },
+    bossIn: (e) => {
+      const { kind, p } = e.foe; mixer.duck(0.05, 0.8, 3.1); play('bossIn'); play('gasp', { after: 0.15 }); play('oooh', { after: REVEAL }); play('party', { p, after: REVEAL, gain: 0.7 });
+      for (const at of LANDS[kind] ?? []) play('land', { p, after: at }); if (!LANDS[kind]?.length) play('gustIn', { p, after: 0.1, rate: 0.8 });
+      say(kind, 'call', p, 1.6);
+    },
     partGone: (e) => { const p = e.part?.p ?? e.p ?? e.foe?.p; play('crack', { p }); say(e.foe?.kind, 'yelp', p, 0.1); play('gasp', { after: 0.15 }); },
     phase: (e) => { mixer.duck(0.15, 1, 1.5); play('phase'); say(e.foe?.kind, 'huff', e.foe?.p, 0.5); },
     argue: (e) => { say('kite', 'call', e.foe?.p); say('brute', 'call', e.foe?.p, 0.25); say('captain', 'call', e.foe?.p, 0.5); }, voted: (e) => { play('swat', { p: e.foe?.p }); say('runner', 'call', e.foe?.p, 0.1); },

@@ -1,5 +1,6 @@
 // Everybody on stage who is not the intruder: foes, the ones on their way home after a
 // splash, and the passengers of a Return. Bodies come from a wardrobe and go back into it.
+import { enter } from './boss/entrance.js';
 import * as T from 'three';
 import { V, clamp, sin } from '../core/math.js';
 import { makeActor, ACTORS } from './index.js';
@@ -83,6 +84,7 @@ export function makeTroupe({ scene, renderer }) {
       }
       b.pose(e, time);
       b.tick(dt, e);
+      enter(b.root, e);
     }
     for (const [id, b] of bodies) {
       if (seen.has(id)) continue;

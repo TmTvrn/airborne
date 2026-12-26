@@ -14,6 +14,7 @@ const SAY = {
   drop: [['POST!', 'OOOH', 'POST!', 'OOOH'], 2.4],
   gulp: [['DAVE?!', 'GIVE HIM/BACK', 'RUDE', 'MUM?', 'PUT IT/BACK'], 3],
   return: [['0', 'RUDE', '1', 'BOO', '0', '2'], 3.4],
+  bossIn: [['WOW', 'OOOH', 'BIG!', 'MUM?', '10', 'WOW'], 3.4],
   gust: [['HOLD ON', 'WIND!'], 2.4],
   breath: [['SIGH', 'AGAIN?', 'BOO', 'MUM?'], 3],
   won: [['FINE.', 'SIGH', 'CAKE?', 'nose'], 6],
@@ -82,8 +83,9 @@ export function audience(scene, seats, breeze) {
   }
 
   const rest = (empty = 0) => Object.assign(now,{ gasp:0, duck:0, wave:-1, sulk:0, empty });
-  let last = -1;
+  let last = -1, stand = 0; // seconds until the wave for a boss
   function react(w, dt) {
+    if(stand > 0 && (stand -= dt) <= 0) now.wave = 0;
     now.gasp = max(0, now.gasp - dt); hush = max(0, hush - dt);
     // Down while anybody is still bouncing about, and a careful moment longer.
     const danger = w.passengers?.length > 0 ? 1 : w.belly?.ready && w.nose?.charge > .45 ? .45 : 0;
@@ -118,6 +120,9 @@ export function audience(scene, seats, breeze) {
     on(e, w) {
       if(e.type === 'start') { rest(w.level?.boss === 'double' ? 1 : 0); for(const h of holders) h.up = h.till = 0; meals = dealt = 0; }
       if(e.type === 'act') { now.wave = -.3; say('act'); }
+      // Breath held in the dark, then the whole gallery is on its feet.
+      if(e.type === 'bossIn') { now.gasp = 1.95; now.wave = -1; say('bossIn',2); stand = 2.04; }
+      if(e.type === 'lastBreath') { now.gasp = 2.4; }
       if(e.type === 'ouch') say('ouch',.8);
       if(e.type === 'drop' && e.what === 'ram') { now.gasp = 1.5; if(!hush) { say('drop',.5); hush = 4; } }
       if(e.type === 'gulp' && ++meals%4 === 0 && !hush) { say('gulp',.4); hush = 6; }

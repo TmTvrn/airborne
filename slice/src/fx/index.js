@@ -7,6 +7,7 @@ import { FALL } from './fall.js';
 import { batches, burr, clod, furniture, net } from './forms.js';
 import { liquid } from './liquid.js';
 import { contacts } from './contact.js';
+import { overture } from './overture.js';
 import { flight } from './flight.js';
 import { makeMarks } from './marks.js';
 import { makeTreat } from './treat.js';
@@ -58,6 +59,7 @@ export function makeFx({ scene }) {
     wind.on(e);
     blast.on(e, w);
     treat.on(e, w);
+    opening.on(e);
     notes.on(e, w);
     const p = e.p ?? e.foe?.p;
     switch (e.type) {
@@ -248,9 +250,11 @@ export function makeFx({ scene }) {
     blast.draw(dt);
     marks.draw(w,dt);
     treat.draw(w,dt);
+    opening.draw(w,dt);
     notes.draw(w,dt);
     debris(dt);
     pools.end();
   }
-  return { on, draw, get light() { return treat.light; } };
+  const opening = overture(scene,{ thud, pop });
+  return { on, draw, get light() { return treat.light * opening.light; } };
 }
