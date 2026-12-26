@@ -54,7 +54,7 @@ export function makeWorld({ seed = 1, level = 'rim', kit = [], mode = 'proper', 
     belly: { list: [], max: 6, ready: false }, chain: freshChain(),
   });
   rest();
-  const heat = HEAT[w.level.place], g = { w, seed, rnd: makeRandom(seed), mode: { ...rules, warn: rules.warn * heat.warn, speed: rules.speed * heat.speed, pace: w.level.pace }, acts };
+  const heat = HEAT[w.level.place], g = { w, seed, rnd: makeRandom(seed), mode: { rest: 1, ...rules, warn: rules.warn * heat.warn, speed: rules.speed * heat.speed, pace: w.level.pace * (rules.haste ?? 1) }, acts };
   makeChain(g); makeBlows(g); makeMishaps(g); makeStraggler(g); makeBelly(g); makeNose(g); makeFoes(g); makeBoss(g); makeScript(g);
   const longshot = makeLongshot(g), n = w.nose;
 

@@ -72,7 +72,7 @@ export function makeBlows(g) {
   function toss(e, from, to, speed, arc, more) {
     const v = to.sub(from), T0 = v.length() / speed; v.divideScalar(T0); if (arc) v.y += 5 * T0;
     const x = { p: from, v, g: arc ? 10 : 0, t: 0, bomb: false, by: e, kind: e.kind, hp: 1, r: 1.6, ...more };
-    w.throws.push(x); if (e.boss) e.wise = 0; if (e.slot) e.slot.by = x; tell('toss', { foe: e, p: from.clone(), what: x }); return x;
+    w.throws.push(x); if (e.boss) e.wise = max(0, e.wise - 1); if (e.slot) e.slot.by = x; tell('toss', { foe: e, p: from.clone(), what: x }); return x;
   }
 
   function splash(p, c, by = 'goop', r = 2.4 + c * 4.2, damage = 3 + c * 8, over = 0) {

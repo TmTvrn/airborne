@@ -35,7 +35,7 @@ export function makeFoes(g) {
   /** Rests, books a landing time, warns. True on the frame the blow leaves. `flight` is how long it stays in the air after that. */
   function windUp(e, dt, rest, seconds, flight) {
     e.timer += dt; const D = max(LEAST, seconds * g.mode.warn);
-    if (e.timer < rest || (!e.wind && !g.claim(e, D + flight))) { e.s = 'aim'; e.wind = 0; return false; }
+    if (e.timer < rest * g.mode.rest || (!e.wind && !g.claim(e, D + flight))) { e.s = 'aim'; e.wind = 0; return false; }
     e.s = 'tell'; e.wind = min(1, e.wind + dt / D); if (e.wind < 1) return false;
     e.wind = 0; e.timer = 0; e.s = 'aim'; return true;
   }

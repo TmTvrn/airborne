@@ -87,7 +87,7 @@ export function makePilot({ skill = 'ace', seed = 5, without = null } = {}) {
       const reach = x.p.distanceTo(n.tip) < REACH - 8, open = x.known;
       if (x.id === 'nose') { if (e.inhale > 0.2 && ball) offer(e.final ? 84 : 64, 'goop', x); else if (e.glint > 0.1) offer(shot ? 78 : 0, 'longshot', x), offer(reach && acid ? 74 : 0, 'acid', x), offer(ball ? 60 : 0, 'goop', x, 0.4); continue; }
       if (x.id === 'head') continue;
-      if (x.id === 'rail') { if (breath && e.aboard) offer(x.p.distanceTo(n.tip) < 25 ? 50 : 0, 'vacuum', x); continue; }
+      if (x.id === 'rail') { if (breath && e.aboard) offer(x.p.distanceTo(n.tip) < 25 ? 50 : 0, 'vacuum', x); else if (ball && !breath && e.aboard) offer(46, 'goop', x); continue; }
       if (x.id === 'bomb') { if (breath && e.swell > 0.8 && e.d < 26) offer(68 + pressing, 'vacuum', x); if (open && shot) offer(72, 'longshot', x); if (open && acid && reach) offer(66 + pressing, 'acid', x); if (ball) offer(loaded ? 52 : 28, 'goop', x); continue; }
       if (ball && loaded) offer(open ? 58 : 40, 'goop', x);
       else if (ball && e.kind === 'tower') offer(open ? 44 : 34, 'goop', x);

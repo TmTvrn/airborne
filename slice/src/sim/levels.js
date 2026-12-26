@@ -46,9 +46,9 @@ export const levelOf = (id) => LEVELS.find((l) => l.id === id) ?? LEVELS[0];
 /** The further in, the less patient they are. Multiplied with the difficulty. A level's own `pace` is how fast its clock runs. */
 export const HEAT = { glade: { warn: 1, speed: 1 }, lantern: { warn: 0.9, speed: 1.15 }, storm: { warn: 0.8, speed: 1.25 }, heart: { warn: 0.86, speed: 1.15 } };
 
-/** Difficulty changes time and character, never the rules. `sly`: they feint, shoot twice and mix their teams, see twist() in script.js. `heal`: one heart back between acts. `warn` stretches every warning, `crowd` every squad. */
+/** Difficulty changes time and character, never the rules. `sly`: they feint, shoot twice and mix their teams, see twist() in script.js. `haste` is the clock of the acts, `rest` the pause between two blows of one of them. `heal`: one heart back between acts. `warn` stretches every warning, `crowd` every squad. */
 export const MODES = {
   gentle: { id: 'gentle', name: 'Gentle', health: 8, heal: true, warn: 1.35, speed: 0.86, crowd: 0.8 },
   proper: { id: 'proper', name: 'Proper', health: 6, heal: true, warn: 1, speed: 1, crowd: 1 },
-  ferocious: { id: 'ferocious', name: 'Ferocious', health: 4, heal: true, warn: 0.82, speed: 1.08, crowd: 1, sly: true },
+  ferocious: { id: 'ferocious', name: 'Ferocious', health: 4, heal: true, warn: 1, speed: 1.15, crowd: 1, sly: true, haste: 1.3, rest: 0.15 },
 };

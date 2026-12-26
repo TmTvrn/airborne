@@ -7,7 +7,7 @@
 // foe.limp   > 0 while it comes in or changes: nothing hurts it and it hurts nobody
 // foe.dizzy  > 0 after a good answer: it stands there and thinks about its life
 // foe.blow   what it took lately, forgotten within a second or two. Enough of it stops an attack
-// foe.wise   1: it has just been stopped and expects it. The next attack leaves whatever happens and has to be answered in the air.
+// foe.wise   1, on Ferocious 3: it has just been stopped and expects it. As many attacks leave whatever happens and has to be answered in the air.
 //            Only for things that fly: what hits at once can always be stopped
 // w.boss     { foe, name, phase 1..3, phases, hp, max, line }: hp runs over all phases, each has the same share of the bar
 //
@@ -45,7 +45,7 @@ export function makeBoss(g) {
     }
   }
   /** May this attack be stopped by hurting it? Never two in a row, or nobody would ever see what they had planned. */
-  const stop = (e) => { if (e.wise) return false; e.wise = 1; return true; };
+  const stop = (e) => { if (e.wise) return false; e.wise = g.mode.sly ? 3 : 1; return true; };
   const tools = { at, part, spill, stop };
 
   function bar() {

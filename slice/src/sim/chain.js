@@ -6,6 +6,7 @@
 //                stage  0..5, see STAGES         times  1..5, the multiplier                      count  everybody in a row, whatever they were worth }
 // world.loot   crumbs picked up on the way, on top of what the score pays
 import { crumbsOf } from './script.js';
+import { KIND } from '../core/config.js';
 import { clamp, max, min } from '../core/math.js';
 
 export const POINTS = { runner: 50, floater: 60, captain: 90, glider: 120, brute: 260, packer: 260, hauler: 240, ram: 260, dragon: 240, roof: 260, digger: 160, piper: 220, netter: 220, airship: 40, tower: 40, kite: 40, double: 40, part: 400 };
@@ -39,6 +40,7 @@ export function makeChain(g) {
     const c = w.chain, ago = c.verbs.length - 1 - c.verbs.lastIndexOf(verb); let links = 1;
     if (verb === c.verb) links = 1 / ++bored;
     else { bored = 1; if (c.verbs.length) links = NEWS[min(NEWS.length, ago) - 1]; c.verbs = [...c.verbs.filter((v) => v !== verb), verb].slice(-4); }
+    if (KIND[foe.kind]?.boss) links *= 0.6; // there is always more of a boss to hit
     if (verb === 'return' && c.verb !== verb) links += 1.5;
     c.verb = verb; c.t = 1; c.count++; set(c.heat + links); w.stats.verbs[verb]++; w.stats.inARow = max(w.stats.inARow, c.count);
     const points = pay(POINTS[foe.kind] ?? 100);

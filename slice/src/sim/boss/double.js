@@ -14,11 +14,11 @@ import { V, clamp, hypot, max, min, sin } from '../../core/math.js';
 
 export const PHASES = [
   { name: 'Spot the difference', line: 'It is you. It has a door in the belly.', cap: 11, again: 3, list: [
-    [6, 'rush', 7, { a: -0.55 }], [14, 'floater', 6, { a: 0.45, spread: 0.6, d: 27, y: 12, gap: 0.6 }], [22, 'rush', 8, { a: 0.55, form: 'row' }], [29, 'clear', 4]] },
+    [6, 'rush', 7, { a: -0.8 }], [10, 'gold', 1, { side: -1 }], [14, 'floater', 6, { a: 0.7, spread: 0.6, d: 27, y: 12, gap: 0.6 }], [22, 'rush', 8, { a: 0.8, form: 'row' }], [29, 'clear', 4]] },
   { name: 'It has your appetite', line: 'Now it eats them too. They had not been told.', cap: 12, again: 2, list: [
-    [3, 'rush', 8, { a: 0.4 }], [10, 'digger', 1, { a: -0.5 }], [13, 'floater', 6, { a: -0.4, spread: 0.6, d: 27, y: 12, gap: 0.5 }], [17, 'glider', 1, { a: 0.6 }], [20, 'rush', 8, { a: -0.35 }], [28, 'clear', 4]] },
+    [3, 'rush', 8, { a: 0.8, to: 0.2 }], [10, 'digger', 1, { a: -0.5 }], [13, 'floater', 6, { a: -0.7, spread: 0.6, d: 27, y: 12, gap: 0.5 }], [17, 'glider', 1, { a: 0.6 }], [20, 'rush', 8, { a: -0.8 }], [28, 'clear', 4]] },
   { name: 'Everybody paddle', line: 'The hide is off. There are a lot of you in there.', cap: 13, again: 1, list: [
-    [4, 'floater', 6, { a: 0.45, spread: 0.6, d: 27, y: 12, gap: 0.5 }], [12, 'rush', 8, { a: -0.5 }], [16, 'glider', 2, { a: 0, spread: 1.6, gap: 4 }], [22, 'bomb', 1, { a: -0.6 }], [24, 'rush', 10, { a: 0.4 }], [30, 'clear', 5]] },
+    [4, 'floater', 6, { a: 0.7, spread: 0.6, d: 27, y: 12, gap: 0.5 }], [12, 'rush', 8, { a: -0.8 }], [16, 'glider', 2, { a: 0, spread: 1.6, gap: 4 }], [22, 'bomb', 1, { a: -0.6 }], [24, 'rush', 10, { a: 0.8 }], [30, 'clear', 5]] },
 ];
 const SPOTS = [[5, 4.2, -3], [5, 4.2, 3], [4.6, 7.4, -3.2], [4.6, 7.4, 3.2]];
 const PLAN = [['goop', 'look', 'goop', 'snipe'], ['inhale', 'goop', 'snipe', 'goop'], ['goop', 'snipe', 'inhale', 'goop', 'return']];

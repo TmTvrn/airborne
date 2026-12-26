@@ -82,7 +82,7 @@ export function makeMishaps(g) {
     for (const e of roofs) { e.roof = 0.001; g.strip(e, true); }
   }
   /** Something enormous comes through here and does not look down. */
-  const sweep = (p, r, a) => { for (const o of near(p, r)) if (ground(o) || o.sail) { tellAll('crash', a, o); g.harm(o, 9, 'mishap'); if (!o.dead) stun(o, 1); } };
+  const sweep = (p, r, a) => { for (const o of near(p, r)) if ((ground(o) || o.sail) && !(o.swept > w.t)) { o.swept = w.t + 2; tellAll('crash', a, o); g.harm(o, 9, 'mishap'); if (!o.dead) stun(o, 1); } };
   /** Everybody stands still and looks up. */
   function gasp(seconds) { tell('gasp', { seconds }); for (const o of w.foes) if (g.here(o) && !o.boss && !g.flies(o)) stun(o, seconds); }
 

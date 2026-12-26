@@ -13,11 +13,11 @@ import { V, abs, clamp, max, min, sin } from '../../core/math.js';
 
 export const PHASES = [
   { name: 'Left, right, left', line: 'They have to agree on a foot first.', cap: 14, again: 2, list: [
-    [4, 'floater', 6, { a: 0.5, spread: 0.6, d: 27, y: 12, gap: 0.6 }], [10, 'rush', 9, { a: -0.6 }], [15, 'digger', 2, { a: 0.5, spread: 0.6 }], [21, 'dragon', 2, { a: 0, spread: 1.6 }], [28, 'clear', 4]] },
+    [4, 'floater', 6, { a: 0.7, spread: 0.6, d: 27, y: 12, gap: 0.6 }], [10, 'rush', 9, { a: -0.8 }], [13, 'gold', 1, { side: -1 }], [15, 'digger', 2, { a: 0.7, spread: 0.6 }], [21, 'dragon', 2, { a: 0, spread: 1.8 }], [28, 'clear', 4]] },
   { name: 'The third one lost a bet', line: 'Up there somebody has bombs. Up there.', cap: 15, again: 1, list: [
-    [3, 'rush', 9, { a: 0.6, form: 'row' }], [7, 'glider', 1, { a: -0.6 }], [11, 'floater', 7, { a: -0.5, spread: 0.6, d: 27, y: 12, gap: 0.5 }], [17, 'roof', 3, { a: 0.4, spread: 0.9 }], [22, 'bomb', 1, { a: 0.5 }], [24, 'glider', 2, { a: 0, spread: 1.3, gap: 2.6 }], [28, 'clear', 4]] },
+    [3, 'rush', 9, { a: 0.8, form: 'row' }], [7, 'glider', 1, { a: -0.8 }], [11, 'floater', 7, { a: -0.7, spread: 0.6, d: 27, y: 12, gap: 0.5 }], [17, 'roof', 3, { a: 0.4, spread: 0.9 }], [22, 'bomb', 1, { a: 0.5 }], [24, 'glider', 2, { a: 0, spread: 1.3, gap: 2.6 }], [28, 'clear', 4]] },
   { name: 'Three volunteers', line: 'Nobody else wanted to carry it.', cap: 14, again: 1, list: [
-    [3, 'floater', 7, { a: 0.5, spread: 0.6, d: 26, y: 12, gap: 0.5 }], [8, 'rush', 9, { a: -0.55 }], [13, 'glider', 2, { a: 0.5, spread: 0.5, gap: 2.6 }], [15, 'rush', 9, { a: 0.4, form: 'row' }], [17, 'digger', 3, { a: 0, spread: 1.4 }], [22, 'glider', 2, { a: 0, spread: 1.6, gap: 3 }], [28, 'clear', 4]] },
+    [2, 'rush', 10, { a: -0.9, to: -0.1 }], [5, 'glider', 2, { a: 0.7, spread: 0.5, gap: 2.4 }], [8, 'floater', 7, { a: 0.7, spread: 0.6, d: 26, y: 12, gap: 0.5 }], [11, 'digger', 3, { a: 0, spread: 1.8 }], [14, 'rush', 10, { a: 0.8, form: 'row', to: 0.2 }], [17, 'packer', 1, { a: -0.8 }], [19, 'glider', 3, { a: 0, spread: 1.8, gap: 2.4 }], [26, 'clear', 5]] },
 ];
 const RIPEN = 0.026; // how much the bomb swells on every step, so it is ripe at the same spot however fast they run
 const TALL = 4.3, STAGGER = 22, CLOSE = 10; // height of one of them · damage in one step that makes the pile stagger, and up close, where the stomp would hit
@@ -57,8 +57,8 @@ export function make(g, { at, part, spill, stop }) {
     }
     if (e.lift === 0) { e.foot = -e.foot; e.steps++; e.timer = 0; tell('foot', { foe: e, side: e.foot }); }
     e.lift = min(1, e.lift + dt * 3); e.torn = clamp(e.timer / 0.6);
-    if (!g.windUp(e, dt, e.phase === 1 ? 0.8 : 0.5, e.phase === 1 ? 2 : 1.75, e.d < 20 ? 0 : 1.3)) return;
-    const p = at(e, 5, 0, 2.8 * e.foot).setY(0.1); tell('stomp', { foe: e, p }); e.wise = 0;
+    if (!g.windUp(e, dt, e.phase === 1 ? 0.8 : 0.5, e.phase === 1 ? 2 : 1.45, e.d < 20 ? 0 : 1.3)) return;
+    const p = at(e, 5, 0, 2.8 * e.foot).setY(0.1); tell('stomp', { foe: e, p }); e.wise = max(0, e.wise - 1);
     if (e.d < 20) g.hurtYou(p, e); else for (const z of e.phase === 1 ? [0] : [-2.5, 2.5]) g.toss(e, p.clone().setY(3), V(0, 6, z), 17, true); // far away it only kicks up what lies around
     e.lift = 0; e.d = max(14, e.d - 2.5); e.timer = -0.6; e.tip = clamp(e.tip + e.foot * 0.35, -1.5, 1.5);
     if (e.phase === 2 && ++e.pair % 3 === 0) e.volley = 'bomb';
@@ -68,8 +68,8 @@ export function make(g, { at, part, spill, stop }) {
   function run(e, dt, go) {
     if ((e.gap -= dt) > 0) { e.s = 'in'; e.wind = 0; e.swell = max(0, e.swell - dt * 2); e.d = min(50, e.d + go * 14); return; } // back to the start, on tiptoe
     e.volley = 'run'; e.a = clamp(e.a + 0.32 * Math.cos(w.t * 1.1 + e.seed) * go, -0.45, 0.45);
-    if (e.d > 24) { e.s = 'in'; e.wind = 0; e.timer = 0; const step = go * (8 + 0.8 * min(6, e.steps)); e.d -= step; e.swell = min(0.8, e.swell + step * RIPEN); return; }
-    if (g.windUp(e, dt, 0, 1.5, 0)) { tell('boom', { p: e.p.clone().setY(8) }); w.shake = 1; g.hurtYou(e.p, e); e.gap = 2.6; e.d += 4; e.timer = -0.6; e.swell = 0; return; }
+    if (e.d > 24) { e.s = 'in'; e.wind = 0; e.timer = 0; const step = go * (9.5 + 0.9 * min(6, e.steps)); e.d -= step; e.swell = min(0.8, e.swell + step * RIPEN); return; }
+    if (g.windUp(e, dt, 0, 1.4, 0)) { tell('boom', { p: e.p.clone().setY(8) }); w.shake = 1; g.hurtYou(e.p, e); e.gap = 2.6; e.d += 4; e.timer = -0.6; e.swell = 0; return; }
     if (e.s === 'tell') { e.d = max(12, e.d - go * 6); e.swell = min(1, e.swell + dt * 0.3); }
   }
   function stagger(e, x) {
@@ -82,7 +82,7 @@ export function make(g, { at, part, spill, stop }) {
       if (e.swell > 0.55 && (by !== 'acid' || (e.drops = (e.drops ?? 0) + 1) > 4)) { // ripe. It goes off over the heads of everybody who voted for it
         const loss = 26 + 14 * e.swell; e.drops = 0; tell('boom', { p: x.p.clone() }); w.shake = 1; w.stop = max(w.stop, 0.1);
         for (const o of [...w.foes]) if (o !== e && g.here(o) && Math.hypot(o.p.x - e.p.x, o.p.z - e.p.z) < 10) g.harm(o, 14, 'bomb');
-        e.dizzy = 1.6; e.gap = 1.6; e.steps++; e.d += 6; return loss + (by === 'return' ? 14 : 0);
+        e.dizzy = 1.3; e.gap = 1; e.steps++; e.d += 5; return loss + (by === 'return' ? 14 : 0);
       }
       return by === 'acid' ? n * 0.12 : by === 'return' || by === 'vacuum' ? n : n * 0.4;
     }
@@ -90,7 +90,7 @@ export function make(g, { at, part, spill, stop }) {
     if ((open && (e.d < 20 ? (e.blow ?? 0) + hurt > CLOSE : (e.blow ?? 0) + hurt > STAGGER && stop(e))) || (by === 'bomb' && !(e.dizzy > 0))) stagger(e, x); // close by it can always be stopped, or the stomp would be unfair
     return hurt;
   }
-  function lost(e, x) { spill(x.p.clone().setY(5), 3); e.dizzy = 2.2; e.reel = 1; e.lift = 0; e.gap = 1; e.tip = e.foot * 1.5; }
+  function lost(e, x) { if (x.id === 's3') g.gasp(2.6); spill(x.p.clone().setY(5), 3); e.dizzy = 2.2; e.reel = 1; e.lift = 0; e.gap = 1; e.tip = e.foot * 1.5; }
   /** Breathing in lets the air out. */
   function breathe(e, dt) {
     if (e.phase !== 3 || !(e.swell > 0.2) || e.dizzy > 0) return;
