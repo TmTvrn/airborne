@@ -19,13 +19,13 @@ export const LEVELS = [
   { id: 'rim', name: 'Wipe Your Feet', place: 'glade', pace: 1.3, line: 'Something smells wonderful in there. Nobody has invited you.', idea: 'Acid for the air, goop for the ground, vacuum for the snacks.',
     goals: [done('Get in'), goal('clean', 'Take no more than one hit', (s) => s.hits <= 1), goal('greedy', 'Eat 23 of them. They were being polite', (s) => s.eaten >= 23)] },
   { id: 'parcel', name: 'Special Delivery', place: 'glade', pace: 1.45, line: 'They are sending for something heavy. Express.', idea: 'A longshot stops the delivery before it lands.',
-    goals: [done('Survive the post'), goal('postman', 'Shoot down 17 Haulers before they drop anything', (s) => s.intercepts >= 17), goal('sender', 'Knock over 32 with a single Return. Wrong address', (s) => s.bestReturn >= 32)] },
+    goals: [done('Survive the post'), goal('postman', 'Shoot down 16 Haulers before they drop anything', (s) => s.intercepts >= 16), goal('sender', 'Knock over 32 with a single Return. Wrong address', (s) => s.bestReturn >= 32)] },
   { id: 'airship', name: 'The Good Ship Enough', place: 'glade', boss: 'airship', line: 'Seven balloons, one village, no patience left.', idea: 'Pop what carries them, then hit what opens.',
     goals: [done('Sink the ship'), goal('pilot', 'Take no more than two hits', (s) => s.hits <= 2), goal('crew', 'Eat 42 of the crew', (s) => s.eaten >= 42)] },
   { id: 'roofs', name: 'Please Take Our Leaf', place: 'lantern', pace: 1.7, line: 'It is raining, they have decided. It is raining acid.', idea: 'The vacuum rips leaf roofs away. The Return does the rest.',
     goals: [done('Get past the umbrellas'), goal('roofer', 'Rip off 11 leaves', (s) => s.stripped >= 11), goal('bowler', 'Knock over 150 with Returns', (s) => s.returned >= 150)] },
   { id: 'cellar', name: 'Something Under the Rug', place: 'lantern', pace: 2.1, line: 'The floor has started to have opinions.', idea: 'Watch the mounds and the sky at the same time.',
-    goals: [done('Calm the floor down'), goal('gardener', 'Flip 38 diggers out of the ground', (s) => s.flipped >= 38), goal('floorshow', 'Let them fall over each other 40 times', (s) => s.mishaps >= 40)] },
+    goals: [done('Calm the floor down'), goal('gardener', 'Flip 31 diggers out of the ground', (s) => s.flipped >= 31), goal('floorshow', 'Let them fall over each other 40 times', (s) => s.mishaps >= 40)] },
   { id: 'tower', name: 'Everyone on Top', place: 'lantern', boss: 'tower', line: 'They have been stacking since breakfast.', idea: 'It lifts a foot before it steps. That is the moment.',
     goals: [done('Unstack them'), goal('steady', 'Take no more than two hits', (s) => s.hits <= 2), goal('variety', 'Hold the chain at five times for ten seconds', (s) => s.topTime >= 10)] },
   { id: 'music', name: 'Shut the Band Up', place: 'storm', pace: 1.76, wind: true, line: 'It is catchy. That is the problem.', idea: 'Stop the music far away, and lean into the wind.',
@@ -50,5 +50,5 @@ export const HEAT = { glade: { warn: 1, speed: 1 }, lantern: { warn: 0.9, speed:
 export const MODES = {
   gentle: { id: 'gentle', name: 'Gentle', health: 8, heal: true, warn: 1.35, speed: 0.86, crowd: 0.8 },
   proper: { id: 'proper', name: 'Proper', health: 6, heal: true, warn: 1, speed: 1, crowd: 1 },
-  ferocious: { id: 'ferocious', name: 'Ferocious', health: 4, heal: true, warn: 1, speed: 1.15, crowd: 1, sly: true, haste: 1.3, rest: 0.15 },
+  ferocious: { id: 'ferocious', name: 'Ferocious', health: 4, heal: true, warn: 1.1, speed: 1.15, crowd: 1, sly: true, haste: 1.3, rest: 0.15 },
 };
