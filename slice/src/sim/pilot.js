@@ -76,26 +76,32 @@ export function makePilot({ skill = 'ace', seed = 5, without = null } = {}) {
   /** What to do about a boss: whatever is open now, and before that whatever takes time to get ready. */
   function duel(w, parts, offer, { acid, breath, ready, urgent }) {
     const n = w.nose, e = w.boss.foe, shot = can('longshot') && acid && !n.reload && n.wet >= SIP, ball = can('goop') && !n.reload, loaded = ready || n.borrowed;
-    if (urgent && !loaded && !(n.charge > 0)) return;
+    // A foot above my head comes first, whoever else is pulling at my toes.
+    const pressing = e.s === 'tell' && e.kind === 'tower' && e.d < 24 ? 32 : 0;
+    if (urgent && !pressing && !loaded && !(n.charge > 0)) return;
+    if (e.mode === 'dive') { // all of it comes at once. The front end first
+      const x = parts.find((p) => p.id === 'head') ?? parts[0]; if (acid && x.d < REACH) offer(92, 'acid', x); else if (shot) offer(82, 'longshot', x); else if (ball) offer(75, 'goop', x, 0.6);
+    }
     for (const x of parts) {
       const reach = x.p.distanceTo(n.tip) < REACH - 8, open = x.known;
-      if (x.id === 'nose') { if (e.inhale > 0.2 && ball) offer(64, 'goop', x); else if (e.glint > 0.1) offer(shot ? 78 : 0, 'longshot', x), offer(reach && acid ? 74 : 0, 'acid', x), offer(ball ? 60 : 0, 'goop', x); continue; }
+      if (x.id === 'nose') { if (e.inhale > 0.2 && ball) offer(e.final ? 84 : 64, 'goop', x); else if (e.glint > 0.1) offer(shot ? 78 : 0, 'longshot', x), offer(reach && acid ? 74 : 0, 'acid', x), offer(ball ? 60 : 0, 'goop', x, 0.4); continue; }
+      if (x.id === 'head') continue;
       if (x.id === 'rail') { if (breath && e.aboard) offer(x.p.distanceTo(n.tip) < 25 ? 50 : 0, 'vacuum', x); continue; }
-      if (x.id === 'bomb') { if (breath && e.swell > 0.8 && e.d < 26) offer(68, 'vacuum', x); if (open && shot) offer(72, 'longshot', x); if (open && acid && reach) offer(66, 'acid', x); if (ball) offer(loaded ? 52 : 28, 'goop', x); continue; }
+      if (x.id === 'bomb') { if (breath && e.swell > 0.8 && e.d < 26) offer(68 + pressing, 'vacuum', x); if (open && shot) offer(72, 'longshot', x); if (open && acid && reach) offer(66 + pressing, 'acid', x); if (ball) offer(loaded ? 52 : 28, 'goop', x); continue; }
       if (ball && loaded) offer(open ? 58 : 40, 'goop', x);
       else if (ball && e.kind === 'tower') offer(open ? 44 : 34, 'goop', x);
       else if (ball && (!can('acid') || !acid || (e.kind === 'airship' && e.phase === 2 && !open))) offer(open ? 40 : 24, 'goop', x);
-      if (acid && reach) offer(open ? 54 : 0, 'acid', x);
+      if (acid && reach) offer(open ? 54 + pressing : 0, 'acid', x);
       if (shot && !(reach && open && can('acid') && !(x.hp > 15 && n.wet > 0.5))) offer(open ? 52 : e.kind === 'airship' && e.phase === 1 ? 46 : 18, 'longshot', x);
     }
   }
 
-  return (w, input, camera, dt) => {
+  const steer = (w, input, camera, dt) => {
     const n = w.nose, foes = notice(w.foes.filter((e) => !e.boss), camera, w.t), throws = notice(w.throws, camera, w.t), parts = spots(w, camera);
     think -= dt; wobble -= dt;
     if (wobble <= 0) { wobble = 0.35; const r = me.error * (rnd() + rnd()), a = rnd(6.3); off = { x: cos(a) * r / 800, y: sin(a) * r / 450 }; }
     const over = !plan || plan.at.dead || (plan.at.pull && plan.verb !== 'vacuum');
-    const busy = plan && !over && ((plan.verb === 'goop' && n.charge > 0) || (plan.verb === 'longshot' && n.focus > 0));
+    const busy = plan && !over && !(plan.verb === 'goop' && throws.some((x) => x.goop)) && ((plan.verb === 'goop' && n.charge > 0) || (plan.verb === 'longshot' && n.focus > 0));
     hold -= dt;
     if (think > 0.35 && (foes.some((e) => e.s === 'dive' && e !== plan?.at) || throws.some((x) => x.p.x < 24 && x !== plan?.at))) think = 0.35; // what comes flying gets a look sooner
     if ((think <= 0 && !busy) || over) {
@@ -116,4 +122,5 @@ export function makePilot({ skill = 'ace', seed = 5, without = null } = {}) {
     if (plan.verb === 'longshot') { input.focus = ready && !(n.focus >= 1 && close); if (!input.focus && ready) think = 0; }
     if (plan.verb === 'goop' && !input.goop && n.charge > 0) think = 0;
   };
+  return Object.defineProperty(steer, 'plan', { get: () => plan }); // what it is up to, for the tools
 }

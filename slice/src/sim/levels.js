@@ -39,7 +39,7 @@ export const LEVELS = [
   { id: 'kitchen', name: 'The Last Clean Plate', place: 'heart', pace: 1.65, line: 'Seven courses. You are not on the guest list. You are on the menu.', idea: 'Read the menu card, then use everything.',
     goals: [done('Finish everything'), goal('manners', 'Take no more than three hits', (s) => s.hits <= 3), goal('full', 'Fill the belly to the top 6 times', (s) => s.filled >= 6)] },
   { id: 'double', name: 'You, But Better', place: 'heart', boss: 'double', line: 'They have built a you that knocks first.', idea: 'Swallow its goop and send it back.',
-    goals: [done('Meet yourself'), goal('mirror', 'Take no more than three hits', (s) => s.hits <= 3), goal('polite', 'Eat 20 of the crew', (s) => s.eaten >= 20)] },
+    goals: [done('Meet yourself'), goal('mirror', 'Take no more than three hits', (s) => s.hits <= 3), goal('polite', 'Eat 14 of the crew', (s) => s.eaten >= 14)] },
 ].map((l, i) => ({ boss: null, wind: false, pace: 1, acts: PROGRAM[l.id] ?? actsOf(l.boss), ...l, n: i + 1 }));
 export const levelOf = (id) => LEVELS.find((l) => l.id === id) ?? LEVELS[0];
 

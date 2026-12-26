@@ -12,21 +12,21 @@ import { FAR } from '../../core/config.js';
 import { V, abs, clamp, max, min, sin } from '../../core/math.js';
 
 export const PHASES = [
-  { name: 'Left, right, left', line: 'They have to agree on a foot first.', cap: 13, again: 3, list: [
-    [5, 'floater', 6, { a: 0.5, spread: 0.6, d: 27, y: 12, gap: 0.6 }], [13, 'rush', 9, { a: -0.55 }], [21, 'digger', 2, { a: 0.4, spread: 0.8 }], [28, 'clear', 4]] },
-  { name: 'The third one lost a bet', line: 'Up there somebody has bombs. Up there.', cap: 13, again: 2, list: [
-    [4, 'rush', 9, { a: 0.55, form: 'row' }], [12, 'floater', 7, { a: -0.5, spread: 0.6, d: 27, y: 12, gap: 0.5 }], [19, 'roof', 2, { a: 0.4, spread: 0.6 }], [27, 'clear', 4]] },
-  { name: 'Three volunteers', line: 'Nobody else wanted to carry it.', cap: 12, again: 2, list: [
-    [4, 'floater', 7, { a: 0.5, spread: 0.6, d: 26, y: 12, gap: 0.5 }], [12, 'rush', 9, { a: -0.5 }], [22, 'digger', 2, { a: 0, spread: 1.2 }], [28, 'clear', 4]] },
+  { name: 'Left, right, left', line: 'They have to agree on a foot first.', cap: 14, again: 2, list: [
+    [4, 'floater', 6, { a: 0.5, spread: 0.6, d: 27, y: 12, gap: 0.6 }], [10, 'rush', 9, { a: -0.6 }], [15, 'digger', 2, { a: 0.5, spread: 0.6 }], [21, 'dragon', 2, { a: 0, spread: 1.6 }], [28, 'clear', 4]] },
+  { name: 'The third one lost a bet', line: 'Up there somebody has bombs. Up there.', cap: 15, again: 1, list: [
+    [3, 'rush', 9, { a: 0.6, form: 'row' }], [7, 'glider', 1, { a: -0.6 }], [11, 'floater', 7, { a: -0.5, spread: 0.6, d: 27, y: 12, gap: 0.5 }], [17, 'roof', 3, { a: 0.4, spread: 0.9 }], [22, 'bomb', 1, { a: 0.5 }], [27, 'clear', 4]] },
+  { name: 'Three volunteers', line: 'Nobody else wanted to carry it.', cap: 14, again: 1, list: [
+    [3, 'floater', 7, { a: 0.5, spread: 0.6, d: 26, y: 12, gap: 0.5 }], [8, 'rush', 9, { a: -0.55 }], [13, 'glider', 1, { a: 0.6 }], [17, 'digger', 3, { a: 0, spread: 1.4 }], [22, 'glider', 2, { a: 0, spread: 1.6, gap: 3 }], [28, 'clear', 4]] },
 ];
-const TALL = 4.3, STAGGER = 15; // height of one of them · damage in one step that makes the pile stagger
+const TALL = 4.3, STAGGER = 22, CLOSE = 12; // height of one of them · damage in one step that makes the pile stagger, and up close, where the stomp would hit
 
-export function make(g, { at, part, spill }) {
+export function make(g, { at, part, spill, stop }) {
   const { w, rnd } = g, { tell } = w;
   const low = (e) => e.parts.find((x) => !x.dead && x.id !== 'bomb');
 
   function enter(e, phase) {
-    if (!e.parts.length) e.parts = [...[0, 1, 2, 3].map((i) => part(e, 's' + i, 2.7, i < 2 ? 78 : 88)), part(e, 'wings', 2.6, 90), part(e, 'bomb', 3.4, 150)];
+    if (!e.parts.length) e.parts = [...[0, 1, 2, 3].map((i) => part(e, 's' + i, 2.7, i < 2 ? 195 : 210)), part(e, 'wings', 2.6, 90), part(e, 'bomb', 3.4, 320)];
     const mine = phase === 1 ? ['s0', 's1'] : phase === 2 ? ['s2', 's3'] : ['bomb'];
     for (const x of e.parts) { x.counts = mine.includes(x.id); x.idle = !x.counts; if (/^s/.test(x.id) && +x.id[1] < (phase - 1) * 2) { x.dead = true; x.open = 0; } }
     e.y = 2; e.steps = 0; e.foot = 1; e.swell = 0; e.lift = 0; e.pair = 0; e.volley = 'stomp'; e.gap = 1; if (phase === 3) { e.d = max(e.d, 46); e.gap = 1.4; }
@@ -42,13 +42,13 @@ export function make(g, { at, part, spill }) {
   }
   function act(e, dt, go) {
     e.tip *= 1 - min(1, dt * 1.1); if (e.limp > 0) { e.lift = max(0, e.lift - dt * 4); e.d += clamp(40 - e.d, -dt * 12, dt * 9); return; }
-    if (e.dizzy > 0) { e.lift = max(0, e.lift - dt * 5); e.swell = max(0, e.swell - dt * 2); e.d = min(46, e.d + dt * 4); return; }
+    if (e.dizzy > 0) { e.lift = max(0, e.lift - dt * 5); e.swell = max(0, e.swell - dt * 2); if (e.reel) e.d = min(46, e.d + dt * 7); return; } e.reel = 0;
     if (e.phase === 3) return run(e, dt, go);
     walk(e, dt, go);
   }
   // Two steps forward, a foot in the air, a pause for the committee, the stomp.
   function walk(e, dt, go) {
-    if ((e.gap -= dt) > 0) { e.lift = max(0, e.lift - dt * 6); e.s = 'in'; e.d = max(14, e.d - go * (e.phase === 1 ? 3.4 : 4.4)); e.a += clamp(0.45 * sin(w.t * 0.21 + e.seed) - e.a, -dt * 0.05, dt * 0.05); return; }
+    if ((e.gap -= dt) > 0) { e.lift = max(0, e.lift - dt * 6); e.s = 'in'; e.d = max(14, e.d - go * (e.phase === 1 ? 5 : 6)); e.a += clamp(0.45 * sin(w.t * 0.21 + e.seed) - e.a, -dt * 0.05, dt * 0.05); return; }
     if (e.volley === 'bomb') {
       if (!g.windUp(e, dt, 0.2, 1.6, 2)) return;
       const p = at(e, 1, e.parts.find((x) => x.id === 'bomb').p.y - 1, 0), T0 = 2; w.throws.push(Object.assign(g.bomb(p, V(-p.x / T0, (6 - p.y) / T0 + 8 * T0, -p.z / T0), 16), { by: e })); tell('drop', { foe: e, what: 'bomb' });
@@ -56,23 +56,23 @@ export function make(g, { at, part, spill }) {
     }
     if (e.lift === 0) { e.foot = -e.foot; e.steps++; e.timer = 0; tell('foot', { foe: e, side: e.foot }); }
     e.lift = min(1, e.lift + dt * 3); e.torn = clamp(e.timer / 0.6);
-    if (!g.windUp(e, dt, e.phase === 1 ? 0.8 : 0.5, e.phase === 1 ? 1.9 : 1.6, e.d < 20 ? 0 : 1.3)) return;
-    const p = at(e, 5, 0, 2.8 * e.foot).setY(0.1); tell('stomp', { foe: e, p });
-    if (e.d < 20) g.hurtYou(p, e); else g.toss(e, p.clone().setY(3), V(0, 6, 0), 17, true); // far away it only kicks up what lies around
+    if (!g.windUp(e, dt, e.phase === 1 ? 0.8 : 0.5, e.phase === 1 ? 2 : 1.75, e.d < 20 ? 0 : 1.3)) return;
+    const p = at(e, 5, 0, 2.8 * e.foot).setY(0.1); tell('stomp', { foe: e, p }); e.wise = 0;
+    if (e.d < 20) g.hurtYou(p, e); else for (const z of e.phase === 1 ? [0] : [-2.5, 2.5]) g.toss(e, p.clone().setY(3), V(0, 6, z), 17, true); // far away it only kicks up what lies around
     e.lift = 0; e.d = max(14, e.d - 2.5); e.timer = -0.6; e.tip = clamp(e.tip + e.foot * 0.35, -1.5, 1.5);
     if (e.phase === 2 && ++e.pair % 3 === 0) e.volley = 'bomb';
-    e.gap = e.phase === 2 && e.pair % 3 === 1 ? 0.35 : e.phase === 1 ? 1.7 : 1.5;
+    e.gap = e.phase === 2 && e.pair % 3 === 1 ? 0.3 : e.phase === 1 ? 1.2 : 1.1;
   }
   // Run with it, all the way. The bomb is ripe long before they arrive, that is the flaw in the plan.
   function run(e, dt, go) {
     if ((e.gap -= dt) > 0) { e.s = 'in'; e.wind = 0; e.swell = max(0, e.swell - dt * 2); e.d = min(50, e.d + go * 14); return; } // back to the start, on tiptoe
-    e.volley = 'run'; e.a = clamp(e.a + 0.32 * Math.cos(w.t * 1.1 + e.seed) * go, -0.7, 0.7);
-    if (e.d > 24) { e.s = 'in'; e.wind = 0; e.timer = 0; e.d -= go * 6; e.swell = min(0.8, e.swell + dt * 0.24); return; }
-    if (g.windUp(e, dt, 0, 1.7, 0)) { tell('boom', { p: e.p.clone().setY(8) }); w.shake = 1; g.hurtYou(e.p, e); e.gap = 3.4; e.d += 4; e.timer = -0.6; e.swell = 0; return; }
+    e.volley = 'run'; e.a = clamp(e.a + 0.32 * Math.cos(w.t * 1.1 + e.seed) * go, -0.45, 0.45);
+    if (e.d > 24) { e.s = 'in'; e.wind = 0; e.timer = 0; e.d -= go * (8 + 0.8 * min(6, e.steps)); e.swell = min(0.8, e.swell + dt * 0.18); return; }
+    if (g.windUp(e, dt, 0, 1.5, 0)) { tell('boom', { p: e.p.clone().setY(8) }); w.shake = 1; g.hurtYou(e.p, e); e.gap = 2.6; e.d += 4; e.timer = -0.6; e.swell = 0; return; }
     if (e.s === 'tell') { e.d = max(12, e.d - go * 6); e.swell = min(1, e.swell + dt * 0.3); }
   }
   function stagger(e, x) {
-    e.dizzy = 2; e.lift = 0; e.wind = 0; e.gap = 0.9; e.blow = 0; e.d = min(46, e.d + 5); e.tip = 1.5 * e.foot; w.shake = max(w.shake, 0.6);
+    e.dizzy = 1.6; e.lift = 0; e.wind = 0; e.gap = 0.7; e.blow = 0; e.d = min(46, e.d + 1); e.tip = 1.5 * e.foot; w.shake = max(w.shake, 0.6);
     tell('stagger', { foe: e, p: x.p.clone() }); spill(at(e, 1, 9, 2 * e.foot), 2);
   }
 
@@ -81,15 +81,15 @@ export function make(g, { at, part, spill }) {
       if (e.swell > 0.55 && (by !== 'acid' || (e.drops = (e.drops ?? 0) + 1) > 4)) { // ripe. It goes off over the heads of everybody who voted for it
         const loss = 26 + 14 * e.swell; e.drops = 0; tell('boom', { p: x.p.clone() }); w.shake = 1; w.stop = max(w.stop, 0.1);
         for (const o of [...w.foes]) if (o !== e && g.here(o) && Math.hypot(o.p.x - e.p.x, o.p.z - e.p.z) < 10) g.harm(o, 14, 'bomb');
-        e.dizzy = 1.6; e.gap = 2.4; e.d += 6; return loss + (by === 'return' ? 14 : 0);
+        e.dizzy = 1.6; e.gap = 1.6; e.steps++; e.d += 6; return loss + (by === 'return' ? 14 : 0);
       }
       return by === 'acid' ? n * 0.12 : by === 'return' || by === 'vacuum' ? n : n * 0.4;
     }
     const open = e.lift > 0.3 && !(e.dizzy > 0), hurt = by === 'bomb' ? n * 1.8 : by === 'return' ? n * 0.8 : by === 'acid' ? n * (open ? 0.8 : e.dizzy > 0 ? 0.55 : 0.12) : by === 'snipe' ? n * (open ? 1 : 0.35) : n * (open ? 1.5 : 0.5);
-    if ((open && (e.blow ?? 0) + hurt > STAGGER) || (by === 'bomb' && !(e.dizzy > 0))) stagger(e, x);
+    if ((open && (e.d < 20 ? (e.blow ?? 0) + hurt > CLOSE : (e.blow ?? 0) + hurt > STAGGER && stop(e))) || (by === 'bomb' && !(e.dizzy > 0))) stagger(e, x); // close by it can always be stopped, or the stomp would be unfair
     return hurt;
   }
-  function lost(e, x) { spill(x.p.clone().setY(5), 3); e.dizzy = 2.2; e.lift = 0; e.gap = 1; e.tip = e.foot * 1.5; }
+  function lost(e, x) { spill(x.p.clone().setY(5), 3); e.dizzy = 2.2; e.reel = 1; e.lift = 0; e.gap = 1; e.tip = e.foot * 1.5; }
   /** Breathing in lets the air out. */
   function breathe(e, dt) {
     if (e.phase !== 3 || !(e.swell > 0.2) || e.dizzy > 0) return;

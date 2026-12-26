@@ -8,8 +8,9 @@
 //
 // foe.mode    'roam' | 'argue' | 'aim' | 'line' | 'dive' | 'away'       foe.want  index of the knot that strikes, foe.rival the one that wanted to
 // w.lanes     [{ a, d, t, s: 'warn' | 'dive', wind }] while it lines up and swoops, the same fields a glider has
+// The eighth part is the 'head'. It can only be hit while it lines up or swoops, and that is how a swoop is stopped.
 // 1 ends with two knots cut, 2 with five, 3 with all of them. In 3 the last two strike together, out of spite.
-import { V, abs, atan2, clamp, cos, hypot, min, sin } from '../../core/math.js';
+import { V, abs, atan2, clamp, cos, hypot, max, min, sin } from '../../core/math.js';
 
 export const PHASES = [
   { name: 'On the one hand', line: 'Seven crews, one dragon. They are voting.', cap: 12, again: 3, list: [
@@ -17,21 +18,23 @@ export const PHASES = [
   { name: 'On the other hand', line: 'Two votes less. It does not go any quieter.', cap: 12, again: 2, list: [
     [4, 'rush', 8, { a: -0.5 }], [11, 'gust', 1, { dir: -1, time: 5 }], [14, 'floater', 7, { a: 0.4, spread: 0.7, d: 28, y: 13, gap: 0.5 }], [20, 'piper', 1, { a: 0.1 }], [22, 'rush', 8, { a: 0.5 }], [30, 'clear', 4]] },
   { name: 'And another thing', line: 'Only the two who started it are left.', cap: 12, again: 2, list: [
-    [3, 'floater', 7, { a: 0, spread: 1.4, d: 28, y: 13, gap: 0.5 }], [11, 'gust', 1, { dir: 1, time: 5 }], [13, 'rush', 9, { a: -0.5, form: 'row' }], [24, 'rush', 9, { a: 0.5 }], [30, 'clear', 4]] },
+    [3, 'floater', 7, { a: 0, spread: 1.4, d: 28, y: 13, gap: 0.5 }], [11, 'gust', 1, { dir: 1, time: 5 }], [13, 'rush', 9, { a: -0.5, form: 'row' }], [18, 'glider', 1, { a: 0.5 }], [24, 'rush', 9, { a: 0.5 }], [30, 'clear', 4]] },
 ];
 const LINK = 4.1, UNTIL = [2, 5, 7], CUT = 15;
 
-export function make(g, { part, spill }) {
-  const { w, rnd } = g, { tell } = w, q = V(), alive = (e) => e.parts.filter((x) => !x.dead), gone = (e) => e.parts.length - alive(e).length;
+export function make(g, { part, spill, stop }) {
+  const { w, rnd } = g, { tell } = w, q = V(), knots = (e) => e.parts.slice(0, 7), alive = (e) => knots(e).filter((x) => !x.dead), gone = (e) => 7 - alive(e).length;
 
   function enter(e, phase) {
-    if (!e.parts.length) { e.parts = Array.from({ length: 7 }, (_, i) => part(e, 'k' + i, 2.1, 52)); e.y = 24; e.parts.forEach((x, i) => x.p.set(e.d + LINK * (i + 1), e.y, 0)); }
-    const cut = [0, UNTIL[0], UNTIL[1]][phase - 1]; for (let i = 6; i > 6 - cut + gone(e) && gone(e) < cut; i--) e.parts[i].dead = true; // an evening that starts at a checkpoint
+    if (!e.parts.length) { e.parts = Array.from({ length: 7 }, (_, i) => part(e, 'k' + i, 2.1, 60)); e.y = 24; e.parts.forEach((x, i) => x.p.set(e.d + LINK * (i + 1), e.y, 0)); e.parts.push(part(e, 'head', 3, 99, { counts: false, idle: true })); }
+    const cut = [0, UNTIL[0], UNTIL[1]][phase - 1]; for (let i = 6; gone(e) < cut; i--) e.parts[i].dead = true; // an evening that starts at a checkpoint
+    for (const x of alive(e)) x.hp = x.max *= [1, 1.15, 1.6][phase - 1]; // whoever is left holds on tighter
     e.mode = 'roam'; e.rest = 1.5; e.votes = 0; e.want = e.rival = null; e.clock ??= rnd(9); w.lanes = [];
   }
   function pose(e) {
     let front = e.p; const lead = V().copy(e.p);
-    e.parts.forEach((x, i) => {
+    const face = e.parts[7]; face.p.copy(e.p); face.hp = face.max; face.idle = !(e.mode === 'dive' || e.mode === 'line') || e.limp > 0; face.open = face.idle ? 0 : 1;
+    knots(e).forEach((x, i) => {
       if (x.dead) { x.p.copy(front); return; }
       q.copy(x.p).sub(lead); if (q.lengthSq() < 0.01) q.set(1, 0, 0); x.p.copy(lead).addScaledVector(q.normalize(), LINK); if (x.p.y < 4) x.p.y = 4; lead.copy(x.p); front = x.p;
       const strikes = e.want === i || (e.both && e.rival === i), flicker = e.mode === 'argue' && (e.want === i || e.rival === i) ? (Math.floor(w.t * 7 + (e.want === i ? 0 : 1)) % 2 ? 0.75 : 0.1) : 0;
@@ -52,10 +55,10 @@ export function make(g, { part, spill }) {
     if (e.mode === 'argue') { if ((e.rest -= dt) <= 0) { e.mode = 'aim'; e.timer = 0; tell('voted', { foe: e, part: e.parts[e.want] }); } return; }
     if (e.parts[e.want]?.dead) { e.mode = 'roam'; e.rest = 0.8; e.wind = 0; e.s = 'in'; return; }
     if (!g.windUp(e, dt, 0.1, 1.5, 1.6)) return;
-    strike(e, e.want); if (e.both) strike(e, e.rival); e.timer = -0.6; e.mode = 'roam'; e.want = null; e.rest = 1.5 / angry;
+    strike(e, e.want); if (e.both) strike(e, e.rival); e.timer = -0.6; e.mode = 'roam'; e.want = null; e.rest = [2.1, 1.3, 1][e.phase - 1] / angry;
   }
   function vote(e) {
-    const list = e.parts.map((x, i) => i).filter((i) => !e.parts[i].dead); if (!list.length) return;
+    const list = knots(e).map((x, i) => i).filter((i) => !e.parts[i].dead); if (!list.length) return;
     if (++e.votes % 4 === 0) { e.mode = 'line'; e.lane = clamp(0.3 * (e.votes % 8 ? 1 : -1) * rnd(0.4, 1.4), -0.5, 0.5); e.timer = 0; tell('lane', { foe: e }); return; }
     e.want = list[Math.floor(rnd(list.length * 0.999))]; e.rival = list.length > 1 ? list[(list.indexOf(e.want) + 1 + Math.floor(rnd((list.length - 1) * 0.999))) % list.length] : null;
     e.both = e.phase === 3 && e.rival !== null; e.mode = 'argue'; e.rest = 0.9; tell('argue', { foe: e });
@@ -74,20 +77,22 @@ export function make(g, { part, spill }) {
   function swoop(e, dt, go) {
     const lane = { a: e.lane, d: e.mode === 'line' ? 58 : e.d, t: e.t, s: e.mode === 'line' ? 'warn' : 'dive', wind: e.wind }; w.lanes = [lane];
     if (e.mode === 'line') {
-      fly(e, cos(e.lane) * 54, 15, sin(e.lane) * 54, 30, go);
-      if (g.windUp(e, dt, 0, 2.1, 2.1)) { e.mode = 'dive'; e.s = 'dive'; e.blow = 0; tell('dive', { foe: e }); } return;
+      const out = e.wind < 0.5 ? 64 : 50; fly(e, cos(e.lane) * out, e.wind < 0.5 ? 17 : 14, sin(e.lane) * out, 34, go); // out and round, so that the whole of it comes head first
+      if (g.windUp(e, dt, 0, 2.1, 2.2)) { e.mode = 'dive'; e.s = 'dive'; e.brave = 14; tell('dive', { foe: e }); } return;
     }
-    e.s = 'dive'; const u = clamp(1 - e.d / 54); fly(e, 0, 14 - 9 * u, 0, 25, dt);
-    if (e.blow > 22) { e.mode = 'away'; e.s = 'in'; e.dizzy = 0; tell('veer', { foe: e, p: e.p.clone() }); if (e.slot) e.slot.at = 0; return; }
+    e.s = 'dive'; const u = clamp(1 - e.d / 50); fly(e, 0, 14 - 9 * u, 0, 23, dt);
+    if (e.brave <= 0) { e.mode = 'away'; e.s = 'in'; e.dizzy = 0; tell('veer', { foe: e, p: e.p.clone() }); if (e.slot) e.slot.at = 0; return; }
     if (e.d < 7) { g.hurtYou(e.p, e); e.mode = 'away'; e.s = 'in'; }
   }
 
   function takes(e, x, n, by) {
+    if (e.mode === 'dive' && x.id !== 'head') e.brave -= n * 0.5;
+    if (x.id === 'head') { const next = alive(e)[0]; if (next) next.hp = max(1, next.hp - n * 0.4); if (e.mode === 'dive') e.brave -= by === 'snipe' ? 14 : n; return n; } // it does not count, but it stops the swoop
     const open = x.open > 0.5, hurt = by === 'return' ? n : by === 'bomb' ? n * 1.4 : by === 'goop' ? n * (open ? 1.5 : 0.7) : by === 'snipe' ? n * (open ? 1.2 : 0.6) : n * (open ? 1 : 0.2);
-    if (e.mode === 'aim' && e.parts[e.want] === x && (e.blow ?? 0) + hurt > CUT) { e.dizzy = 1.3; e.want = null; e.blow = 0; e.timer = 0; tell('tangle', { foe: e, part: x, p: x.p.clone() }); return hurt + 6; }
+    if (e.mode === 'aim' && e.parts[e.want] === x && (e.blow ?? 0) + hurt > CUT && stop(e)) { e.dizzy = 1.3; e.want = null; e.blow = 0; e.timer = 0; tell('tangle', { foe: e, part: x, p: x.p.clone() }); return hurt + 6; }
     return hurt;
   }
-  function lost(e, x) { spill(x.p, 2); e.dizzy = 1.1; e.want = null; e.rest = 1.4; }
+  function lost(e, x) { spill(x.p, 3); e.dizzy = 1.1; e.want = null; e.rest = 1.4; }
   const over = (e) => gone(e) >= UNTIL[e.phase - 1];
   /** Only the weakest ones count, because any two, three and two will do. */
   function left(e) {

@@ -3,7 +3,7 @@ import { KIND } from '../core/config.js';
 import { crumbsOf } from './script.js';
 import { V, abs, clamp, hypot, max, min } from '../core/math.js';
 
-export const POINTS = { runner: 50, floater: 60, captain: 90, glider: 120, brute: 260, packer: 260, hauler: 240, ram: 260, dragon: 240, roof: 260, digger: 160, piper: 220, netter: 220, airship: 60, tower: 60, kite: 60, double: 60, part: 500 };
+export const POINTS = { runner: 50, floater: 60, captain: 90, glider: 120, brute: 260, packer: 260, hauler: 240, ram: 260, dragon: 240, roof: 260, digger: 160, piper: 220, netter: 220, airship: 40, tower: 40, kite: 40, double: 40, part: 400 };
 export const CHAIN_TIME = 2.5; // seconds to find the next one
 export const MERCY = 0.8; // after a hit nothing else counts for this long
 export const BREATHER = 2.6; // and nobody starts a blow that would land sooner than this
@@ -78,14 +78,14 @@ export function makeBlows(g) {
   function toss(e, from, to, speed, arc, more) {
     const v = to.sub(from), T0 = v.length() / speed; v.divideScalar(T0); if (arc) v.y += 5 * T0;
     const x = { p: from, v, g: arc ? 10 : 0, t: 0, bomb: false, by: e, kind: e.kind, hp: 1, r: 1.6, ...more };
-    w.throws.push(x); if (e.slot) e.slot.by = x; tell('toss', { foe: e, p: from.clone(), what: x }); return x;
+    w.throws.push(x); if (e.boss) e.wise = 0; if (e.slot) e.slot.by = x; tell('toss', { foe: e, p: from.clone(), what: x }); return x;
   }
 
   function splash(p, c, by = 'goop', r = 2.4 + c * 4.2, damage = 3 + c * 8) {
     w.shake = max(w.shake, 0.25 + c * 0.5); tell('splash', { p: p.clone(), r, big: c, by });
     if (p.y < 1.2) { w.splats.push({ p: V(p.x, 0.1, p.z), r, t: 0 }); if (w.splats.length > 24) w.splats.shift(); }
     for (const e of [...w.foes]) if (e.boss) {
-      const near = e.dead ? [] : e.parts.filter((x) => !x.dead && !x.idle && x.p.distanceTo(p) < r + x.r).sort((a, b) => a.p.distanceTo(p) - b.p.distanceTo(p)).slice(0, 2);
+      const near = e.dead ? [] : e.parts.filter((x) => !x.dead && !x.idle && x.p.distanceTo(p) < r + x.r).sort((a, b) => a.p.distanceTo(p) - b.p.distanceTo(p)).slice(0, by === 'return' ? 2 : 1);
       for (const x of near) harm(x, damage, by, p); if (!near.length && !e.dead && g.bossBody(e, p, r * 0.6)) harm(e, damage, by, p);
     } else if (g.here(e) && e.p.distanceTo(p) < r + KIND[e.kind].size) {
       const heavy = KIND[e.kind].size > 2 && !g.flies(e);
