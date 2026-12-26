@@ -156,6 +156,9 @@ export function makeFx({ scene }) {
         dir.set(p.x+cos(a)*size*.62,top+size*.42+.18*sin(a*2),p.z+sin(a)*size*.62);
         seed(dir,.2*f.ghost.daze,.2*f.ghost.daze,.2*f.ghost.daze,'#d8c9a8',null,t*9+i);
       }
+      // Shaken off like a wet dog, or still smoking.
+      if (f.shake > .3 && (f.spray = (f.spray ?? 0)-dt) < 0) { f.spray = .035; pop(dir.copy(p).setY(p.y+size*.4),YOU,f.small ? 2 : 4,f.small ? 9 : 12,f.small ? .2 : .32,true); }
+      if (f.soot && (f.puff = (f.puff ?? 0)-dt) < 0) { f.puff = .11; const from = active; pop(dir.copy(p).setY(p.y+size*.8),'#4a3f55',1,2,.3+.12*size); if (active > from) bits[from].v.set(0,9,0); }
       if (f.ghost.v.x && !f.flies && (f.dust = (f.dust ?? 0)-dt) < 0) {
         f.dust = .06;
         pop(dir.copy(p).setY(.4),'#7d6287',f.small ? 1 : 2,3,f.small ? .34 : .5);

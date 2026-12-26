@@ -10,7 +10,7 @@ import { about } from './about.js';
 
 const HOMEWARD = 12, HEAVY = 4, SPARE = 10; // on their way home at once · big ones among them · kept per kind
 const WRECK = 5.5; // seconds a beaten boss stays to be looked at, longer when it was the last thing to beat
-const DULL = new T.Color('#6d5f80'), LEAF_FLIGHT = 0.42;
+const DULL = new T.Color('#6d5f80'), SOOT = new T.Color('#1d1822'), LEAF_FLIGHT = 0.42;
 
 export function makeTroupe({ scene, renderer }) {
   const bodies = new Map(), wardrobe = new Map(), parting = new Map(), home = [], leaves = [], wrecks = [], riders = new Map();
@@ -36,14 +36,14 @@ export function makeTroupe({ scene, renderer }) {
     else body.dispose?.();
   }
   // Out of the game also means out of the light: no color of a farewell competes with a threat.
-  function dye(body, amount) {
+  function dye(body, amount, into = DULL) {
     if (!body.paints) {
       if (!amount) return;
       const found = new Set();
       body.root.traverse((o) => o.material && found.add(o.material));
       body.paints = [...found].map((m) => ({ m, color: m.color.clone() }));
     }
-    for (const { m, color } of body.paints) m.color.copy(color).multiply(tint.setRGB(1, 1, 1).lerp(DULL, amount));
+    for (const { m, color } of body.paints) m.color.copy(color).multiply(tint.setRGB(1, 1, 1).lerp(into, amount));
   }
   const tint = new T.Color();
 
@@ -102,7 +102,7 @@ export function makeTroupe({ scene, renderer }) {
     for (let i = home.length - 1; i >= 0; i--) {
       const f = home[i];
       if (!follow(f, dt, f.body.root, f.body.full)) { give(f.body); home.splice(i, 1); continue; }
-      dye(f.body, clamp(f.age * 6) * 0.86);
+      if (f.soot) dye(f.body, 0.9 - 0.3 * clamp(f.age - 1), SOOT); else dye(f.body, clamp(f.age * 6) * 0.86);
       f.body.pose(f.ghost, time);
       f.body.tick(dt, f.ghost);
     }

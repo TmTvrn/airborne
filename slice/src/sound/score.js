@@ -40,14 +40,14 @@ export const THEMES = {
   storm: {
     unit: 0.188, bar: 8, lead: 'reed',
     chords: 'Am Am F E7 Am G F E7 Dm Am Dm E7 F G E7 Am',
-    tune: ['A4 3 C5 3 E5 2', 'D#5 1 E5 2 C5 2 A4 3', 'F5 3 C5 3 A4 2', 'G#4 3 B4 3 E4 2', 'A4 3 C5 3 E5 2', 'D5 3 B4 3 G4 2', 'A4 1 B4 1 C5 1 F5 3 C5 2', 'B4 5 r 3',
-      'D5 3 F5 3 A5 2', 'E5 3 C5 3 A4 2', 'F5 1 E5 1 D5 1 A4 3 D5 2', 'E5 3 G#4 3 B4 2', 'C5 3 A4 3 F4 2', 'B4 3 D5 3 G5 2', 'E5 1 D5 1 C5 1 B4 1 A4 1 G#4 1 F4 1 E4 1', 'A4 3 r 3 A4 2'],
+    tune: ['A4 3 C5 3 E5 2', 'D#5 1 E5 2 C5 2 A4 1 r 2', 'F5 3 C5 3 A4 2', 'G#4 3 B4 3 E4 2', 'A4 3 C5 3 E5 2', 'D5 3 B4 3 G4 2', 'A4 1 B4 1 C5 1 F5 3 C5 2', 'B4 5 r 3',
+      'D5 3 F5 3 A5 2', 'E5 3 C5 3 A4 2', 'F5 1 E5 1 D5 1 A4 3 D5 2', 'E5 3 G#4 3 B4 2', 'C5 3 A4 3 r 2', 'B4 3 D5 3 G5 2', 'E5 1 D5 1 C5 1 B4 1 A4 1 G#4 1 F4 1 E4 1', 'A4 3 r 3 A4 2'],
     strings: ['B12b12b1', 'B.2b.2b3'], tuba: ['R..F..R.', 'R..F..n.'], drums: ['khhkhhsh', 'khhkhtst'], fever: ['12321232', '3.23.2jj'],
   },
   heart: {
     unit: 0.196, bar: 6, lead: 'reed',
     chords: 'G G C D7 G Em Am D7 C G C G Am Em A7 D7 G G C D7 G E7 D7 G',
-    tune: ['G4 2 B4 1 D5 1 C#5 1 D5 1', 'B4 2 G4 1 D4 3', 'E5 2 C5 1 G4 1 A4 1 B4 1', 'A4 2 F#4 1 D4 3', 'G4 2 B4 1 D5 1 C#5 1 D5 1', 'G5 2 E5 1 B4 3', 'C5 1 B4 1 A4 1 G4 1 F#4 1 E4 1', 'D4 3 r 3',
+    tune: ['G4 2 B4 1 D5 1 C#5 1 D5 1', 'B4 2 G4 1 D4 1 r 2', 'E5 2 C5 1 G4 1 A4 1 B4 1', 'A4 2 F#4 1 D4 1 r 2', 'G4 2 B4 1 D5 1 C#5 1 D5 1', 'G5 2 E5 1 B4 3', 'C5 1 B4 1 A4 1 G4 1 F#4 1 E4 1', 'D4 3 r 3',
       'E5 3 G5 2 E5 1', 'D5 3 B4 3', 'E5 2 D5 1 C5 1 B4 1 C5 1', 'D5 4 r 2', 'C5 3 E5 2 C5 1', 'B4 3 G4 3', 'A4 1 C#5 1 E5 1 G5 2 E5 1', 'F#5 3 D5 3',
       'G4 2 B4 1 D5 1 C#5 1 D5 1', 'B4 2 G4 1 D4 3', 'E5 2 C5 1 G4 1 A4 1 B4 1', 'A4 2 F#4 1 D4 3', 'G4 2 B4 1 D5 1 C#5 1 D5 1', 'G#5 2 E5 1 B4 3', 'C5 1 A4 1 F#4 1 E5 1 C5 1 F#4 1', 'G4 3 G5 1 r 2'],
     strings: ['B.cb.c', 'B.cb32'], tuba: ['R..F..', 'R..F.n'], drums: ['k.hs.h', 'k.hsth'], fever: ['123j32', '321j23'],
