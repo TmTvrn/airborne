@@ -87,15 +87,54 @@ export function puddle() {
   return geo;
 }
 
+// Small things made of several dyed pieces, merged into one shape.
+function pieces() {
+  const parts = [], color = new T.Color();
+  return {
+    part(geo, tint) {
+      const colors = [];
+      color.set(tint);
+      for (let i = 0; i < geo.attributes.position.count; i++) colors.push(color.r, color.g, color.b);
+      geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+      parts.push(geo);
+    },
+    merge: () => mergeGeometries(parts),
+  };
+}
+
+// A round fishing net of radius 1, belly first. The weights on the rim are red: they do the wrapping.
+export function net() {
+  const { part, merge } = pieces(), at = (a, r) => V(cos(a)*r, .32*(1-r*r), sin(a)*r);
+  const cord = (points, r, tint, n) => part(new T.TubeGeometry(new T.CatmullRomCurve3(points), n, r, 4), tint);
+  for (let i = 0; i < 14; i++) for (const s of [-1,1]) {
+    cord([.04,.35,.68,1].map((r) => at(i*PI/7+s*r*.7,r)),.026,s > 0 ? '#7ff0c0' : '#e9f7e4',6);
+  }
+  cord(Array.from({length:33},(_,i) => at(i*PI/16,1)),.05,'#f7edd2',36);
+  for (let i = 0; i < 14; i++) {
+    const a = i*PI/7;
+    part(new T.SphereGeometry(.13,6,5).translate(...at(a,1.06)),RED);
+  }
+  return merge();
+}
+
+// A spoonful of ground: lumps, one root, and thorns that came along.
+export function clod() {
+  const { part, merge } = pieces();
+  part(new T.IcosahedronGeometry(.7,2),'#64405c');
+  for (let i = 0; i < 9; i++) {
+    const y = (i+.5)*2/9-1, r = sqrt(1-y*y), a = i*2.4;
+    part(new T.IcosahedronGeometry(.22+.08*sin(i*4),1).translate(cos(a)*r*.62,y*.62,sin(a)*r*.62),i%2 ? '#7d5273' : '#533450');
+    if (i%2) {
+      const q = new T.Quaternion().setFromUnitVectors(UP,V(cos(a+1)*r,y,sin(a+1)*r));
+      part(new T.ConeGeometry(.13,.42,5).toNonIndexed().translate(0,.82,0).applyQuaternion(q),RED);
+    }
+  }
+  return merge();
+}
+
 // A woven seed pod bound in three cords. Thorn tips reach the collision radius.
 export function burr() {
-  const parts = [];
-  function part(geo, tint) {
-    const colors = [], color = new T.Color(tint);
-    for (let i = 0; i < geo.attributes.position.count; i++) colors.push(...color);
-    geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
-    parts.push(geo);
-  }
+  const { part, merge } = pieces();
   part(new T.SphereGeometry(.69, 12, 8), '#902336');
   for (let i = 0; i < 3; i++) {
     part(new T.TorusGeometry(.685, .048, 4, 20).rotateX(.32).rotateY(PI*i/3), '#cc8055');
@@ -105,5 +144,5 @@ export function burr() {
     const q = new T.Quaternion().setFromUnitVectors(UP, V(cos(a)*r, y, sin(a)*r));
     part(new T.ConeGeometry(.18,.4,5).translate(0,.8,0).applyQuaternion(q), RED);
   }
-  return mergeGeometries(parts);
+  return merge();
 }

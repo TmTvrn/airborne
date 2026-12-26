@@ -42,6 +42,9 @@ for (let i = 0; i < 180*60 && w.state === 'play'; i++) {
   step();
 }
 assert.equal(w.state, 'won');
+// The first level has no nets, no clods. Everything the kit can draw must still come up once.
+w.throws.push({ p:new T.Vector3(20,8,0), v:new T.Vector3(), t:.2, net:true, r:2.4 }, { p:new T.Vector3(22,8,0), v:new T.Vector3(), t:.2, dirt:true, r:1.9 }, { p:new T.Vector3(24,8,0), v:new T.Vector3(), t:.2, r:1.1 });
+step();
 assert.equal(seen.size, scene.children.length);
 console.log('seed 1 peak FX geometry',peak);
 w.start();

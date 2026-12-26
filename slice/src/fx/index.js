@@ -3,10 +3,12 @@ import * as T from 'three';
 import { BONE, RED, YOU } from '../core/config.js';
 import { about } from '../actors/about.js';
 import { V, sin, cos, PI, makeRandom } from '../core/math.js';
-import { batches, burr } from './forms.js';
+import { batches, burr, clod, net } from './forms.js';
 import { liquid } from './liquid.js';
 import { contacts } from './contact.js';
 import { flight } from './flight.js';
+
+const SOIL = '#64405c';
 
 export function makeFx({ scene }) {
   const pools = batches(scene), { batch } = pools;
@@ -14,6 +16,9 @@ export function makeFx({ scene }) {
   const pod = batch('thorn pods', 48, burr(), new T.MeshStandardMaterial({
     vertexColors: true, roughness: .52, emissive: RED, emissiveIntensity: .19,
   }));
+  // Flying things that do not wear thorns: a woven net and a spoonful of ground. The red parts still say what they do.
+  const handmade = new T.MeshStandardMaterial({ vertexColors: true, roughness: .8, emissive: RED, emissiveIntensity: .1, side: T.DoubleSide });
+  const nets = batch('thrown nets', 12, net(), handmade), clods = batch('thrown clods', 12, clod(), handmade);
   const seed = batch('chaff', 350, new T.IcosahedronGeometry(1), new T.MeshStandardMaterial({ roughness: .82 }));
   const shade = contacts(batch);
   const wind = flight(scene,seed);
@@ -32,6 +37,17 @@ export function makeFx({ scene }) {
       b.color = color; b.r = size*rnd(.44,1.2); b.angle = a;
     }
   }
+  // Everything heavy that hits the ground pushes the dust outwards in a ring.
+  function thud(p, reach, count, speed) {
+    const first = active;
+    pop(p, '#dfab91', count, speed, .66, false, .32);
+    for (let i = first; i < active; i++) {
+      const b = bits[i], a = (i-first)*2*PI/count;
+      b.p.addScaledVector(dir.set(cos(a),0,sin(a)),reach);
+      b.v.copy(dir).multiplyScalar(speed*rnd(.7,1.1)).setY(rnd(2,6));
+      if (i%3 === 0) b.color = '#996680';
+    }
+  }
   function on(e) {
     wind.on(e);
     blast.on(e);
@@ -39,16 +55,7 @@ export function makeFx({ scene }) {
     switch (e.type) {
       case 'start': active = 0; rnd = makeRandom(66); break;
       case 'land':
-        if (e.foe.kind === 'ram') {
-          const first = active;
-          pop(p, '#dfab91', 32, 10, .66, false, .32);
-          for (let i = first; i < active; i++) {
-            const b = bits[i], a = (i-first)*2*PI/32, speed = rnd(7,11);
-            b.p.addScaledVector(dir.set(cos(a),0,sin(a)),2.15);
-            b.v.copy(dir).multiplyScalar(speed).setY(rnd(2,6));
-            if (i%3 === 0) b.color = '#996680';
-          }
-        }
+        if (e.foe.kind === 'ram') thud(p, 2.15, 32, 10);
         break;
       case 'hit': pop(p, YOU, 3, 6, .22, true); break;
       case 'lob': pop(p, YOU, 6, 5, .25, true); break;
@@ -67,6 +74,17 @@ export function makeFx({ scene }) {
         pop(p,'#b07156',21,16,.61);
         pop(p,BONE,22,12,.32);
         break;
+      case 'stomp': thud(p, 3, 36, 14); break;
+      case 'strip': pop(p, '#efe6c8', 16, 9, .42, false, 4); pop(p, '#8fae4a', 8, 6, .26, false, 3); break;
+      case 'shed': pop(p, YOU, 7, 6, .22, true, 4); break;
+      case 'ward': pop(p, BONE, e.on ? 5 : 14, e.on ? 3 : 8, .24, false, about(e.foe.kind).size*.5); break;
+      case 'digup': case 'digdown': pop(p, SOIL, 18, 9, .46); pop(p, '#8a6a86', 8, 6, .3); break;
+      case 'flip': pop(p, SOIL, 26, 14, .5); pop(p, YOU, 6, 9, .24, true); break;
+      case 'plug': pop(p, '#7ff0c0', 8, 6, .2); break;
+      case 'unplug': pop(p, e.blown ? '#7ff0c0' : '#d8c9a8', e.blown ? 26 : 8, e.blown ? 15 : 5, .24); if (e.blown) pop(p, YOU, 14, 13, .34, true); break;
+      case 'silence': pop(p, BONE, 12, 7, .26, false, 3); break;
+      case 'passenger': pop(p, BONE, 9, 8, .26); break;
+      case 'spill': pop(p, YOU, 14, 9, .34, true); break;
       case 'swat': pop(p, '#d88a65', 8, 8, .28); break;
       case 'ouch': pop(p, '#cc8553', 14, 9, .38); break;
     }
@@ -118,13 +136,46 @@ export function makeFx({ scene }) {
       }
     }
   }
+  // Who is under a tune wears slow petals. One hit scatters them.
+  function shielded(e, t) {
+    const size = about(e.kind).size;
+    for (let i = 0; i < 6; i++) {
+      const a = i*PI/3+t*1.6, bob = sin(t*3+i*2)*.12*size;
+      dir.set(e.p.x+cos(a)*size*.8,e.p.y+size*(e.p.y > 4 ? 0 : .42)+bob,e.p.z+sin(a)*size*.8);
+      seed(dir,.1+.04*size,.3+.1*size,.05,BONE,null,a);
+    }
+  }
+  // Under ground all that shows is what it pushes up.
+  function furrow(e, dt) {
+    e.crumbs = (e.crumbs ?? 0)-dt;
+    if (e.crumbs > 0) return;
+    e.crumbs = .09;
+    pop(dir.copy(e.p).setY(.3),SOIL,2,4,.34);
+  }
   function draw(w,dt,home = []) {
     pools.begin();
     shade(w);
     for (const s of w.throws) {
+      if (s.net) {
+        // Opens on the way and spins flat towards the nose. Fewer knots hold after every hit.
+        const open = .45+.55*Math.min(1,s.t*2.5);
+        nets(s.p,(s.r ?? 2.4)*open,(s.r ?? 2.4)*open,(s.r ?? 2.4)*open,null,dir.set(1,.35,.12*sin(s.t*4)).normalize(),s.t*6);
+        continue;
+      }
+      if (s.dirt) {
+        const r = (s.r ?? 1.9)*.85;
+        clods(s.p,r,r,r,null,dir.set(sin(s.t*3),cos(s.t*3),.3).normalize(),s.t*5);
+        if (dt && rnd() < .5) pop(s.p,SOIL,1,2,.3);
+        continue;
+      }
       const r = s.bomb ? 2.2 : 1.1;
       dir.set(sin(s.t*5),cos(s.t*5),.38).normalize();
       pod(s.p,r,r,r,null,dir,s.t*7);
+    }
+    for (const e of w.foes) {
+      if (e.t < 0 || e.dead) continue;
+      if (e.ward) shielded(e,w.t);
+      if (e.s === 'under' && !e.pull) furrow(e,dt);
     }
     goo.draw(w);
     parting(home,w.t,dt);
