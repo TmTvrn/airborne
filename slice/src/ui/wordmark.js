@@ -1,4 +1,5 @@
 // Eight hand-cut capitals. Each cut gets a dark welt, a felt face and a running stitch.
+// Laid out on 680 x 214, as large as the canvas is.
 import { tools } from './paint.js';
 const cuts = {
   A: 'M0 105L23 2L60 0L84 102L57 105L53 83L30 85L27 106ZM33 62L48 61L40 24Z',
@@ -11,7 +12,7 @@ const cuts = {
 };
 export function wordmark(canvas) {
   const { c, paint, at, dye, line, grain, oval, rand } = tools(canvas);
-  c.scale(2, 2);
+  c.scale(canvas.width / 680, canvas.width / 680);
   const offsets = [23, 111, 155, 239, 322, 414, 500, 588];
   const colors = ['#f7b547', '#ed9088', '#ec7545', '#70c9c1', '#ffbb45', '#c6b669', '#e87e9b', '#ffc04a'];
   // A bent twig with woven ties holds the letters up.

@@ -38,7 +38,7 @@ async function open() {
   Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }]) : null);
   const win = new BrowserWindow({
     ...bounds, minWidth: 960, minHeight: 540, show: false, title: 'Airborne', backgroundColor: '#2a1044', fullscreen: deck || fullscreen,
-    ...(process.platform === 'linux' && existsSync(join(here, 'icon.png')) && { icon: join(here, 'icon.png') }), // the others carry it in the program itself
+    ...(process.platform === 'linux' && existsSync(join(here, 'icons/512.png')) && { icon: join(here, 'icons/512.png') }), // the others carry it in the program itself
     webPreferences: { preload: join(here, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, webviewTag: false, spellcheck: false, devTools: !app.isPackaged },
   });
   if (maximized && !win.isFullScreen()) win.maximize();
