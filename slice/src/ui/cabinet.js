@@ -59,7 +59,7 @@ export const cabinet = {
 
     function describe() {
       const s = state(), k = now.kind, known = knows(k), boss = KIND[k].boss, n = (list) => s.tally[list][k] ?? 0;
-      put($('header p'), `${EXHIBITS.filter((x) => knows(x.kind)).length} of ${EXHIBITS.length} have introduced themselves`);
+      put($('header p'), `${EXHIBITS.filter((x) => knows(x.kind)).length} of ${EXHIBITS.length} introduced`);
       put($('.order'), `${known ? 'First met in' : 'Waits in'} ${debut(k)}`); put($('h3'), known ? KIND[k].name : 'Somebody'); put($('.line'), known ? now.lines.join(' ') : 'You have not been introduced. From here it looks as if it is already angry.');
       $('.fear').hidden = $('.acts').hidden = !known; $('.count').hidden = !n('met'); // an old save knows them, but has never counted
       $('.fear svg').innerHTML = SIGN[now.fears]; $('.fear span').innerHTML = `Afraid of <b>${VERBS[now.fears].toLowerCase()}</b>. ${now.why}`;

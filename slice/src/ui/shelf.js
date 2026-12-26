@@ -114,6 +114,8 @@ export const shelf = {
       if (tab === 'deeds') describe('The shelf', 'Everybody needs something to dust.', `${s.deeds.length} of ${DEEDS.length}`); else describe('Pictures', 'Choose one to see it again.');
     }
     el.addEventListener('focusin', (e) => look(e.target));
+    // Along the tabs left and right mean the next tab, although a trophy just below may be closer.
+    el.querySelector('.tabs').addEventListener('step', (e) => { const by = { left: 'previousElementSibling', right: 'nextElementSibling' }[e.detail]; if (by) { e.preventDefault(); e.target[by]?.focus(); } });
     return {
       prepare,
       enter() { prepare(); refresh(); return chips.find((b) => b.dataset.id === tab); },
