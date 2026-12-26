@@ -8,12 +8,12 @@ export const MUSIC = [
     [13, 'piper', 2, { a: 0, spread: 1.5 }], [15, 'rush', 10, { a: -0.6 }], [16, 'rush', 10, { a: 0.6 }], [18, 'brute', 1, { a: 0 }],
   ] },
   { name: 'Weather permitting', list: [
-    [0.6, 'glider', 2, { a: -0.3, spread: 0.8, gap: 1.3 }], [2, 'gust', 1, { dir: 1, time: 5 }], [5, 'dragon', 2, { a: -0.3, spread: 0.9 }], [10, 'gust', 1, { dir: -1, time: 5 }], [11, 'glider', 2, { a: 0.4, spread: 0.6, gap: 2 }], [16, 'clear', 6],
+    [0.6, 'glider', 1, { a: -0.3 }], [2, 'gust', 1, { dir: 1, time: 5 }], [5, 'dragon', 2, { a: -0.3, spread: 0.9 }], [10, 'gust', 1, { dir: -1, time: 5 }], [11, 'glider', 2, { a: 0.4, spread: 0.6, gap: 2 }], [16, 'clear', 6],
     [17, 'piper', 1, { a: -0.5 }], [18, 'brute', 2, { a: -0.45, spread: 0.4 }], [18.5, 'packer', 1, { a: -0.45 }], [21, 'rush', 12, { a: 0.5, form: 'snake' }], [24, 'gust', 1, { dir: -1, time: 5 }], [25, 'dragon', 2, { a: 0.3, spread: 0.8 }], [26, 'piper', 1, { a: 0.4 }],
   ] },
   { name: 'Behind the big ones', list: [
     [0.6, 'brute', 3, { a: 0, spread: 1.1 }], [1, 'piper', 1, { a: 0 }], [3, 'packer', 1, { a: 0 }], [10, 'rush', 12, { a: 0.6 }], [14, 'clear', 6],
-    [15, 'hauler', 2, { a: 0, spread: 1.3, gap: 9 }], [16, 'piper', 2, { a: 0, spread: 1.6 }], [19, 'rush', 14, { a: 0, form: 'row' }], [22, 'packer', 1, { a: 0.2 }], [24, 'glider', 2, { a: 0, spread: 1.2, gap: 1.8 }],
+    [15, 'hauler', 2, { a: 0, spread: 1.3, gap: 9 }], [16, 'piper', 2, { a: 0, spread: 1.6 }], [19, 'rush', 14, { a: 0, form: 'row' }], [22, 'packer', 1, { a: 0.2 }], [24, 'bomb', 1, { a: 0 }], [26, 'rush', 13, { a: -0.6 }],
   ] },
   { name: 'The bridge', list: [
     [0.5, 'hush'], [3.5, 'piper', 1, { a: 0.7 }], [5, 'clear'], // one voice, far to the right, nobody else. Take your time
@@ -24,7 +24,7 @@ export const MUSIC = [
     [18, 'piper', 2, { a: 0, spread: 1.6 }], [20, 'hauler', 1, { a: 0 }], [21, 'floater', 12, { a: 0, spread: 1.6, d: 44, y: 22, gap: 0.5 }], [24, 'gust', 1, { dir: 1, time: 5 }], [26, 'rush', 14, { a: -0.3 }],
   ] },
   { name: 'The big band', list: [
-    [0.6, 'piper', 3, { a: 0, spread: 1.7 }], [2, 'rush', 12, { a: -0.5, form: 'snake' }], [4, 'rush', 12, { a: 0.5, form: 'snake' }], [8, 'gust', 1, { dir: 1, time: 5 }], [9, 'glider', 3, { a: -0.2, spread: 1, gap: 1.2 }], [15, 'clear', 8],
+    [0.6, 'piper', 3, { a: 0, spread: 1.7 }], [2, 'rush', 12, { a: -0.5, form: 'snake' }], [4, 'rush', 12, { a: 0.5, form: 'snake' }], [8, 'gust', 1, { dir: 1, time: 5 }], [9, 'glider', 1, { a: -0.2 }], [10, 'bomb', 2, { a: 0, spread: 1.2, gap: 6 }], [15, 'clear', 8],
     [16, 'brute', 2, { a: 0.4, spread: 0.4 }], [16.4, 'packer', 1, { a: 0.4 }], [17, 'piper', 1, { a: 0.45 }], [18, 'dragon', 2, { a: -0.5, spread: 0.6 }], [21, 'gust', 1, { dir: 1, time: 5 }], [26, 'clear', 8],
     [27, 'hush'], [30, 'piper', 2, { a: 0, spread: 0.6 }], [31, 'rush', 15, { a: 0, form: 'row' }], [32, 'brute', 2, { a: 0, spread: 1.4 }], [34, 'glider', 2, { a: 0, spread: 1.2, gap: 2.4 }], [35, 'packer', 1, { a: 0 }], [36, 'gust', 1, { dir: -1, time: 6 }], [40, 'bomb', 1, { a: 0 }],
   ] },
@@ -42,7 +42,7 @@ export const LOOM = [
     [13, 'roof', 3, { a: 0, spread: 1.3 }], [14, 'netter', 1, { a: 0.1 }], [17, 'packer', 2, { a: 0, spread: 1.4 }], [20, 'dragon', 2, { a: 0, spread: 1.3 }], [22, 'rush', 12, { a: -0.4, form: 'snake' }],
   ] },
   { name: 'Dropped stitches', list: [
-    [0.5, 'gust', 1, { dir: 1, time: 6 }], [1, 'dragon', 2, { a: -0.5, spread: 0.6 }], [5, 'netter', 1, { a: 0.2 }], [9, 'gust', 1, { dir: -1, time: 6 }], [10, 'glider', 3, { a: 0.3, spread: 1, gap: 1.2 }], [16, 'clear', 6],
+    [0.5, 'gust', 1, { dir: 1, time: 6 }], [1, 'dragon', 2, { a: -0.5, spread: 0.6 }], [5, 'netter', 1, { a: 0.2 }], [9, 'gust', 1, { dir: -1, time: 6 }], [10, 'glider', 2, { a: 0.3, spread: 0.8, gap: 2 }], [11, 'rush', 12, { a: -0.4 }], [16, 'clear', 6],
     [17, 'hush'], [19.5, 'digger', 4, { a: 0, spread: 1.6 }], [22, 'netter', 1, { a: 0 }], [24, 'rush', 12, { a: 0.3 }], [26, 'hauler', 1, { a: 0.5 }], [28, 'brute', 2, { a: -0.2, spread: 0.6 }],
   ] },
   { name: 'The sewing circle', list: [
@@ -51,10 +51,10 @@ export const LOOM = [
   ] },
   { name: 'Loose threads', list: [ // only small ones, but a great many, and two looms that would like your nose shut
     [0.6, 'netter', 1, { a: 0.6 }], [1, 'rush', 12, { a: -0.6 }], [3, 'rush', 12, { a: 0 }], [6, 'floater', 12, { a: 0, spread: 1.5, d: 36, y: 18, gap: 0.5 }], [12, 'clear', 5],
-    [13, 'hush'], [15, 'netter', 2, { a: 0, spread: 1.5 }], [17, 'rush', 13, { a: 0.6, form: 'snake' }], [19, 'rush', 13, { a: -0.6, form: 'snake' }], [22, 'glider', 2, { a: 0.1, spread: 1, gap: 2 }], [23, 'digger', 2, { a: 0, spread: 0.8 }],
+    [13, 'hush'], [15, 'netter', 2, { a: 0, spread: 1.5 }], [17, 'rush', 13, { a: 0.6, form: 'snake' }], [19, 'rush', 13, { a: -0.6, form: 'snake' }], [21, 'bomb', 2, { a: 0.1, spread: 1.2, gap: 7 }], [23, 'digger', 2, { a: 0, spread: 0.8 }],
   ] },
   { name: 'It is a cardigan', list: [
     [0.6, 'netter', 2, { a: 0, spread: 1.6 }], [2, 'digger', 3, { a: 0, spread: 1.2 }], [5, 'glider', 2, { a: 0, spread: 1.4, gap: 1.4 }], [9, 'rush', 14, { a: -0.4 }], [9.5, 'rush', 13, { a: 0.5 }], [10, 'gust', 1, { dir: 1, time: 5 }], [16, 'clear', 8],
-    [17, 'hush'], [20, 'brute', 3, { a: 0, spread: 1.4 }], [20.5, 'packer', 2, { a: 0, spread: 1 }], [21, 'rush', 13, { a: 0.7 }], [22, 'netter', 2, { a: 0, spread: 0.8 }], [25, 'piper', 1, { a: 0.5 }], [28, 'rush', 15, { a: 0, form: 'row' }], [33, 'glider', 2, { a: -0.1, spread: 1.2, gap: 2 }], [35, 'digger', 2, { a: 0, spread: 1.2 }],
+    [17, 'hush'], [20, 'brute', 3, { a: 0, spread: 1.4 }], [20.5, 'packer', 1, { a: 0 }], [21, 'rush', 13, { a: 0.7 }], [22, 'netter', 2, { a: 0, spread: 0.8 }], [25, 'piper', 1, { a: 0.5 }], [28, 'rush', 15, { a: 0, form: 'row' }], [33, 'glider', 1, { a: -0.1 }], [35, 'bomb', 2, { a: 0, spread: 1.2, gap: 6 }], [36, 'netter', 1, { a: 0 }],
   ] },
 ];

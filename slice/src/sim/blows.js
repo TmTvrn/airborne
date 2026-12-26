@@ -109,6 +109,7 @@ export function makeBlows(g) {
   function swat(x) {
     if (x.bomb) return boom(x);
     if (--x.hp > 0) return;
+    if (!x.net) for (const o of w.throws) if (o !== x && !o.dead && !o.back && !o.bomb && !o.net && o.by === x.by && o.p.distanceTo(x.p) < 5) o.dead = true; // a pair from one volley goes together
     if (x.net) { w.stats.nets++; score({ kind: 'net', p: x.p }, 'acid'); }
     w.stats.swatted++; tell('swat', { p: x.p.clone(), net: !!x.net });
     if (w.has('pepper') && x.by && !x.by.dead && !x.net) { const v = x.by.p.clone().sub(x.p), T0 = clamp(v.length() / 34, 0.2, 2); x.back = true; x.t = 0; x.g = 0; x.v.copy(v.divideScalar(T0)); } else x.dead = true;

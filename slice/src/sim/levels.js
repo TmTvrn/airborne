@@ -36,7 +36,7 @@ export const LEVELS = [
     goals: [done('End the argument'), goal('calm', 'Take no more than two hits', (s) => s.hits <= 2), goal('sniper', 'Hit it with 6 longshots', (s) => s.bossShots >= 6)] },
   { id: 'parade', name: 'Nobody Told the Brutes', place: 'heart', pace: 1.3, line: 'A parade in your honour. It is not in your honour.', idea: 'The big ones protect each other. Break the order.',
     goals: [done('Rain on it'), goal('heavy', 'Knock over 12 big ones', (s) => s.heavies >= 12), goal('marshal', 'Hit 5 with a single Return', (s) => s.bestReturn >= 5)] },
-  { id: 'kitchen', name: 'The Last Clean Plate', place: 'heart', pace: 1.1, line: 'Seven courses. You are not on the guest list. You are on the menu.', idea: 'Read the menu card, then use everything.',
+  { id: 'kitchen', name: 'The Last Clean Plate', place: 'heart', pace: 1.2, line: 'Seven courses. You are not on the guest list. You are on the menu.', idea: 'Read the menu card, then use everything.',
     goals: [done('Finish everything'), goal('manners', 'Take no more than three hits', (s) => s.hits <= 3), goal('full', 'Fill the belly to the top 5 times', (s) => s.filled >= 5)] },
   { id: 'double', name: 'You, But Better', place: 'heart', boss: 'double', line: 'They have built a you that knocks first.', idea: 'Swallow its goop and send it back.',
     goals: [done('Meet yourself'), goal('mirror', 'Take no more than three hits', (s) => s.hits <= 3), goal('polite', 'Eat 20 of the crew', (s) => s.eaten >= 20)] },

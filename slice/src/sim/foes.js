@@ -143,7 +143,7 @@ export function makeFoes(g) {
       e.a = clamp(e.a + (sin(e.t * 0.7 + e.seed) * 2.6 + w.wind.z * 0.3) * go / e.d, -HALF, HALF); e.y += sin(e.t * 1.7 + e.seed) * dt;
       if (walkTo(e, go, e.stop, 8)) return;
       if (w.plug > 0 || w.throws.some((x) => x.net)) e.timer = min(e.timer, 0.8); // one net at a time is plenty
-      if (windUp(e, dt, 1.6, 1.6, 1.6)) { g.toss(e, V(e.p.x - 2, e.p.y - 1, e.p.z), V(0, 6.4, 0), 17, false, { net: true, hp: 3, r: 2.4 }); e.timer = -1.6; }
+      if (windUp(e, dt, 1.6, 1.6, 1.6)) { g.toss(e, V(e.p.x - 2, e.p.y - 1, e.p.z), V(0, 6.4, 0), 17, false, { net: true, hp: 3, r: 2.4 }); e.timer = -0.6; }
     },
   };
 

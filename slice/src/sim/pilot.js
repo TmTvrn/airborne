@@ -7,7 +7,7 @@ import { V, abs, clamp, cos, exp, hypot, makeRandom, max, sin } from '../core/ma
 import { SIP } from './longshot.js';
 
 export const SKILL = {
-  ace: { react: 0.13, error: 5, hand: 15, forget: 0, plan: 0.12 },
+  ace: { react: 0.13, error: 5, hand: 15, forget: 0, plan: 0.3 },
   human: { react: 0.28, error: 24, hand: 6.5, forget: 1 / 8, plan: 0.85 },
   clumsy: { react: 0.5, error: 48, hand: 6, forget: 1 / 8, plan: 0.85 },
 };
