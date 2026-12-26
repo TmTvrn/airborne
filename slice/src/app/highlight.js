@@ -23,7 +23,7 @@ export function makeHighlight() {
     on(e, w) {
       if (e.type === 'bonus' && NARROW[e.id]) note(...NARROW[e.id](e), w.t);
       if (e.type === 'gold' && e.state === 'caught') note(17, 'You caught the golden one. Nobody ever catches the golden one.', w.t);
-      if (e.type === 'gone' && e.by === 'return' && w.returnHits >= 6) note(12 + w.returnHits, `One Return knocked over ${w.returnHits} of them. They landed on each other.`, w.t);
+      if (e.type === 'gone' && e.by === 'return' && w.returnHits >= 6) note(12 + w.returnHits, `One Return knocked over ${w.returnHits}. They landed on each other.`, w.t);
       if (e.type === 'gone' && e.by === 'goop') {
         ball = w.t - ball.t < CLEAR ? { n: ball.n + 1, t: ball.t } : { n: 1, t: w.t };
         if (ball.n >= 5) note(6 + ball.n * 2, `A single ball of goop, and ${ball.n} of them went flying.`, w.t);

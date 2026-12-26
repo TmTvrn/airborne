@@ -38,7 +38,7 @@ export const result = {
   style: `
 #ui .results { background:radial-gradient(ellipse at 50% 45%,#210e29c9,#210e2966 75%) }
 #ui .results .menu { width:36em; grid-template-columns:minmax(0,1fr); gap:.46em; justify-items:center; padding:1.2em 2.2em 1.1em!important; margin-top:2.6em }
-#ui .results footer { flex-direction:column; gap:.4em }
+#ui .results footer { left:auto; right:2.4em; flex-direction:column; align-items:flex-end; gap:.4em }
 #ui .ribbon { width:8.6em; margin:-4.4em 0 -.9em; filter:drop-shadow(0 .18em .15em #190e20aa) }
 #ui .results h2 { font-size:2.2em }
 #ui .results .remark { font:italic 600 1.08em/1.32 var(--head); color:#f7dcea; text-align:center; max-width:25em }

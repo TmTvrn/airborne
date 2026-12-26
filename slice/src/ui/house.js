@@ -5,7 +5,8 @@ import { put } from './parts.js';
 const KEY = { acid: 'acid', goop: 'goop', vacuum: 'suck', longshot: 'focus', return: 'goop' };
 export const houseHtml = '<div class="house" hidden><b class="big"></b><div class="line"><span></span><i class="track"><i></i><u></u></i><em></em></div></div>';
 export const houseStyle = `
-#hud .house { position:absolute; top:.9em; left:50%; translate:-50% 0; display:grid; justify-items:center; gap:.35em }
+#hud .house { position:absolute; top:.9em; left:50%; translate:-50% 0; display:grid; justify-items:center; gap:.35em; transition:opacity .3s }
+#hud .heading:not([hidden]) ~ .house { opacity:0 } /* one thing at a time in the middle */
 #hud .house::before { content:''; position:absolute; z-index:-1; inset:-1.6em -4em -1.4em; background:radial-gradient(closest-side,#1b0822c4,#1b082280 60%,#1b082200) }
 #hud .boss:not([hidden]) ~ .house { top:4.1em }
 #hud .house .big { font:900 2.1em/1 var(--head); color:#ffe9c0; font-variant-numeric:tabular-nums; text-shadow:0 .06em 0 #4a1c2c,0 0 .4em #1b0822; white-space:nowrap }
