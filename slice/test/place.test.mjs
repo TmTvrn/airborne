@@ -49,15 +49,15 @@ test('Grounds stay darker than the people who walk on them', () => {
 
 test('A gust pulls the wrong way for a second before it hits', () => {
   const w = world({ level: LEVELS.find((l) => l.wind) }), lean = () => scene.getObjectByName('Gust').material.uniforms.uLean.value;
-  run(w, 0.1);
+  run(w, 3); const still = lean();
   place.on({ type: 'gust', dir: 1 }, w);
   for (let i = 0; i < 27; i++) { w.gust = i / 30; run(w, 1 / 30); }
   assert.ok(lean() < -0.1, 'gathering');
   assert.ok(scene.getObjectByName('Gust').visible);
   w.gust = 1; w.wind.z = 9; run(w, 0.8);
   assert.ok(lean() > 0.6, 'blowing');
-  w.gust = 0; w.wind.z = 0; run(w, 3);
-  assert.ok(Math.abs(lean()) < 0.1, 'calm again');
+  w.gust = 0; w.wind.z = 0; run(w, 4);
+  assert.ok(Math.abs(lean() - still) < 0.05, 'calm again');
 });
 
 test('The audience ducks under a Return and comes up again', () => {

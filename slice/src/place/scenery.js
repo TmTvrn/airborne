@@ -29,6 +29,7 @@ function lantern(group, breeze) {
   function lamp(at, s, tone, drop) {
     const shape = Math.floor(rnd(3)), phase = rnd(9), low = V(0, -drop, 0);
     hang(rod(V(), low, 0.035), { at, tint: '#2a2354', phase });
+    tools.bloom(at.clone().add(low).add(V(0, -0.85 * s, 0)), s * 1.15);
     hang(SHAPE[shape](s).translate(0, -drop, 0), { at, tint: lit(tone, 0.95), light: true, phase });
     if (s > 0.8) for (let j = 0; j < 3; j++) hang(rod(V(0, -drop - 1.6 * s, 0), V((j - 1) * 0.2 * s, -drop - 2.5 * s, 0.12 * s * (j - 1)), 0.045 * s), { at, tint: tone, phase, light: true });
   }
@@ -50,7 +51,7 @@ function lantern(group, breeze) {
     const t = i / (n - 1), a = -1.3 + t * 2.5; hang(bead(rnd(0.36, 0.6)), { at: polar(a, r, y + sag * Math.abs(cos(t * 40)) + 2 * sin(a * 3)), tint: lit(PAPER[i % 5]), light: true });
   }
   for (const [p, s] of [[V(24, 26, -25), 2.1], [V(33, 28, -22), 1.6], [V(58, 30, 44), 2.4], [V(50, 27, 52), 1.9], [V(66, 34, 30), 2]]) lamp(p, s, PAPER[Math.floor(rnd(5))], 1.2);
-  you(V(44, 29.5, 13), 1.35);
+  you(V(45, 29.5, 20), 1.5);
   tools.finish(); finish();
 }
 
@@ -139,7 +140,7 @@ function heart(group, breeze) {
   // Honey runs out of the old wood in slow drops, paler than any warning.
   for (let i = 0; i < 26; i++) {
     const a = -1.36 + rnd(2.72), high = rnd(24, 40), long = rnd(2, 7), at = polar(a, 90, high);
-    hang(lathe([[0.02, 0], [0.32, -0.3], [0.2, -long * 0.6], [0.52, -long], [0.4, -long - 0.6], [0, -long - 0.9]], 7), { at, tint: (u, v) => (v < 0.35 ? '#ffe9cf' : '#eec0a6'), light: true, give: 0 });
+    hang(lathe([[0.02, 0], [0.5, -0.3], [0.3, -long * 0.6], [0.85, -long], [0.65, -long - 0.95], [0, -long - 1.4]], 7), { at, tint: (u, v) => (v < 0.35 ? '#ffe9cf' : '#eec0a6'), light: true, give: 0 });
   }
   tools.finish(); finish();
 }

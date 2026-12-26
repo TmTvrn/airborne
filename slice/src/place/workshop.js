@@ -47,17 +47,16 @@ export function workshop(scene, breeze) {
     batches.clear();
 
     // The lanterns share one faint bloom, drawn in a single instanced pass.
-    const halo = new T.PlaneGeometry(1,1,6,6);
-    const color = [];
-    const p = halo.attributes.position;
-    for(let i=0; i<p.count; ++i) {
-      const glow = Math.max(0,1-2*Math.hypot(p.getX(i),p.getY(i)))**3;
-      color.push(glow*.18,glow*.048,glow*.017);
-    }
-    halo.setAttribute('color', new T.Float32BufferAttribute(color,3));
-    const mat = new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,blending:T.AdditiveBlending,fog:false});
-    mat.onBeforeCompile = shader => { breeze.grade(shader, 'uGlow'); breeze.sway(shader); };
-    const flares = new T.InstancedMesh(halo,mat,lights.length);
+    if (!lights.length) return;
+    const mat = new T.MeshBasicMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,fog:false});
+    mat.onBeforeCompile = shader => {
+      breeze.grade(shader, 'uGlow');
+      breeze.sway(shader);
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vFlare;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFlare = position.xy;');
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vFlare;')
+        .replace('#include <color_fragment>', 'float flare = max(0., 1. - 2. * length(vFlare));\ndiffuseColor.rgb = vec3(.18, .048, .017) * flare * flare * flare;\n#include <color_fragment>');
+    };
+    const flares = new T.InstancedMesh(new T.PlaneGeometry(1,1),mat,lights.length);
     flares.name = 'Lanterns';
     const o = new T.Object3D();
     lights.forEach(([middle,s],i) => {
@@ -136,5 +135,5 @@ export function workshop(scene, breeze) {
     g.computeVertexNormals();
     piece(g,'leaf',tint,(u,v) => .23 + .58*v + .47*Math.abs(2*u-1));
   }
-  return { bough, shelf, pod, frond, finish };
+  return { bough, shelf, pod, frond, finish, bloom: (at, size) => lights.push([at, size]) };
 }

@@ -31,7 +31,7 @@ export function makeBreeze() {
       warn = blow ? 0 : gust;
       u.uTime.value += dt;
       // Pulled the wrong way while it gathers, thrown over when it lands, and back with a wobble.
-      const goal = blow / 9 - 0.38 * warn * dir;
+      const goal = blow / 9 - 0.38 * warn * dir + (blow || warn ? 0 : calm.z * 0.05);
       speed += ((goal - lean) * 46 - speed * 7) * Math.min(dt, 0.04);
       lean += speed * Math.min(dt, 0.04);
       u.uLean.value = lean + 0.07 * max(warn, Math.abs(blow) / 9) * sin(u.uTime.value * 23);

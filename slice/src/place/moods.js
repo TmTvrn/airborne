@@ -60,7 +60,9 @@ function grain(c, rnd) {
   }
 }
 function cake(c, rnd) {
-  shine(c, 34, 29, 40, '#fff0d8ee', '#ffd2b000');
+  // A niche as high as a house, dark behind the candle light.
+  c.fillStyle = '#8f4058d8'; c.beginPath(); c.moveTo(8, -8); c.lineTo(8, 27); c.bezierCurveTo(10, 52, 58, 52, 60, 27); c.lineTo(60, -8); c.fill();
+  shine(c, 34, 31, 25, '#ffdca8d0', '#ffb89000');
   // The table, with its cloth hanging down in folds.
   c.fillStyle = '#b4697c'; c.beginPath(); c.moveTo(12, 21); c.lineTo(56, 21); c.lineTo(58, -8); c.lineTo(10, -8); c.fill();
   for (let i = 0; i < 12; i++) { c.fillStyle = i % 2 ? '#a0566d' : '#c98291'; c.beginPath(); c.moveTo(12 + i * 3.7, 21); c.lineTo(14 + i * 3.7, 21); c.lineTo(13.4 + i * 3.9, 2); c.lineTo(10.6 + i * 3.9, 2); c.fill(); }
@@ -92,7 +94,7 @@ export const MOODS = {
   },
   lantern: {
     sun: ['#c3ccff', 4.3, [72, 66, -30]], fill: ['#ffd3e4', 1.25, [-0.9, 0.5, 0.7]], sky: ['#aab2ff', '#6b4fae', 0.72], shine: 0.3,
-    fog: ['#6a66b4', 50, 132], tint: [0.5, 0.72, 1.5], gray: 0.42, glow: '#fff0f4', beams: 0,
+    fog: ['#6a66b4', 50, 132], tint: [0.5, 0.72, 1.5], gray: 0.42, glow: [0.55, 0.85, 1.7], beams: 0,
     floor: { tones: ['#191440', '#5a50a0', '#b48cc4'], cloth: 'wool', relief: 1 },
     ink: { haze: ['#3b377e', '#5f5cb0', '#46469c'], trees: ['#1d1a5066', '#4d3f9455', '#28246655'], bridge: '#26235e', rim: '#b9b4ff', mist: ['#4f4a9aee', '#5f5bae66', '#4b4aa210'], sunAt: [...MOON, 30], sun: ['#ffffff00', '#c9c4ff30', '#8f86e000'], dust: ['#c9ccff2a', '#ffd6e64a'], behind: moon, more: lights },
     calm: { x: 0, z: 0.5 }, swing: 0.1, bend: 0.7,
