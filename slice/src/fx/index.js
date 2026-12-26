@@ -56,8 +56,8 @@ export function makeFx({ scene }) {
   }
   function on(e, w) {
     wind.on(e);
-    blast.on(e);
-    treat.on(e);
+    blast.on(e, w);
+    treat.on(e, w);
     notes.on(e, w);
     const p = e.p ?? e.foe?.p;
     switch (e.type) {
@@ -105,6 +105,11 @@ export function makeFx({ scene }) {
       case 'tangle': pop(p, '#f3e4c4', 18, 12, .45); pop(p, about(e.foe?.kind).color, 10, 10, .4); break;
       case 'foot': thud(p, 2, 14, 7); break;
       case 'overboard': pop(p, '#8a5a3a', 14, 10, .45); break;
+      case 'lastBreath': thud(p, 5, 44, 12); pop(p,'#8a5a3a',26,18,.5,false,4); pop(p,'#f3e4c4',18,14,.4,false,6); break;
+      case 'hiccup': pop(p,'#ffd071',20,15,.42,true); pop(p,BONE,10,12,.3); break;
+      case 'checkpoint': // the way back is safe from here on: a wreath of petals goes up around you
+        for (let i = 0; i < 5; i++) pop(dir.set(5+3*sin(i*2.5),.4,-7+3.5*i),i%2 ? '#ffd9ec' : BONE,9,13,.34);
+        break;
       case 'ouch': pop(p, '#cc8553', 14, 9, .38); break;
     }
   }
@@ -164,15 +169,24 @@ export function makeFx({ scene }) {
       seed(dir,.1+.04*size,.3+.1*size,.05,BONE,null,a);
     }
   }
-  // The other you breathes in. Whatever is loose goes the wrong way.
+  // The other you breathes in. Whatever is loose goes the wrong way. With the last breath everything does.
   function breathing(e, t) {
-    const nose = e.parts?.find((x) => x.id === 'nose');
+    const nose = e.parts?.find((x) => x.id === 'nose'), deep = e.final ? 1 : 0;
     if (!nose) return;
-    for (let i = 0; i < 26; i++) {
-      const u = (i*.618+t*1.5)%1, a = i*i*1.7+u*3, r = 7*(1-u)**1.4+.3, s = .32*e.inhale*sin(PI*u);
-      dir.set(nose.p.x-7*(1-u)**1.5-.8,nose.p.y+cos(a)*r*.6,nose.p.z+sin(a)*r);
+    for (let i = 0; i < 26+44*deep; i++) {
+      const u = (i*.618+t*1.5)%1, a = i*i*1.7+u*3, r = (7+7*deep)*(1-u)**1.4+.3, s = (.32+.16*deep)*e.inhale*sin(PI*u);
+      dir.set(nose.p.x-(7+11*deep)*(1-u)**1.5-.8,nose.p.y+cos(a)*r*.6,nose.p.z+sin(a)*r);
       seed(dir,s*.5,s*1.6,s*.4,i%3 ? BONE : '#ecae91',null,a);
     }
+  }
+  // What a gust picks up from the floor, always in the direction it blows.
+  let swept = 0;
+  function sweep(z, dt) {
+    if ((swept -= dt) > 0) return;
+    swept = .05;
+    const from = active;
+    pop(dir.set(rnd(10,52),.3,-Math.sign(z)*rnd(4,34)),rnd() < .4 ? '#d9b7e8' : '#8a5f9c',1,3,.3);
+    if (active > from) bits[from].v.set(rnd(-3,1),rnd(3,7),z*rnd(2,3.4));
   }
   // Under ground all that shows is what it pushes up.
   function furrow(e, dt) {
@@ -226,6 +240,7 @@ export function makeFx({ scene }) {
       if (e.s === 'under' && !e.pull) furrow(e,dt);
       if (e.inhale > .1) breathing(e,w.t);
     }
+    if (w.wind.z) sweep(w.wind.z,dt);
     goo.draw(w);
     parting(home,w.t,dt);
     wreckage(wrecks,dt);

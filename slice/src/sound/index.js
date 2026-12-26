@@ -71,6 +71,8 @@ export function makeSound() {
     deflate: (e) => { play('unplug', { p: e.p, rate: 0.6 }); play('party', { p: e.p, after: 0.3 }); }, choke: (e) => { play('sneeze', { p: e.p, rate: 1.25 }); play('oooh', { after: 0.4 }); },
     // The other you sounds like you, a little too high.
     mimic: () => play('heave', { rate: 1.3 }), glare: (e) => play('snipe', { p: e.from, rate: 0.8 }), misfire: (e) => { play('boom', { p: e.p, rate: 1.2 }); play('unplug', { p: e.p, after: 0.1 }); }, sniff: (e) => play('gustIn', { p: e.foe?.p, rate: 0.8 }), slurp: (e) => play('gulp', { p: e.p, rate: 1.2 }), swallowed: (e) => { play('gulp', { p: e.p, rate: 1.35 }); say(e.who?.kind ?? 'runner', 'yelp', e.p); },
+    lastBreath: (e) => { mixer.duck(0.1, 1, 1.6); play('phase', { rate: 0.72 }); play('gustIn', { p: e.p, after: 0.5, rate: 0.6 }); play('gasp', { after: 0.7 }); },
+    hiccup: (e) => { play('unplug', { p: e.p, rate: 0.8 + 0.18 * (e.foe?.hiccups ?? 0) }); say('double', 'yelp', e.p, 0.05); play('party', { p: e.p, after: 0.25, gain: 0.5 }); },
     // Falls apart in the rhythm of its body.
     bossDown: (e) => { mixer.duck(0.05, 1, 3); for (const [at, what] of FALL[e.foe?.kind] ?? []) for (const name of CRASH[what]) play(name, { p: e.foe.p, after: at }); },
     ui: (e) => { if (BANK[e.what]?.bus === 'ui') play(e.what); },

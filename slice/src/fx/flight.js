@@ -1,3 +1,4 @@
+import { makeOmens } from './omens.js';
 import { pulse } from './pulse.js';
 import * as T from 'three';
 import { AMBER, RED, FAR, MOST, BONE } from '../core/config.js';
@@ -6,7 +7,7 @@ import { V, UP, PI, sin, cos, clamp } from '../core/math.js';
 // A single translucent batch for the lane rails, countdown and the curved threads of air.
 // All vertices are in world space. No sorting of individual transparent sprites.
 export function flight(scene, seed) {
-  const capacity = MOST * 30 + 576;
+  const capacity = MOST * 90 + 576;
   const geo = new T.BufferGeometry(), indices = [];
   const pos = new T.BufferAttribute(new Float32Array(capacity * 12), 3).setUsage(T.DynamicDrawUsage);
   const rgba = new T.BufferAttribute(new Float32Array(capacity * 16), 4).setUsage(T.DynamicDrawUsage);
@@ -24,11 +25,13 @@ export function flight(scene, seed) {
   let count = 0;
   const color = new T.Color();
   function vertex(x,y,z,a) {
+    if (count >= capacity*4) return;
     pos.setXYZ(count,x,y,z);
     rgba.setXYZW(count++,color.r,color.g,color.b,a);
   }
   const laneY = .57;
-  function lane(e, t) {
+  /** `half` is how wide it is to either side: a glider needs little, the whole kite needs a road. */
+  function lane(e, t, half = 1.24) {
     const dx = cos(e.a), dz = sin(e.a), warn = e.s === 'warn';
     const end = warn ? FAR : Math.min(FAR,e.d);
     if (end <= 4 || e.t < 0) return;
@@ -36,18 +39,19 @@ export function flight(scene, seed) {
     color.set(warn ? AMBER : RED);
     // Fixed edges until release, then erase the part the glider has passed.
     for (const side of [-1,1]) {
-      point(4,side*1.24,.78); point(end,side*1.24,.78);
-      point(end,side*1.06,.62); point(4,side*1.06,.62);
+      point(4,side*half,.78); point(end,side*half,.78);
+      point(end,side*(half-.18),.62); point(4,side*(half-.18),.62);
     }
     const start = warn ? end - (end-4)*clamp(e.wind) : 4;
-    point(start,-1.06,.22); point(start,1.06,.22);
-    point(end,1.06,.3); point(end,-1.06,.3);
-    for (let d = 4 + 6*(1-(t*1.55)%1); d < end-1.45; d += 6) {
+    const inner = half-.18, tip = half-.33, long = tip*.96;
+    point(start,-inner,.22); point(start,inner,.22);
+    point(end,inner,.3); point(end,-inner,.3);
+    for (let d = 4 + 6*(1-(t*1.55)%1); d < end-long-.58; d += 6) {
       for (const side of [-1,1]) {
         color.set(warn ? 0xffdc86 : 0xffa291);
-        point(d,0,1); point(d+.87,side*.91,.92);
+        point(d,0,1); point(d+long,side*tip,.92);
         color.set(warn ? AMBER : RED);
-        point(d+1.45,side*.91,.92); point(d+.58,0,1);
+        point(d+long+.58,side*tip,.92); point(d+.58,0,1);
       }
     }
   }
@@ -82,10 +86,13 @@ export function flight(scene, seed) {
       }
     }
   }
-  const shot = pulse(vertex,color);
+  const shot = pulse(vertex,color), omens = makeOmens(vertex,color);
   function draw(w,dt) {
     count = 0;
     for (const e of w.foes) if (e.kind === 'glider') lane(e,w.t);
+    // The whole dragon comes down this one. Same signs, a road instead of a path.
+    for (const l of w.lanes ?? []) lane(l,w.t,3);
+    omens.draw(w);
     if (w.nose.suck) vacuum(w.nose,w.t);
     shot.draw(w.nose,w.t,dt);
     mesh.visible = count > 0;

@@ -37,8 +37,10 @@ export function makeTreat(batch, seed) {
     }
   }
 
-  function on(e) {
+  function on(e, w) {
     switch (e.type) {
+      // The belly is full. Everybody in there says so, one after the other, in their own color.
+      case 'feast': w.belly.list.forEach((kind) => { for (let i = 0; i < 9; i++) throwBlob(w.nose.tip, dye(kind), 10, 15, 0.42); }); break;
       case 'start': for (const t of trails) t.id = null; for (const b of blots) b.age = STAY; for (const b of blobs) b.age = b.life; crew = []; fever = dark = glare = 0; break;
       case 'lob': if (e.riders) crew = e.riders.map(dye); break;
       case 'return':

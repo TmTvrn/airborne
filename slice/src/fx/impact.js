@@ -25,7 +25,7 @@ export function impacts(scene) {
   mesh.renderOrder = 1;
   scene.add(mesh);
 
-  const eye = V(...CAMERA.at), normal = V(), right = V(), up = V();
+  const eye = V(...CAMERA.at), spot = V(), normal = V(), right = V(), up = V();
   const hot = new T.Color('#fffed8');
   let next = 0, count = 0;
   function fire(p,r,life,tint,rays,ground = false,offset = 0) {
@@ -37,7 +37,7 @@ export function impacts(scene) {
     b.tint.set(tint); b.rays = rays; b.ground = ground; b.flat = false;
     return b;
   }
-  function on(e) {
+  function on(e, w) {
     const p = e.p ?? e.foe?.p;
     switch (e.type) {
       case 'start':
@@ -49,6 +49,10 @@ export function impacts(scene) {
         if (!e.burst) { fire(p,4.6,.3,BONE,14); break; }
         fire(p,17,.72,YOU,20,true,.7).flat = true; fire(p,11,.5,'#fff3c4',20,true,1.4);
         break;
+      case 'feast': fire(w.nose.tip,7,.5,YOU,16); break;
+      case 'checkpoint': fire(spot.set(4,.7,0),16,.95,BONE,18,true).flat = true; break;
+      case 'lastBreath': fire(p,15,.7,'#ffd071',20,true,3); break;
+      case 'hiccup': fire(p,7,.4,'#ffd071',18); break;
       case 'burp': fire(p,15,.6,YOU,16,true,-3); break;
       case 'unplug': if (e.blown) fire(p,7,.42,'#7ff0c0',18); break;
       case 'partGone': fire(e.part?.p ?? p,6.5,.42,about(e.foe?.kind).color,18); break;

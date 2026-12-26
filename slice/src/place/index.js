@@ -44,7 +44,7 @@ const paint = (color, tone) => (Array.isArray(tone) ? color.setRGB(...tone) : co
 export function makePlace({ scene, renderer }) {
   const breeze = makeBreeze(), light = lamps(scene), far = canopy(scene), veil = sunbeams(scene), floor = carpet(scene, breeze);
   const seats = home(workshop(scene, breeze)), crowd = audience(scene, seats, breeze), air = weather(scene, breeze), own = {};
-  let now = '', level = 'high', seen = null;
+  let now = '', level = 'high', seen = null, flare = 0;
 
   function build(id) {
     if (!SCENERY[id] || own[id]) return false;
@@ -83,6 +83,7 @@ export function makePlace({ scene, renderer }) {
     on(e, w) {
       if (e.type === 'gust') breeze.announce(e.dir);
       if (e.type === 'start') breeze.rest();
+      if (e.type === 'checkpoint') flare = 1;
       crowd.on(e, w); air.on(e, w);
     },
     quality(name) { level = name; air.quality(name); },
@@ -90,6 +91,8 @@ export function makePlace({ scene, renderer }) {
       // Every new world says once where it is. After that only prepare() moves house, as the feast does.
       if (w !== seen && w.state !== 'title' && w.level) { seen = w; enter(w.level.place); }
       const m = MOODS[now];
+      // At a checkpoint every lamp in the galleries burns brighter for a moment.
+      if (flare > 0) { flare = Math.max(0, flare - dt * 0.7); paint(breeze.u.uGlow.value, m.glow).multiplyScalar(1 + 1.3 * Math.sin(Math.PI * flare)); }
       breeze.tick(w, dt, m.calm); sheet(air.tick(w, dt)); crowd.tick(w, time, dt);
     },
   };
