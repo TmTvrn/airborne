@@ -62,7 +62,9 @@ test('wind under every leaf, a floor that gives way, an audience without a soloi
 });
 test('Ferocious has a plan, not a bigger crowd', () => {
   assert.equal(MODES.ferocious.crowd, MODES.proper.crowd);
-  const { w, run, count } = stage({ mode: 'ferocious' }); w.call('rush', 6, { a: 0 }); w.call('rush', 6, { a: 0 }); run(9); assert.equal(count('feint'), 1);
+  const swap = stage({ mode: 'ferocious' }); swap.w.level = { ...swap.w.level, swap: 1, flock: 2, plot: ['piper'] }; swap.w.call('rush', 14, { a: 0 }); // six stay at home, two with wings come instead, and somebody else has an idea
+  assert.equal(swap.w.foes.filter((e) => e.kind === 'runner' || e.kind === 'captain').length, 8); assert.equal(swap.w.foes.filter((e) => e.kind === 'glider').length, 2); assert.equal(swap.w.foes.filter((e) => e.kind === 'piper').length, 1);
+  const { w, run, count } = stage({ mode: 'ferocious' }); w.level = { ...w.level, swap: 0 }; w.call('rush', 6, { a: 0 }); w.call('rush', 6, { a: 0 }); run(9); assert.equal(count('feint'), 1);
   w.foes.length = 0; w.call('brute', 3, { a: 0 }); assert.deepEqual(w.foes.map((e) => e.kind).sort(), ['brute', 'brute', 'roof']);
   w.foes.length = 0; const p = w.spawn('packer', { a: 0, d: 30, stop: 30 }); w.maxHealth = w.health = 99; run(9); assert.ok(count('volley') >= 1 && !p.dead);
 });
