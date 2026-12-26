@@ -6,6 +6,8 @@ import { V, atan2, clamp, exp, hypot, max, min } from '../core/math.js';
 
 const ground = new T.Plane(V(0, 1, 0), 0), wall = new T.Plane(V(1, 0, 0), -38);
 const PARRY = 12; // whatever is this close when a full ball leaves the nose is blown away with it
+const MOUTHFUL = 5; // so many in one breath are a feat
+const CLOSE = 22, THIN = 0.7, THICK = 1.15; // goop thins on its way: up to here a splash is as wide as it gets, out at the edge the narrowest. Whoever lets them come gets more of them
 const DRAG = 0.28; // seconds a diving glider stands the vacuum
 const BROAD = 1.8; // a ball takes along what it passes in the air, a full one more than a small one
 const BURP = 23; // how far a burp reaches
@@ -30,7 +32,10 @@ export function makeNose(g) {
     else if (ray.ray.intersectPlane(wall, q)) n.target.set(max(6, q.x), clamp(q.y, 0, 40), clamp(q.z, -70, 70));
     n.land.copy(n.target); if (e ? !g.flies(e) && !e.boss : !thrown && n.target.y < 1) n.land.y = 0.2;
   }
+  /** How wide a ball bursts at this distance. w.nose.thin has it for wherever you point right now. */
+  const thin = (p) => clamp(THICK - (hypot(p.x, p.z) - CLOSE) * 0.016, THIN, THICK);
   function moveNose(dt) {
+    n.thin = thin(n.land);
     n.kick *= exp(-dt * 7); n.fired += dt; q.copy(n.target).sub(scr.set(0, 6.5, 0)).normalize(); n.aim.lerp(q, 1 - exp(-dt * 16)).normalize();
     n.base.set(-0.3 - n.kick, 6.4 + n.aim.y * 0.6, 0); const len = 9.2 - n.charge * 1.5 - n.kick * 1.4;
     n.tip.copy(n.base).addScaledVector(n.aim, len); n.tip.y = max(1.2, n.tip.y); n.bend.copy(n.base).addScaledVector(n.aim, len * 0.5); n.bend.y -= 2.4 - n.kick * 2; n.bend.x += 1;
@@ -63,7 +68,7 @@ export function makeNose(g) {
     if (g.house.landed?.(s)) return;
     if (s.borrowed) g.splash(s.p, 1, 'goop', 8, 42); // it knows how this tastes
     if (s.riders) { if (w.combo('fireworks')) for (let i = 0; i < 6; i++) w.shots.push({ p: s.p.clone().setY(1), v: V(Math.cos(i * 1.047) * 13, 15, Math.sin(i * 1.047) * 13), g: 30, r: 1.2, big: 0.5, t: 0, child: true, last: true }); return g.burst(s.p, s.riders, s.over); }
-    if (!s.borrowed) g.splash(s.p, s.big, 'goop', (2.4 + s.big * 4.2) * (1 + 0.35 * (s.over ?? 0)), 3 + s.big * 8, s.over);
+    if (!s.borrowed) g.splash(s.p, s.big, 'goop', (2.4 + s.big * 4.2) * thin(s.p) * (1 + 0.35 * (s.over ?? 0)), 3 + s.big * 8, s.over);
     const again = (big, vx, vz, last = true) => w.shots.push({ p: s.p.clone().setY(max(0.8, s.p.y)), v: V(vx, 12, vz), g: 30, r: 0.75 + big * 0.95, big, t: 0, child: true, last });
     if (s.child) { if (!s.last) again(s.big, s.v.x, s.v.z); return; }
     if (w.has('dumpling')) { const k = max(3, hypot(s.v.x, s.v.z)); again(max(0.15, s.big * 0.6), s.v.x / k * 11, s.v.z / k * 11); }
@@ -96,7 +101,7 @@ export function makeNose(g) {
   function letGo(e) { e.pull = 0; e.a = clamp(atan2(e.p.z, e.p.x), -HALF, HALF); e.d = hypot(e.p.x, e.p.z); e.y = max(2, e.p.y); e.s = 'fall'; e.vy = 0; if (e.kind === 'floater') e.kind = 'runner'; }
   function grab(e) { e.late = e.s === 'tell' && e.wind > LATE; if (e.band) g.insult(e); e.ride = e.ball = null; e.pull = 0.01; e.held = 0; e.from = e.p.distanceTo(n.tip) + 1; e.s = 'in'; e.wind = 0; e.sail = false; tell('grab', { foe: e }); }
   function inhale(on, dt) {
-    if (on && n.suck === 0) tell('inhale'); n.suck = clamp(n.suck + (on ? dt * 6 : -dt * 7)); let leaf = null, least = 0.8, room = THROAT + w.rules.throat - w.foes.filter((e) => e.pull > 0).length;
+    if (on && n.suck === 0) { tell('inhale'); n.breath = 0; } n.suck = clamp(n.suck + (on ? dt * 6 : -dt * 7)); let leaf = null, least = 0.8, room = THROAT + w.rules.throat - w.foes.filter((e) => e.pull > 0).length;
     if (on) { g.breathe(dt); drink(dt); }
     for (const e of on ? [...w.foes].sort((a, b) => a.d - b.d) : w.foes) {
       if (!g.here(e)) continue;
@@ -125,7 +130,7 @@ export function makeNose(g) {
   function carry(e, dt) {
     q.copy(n.tip).sub(e.p); const far = q.length(); e.held += dt; e.pull = clamp(1 - far / e.from, 0.01); e.p.addScaledVector(q.normalize(), min(far, dt * (7 + e.held * 30 + 60 / (far + 2))));
     if (far >= 1.8) return;
-    e.dead = true; if (e.gold) g.caught(e, 'vacuum'); else if (!g.house.swallow?.(e)) g.swallow(e.kind); n.wet = min(1, n.wet + 0.15); n.kick = max(n.kick, 0.18); w.stats.eaten++; g.score(e, 'vacuum'); tell('gulp', { foe: e }); if (e.late) g.bonus('nick', e);
+    e.dead = true; if (e.gold) g.caught(e, 'vacuum'); else if (!g.house.swallow?.(e)) g.swallow(e.kind); n.wet = min(1, n.wet + 0.15); n.kick = max(n.kick, 0.18); w.stats.eaten++; g.score(e, 'vacuum'); tell('gulp', { foe: e }); if (++n.breath % MOUTHFUL === 0) { n.wet = 1; n.dry = false; g.bonus('mouthful', e); } if (e.late) g.bonus('nick', e);
   }
 
   // --- Drops and balls in the air ---

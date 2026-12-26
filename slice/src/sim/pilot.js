@@ -52,6 +52,7 @@ export function makePilot({ skill = 'ace', seed = 5, without = null } = {}) {
     for (const x of throws) { const time = x.p.x / max(4, -x.v.x); if (!x.back && time < 1.5) { if (acid) offer(100 - time * 10, 'acid', x); else if (breath && (w.has('mint') || w.rules.sips) && !x.bomb) offer(90, 'vacuum', x); else if (can('goop') && !x.goop && !n.borrowed) offer(94 - time * 5, 'goop', x); } }
     for (const e of foes) {
       if (e.gold) { if (breath && e.p.distanceTo(n.tip) < 19) offer(urgent ? 40 : 72, 'vacuum', e); else if (acid && e.d < REACH - 2) offer(urgent ? 20 : 42, 'acid', e); continue; }
+      if (e.pass) { const below = foes.filter((o) => !flies(o) && hypot(o.p.x - e.p.x, o.p.z - e.p.z) < 9).length; if (below > 2 && !urgent && can('longshot') && !n.reload && n.wet >= SIP) offer(44 + below * 2, 'longshot', e); continue; } // what it drops lands on them
       if (e.leaving || e.pull || e.cake || e.watching) continue;
       const left = e.s === 'tell' ? 1 - e.wind : 1, danger = e.s === 'tell' ? 24 * e.wind : 0;
       if (small(e) && !e.sail) {
@@ -59,6 +60,7 @@ export function makePilot({ skill = 'ace', seed = 5, without = null } = {}) {
         if (e.d < VACUUM) { if (breath) offer(62 + near * 3 + danger + (n.suck > 0.3 ? 8 : 0), 'vacuum', e); else if (acid) offer(48 + danger, 'acid', e); }
         if (can('goop') && e.d > 13) offer(20 + crowd(e, foes, 6) * 5 - e.d * 0.2, 'goop', e, ready ? 1 : 0.55);
         if (can('goop') && !breath && e.d <= 13) offer(50 + danger, 'goop', e, 0.3);
+        if (e.kind === 'captain' && e.squad?.state === 'march' && e.d > REACH && !urgent && can('longshot') && !n.reload && n.wet >= SIP) offer(43, 'longshot', e); // without him the rest huddles
         if (acid && e.d < REACH - 4) offer(e.squad?.state === 'march' && e.kind === 'captain' ? 46 : 14, 'acid', e);
       } else if (e.kind === 'glider') { if (acid && e.d < REACH + 2) offer(95, 'acid', e); else if (!urgent && can('longshot') && !n.reload && n.wet >= SIP && e.s === 'warn') offer(40, 'longshot', e); else if (e.s === 'dive') offer(breath ? 93 : 70, breath ? 'vacuum' : 'look', e); }
       else if (e.kind === 'roof') { if (breath && e.d < 32) offer(e.p.distanceTo(n.tip) < 25 ? 55 + danger : 20, 'vacuum', e); if (can('goop')) offer(30 + danger + (breath ? 0 : 20), 'goop', e); }

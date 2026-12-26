@@ -17,11 +17,11 @@ export const PHASES = [
   { name: 'All hands on the flaps', line: 'Lower than planned. They open the windows.', cap: 12, again: 2, list: [
     [3, 'floater', 6, { a: -0.7, spread: 0.6, d: 27, y: 12, gap: 0.5 }], [9, 'rush', 8, { a: 0.8 }], [16, 'glider', 1, { a: -0.8 }], [21, 'rush', 7, { a: -0.7, form: 'row' }], [25, 'bomb', 1, { a: 0.8 }], [30, 'clear', 4]] },
   { name: 'Women, children and trousers first', line: 'The mayor has given his trousers. Do not laugh.', cap: 13, again: 1, list: [
-    [3, 'rush', 10, { a: 0.8, form: 'row', to: 0.2 }], [6, 'brute', 2, { a: -0.7, spread: 0.3 }], [9, 'bomb', 1, { a: -0.7 }], [12, 'glider', 2, { a: 0, spread: 1.8, gap: 2.4 }], [15, 'packer', 1, { a: 0.8 }], [18, 'rush', 10, { a: -0.8, to: 0 }], [22, 'glider', 1, { a: 0.7 }], [27, 'clear', 5]] },
+    [3, 'rush', 10, { a: 0.8, form: 'row', to: 0.2 }], [6, 'brute', 2, { a: -0.7, spread: 0.3 }], [9, 'floater', 7, { a: 0, spread: 0.8, d: 17, y: 16, gap: 0.2, steep: true }], [12, 'glider', 2, { a: 0, spread: 1.8, gap: 2.4 }], [18, 'rush', 10, { a: -0.8, to: 0 }], [22, 'glider', 1, { a: 0.7 }], [27, 'clear', 5]] },
 ];
 // forward, up, side in world units. Measured from the body, so the ring sits on the balloon.
 const BALLOONS = [[0, 8.8, -7.7], [0, 8.3, 0], [0, 8.8, 7.7], [0, 14.8, -10.7], [0, 15.4, -3.7], [0, 15.1, 3.7], [0, 14.5, 10.7]];
-const HATCH = [-4.8, 0, 4.8], HANDS = 5, UP = 5; // hands on deck · seconds until they are all back up the rope
+const HATCH = [-4.8, 0, 4.8], HANDS = 5, UP = 6.5; // hands on deck · seconds until they are all back up the rope
 
 export function make(g, { at, part, spill, stop }) {
   const { w, rnd } = g, { tell } = w, near = (x) => x.p.distanceTo(w.nose.tip) < 29;
@@ -30,7 +30,7 @@ export function make(g, { at, part, spill, stop }) {
     e.clock ??= rnd(6); e.volley = null; e.shots = 0; e.party = 4; e.aboard = HANDS; e.climb = 0; e.sag = 0; e.grip = 0; e.want = null;
     const old = e.parts.length ? e.parts : [...BALLOONS.map((_, i) => part(e, 'b' + i, 2.8, 52)), ...HATCH.map((_, i) => part(e, 'h' + i, 1.9, 205, { idle: true, counts: false, goo: 0 }))];
     old.forEach((x) => { const mine = x.id[0] === (phase === 1 ? 'b' : phase === 2 ? 'h' : '-'); x.counts = mine; x.idle = !mine; if (!mine && (x.id[0] === 'b' ? phase > 1 : phase > 2)) { x.dead = true; x.open = 0; } });
-    e.parts = phase < 3 ? old : [...old, part(e, 'johns', 2.7, 330), part(e, 'rail', 2.6, HANDS, { counts: false })];
+    e.parts = phase < 3 ? old : [...old, part(e, 'johns', 2.7, 290), part(e, 'rail', 2.6, HANDS, { counts: false })];
     if (phase === 1) e.y = 11;
   }
   function pose(e) {
@@ -85,7 +85,7 @@ export function make(g, { at, part, spill, stop }) {
     if (!e.aboard && e.sag > 0.95 && !e.sitting) { e.sitting = true; e.sat = 1.6; w.shake = 1; w.stop = max(w.stop, 0.12); tell('sitdown', { foe: e, p: at(e, 0, 0, 0).setY(0.2) }); g.sweep(e.p, 9, 'hauler'); } // nobody blows, so the village sits down, on whoever is there
     if (e.aboard) e.sitting = false;
     e.volley = 'chairs'; if (!e.aboard) { e.wind = 0; e.s = 'in'; return; }
-    if (!g.windUp(e, dt, 1.6, 1.6, 1.5)) return;
+    if (!g.windUp(e, dt, 2.4, 1.6, 1.5)) return;
     const n = Math.ceil(e.aboard / 2); for (let i = 0; i < n; i++) g.toss(e, at(e, 2, 2.5, (i - (n - 1) / 2) * 4), V(0, 6.4, (i - (n - 1) / 2) * 2.5), 16, true);
     e.shots++; e.timer = -0.6;
   }

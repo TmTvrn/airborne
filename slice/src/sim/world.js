@@ -16,6 +16,7 @@
 // world.nose       { base, bend, tip, aim, charge, over 0..2: held past full, see hold(), fired, kick, suck, wet, dry, spray, locked: the foe under the pointer, swat: the thrown thing under it, gulps: [{ u 1..0, kind }],
 //                    borrowed: 0|1 the double's goop is in the cheeks }. locked can also be a part of a boss, see boss/index.js
 // world.crumbs     what the score is worth by now, also for whoever leaves early
+// world.gift       null, or what the house gives somebody who fails: { id, line, taken }, see gift.js
 // world.offer      in the feast after every second course: three snack ids. The clock stands until pick(id)
 //
 // The parts: foes.js who comes and what they do · nose.js the four verbs · blows.js hits, score, chain · belly.js the Return
@@ -29,6 +30,7 @@ import { makeBoss } from './boss/index.js';
 import { makeBlows } from './blows.js';
 import { BONUS, freshChain, makeChain } from './chain.js';
 import { makeFoes } from './foes.js';
+import { makeGift } from './gift.js';
 import { makeHouse } from './house.js';
 import { HEAT, levelOf, MODES } from './levels.js';
 import { COMBOS } from './kit.js';
@@ -41,31 +43,32 @@ export { makePilot } from './pilot.js';
 
 const stats = () => ({ eaten: 0, splat: 0, hits: 0, inARow: 0, topTime: 0, mishaps: 0, golden: 0, bonus: Object.fromEntries(Object.keys(BONUS).map((id) => [id, 0])), sniped: 0, intercepts: 0, returned: 0, bestReturn: 0, bestChain: 0, swatted: 0, nets: 0, borrowed: 0, sneezed: 0, stripped: 0, flipped: 0, critic: 0, heavies: 0, filled: 0, dried: 0, hitsInTune: 0, bossShots: 0, feat: 0, peak: 0, slips: 0, hellos: 0, smashes: 0, partsGone: 0, time: 0, verbs: { acid: 0, goop: 0, vacuum: 0, longshot: 0, return: 0, bomb: 0 } });
 
-/** `from` is an act number, or the `saved` of an earlier world to keep its score too. */
-export function makeWorld({ seed = 1, level = 'rim', kit = [], mode = 'proper', endless = false, from = 0, acts = levelOf(level).acts } = {}) {
+/** `from` is an act number, or the `saved` of an earlier world to keep its score too. `defeats` and `gift`: see gift.js. */
+export function makeWorld({ seed = 1, level = 'rim', kit = [], mode = 'proper', endless = false, from = 0, defeats = 0, gift = null, acts = levelOf(level).acts } = {}) {
   const rules = MODES[mode] ?? MODES.proper, start = typeof from === 'number' ? { act: from } : from;
   const w = {
     level: levelOf(level), mode: rules.id, kit: [...kit], maxHealth: mode === 'proper' ? HEALTH : rules.health, endless, checkpoint: start.act, saved: null, goals: [],
     state: 'title', events: [],
-    nose: { base: V(0, 6.4), bend: V(4, 4), tip: V(8, 6), aim: V(1, 0, 0), target: V(30, 6), land: V(), locked: null, swat: null, charge: 0, over: 0, slipped: false, focus: 0, reload: 0, last: 0, fired: 1, kick: 0, suck: 0, wet: 1, dry: false, spray: false, gulps: [], cool: 0, borrowed: 0 },
+    nose: { base: V(0, 6.4), bend: V(4, 4), tip: V(8, 6), aim: V(1, 0, 0), target: V(30, 6), land: V(), locked: null, swat: null, charge: 0, over: 0, slipped: false, focus: 0, reload: 0, last: 0, fired: 1, kick: 0, suck: 0, breath: 0, thin: 1, wet: 1, dry: false, spray: false, gulps: [], cool: 0, borrowed: 0 },
   };
   w.tell = (type, more) => w.events.push({ type, ...more });
   w.has = (id) => w.kit.includes(id);
   w.combo = (id) => COMBOS.find((c) => c.id === id).of.every(w.has);
+  const present = makeGift(w, gift, defeats); w.maxHealth += present.hearts;
   const rest = () => Object.assign(w, {
-    t: 0, act: start.act, actT: 0, next: 0, rest: 0, health: w.maxHealth, shake: 0, stop: 0, hurt: 0, mercy: 0, calm: 0, plug: 0, gust: 0, wind: { x: 0, z: 0 }, boss: null, offer: null, lanes: [], due: [],
+    t: 0, act: start.act, actT: 0, next: 0, rest: 0, health: w.maxHealth, shake: 0, stop: 0, hurt: 0, mercy: 0, calm: 0, plug: 0, gust: 0, wind: { x: 0, z: 0 }, boss: null, offer: null, gift: null, lanes: [], due: [],
     foes: [], shots: [], throws: [], splats: [], passengers: [], events: [], stats: structuredClone(start.stats ?? stats()), score: start.score ?? 0, loot: start.loot ?? 0, crumbs: 0, goals: [], returnHits: 0, sodaAct: -1, // the act that has had its Warm Soda
     belly: { list: [], max: 6, ready: false }, chain: freshChain(),
   });
   rest();
-  const heat = HEAT[w.level.place], bite = rules.sly ? w.level.bite : 1, g = { w, seed, rnd: makeRandom(seed), mode: { rest: 1, ...rules, warn: rules.warn * heat.warn / bite, speed: rules.speed * heat.speed * bite, pace: w.level.pace * (rules.haste ?? 1) }, acts };
+  const heat = HEAT[w.level.place], bite = rules.sly ? w.level.bite : 1, g = { w, seed, rnd: makeRandom(seed), mode: { rest: 1, ...rules, warn: rules.warn * heat.warn * present.warn / bite, speed: rules.speed * heat.speed * bite, pace: w.level.pace * (rules.haste ?? 1) }, acts, present };
   makeHouse(g); makeChain(g); makeBlows(g); makeMishaps(g); makeStraggler(g); makeBelly(g); makeNose(g); makeFoes(g); makeBoss(g); makeScript(g);
   const longshot = makeLongshot(g), n = w.nose;
 
   w.start = () => {
     rest(); g.reset(); w.state = 'play';
     Object.assign(n, { charge: 0, over: 0, slipped: false, focus: 0, reload: 0, cool: 0, fired: 1, kick: 0, suck: 0, wet: 1, dry: false, spray: false, gulps: [], locked: null, borrowed: 0 });
-    w.tell('start'); g.open(); g.save();
+    w.tell('start'); g.open(); present.begin(); g.save();
   };
 
   function clocks(dt) {

@@ -11,7 +11,14 @@ export function approach(e, go) {
 }
 
 export function convoy(spawn, tell, toss, windUp) {
+  // Not for you: a parcel on its way from one side to the other, far back and high up, over the heads of everybody who waits there.
+  // It never delivers and never hurts. Whoever shoots it down decides where it lands.
+  function passing(e, go) {
+    e.d += clamp(e.lane - e.d, -go * 9, go * 9); e.a += e.pass * go * 6.5 / e.d; e.leaving = true;
+    if (e.a * e.pass > 1) { e.dead = true; tell('passed', { foe: e }); }
+  }
   function hauler(e, dt, go) {
+    if (e.pass) return passing(e, go);
     if (e.leaving) {
       e.d += go * 12;
       e.y += go * 7;

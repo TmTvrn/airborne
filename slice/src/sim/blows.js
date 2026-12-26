@@ -3,7 +3,7 @@ import { KIND } from '../core/config.js';
 import { V, abs, clamp, hypot, max, min } from '../core/math.js';
 
 export const MERCY = 0.8; // after a hit nothing else counts for this long
-export const BREATHER = 2.6; // and nobody starts a blow that would land sooner than this
+const GLOAT = 1.7; // seconds a boss admires its own hit. Its weak spots enjoy the view as well
 export const LEAST = 0.9; // no warning is ever shorter, whatever the difficulty says
 export const LATE = 0.8; // from here on in a warning, stopping it is a last-moment save
 const OVER = 0.8; // how far past full a ball has to be held to be worth a bonus
@@ -43,18 +43,19 @@ export function makeBlows(g) {
   function hurtYou(p, by) {
     if (w.state !== 'play') return;
     if (w.mercy > 0) { tell('swat', { p: p.clone(), mercy: true }); return; }
-    w.hurt = 1; w.shake = 1; w.stop = 0.07; w.mercy = MERCY; w.calm = w.t + BREATHER; g.endChain();
+    w.hurt = 1; w.shake = 1; w.stop = 0.07; w.mercy = MERCY; w.calm = w.t + g.mode.breather; g.endChain();
     // The roar: small ones jump back, and whoever is winding up on the ground loses the thread. Only what already flies still comes.
     for (const e of w.foes) {
       if (!g.here(e) || e.pull || g.flies(e) || e.boss) continue;
       if (g.small(e) && e.d < 15) e.panic = max(e.panic, 0.6);
       if (e.s === 'tell') { e.wind = 0; e.timer = 0; e.s = 'aim'; if (e.slot?.by === e) e.slot.at = 0; }
     }
+    const proud = by?.boss ? by : by?.by?.boss ? by.by : null; if (proud && !g.mode.sly && !proud.dead) { proud.dizzy = max(proud.dizzy ?? 0, GLOAT); tell('gloat', { foe: proud, p: proud.p.clone() }); }
     g.house.hurt?.(p, by);
     if (w.has('bib') && w.belly.ready) { const lost = w.belly.list.splice(0); w.belly.ready = false; tell('spill', { p: p.clone(), lost, by }); if (w.combo('revenge')) g.burst(V(14, 2, p.z * 0.6), lost); return; }
     w.stats.hits++; if (w.foes.some((e) => e.kind === 'piper' && e.playing && !e.dead)) w.stats.hitsInTune++;
-    tell('ouch', { p: p.clone(), by });
-    if (--w.health <= 0) { w.state = 'lost'; w.stats.time = w.t; w.crumbs = g.crumbs(); tell('lost'); }
+    g.present.hit(by); tell('ouch', { p: p.clone(), by });
+    if (--w.health <= 0) { w.state = 'lost'; w.stats.time = w.t; w.crumbs = g.crumbs(); g.present.offer(); tell('lost'); }
   }
 
   /** Books the moment a blow would land. Two blows never share the same 0.8 seconds: whoever asks second has to wait. */

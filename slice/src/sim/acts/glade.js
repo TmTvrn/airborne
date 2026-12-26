@@ -21,12 +21,12 @@ export const RIM = [
   { name: 'Nobody followed him', list: [ // one captain, all alone. He whistles. He looks round. And then they do come, from both ends at once
     [0.6, 'hush'], [2, 'rush', 1, { a: 0.1, hold: 24, wait: 1.5 }], [2.1, 'clear'], [2.6, 'hush'],
     [4, 'rush', 15, { a: -0.95, to: -0.1, hold: 24 }], [4.1, 'rush', 15, { a: 0.95, to: 0.2, hold: 24 }], [7, 'clear', 6],
-    [8, 'floater', 6, { a: -0.5, spread: 0.6, d: 21, y: 9, gap: 0.4 }], [10, 'brute', 2, { a: 0.5, spread: 0.8 }], [11, 'rush', 14, { a: 0.1, form: 'row' }], [11.5, 'gold', 1, { side: -1 }],
+    [8, 'floater', 8, { a: -0.3, spread: 0.6, d: 17, y: 16, gap: 0.2, steep: true }], [10, 'brute', 2, { a: 0.5, spread: 0.8 }], [11, 'rush', 14, { a: 0.1, form: 'row' }], [11.5, 'gold', 1, { side: -1 }],
   ] },
   { name: 'All of the first row', list: [
     [0.5, 'rush', 9, { a: 0.5, form: 'row' }], [2.5, 'dragon', 2, { a: -0.5, spread: 0.8, to: 0.4 }], [5, 'brute', 2, { a: -0.7, spread: 0.4 }], [7, 'rush', 8, { a: 0.9 }], [11, 'clear', 4],
     [11.5, 'hush'], [14, 'brute', 3, { a: 0.1, spread: 1.6 }], [15.5, 'rush', 8, { a: 0, form: 'snake' }], [18, 'dragon', 3, { a: 0, spread: 1.8 }], [21, 'rush', 9, { a: -0.8, to: 0.2 }], [24, 'clear', 5],
-    [24.5, 'floater', 8, { a: 0.5, spread: 1, d: 21, y: 10, gap: 0.4 }], [27, 'rush', 13, { a: 0.9, to: 0.2 }], [28, 'rush', 13, { a: -0.9, to: -0.2 }], [30, 'gold', 1, { side: 1 }], [31, 'brute', 3, { a: 0.1, spread: 1.8 }], [34, 'dragon', 3, { a: 0, spread: 1.8 }], [36, 'rush', 15, { a: 0, form: 'row' }], [40, 'brute', 3, { a: 0.1, spread: 1.4 }], [43, 'rush', 10, { a: 0.9 }], [44, 'rush', 10, { a: -0.9 }],
+    [24.5, 'floater', 9, { a: 0.1, spread: 0.8, d: 17, y: 17, gap: 0.2, steep: true }], [27, 'rush', 13, { a: 0.9, to: 0.2 }], [28, 'rush', 13, { a: -0.9, to: -0.2 }], [30, 'gold', 1, { side: 1 }], [31, 'brute', 3, { a: 0.1, spread: 1.8 }], [34, 'dragon', 3, { a: 0, spread: 1.8 }], [36, 'rush', 15, { a: 0, form: 'row' }], [40, 'brute', 3, { a: 0.1, spread: 1.4 }], [43, 'rush', 10, { a: 0.9 }], [44, 'rush', 10, { a: -0.9 }],
   ] },
 ];
 
@@ -40,12 +40,12 @@ export const PARCEL = [
   { name: 'Handle with care', list: [
     [1, 'bomb', 1, { a: 0.2 }], [1.1, 'clear'],
     [2, 'rush', 13, { a: -0.7, hold: 34, wait: 2 }], [2.6, 'bomb', 1, { a: -0.7 }], // the bomb flies over its own people. It should fall there
-    [9, 'brute', 3, { a: 0.7, spread: 0.4 }], [9.5, 'bomb', 1, { a: 0.7 }], [11, 'gold', 1, { side: -1 }], [15, 'clear', 4],
+    [8.5, 'floater', 8, { a: 0, spread: 0.7, d: 17, y: 17, gap: 0.2, steep: true }], [9, 'brute', 3, { a: 0.7, spread: 0.4 }], [9.5, 'bomb', 1, { a: 0.7 }], [11, 'gold', 1, { side: -1 }], [15, 'clear', 4],
     [16, 'bomb', 3, { a: 0, spread: 1.8 }], [18, 'rush', 13, { a: -0.9, to: -0.2 }], [19, 'rush', 13, { a: 0.9, to: 0.3 }], [21, 'rush', 13, { a: 0.1 }],
   ] },
   { name: 'By air mail', list: [
     [0.8, 'glider', 1, { a: 0.4 }], [1, 'clear'], [2, 'glider', 2, { a: 0, spread: 1.6, gap: 2.4 }], [6, 'clear'],
-    [7, 'hush'], [9, 'hauler', 1, { a: -0.4 }], [10.5, 'glider', 1, { a: 0.8 }], [15, 'packer', 1, { a: -0.7 }], [17, 'clear', 2],
+    [7, 'hush'], [7.2, 'rush', 14, { a: 0.1, form: 'row', hold: 45, wait: 7 }], [8, 'hauler', 1, { a: -1, pass: 1, lane: 45 }], [9, 'hauler', 1, { a: -0.4 }], [10.5, 'glider', 1, { a: 0.8 }], [15, 'packer', 1, { a: -0.7 }], [17, 'clear', 2],
     [18, 'dragon', 3, { a: 0, spread: 1.8 }], [18.5, 'rush', 11, { a: 0.8 }], [19, 'hauler', 1, { a: 0 }], [20, 'rush', 14, { a: -0.9, to: 0 }], [24, 'glider', 1, { a: 0.2 }],
   ] },
   { name: 'Wrong address', list: [ // the whole post office lines up below its own delivery. One good shot, five surprised rows
@@ -56,7 +56,7 @@ export const PARCEL = [
   { name: 'Return to sender', list: [ // a belly full of postmen, then something worth throwing them at
     [0.6, 'floater', 17, { a: 0.2, spread: 1.4, d: 26, y: 12, gap: 0.5 }], [3, 'rush', 13, { a: 0.9 }], [9, 'clear', 3],
     [10, 'brute', 4, { a: 0, spread: 0.9, gap: 0 }], [10.5, 'packer', 1, { a: 0 }], [13, 'hush'], [14, 'clear', 2],
-    [15, 'hauler', 1, { a: 0.9 }], [17, 'floater', 14, { a: -0.7, spread: 0.7, d: 30, y: 14, gap: 0.5 }], [18, 'gold', 1, { side: 1 }], [20, 'hauler', 1, { a: -0.9 }], [22, 'rush', 14, { a: 0.3 }], [25, 'glider', 2, { a: 0.2, spread: 1.4, gap: 3 }], [27, 'brute', 3, { a: -0.5, spread: 0.8 }],
+    [15, 'hauler', 1, { a: 0.9 }], [17, 'floater', 9, { a: -0.2, spread: 0.8, d: 17, y: 18, gap: 0.2, steep: true }], [18, 'gold', 1, { side: 1 }], [20, 'hauler', 1, { a: -0.9 }], [22, 'rush', 14, { a: 0.3 }], [25, 'glider', 2, { a: 0.2, spread: 1.4, gap: 3 }], [27, 'brute', 3, { a: -0.5, spread: 0.8 }],
   ] },
   { name: 'Everything must go', list: [
     [0.6, 'hauler', 1, { a: -0.9 }], [3.6, 'hauler', 1, { a: 0 }], [6.6, 'hauler', 1, { a: 0.9 }], [7, 'rush', 13, { a: -0.4 }], [11, 'packer', 1, { a: 0 }], [12, 'brute', 3, { a: 0.7, spread: 0.5 }], [14, 'rush', 14, { a: -0.9, to: 0.1 }], [16, 'glider', 1, { a: -0.5 }], [18, 'packer', 1, { a: 0.8 }], [20, 'clear', 5],

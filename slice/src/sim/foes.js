@@ -8,7 +8,9 @@ import { approach, convoy } from './convoy.js';
 import { LEAST } from './blows.js';
 
 const ELBOW = 5.6; // room a big one takes, side by side
-const NEAR = 10, FRONT = 28; // where small ones stop to hit · where a squad waits for the whistle
+const AWE = 17, STARE = 0.8, TIPTOE = 4; // here small ones notice how big you are · seconds they need for that · how fast they dare to go on
+const WIDE_AWAKE = 35; // from here on even a squad in line has time to jump aside
+const NEAR = 10, FRONT = 21; // where small ones stop to hit · where a squad waits for the whistle
 export function makeFoes(g) {
   const { w, rnd } = g, { tell } = w, q = V(); let ids = 0;
   const small = (e) => KIND[e.kind].small, flies = (e) => !!KIND[e.kind].fly, here = (e) => !e.dead && e.t >= 0;
@@ -23,10 +25,10 @@ export function makeFoes(g) {
     if (kind === 'hauler') { e.load = 'ram'; e.y = 14; }
     if (kind === 'glider') e.y = rnd(15, 21);
     if (e.s === 'approach') { e.entry = e.d; e.cruise = e.y; e.y = 24; }
-    if (kind === 'packer') e.stop ??= rnd(25, 32);
-    if (kind === 'brute') e.stop ??= rnd(25, 29);
+    if (kind === 'packer') e.stop ??= rnd(21, 28);
+    if (kind === 'brute') e.stop ??= rnd(21, 26);
     if (kind === 'piper') e.stop ??= rnd(45, 50);
-    if (kind === 'netter') { e.y = rnd(11, 14); e.stop ??= rnd(25, 30); }
+    if (kind === 'netter') { e.y = rnd(11, 14); e.stop ??= rnd(21, 26); }
     if (kind === 'digger') { e.s = 'under'; e.to = clamp(e.a + rnd(-0.3, 0.3), -HALF, HALF); e.stop = rnd(13, 17); }
     if (kind === 'glider') { e.s = 'warn'; tell('lane', { foe: e }); }
     place(e); e.old.copy(e.p); w.foes.push(e); tell('arrive', { foe: e }); return e;
@@ -71,10 +73,14 @@ export function makeFoes(g) {
     if (e.wind < 0) { e.wind = min(0, e.wind + dt); return; } // the little jump back after a blow
     if (windUp(e, dt, 0, 1.25, 0)) { g.hurtYou(e.p, e); e.wind = -0.45; }
   }
+  /** They stop, look up, and further up. Then they come on tiptoe. That is when a nose is worth the most. */
+  function awe(e, dt) { if (e.awe === undefined) { e.awe = STARE; tell('awe', { foe: e }); } return (e.awe -= dt) > 0; }
+  /** The captain is gone before he could whistle, from so far away that nobody saw how. They huddle where he stood. */
+  function headless(e) { const s = e.squad; s.state = 'lost'; tell('headless', { foe: e, p: e.p.clone() }); for (const o of w.foes) if (o.squad === s && here(o)) { o.daze = 3.4; o.tug = { x: (e.p.x - o.p.x) * 0.6, z: (e.p.z - o.p.z) * 0.6, t: 0.4 }; } }
   const loose = (e) => { const s = e.squad; return !s || s.state === 'lost'; };
 
   /** Up to the line, or back to it after a feint. */
-  const line = (e, go) => { e.s = 'in'; e.wind = 0; e.d = e.d > e.hold ? max(e.hold, e.d - go * 7) : min(e.hold, e.d + go * 10); };
+  const line = (e, go) => { e.s = 'in'; e.wind = 0; e.d = e.d > e.hold ? max(e.hold, e.d - go * (e.d > e.hold + 12 ? 11 : 7)) : min(e.hold, e.d + go * 10); };
   /** Halfway there they turn round and laugh. Whoever has thrown his goop by now is meant to feel it. */
   function fool(e, s) { s.feint--; s.state = 'march'; s.wait = -0.4; e.whistle = 0; tell('feint', { foe: e }); }
   /** Sideways while walking, so that ways cross: e.to is the angle they are heading for. */
@@ -103,15 +109,16 @@ export function makeFoes(g) {
     },
     floater(e, dt, go) {
       if (e.y < 7.5 && !w.wind.z) { g.board(e); if (e.ride) return; }
-      e.y -= go * 2.7; e.d -= go * (3 + abs(w.wind.z) * 0.25); if (e.y <= 2) { e.kind = 'runner'; e.sail = false; e.y = 2; tell('land', { foe: e }); }
+      e.y -= go * 2.7; e.d -= go * (e.steep ? 0.4 : 3 + abs(w.wind.z) * 0.25); if (e.y <= 2) { e.kind = 'runner'; e.sail = false; e.y = 2; tell('land', { foe: e }); }
     },
     runner(e, dt, go) {
       if (e.gold) return g.flee(e, go);
       if (e.d <= NEAR) return strike(e, dt);
       const s = e.squad; e.s = 'in'; e.wind = 0;
-      if (s?.state === 'march') return line(e, go);
+      if (s?.state === 'march') { if (!(e.d > WIDE_AWAKE && dodge(e, go))) line(e, go); return; } // a ball that takes two seconds to arrive surprises nobody. Close by it does
       if (dodge(e, go)) return;
-      around(e, go); e.d -= go * (s?.state === 'charge' && e.d < FRONT + 12 ? 11 : 5);
+      if (e.d < AWE && !g.mode.sly && awe(e, dt)) return;
+      around(e, go); e.d -= go * (e.d < AWE && !g.mode.sly ? TIPTOE : s?.state === 'charge' && e.d < FRONT + 12 ? 11 : 5);
     },
     // Brings the squad up to a line, takes a breath, whistles. Without a captain nobody knows when to run.
     captain(e, dt, go) {
@@ -125,7 +132,7 @@ export function makeFoes(g) {
     // A wall that comes closer after every throw. Up close it stamps.
     brute(e, dt, go) {
       if (walkTo(e, go, e.stop, 5)) return;
-      if (e.stop > 13) { if (windUp(e, dt, 0.8, 1.5, 1.5)) { g.toss(e, V(e.p.x, 7, e.p.z), V(0, 6, 0), 17, true); e.timer = -0.4; e.stop = max(12, e.stop - 6); } }
+      if (e.stop > 13) { if (windUp(e, dt, 0.8, 1.5, 1.5)) { g.toss(e, V(e.p.x, 7, e.p.z), V(0, 6, 0), 17, true); e.timer = -0.4; e.stop = max(12, e.stop - 7); } }
       else if (windUp(e, dt, 1.2, 2.1, 0)) { tell('stomp', { foe: e, p: e.p.clone() }); g.hurtYou(e.p, e); e.timer = -0.8; }
     },
     // Hides behind the nearest brute and shoots over its shoulder. When the wall falls it runs back and thinks again.
@@ -229,7 +236,7 @@ export function makeFoes(g) {
 
   /** A squad on a line. `form` decides how it looks: a wedge, a row or a snake. */
   function rush(n, a, form = 'wedge', { hold = FRONT, wait = 0, to, feint = 0, audience = false } = {}) {
-    const s = { state: 'march', wait: -wait, captain: null, feint, turn: hold - 8, audience };
+    const s = { state: 'march', wait: -wait, captain: null, feint, turn: hold * 0.8, audience };
     for (let i = 0; i < n; i++) {
       const k = i - 1, row = form === 'snake' ? k : floor3(k), side = form === 'snake' ? 0 : form === 'row' ? k - (n - 2) / 2 : (k % 3) - 1;
       const back = form === 'row' ? 0 : row * (form === 'snake' ? 1.7 : 2.4), width = form === 'row' ? 0.075 : 0.085;
@@ -239,5 +246,5 @@ export function makeFoes(g) {
     }
   }
   const floor3 = (k) => Math.floor(k / 3);
-  Object.assign(g, { windUp, small, flies, here, edible, loose, spawn, live, rush, flip, strip, silence, insult });
+  Object.assign(g, { windUp, small, flies, here, edible, loose, spawn, live, rush, headless, flip, strip, silence, insult });
 }

@@ -11,8 +11,8 @@ export const PARADE = [
     [14, 'hauler', 1, { a: 0 }], [15, 'roof', 2, { a: -0.7, spread: 0.4 }], [16, 'dragon', 2, { a: 0.6, spread: 0.8 }],
   ] },
   { name: 'They have not seen you', list: [ // eight of the biggest, in step, from one end to the other, and not one of them looks round. It would be so easy
-    [0.5, 'hush'], [1.5, 'brute', 7, { a: -0.5, spread: 1, gap: 0, to: 0.95, lane: 27, band: true }], [2, 'hush'], [16, 'clear', 2],
-    [17, 'glider', 2, { a: -0.9, spread: 0.3, gap: 1.6 }], [18, 'digger', 2, { a: 0.9, spread: 0.3 }], [22, 'glider', 2, { a: 0.9, spread: 0.3, gap: 1.6 }], [24, 'digger', 2, { a: -0.9, spread: 0.3 }], [26, 'netter', 1, { a: 0, stop: 46 }], [29, 'rush', 17, { a: 0.1 }],
+    [0.5, 'hush'], [1.5, 'brute', 7, { a: -0.5, spread: 1, gap: 0, to: 0.95, lane: 27, band: true }], [2, 'hush'], [10, 'hauler', 1, { a: 1, pass: -1, lane: 30 }], [16, 'clear', 2],
+    [17, 'glider', 2, { a: -0.9, spread: 0.3, gap: 1.6 }], [18, 'digger', 2, { a: 0.9, spread: 0.3 }], [22, 'glider', 2, { a: 0.9, spread: 0.3, gap: 1.6 }], [24, 'digger', 2, { a: -0.9, spread: 0.3 }], [26, 'netter', 1, { a: 0, stop: 46 }], [27, 'floater', 9, { a: 0, spread: 0.8, d: 17, y: 18, gap: 0.2, steep: true }], [29, 'rush', 17, { a: 0.1 }],
   ] },
   { name: 'Confetti', list: [
     [0.6, 'brute', 5, { a: 0, spread: 1.8, gap: 0 }], [2, 'bomb', 1, { a: -0.7 }], [5, 'bomb', 1, { a: 0.7 }], [8, 'bomb', 1, { a: 0 }], [14, 'clear', 5], // it is their own fault for flying over it
@@ -35,7 +35,7 @@ export const KITCHEN = [
   { name: 'Fish', menu: card('Third', 'Things with wings, in a side wind', 'Lead your shots'), list: [
     [0.6, 'gust', 1, { dir: 1, time: 5 }], [1, 'glider', 3, { a: -0.5, spread: 1, gap: 1.6 }], [6, 'netter', 3, { a: 0, spread: 1.7 }], [7, 'rush', 17, { a: -0.8 }], [9, 'gust', 1, { dir: -1, time: 5 }], [10, 'glider', 3, { a: 0.5, spread: 1, gap: 1.6 }], [13, 'dragon', 3, { a: 0, spread: 1.7 }], [14, 'rush', 17, { a: 0.6 }], [16, 'bomb', 2, { a: 0, spread: 1.6, gap: 7 }] ] },
   { name: 'Sorbet', menu: card('Between', 'Silence, with one flute', 'Breathe. Aim. Breathe'), list: [
-    [0.5, 'hush'], [3, 'piper', 3, { a: 0, spread: 1.9 }], [9, 'clear', 2], [10, 'hauler', 3, { a: 0, spread: 1.6, gap: 10 }], [11, 'rush', 17, { a: 0, form: 'row' }] ] },
+    [0.5, 'hush'], [3, 'piper', 3, { a: 0, spread: 1.9 }], [9, 'clear', 2], [10, 'rush', 17, { a: 0, form: 'row', hold: 44, wait: 8 }], [11, 'hauler', 1, { a: -1, pass: 1, lane: 44 }], [14, 'hauler', 2, { a: 0, spread: 1.6, gap: 10 }], [15, 'floater', 9, { a: 0, spread: 0.8, d: 17, y: 18, gap: 0.2, steep: true }] ] },
   { name: 'Roots', menu: card('Fourth', 'Diggers in their own soil', 'Goop from above'), list: [
     [0.6, 'digger', 7, { a: 0, spread: 2, gap: 1 }], [5, 'rush', 20, { a: 0.2, form: 'row' }], [9, 'digger', 4, { a: 0, spread: 1.6 }], [11, 'rush', 19, { a: -0.8, to: 0 }], [12, 'netter', 1, { a: 0.5, stop: 46 }], [13, 'brute', 3, { a: 0.6, spread: 0.7 }], [14, 'glider', 2, { a: 0, spread: 1.7, gap: 1.8 }] ] },
   { name: 'The roast', menu: card('Fifth', 'Brutes in a packer crust, with music', 'Start at the back'), list: [

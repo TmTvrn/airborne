@@ -13,10 +13,10 @@ export const MUSIC = [
   ] },
   { name: 'Behind the big ones', list: [
     [0.6, 'brute', 4, { a: 0.1, spread: 1.5 }], [1, 'piper', 1, { a: 0.1 }], [3, 'packer', 1, { a: 0 }], [10, 'rush', 14, { a: 0.9, to: 0.2 }], [14, 'clear', 6],
-    [15, 'hauler', 2, { a: 0, spread: 1.7, gap: 9 }], [16, 'piper', 2, { a: 0, spread: 1.8 }], [19, 'rush', 17, { a: 0, form: 'row' }], [22, 'packer', 1, { a: 0.6 }], [24, 'bomb', 1, { a: 0.2 }], [26, 'rush', 16, { a: -0.9, to: -0.2 }],
+    [15, 'hauler', 2, { a: 0, spread: 1.7, gap: 9 }], [16, 'piper', 2, { a: 0, spread: 1.8 }], [18, 'floater', 9, { a: 0, spread: 0.8, d: 17, y: 18, gap: 0.2, steep: true }], [19, 'rush', 17, { a: 0, form: 'row' }], [22, 'packer', 1, { a: 0.6 }], [24, 'bomb', 1, { a: 0.2 }], [26, 'rush', 16, { a: -0.9, to: -0.2 }],
   ] },
   { name: 'An evening of flute', list: [ // one soloist, forty people who have paid for it, and a very rude longshot
-    [0.5, 'hush'], [1, 'piper', 1, { a: 0.1, stop: 52 }], [1.4, 'rush', 13, { a: -0.55, form: 'row', hold: 36, wait: 13, audience: true }], [1.8, 'rush', 13, { a: 0.7, form: 'row', hold: 36, wait: 13.5, audience: true }], [2.2, 'rush', 9, { a: 0.1, form: 'row', hold: 42, wait: 14, audience: true }], [2.4, 'hush'], [16, 'clear', 4],
+    [0.5, 'hush'], [1, 'piper', 1, { a: 0.1, stop: 52 }], [1.4, 'rush', 13, { a: -0.55, form: 'row', hold: 36, wait: 13, audience: true }], [1.8, 'rush', 13, { a: 0.7, form: 'row', hold: 36, wait: 13.5, audience: true }], [2.2, 'rush', 9, { a: 0.1, form: 'row', hold: 42, wait: 14, audience: true }], [2.4, 'hush'], [7, 'hauler', 1, { a: -1, pass: 1, lane: 40 }], [16, 'clear', 4],
     [17, 'gust', 1, { dir: -1, time: 7 }], [18, 'dragon', 3, { a: 0.6, spread: 0.8 }], [20, 'roof', 2, { a: -0.6, spread: 0.6 }], [23, 'piper', 1, { a: -0.8 }], [25, 'digger', 2, { a: 0.6, spread: 0.6 }], [27, 'rush', 14, { a: 0.8 }], [29, 'brute', 2, { a: 0, spread: 1.4 }],
   ] },
   { name: 'Wind instruments', list: [ // nothing touches the ground
@@ -43,7 +43,7 @@ export const LOOM = [
   ] },
   { name: 'Dropped stitches', list: [
     [0.5, 'gust', 1, { dir: 1, time: 6 }], [1, 'dragon', 3, { a: -0.7, spread: 0.6 }], [5, 'netter', 1, { a: 0.4 }], [9, 'gust', 1, { dir: -1, time: 6 }], [10, 'glider', 2, { a: 0.6, spread: 0.8, gap: 2.4 }], [11, 'rush', 15, { a: -0.7 }], [16, 'clear', 6],
-    [17, 'hush'], [19.5, 'digger', 5, { a: 0, spread: 1.9 }], [22, 'netter', 1, { a: 0 }], [24, 'rush', 15, { a: 0.6 }], [26, 'hauler', 1, { a: 0.8 }], [28, 'brute', 3, { a: -0.5, spread: 0.7 }],
+    [17, 'hush'], [19.5, 'digger', 5, { a: 0, spread: 1.9 }], [22, 'netter', 1, { a: 0 }], [24, 'rush', 15, { a: 0.4, form: 'row', hold: 44, wait: 8 }], [26, 'hauler', 1, { a: -1, pass: 1, lane: 44 }], [28, 'brute', 3, { a: -0.5, spread: 0.7 }],
   ] },
   { name: 'The sewing circle', list: [
     [0.6, 'piper', 1, { a: -0.1 }], [1.5, 'netter', 2, { a: 0, spread: 1.6 }], [4, 'brute', 3, { a: 0, spread: 1 }], [4.5, 'packer', 1, { a: 0 }], [11, 'rush', 15, { a: 0.9, form: 'snake', to: 0 }], [15, 'clear', 7],
@@ -51,7 +51,7 @@ export const LOOM = [
   ] },
   { name: 'One size fits all', list: [ // a net for the whole clearing, with the whole clearing under it
     [0.5, 'hush'], [1, 'netter', 1, { a: 0.1, grand: true, hp: 62, stop: 43 }], [1.4, 'rush', 15, { a: -0.45, form: 'row', hold: 24, wait: 9 }], [1.8, 'rush', 15, { a: 0.55, form: 'row', hold: 24, wait: 9.5 }], [3, 'brute', 2, { a: 0.1, spread: 0.5, stop: 30 }], [12, 'clear', 5],
-    [13, 'gold', 1, { side: -1 }], [14, 'floater', 15, { a: 0, spread: 1.9, d: 36, y: 18, gap: 0.5 }], [15, 'netter', 2, { a: 0, spread: 1.8 }], [17, 'rush', 16, { a: 0.9, form: 'snake', to: 0.2 }], [19, 'rush', 16, { a: -0.9, form: 'snake', to: -0.2 }], [21, 'bomb', 3, { a: 0.1, spread: 1.6, gap: 7 }], [23, 'digger', 3, { a: 0, spread: 1.4 }],
+    [13, 'gold', 1, { side: -1 }], [14, 'floater', 10, { a: 0, spread: 0.9, d: 17, y: 18, gap: 0.2, steep: true }], [15, 'netter', 2, { a: 0, spread: 1.8 }], [17, 'rush', 16, { a: 0.9, form: 'snake', to: 0.2 }], [19, 'rush', 16, { a: -0.9, form: 'snake', to: -0.2 }], [21, 'bomb', 3, { a: 0.1, spread: 1.6, gap: 7 }], [23, 'digger', 3, { a: 0, spread: 1.4 }],
   ] },
   { name: 'It is a cardigan', list: [
     [0.6, 'netter', 3, { a: 0, spread: 1.8 }], [2, 'digger', 4, { a: 0, spread: 1.6 }], [5, 'glider', 2, { a: 0, spread: 1.7, gap: 1.8 }], [9, 'rush', 18, { a: -0.7 }], [9.5, 'rush', 16, { a: 0.8 }], [10, 'gust', 1, { dir: 1, time: 5 }], [16, 'clear', 8],

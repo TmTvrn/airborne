@@ -14,6 +14,7 @@ export const CHAIN_TIME = 2.5; // seconds to find the next one
 export const TOP = 50, STAGES = [5, 10, 20, 30, 40]; // from here on the multiplier reads 1.5, 2, 3, 4, 5
 const VERB = { acid: 'acid', fall: 'acid', pepper: 'acid', fizz: 'acid', goop: 'goop', snipe: 'longshot', bomb: 'bomb', mishap: 'bomb', vacuum: 'vacuum', sneeze: 'vacuum', return: 'return' };
 const NEWS = [1, 2, 3.5]; // links for a verb that was last used one, two or more verbs ago
+const NERVE = 18, BRAVE = 1.5; // closer than this everything is worth so much more, in links and in points
 const LEAK = 0.21; // links a second at ten, four times that at twenty: the top can be reached, not lived on
 /** Brave or clever things. `links` for the chain, `points` before the multiplier. Everyone is told as { type: 'bonus', id, p, foe, points }. */
 export const BONUS = {
@@ -22,6 +23,7 @@ export const BONUS = {
   bomb: { links: 4, points: 500 }, // the same with a bomb
   intercept: { links: 2.5, points: 300 }, // a carrier shot down before it could deliver
   over: { links: 2, points: 200 }, // a ball held until it trembled, with three or more under it
+  mouthful: { links: 2, points: 300 }, // five in one breath, and the tank is full again
   gold: { links: 4, points: 400 }, // the golden one did not get away
 };
 
@@ -41,10 +43,11 @@ export function makeChain(g) {
     if (key === recent.at(-1)) links = 1 / ++bored;
     else { bored = 1; if (recent.length) links = NEWS[min(NEWS.length, ago) - 1]; recent = [...recent.filter((v) => v !== key), key].slice(-4); }
     c.verbs = [...c.verbs.filter((v) => v !== verb), verb].slice(-4);
+    const brave = !foe.boss && (foe.d ?? 99) < NERVE ? BRAVE : 1; links *= brave;
     if (KIND[foe.kind]?.boss) links *= 0.6; // there is always more of a boss to hit
     if (verb === 'return' && c.verb !== verb) links += 1.5;
     c.verb = verb; c.t = 1; c.count++; set(c.heat + links); w.stats.verbs[verb]++; w.stats.inARow = max(w.stats.inARow, c.count);
-    const points = pay(POINTS[foe.kind] ?? 100);
+    const points = pay((POINTS[foe.kind] ?? 100) * brave);
     tell('chain', { n: c.n, verb, points, stage: c.stage, times: c.times, foe, p: foe.p.clone() });
   }
   function bonus(id, foe, p = foe.p) {

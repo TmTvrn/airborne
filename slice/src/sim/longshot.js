@@ -13,10 +13,12 @@ const SKEWER = 3; // how far from the line the Long Skewer still catches somebod
 export function makeLongshot(g) {
   const { w } = g, n = w.nose;
   function hit(foe) {
+    const leads = foe.kind === 'captain' && foe.squad?.state === 'march';
     const far = foe.d >= REACH, carried = foe.load === 'ram', bomber = foe.load === 'bomb', piper = foe.kind === 'piper';
     g.harm(foe, far ? (foe.boss ? 20 : 30) : w.has('skewer') ? CLOSE : 6, 'snipe'); // whoever is far away goes down, only bosses take several
     if (!foe.dead || !far) return;
     w.stats.sniped++;
+    if (leads) g.headless(foe);
     if (carried) w.stats.intercepts++;
     if (carried || bomber) g.bonus('intercept', foe);
     if (piper) w.stats.critic++;

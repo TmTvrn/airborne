@@ -14,6 +14,7 @@ import { FAR, HALF, KIND } from '../core/config.js';
 import { V, abs, atan2, clamp, cos, hypot, max, min, sin } from '../core/math.js';
 
 const LOAD = { hauler: { r: 5.5, n: 14 }, dragon: { r: 4, n: 6 }, glider: { r: 3.6, n: 5 }, netter: { r: 5.5, n: 0 } }; // reach and weight of what falls
+const HEAP = 9; // a parcel that was only passing by is the biggest of all
 const TANGLED = 2.4, SEATS = 2; // seconds under a net · passengers on one back
 
 export function makeMishaps(g) {
@@ -25,7 +26,7 @@ export function makeMishaps(g) {
   function stun(e, seconds) { e.wind = 0; e.timer = min(e.timer, 0); if (e.s === 'tell') e.s = 'in'; if (g.flies(e)) { if (e.kind === 'glider') g.kill(e, 'mishap'); else e.blind = max(e.blind, seconds); } else e.daze = max(e.daze, seconds); }
 
   /** Something is shot out of the sky. */
-  function drop(e) { const load = LOAD[e.kind]; if (load && e.load !== 'bomb' && !(e.kind === 'hauler' && !e.load)) w.throws.push({ p: e.p.clone().setY(e.p.y - 2), v: V(), g: 26, t: 0, hp: 1, back: true, junk: e.kind, net: e.kind === 'netter', r: e.kind === 'netter' ? 2.4 : 1.6, reach: load.r }); }
+  function drop(e) { const load = LOAD[e.kind]; if (load && e.load !== 'bomb' && !(e.kind === 'hauler' && !e.load)) w.throws.push({ p: e.p.clone().setY(e.p.y - 2), v: V(), g: 26, t: 0, hp: 1, back: true, junk: e.kind, net: e.kind === 'netter', r: e.kind === 'netter' ? 2.4 : 1.6, reach: e.pass ? HEAP : load.r }); }
   /** A net that was popped on its way comes down where it is, and it does not care on whom. */
   function snag(x) { w.throws.push({ p: x.p.clone(), v: V(), g: 22, t: 0.4, hp: 1, back: true, junk: 'netter', net: true, r: x.r, reach: x.grand ? 15 : 5 }); }
   /** One moment of a fall. In the air it takes along whoever is right below. */

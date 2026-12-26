@@ -15,11 +15,11 @@ export const ROOFS = [
   { name: 'The neighbours', list: [
     [0.6, 'floater', 18, { a: 0.2, spread: 1.6, d: 30, y: 15, gap: 0.5 }], [4, 'rush', 15, { a: 0.9 }], [8, 'clear', 6], // eat
     [9, 'brute', 4, { a: 0, spread: 1 }], [9.6, 'packer', 3, { a: 0, spread: 0.8 }], [12, 'hush'], [14, 'clear', 5], // and give back
-    [16, 'roof', 3, { a: 0.8, spread: 0.4 }], [17, 'hauler', 1, { a: -0.8 }], [18, 'glider', 1, { a: 0 }], [20, 'rush', 15, { a: -0.3 }],
+    [16, 'roof', 3, { a: 0.8, spread: 0.4 }], [17, 'hauler', 1, { a: -0.8 }], [18, 'glider', 1, { a: 0 }], [19, 'floater', 9, { a: 0.1, spread: 0.7, d: 17, y: 18, gap: 0.2, steep: true }], [20, 'rush', 15, { a: -0.3 }],
   ] },
   { name: 'Rain from above', list: [
     [0.6, 'bomb', 1, { a: -0.6 }], [1, 'roof', 3, { a: -0.65, spread: 0.5 }], [7, 'bomb', 1, { a: 0.7 }], [7.4, 'roof', 3, { a: 0.7, spread: 0.5 }], [13, 'clear', 5], // a bomb does not care about leaves
-    [14, 'glider', 2, { a: 0, spread: 1.8, gap: 2.2 }], [16, 'rush', 15, { a: -0.9, to: -0.1 }], [17, 'roof', 3, { a: 0.8, spread: 0.4 }], [18, 'brute', 2, { a: 0, spread: 1 }], [20, 'packer', 2, { a: 0, spread: 1 }], [21, 'rush', 15, { a: 0.3 }],
+    [13.5, 'rush', 13, { a: 0.2, form: 'row', hold: 44, wait: 9 }], [14, 'glider', 2, { a: 0, spread: 1.8, gap: 2.2 }], [15, 'hauler', 1, { a: 1, pass: -1, lane: 44 }], [16, 'rush', 15, { a: -0.9, to: -0.1 }], [17, 'roof', 3, { a: 0.8, spread: 0.4 }], [18, 'brute', 2, { a: 0, spread: 1 }], [20, 'packer', 2, { a: 0, spread: 1 }], [21, 'rush', 15, { a: 0.3 }],
   ] },
   { name: 'Sudden weather', list: [
     [0.5, 'hush'], [3, 'roof', 1, { a: 0.9, to: 0.4 }], [3.2, 'clear'], // somebody is late, and very much alone
@@ -47,14 +47,14 @@ export const CELLAR = [
   ] },
   { name: 'It has gone quiet', list: [
     [0.5, 'hush'], [4, 'digger', 5, { a: 0, spread: 2, d: 48, gap: 0 }], [11, 'clear', 2], // all of them at once, in a ring
-    [12, 'rush', 16, { a: -0.9, form: 'snake', to: 0.3 }], [13, 'digger', 1, { a: 0.7 }], [17, 'hauler', 1, { a: 0.6 }], [18, 'glider', 2, { a: -0.5, spread: 0.7, gap: 2.2 }], [21, 'rush', 15, { a: 0.7 }],
+    [12, 'rush', 16, { a: -0.9, form: 'snake', to: 0.3 }], [13, 'digger', 1, { a: 0.7 }], [15, 'floater', 9, { a: 0.1, spread: 0.7, d: 17, y: 18, gap: 0.2, steep: true }], [17, 'hauler', 1, { a: 0.6 }], [18, 'glider', 2, { a: -0.5, spread: 0.7, gap: 2.2 }], [21, 'rush', 15, { a: 0.7 }],
   ] },
   { name: 'The heavy furniture', list: [ // six big ones that nothing could stop, and a floor that has been dug through for three acts
     [0.6, 'brute', 6, { a: 0.1, spread: 1.7, gap: 0 }], [1.2, 'packer', 2, { a: 0.1, spread: 1 }], [7.4, 'cavein'], [12, 'clear', 4],
     [13, 'digger', 3, { a: -0.7, spread: 0.6 }], [14, 'roof', 3, { a: 0.7, spread: 0.6 }], [18, 'rush', 16, { a: 0.2 }], [19, 'packer', 3, { a: -0.7, spread: 0.4 }], [21, 'bomb', 1, { a: -0.7 }], [23, 'glider', 1, { a: 0.6 }],
   ] },
   { name: 'Excuse me, is this seat taken', list: [ // they come up between the feet of a waiting squad
-    [0.6, 'rush', 16, { a: 0.4, form: 'row', wait: 2 }], [1, 'digger', 3, { a: 0.4, spread: 0.7, d: 44, gap: 4 }], [7, 'rush', 16, { a: -0.8, wait: 1 }], [8, 'digger', 3, { a: -0.7, spread: 0.4 }], [14, 'clear', 3],
+    [0.6, 'rush', 16, { a: 0.4, form: 'row', wait: 2 }], [1, 'digger', 3, { a: 0.4, spread: 0.7, d: 44, gap: 4 }], [7, 'rush', 16, { a: -0.5, form: 'row', hold: 44, wait: 9 }], [8, 'digger', 3, { a: -0.7, spread: 0.4 }], [9, 'hauler', 1, { a: 1, pass: -1, lane: 44 }], [14, 'clear', 3],
     [15, 'floater', 16, { a: 0.3, spread: 1.7, d: 36, y: 18, gap: 0.5 }], [16, 'gold', 1, { side: 1 }], [17, 'digger', 4, { a: 0, spread: 1.7 }], [20, 'bomb', 1, { a: 0.8 }], [21, 'brute', 3, { a: 0.7, spread: 0.6 }], [22, 'glider', 1, { a: -0.4 }], [25, 'dragon', 3, { a: -0.6, spread: 0.7 }],
   ] },
   { name: 'Everybody downstairs', list: [

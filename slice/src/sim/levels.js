@@ -3,6 +3,8 @@
 // act   { name, menu?: { course, dish, hint }, list: [[second, what, how many, options?]] }
 //   what     a kind, or 'rush' (a squad behind its captain), 'bomb' (a dragon with a bomb), 'wind', 'hush'
 //   options  { a } fixed angle, -1 left .. 1 right · { spread } how wide the group stands · any field of a foe
+//            { steep: true } floaters that come straight down, right under your nose: lunch, if you let them land
+//            { pass: -1 | 1, lane } a Hauler that only crosses over, far back, and never delivers. Shot down it lands on whoever waits below
 // goal  { id, text, test(stats, w) }: the first one is always "finish it"
 import { PARCEL, RIM } from './acts/glade.js';
 import { KITCHEN, PARADE } from './acts/heart.js';
@@ -48,9 +50,9 @@ export const levelOf = (id) => LEVELS.find((l) => l.id === id) ?? DOORS.find((l)
 /** The further in, the less patient they are. Multiplied with the difficulty. A level's own `pace` is how fast its clock runs, its `bite` how much harder than the others it has to try on Ferocious: warnings that much shorter, feet that much faster. */
 export const HEAT = { glade: { warn: 1, speed: 1 }, lantern: { warn: 0.9, speed: 1.15 }, storm: { warn: 0.8, speed: 1.25 }, heart: { warn: 0.86, speed: 1.15 } };
 
-/** Difficulty changes time and character, never the rules. `sly`: they feint, shoot twice and mix their teams, see twist() in script.js. `haste` is the clock of the acts, `rest` the pause between two blows of one of them. `heal`: one heart back between acts. `warn` stretches every warning, `crowd` every squad. */
+/** Difficulty changes time and character, never the rules. `sly`: they feint, shoot twice and mix their teams, see twist() in script.js. `haste` is the clock of the acts, `rest` the pause between two blows of one of them. `heal`: one heart back between acts. `breather`: seconds after a hit in which no other blow may land. `warn` stretches every warning, `crowd` every squad. */
 export const MODES = {
-  gentle: { id: 'gentle', name: 'Gentle', health: 8, heal: true, warn: 1.35, speed: 0.86, crowd: 0.8 },
-  proper: { id: 'proper', name: 'Proper', health: 6, heal: true, warn: 1, speed: 1, crowd: 1 },
-  ferocious: { id: 'ferocious', name: 'Ferocious', health: 5, heal: true, warn: 1.1, speed: 1.15, crowd: 1, sly: true, haste: 1.3, rest: 0.15 },
+  gentle: { id: 'gentle', name: 'Gentle', health: 8, heal: true, breather: 3.4, warn: 1.35, speed: 0.86, crowd: 0.8 },
+  proper: { id: 'proper', name: 'Proper', health: 6, heal: true, breather: 2.9, warn: 1, speed: 1, crowd: 1 },
+  ferocious: { id: 'ferocious', name: 'Ferocious', health: 5, heal: true, breather: 4, warn: 1.1, speed: 1.15, crowd: 1, sly: true, haste: 1.3, rest: 0.15 },
 };

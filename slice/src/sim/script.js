@@ -17,12 +17,13 @@ export const crumbsOf = (score) => floor(score / 2700);
 const BREATH = 3.4; // quiet seconds between two acts
 export const ROOM = 36; // so many on stage are still readable. Everybody else waits behind the gallery
 const FLOCK = 1.7; // seconds between two gliders of one flock: long enough to turn from one to the next
+const BOLD = 16; // where every second squad forms up: right under your nose. A buffet for the vacuum, for as long as the captain has not whistled
 const WIDE = 0.95 * HALF, MIDDLE = 0.08, BEND = 0.85, BLOW = 9; // how far out an angle of 1 is · where 0 is · less than 1 spreads the middle · strength of a gust
 const MIXED = { brute: 'roof', roof: 'brute', packer: 'digger', dragon: 'glider', hauler: 'dragon', digger: 'piper' }; // who is swapped in for one of three
 export function makeScript(g) {
   const { w, rnd, seed } = g, { tell } = w, patience = { ...g.mode }; let gust = null, act = null;
   // The middle of the picture is a little right of straight ahead, and the edges are where nobody looks. So 0 is 0.08, and a half is well outside.
-  const turns = {};
+  const turns = {}; let squads = 0;
   const spot = (a) => { const u = min(1, abs(a)) ** BEND; return clamp(a < 0 ? MIDDLE - u * (WIDE + MIDDLE) : MIDDLE + u * (WIDE - MIDDLE), -WIDE, WIDE); };
 
   /** On Ferocious the same people have a plan. Every second squad runs back laughing, every second glider pulls up, and no team is all of one kind. */
@@ -41,7 +42,7 @@ export function makeScript(g) {
     if (g.house.call?.(what, n, o)) return;
     if (what === 'gold') return g.gold(o.side ?? (rnd() < 0.5 ? -1 : 1));
     if (what === 'cavein') return g.cavein();
-    if (what === 'rush') return g.rush(many, a === undefined ? rnd(-HALF, HALF) * 0.6 : spot(a), form, more);
+    if (what === 'rush') return g.rush(many, a === undefined ? rnd(-HALF, HALF) * 0.6 : spot(a), form, more.hold === undefined && n > 1 && ++squads % 2 === 0 ? { ...more, hold: BOLD } : more);
     if (more.band) more.band = {}; // one of these belongs together
     const kind = what === 'bomb' ? 'dragon' : what, flight = kind === 'dragon' || kind === 'hauler';
     for (let i = 0; i < many; i++) {
@@ -77,7 +78,7 @@ export function makeScript(g) {
   }
   /** A boss changes without a pause: the next act of its level begins, and the evening may start from here again. */
   function nextPhase(phase) {
-    act = g.phaseOf(w.boss.foe.kind, phase); w.actT = w.next = 0; if (g.mode.heal) w.health = min(w.maxHealth, w.health + 1); if (w.endless) return;
+    act = g.phaseOf(w.boss.foe.kind, phase); w.actT = w.next = 0; if (g.mode.heal) w.health = min(w.maxHealth, w.health + (g.mode.sly || w.endless ? 1 : 2)); if (w.endless) return; // a boss has three acts and no quiet between them
     w.act++; tell('act', { act: w.act, name: act.name }); save();
   }
   /** An act that has begun can be started again: score and numbers of that moment are kept. */
@@ -125,6 +126,6 @@ export function makeScript(g) {
     w.goals = w.level.goals.filter((x) => x.test(w.stats, w)).map((x) => x.id);
     for (const id of w.goals) tell('goal', { id }); tell('won');
   }
-  const reset = () => { gust = null; g.rules(null); w.wind.x = w.wind.z = w.gust = 0; };
+  const reset = () => { gust = null; squads = 0; g.rules(null); w.wind.x = w.wind.z = w.gust = 0; };
   Object.assign(g, { call, script, open, save, reset, nextPhase });
 }
