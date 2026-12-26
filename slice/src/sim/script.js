@@ -19,6 +19,7 @@ export const ROOM = 36; // so many on stage are still readable. Everybody else w
 const FLOCK = 1.7; // seconds between two gliders of one flock: long enough to turn from one to the next
 const BOLD = 16; // where every second squad forms up: right under your nose. A buffet for the vacuum, for as long as the captain has not whistled
 const WIDE = 0.95 * HALF, MIDDLE = 0.08, BEND = 0.85, BLOW = 9; // how far out an angle of 1 is · where 0 is · less than 1 spreads the middle · strength of a gust
+const SWAPPED = 6; // small ones in exchange for somebody with wings or a basket
 const MIXED = { brute: 'roof', roof: 'brute', packer: 'digger', dragon: 'glider', hauler: 'dragon', digger: 'piper' }; // who is swapped in for one of three
 export function makeScript(g) {
   const { w, rnd, seed } = g, { tell } = w, patience = { ...g.mode }; let gust = null, act = null;
@@ -29,14 +30,17 @@ export function makeScript(g) {
   /** On Ferocious the same people have a plan. Every second squad runs back laughing, every second glider pulls up, and no team is all of one kind. */
   function twist(what, n, o) {
     const turn = (turns[what] = (turns[what] ?? 0) + 1) % 2 === 0;
-    if (what === 'rush') return { ...o, feint: o.feint ?? (turn && !o.audience ? 1 : 0) };
+    if (what === 'rush') {
+      const feint = o.feint ?? (turn && !o.audience ? 1 : 0), swap = w.level.swap; if (!swap || o.audience || n < 6 || turns.rush % swap) return { ...o, feint };
+      const side = (o.a ?? 0) > 0 ? -1 : 1; const flock = w.level.flock; call(turns.rush / swap % 2 || flock > 1 ? 'glider' : 'packer', flock, { a: side * 0.6, spread: 0.7, stop: 24 }); return { ...o, feint, fewer: SWAPPED }; // six of them stay at home, and somebody else comes from the other side
+    }
     if (what === 'netter') return turn && !o.grand ? { ...o, stop: 46 } : o;
     return n > 2 && MIXED[what] && !o.band ? { ...o, guest: MIXED[what] } : o;
   }
 
   function call(what, n = 1, o = {}) {
-    if (g.mode.sly) o = twist(what, n, o);
-    const { a, spread = 0.8, form, gap, to, guest, ...rest } = o, more = to === undefined ? rest : { ...rest, to: spot(to) }, many = n > 1 || what === 'rush' || what === 'runner' ? max(1, Math.round(n * g.mode.crowd)) : n;
+    if (g.mode.sly) o = twist(what, n, o); if (o.fewer) n = max(3, n - o.fewer);
+    const { a, spread = 0.8, form, gap, to, guest, fewer, ...rest } = o, more = to === undefined ? rest : { ...rest, to: spot(to) }, many = n > 1 || what === 'rush' || what === 'runner' ? max(1, Math.round(n * g.mode.crowd)) : n;
     if (what === 'gust') { gust = { dir: o.dir ?? (rnd() < 0.5 ? -1 : 1), time: o.time ?? 4, t: -1, leaves: !!o.leaves }; tell('gust', { dir: gust.dir, time: gust.time }); return; }
     if (what === 'hush' || what === 'clear') return;
     if (g.house.call?.(what, n, o)) return;
@@ -121,7 +125,7 @@ export function makeScript(g) {
   }
   function finish() {
     if (w.endless) w.boss = null;
-    if (w.endless || (w.act + 1 < g.acts.length && !w.boss)) { w.rest = BREATH; gust = null; if (w.endless ? w.act < CLOSING && w.act % (w.act < LATE ? 2 : 4) === 1 : g.mode.heal) w.health = min(w.maxHealth, w.health + 1); tell('breath', { act: w.act }); if (w.endless) after(); return; }
+    if (w.endless || (w.act + 1 < g.acts.length && !w.boss)) { w.rest = BREATH; gust = null; if (w.endless ? w.act < CLOSING && w.act % (w.act < LATE ? 2 : 4) === 1 : g.mode.heal && w.act % g.mode.heal === g.mode.heal - 1) w.health = min(w.maxHealth, w.health + 1); tell('breath', { act: w.act }); if (w.endless) after(); return; }
     w.state = 'won'; w.stats.time = w.t; w.crumbs = g.crumbs();
     w.goals = w.level.goals.filter((x) => x.test(w.stats, w)).map((x) => x.id);
     for (const id of w.goals) tell('goal', { id }); tell('won');

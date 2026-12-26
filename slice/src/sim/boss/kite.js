@@ -62,7 +62,7 @@ export function make(g, { part, spill, stop }) {
     const list = knots(e).map((x, i) => i).filter((i) => !e.parts[i].dead); if (!list.length) return;
     if (++e.votes % 4 === 0) { e.mode = 'line'; e.lane = e.phase === 3 && e.votes === 4 ? 0.06 : clamp(0.3 * (e.votes % 8 ? 1 : -1) * rnd(0.4, 1.4), -0.5, 0.5); e.timer = 0; tell('lane', { foe: e }); return; }
     e.want = list[Math.floor(rnd(list.length * 0.999))]; e.rival = list.length > 1 ? list[(list.indexOf(e.want) + 1 + Math.floor(rnd((list.length - 1) * 0.999))) % list.length] : null;
-    e.both = e.phase === 3 && e.rival !== null; e.mode = 'argue'; e.rest = 0.9; tell('argue', { foe: e });
+    e.both = (e.phase === 3 || g.mode.sly) && e.rival !== null; e.mode = 'argue'; e.rest = 0.9; tell('argue', { foe: e });
   }
   const THINGS = [
     (e, p) => { for (const z of [-1.6, 1.6]) g.toss(e, p.clone(), V(0, 6.4, z), 21); },

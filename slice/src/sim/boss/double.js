@@ -6,6 +6,7 @@
 //   inhale   foe.inhale 0..1. It breathes in small puddles, small balls, its own runners. foe.belly [kinds]. A full ball is too much for it: it chokes
 //   snipe    foe.glint 0..1. A clear flash on the bell, then it hurts. Hit the nose first and it goes off into the ceiling
 //   return   with three in the belly it knows what comes next. They do not enjoy it as much as yours
+// On Ferocious a stone hides behind its goop. One is for the vacuum, the other for the acid.
 // 1  two ports, goop and curiosity     2  the other two ports, and it has learned to eat     3  the hide is off, everybody paddles: foe.beat
 //    says which pair of ports is open (0|1), no more pauses, all four verbs one after the other
 // The end: with half of the last port left it takes the deepest breath of its life (foe.final 1, event 'lastBreath' with a line).
@@ -45,11 +46,12 @@ export function make(g, { at, part, spill }) {
     const far = [34, 31, 27][e.phase - 1]; e.look = max(0, e.look - dt); e.beat = Math.floor(w.t / 2.6) % 2;
     const wide = e.dizzy > 0 || e.inhale > 0 || e.s === 'tell' ? 0 : 1; e.pace = (e.pace ?? 0) + go * wide;
     e.a += clamp(0.42 * sin(e.pace * 0.5) - e.a, -go * 0.22 * wide, go * 0.22 * wide); e.d += clamp(far + 2.5 * sin(e.pace * 0.7) - e.d, -go * 7, go * 7);
+    if (e.behind > 0 && (e.behind -= dt) <= 0) g.toss(e, nose(e).p.clone(), V(0, 6.2, 0), 17, true);
     if (e.limp > 0 || e.dizzy > 0) { e.inhale = max(0, e.inhale - dt * 4); e.glint = 0; return; }
     if (e.final) return deep(e, dt);
     if (e.volley === 'inhale') return inhale(e, dt);
     e.inhale = max(0, e.inhale - dt * 4); const rest = REST[e.phase - 1] + e.look; e.look = max(0, e.look);
-    if (e.volley === 'goop' && g.windUp(e, dt, rest, 1.4, 1.75)) { g.toss(e, nose(e).p.clone(), V(0, 6.2, 0), 16.5, true, { goop: true, hp: 9, r: 2.4 }); done(e); }
+    if (e.volley === 'goop' && g.windUp(e, dt, rest, 1.4, 1.75)) { g.toss(e, nose(e).p.clone(), V(0, 6.2, 0), 16.5, true, { goop: true, hp: 9, r: 2.4 }); if (g.mode.sly) e.behind = 0.45; done(e); }
     else if (e.volley === 'snipe') {
       const fire = g.windUp(e, dt, rest, 1.95, 0); e.glint = fire ? 0 : e.wind;
       if (fire) { tell('glare', { foe: e, from: nose(e).p.clone(), p: w.nose.base.clone() }); g.hurtYou(nose(e).p, e); done(e); }

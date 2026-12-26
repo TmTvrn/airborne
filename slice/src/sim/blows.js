@@ -50,7 +50,7 @@ export function makeBlows(g) {
       if (g.small(e) && e.d < 15) e.panic = max(e.panic, 0.6);
       if (e.s === 'tell') { e.wind = 0; e.timer = 0; e.s = 'aim'; if (e.slot?.by === e) e.slot.at = 0; }
     }
-    const proud = by?.boss ? by : by?.by?.boss ? by.by : null; if (proud && !g.mode.sly && !proud.dead) { proud.dizzy = max(proud.dizzy ?? 0, GLOAT); tell('gloat', { foe: proud, p: proud.p.clone() }); }
+    const proud = by?.boss ? by : by?.by?.boss ? by.by : null; if (proud && !proud.dead) { proud.dizzy = max(proud.dizzy ?? 0, GLOAT); tell('gloat', { foe: proud, p: proud.p.clone() }); }
     g.house.hurt?.(p, by);
     if (w.has('bib') && w.belly.ready) { const lost = w.belly.list.splice(0); w.belly.ready = false; tell('spill', { p: p.clone(), lost, by }); if (w.combo('revenge')) g.burst(V(14, 2, p.z * 0.6), lost); return; }
     w.stats.hits++; if (w.foes.some((e) => e.kind === 'piper' && e.playing && !e.dead)) w.stats.hitsInTune++;
@@ -73,7 +73,7 @@ export function makeBlows(g) {
 
   /** Something flies at the nose. `more` makes it a net or dirt. */
   function toss(e, from, to, speed, arc, more) {
-    const v = to.sub(from), T0 = v.length() / speed; v.divideScalar(T0); if (arc) v.y += 5 * T0;
+    const v = to.sub(from), T0 = v.length() / (speed * (g.mode.swift ?? 1)); v.divideScalar(T0); if (arc) v.y += 5 * T0;
     const x = { p: from, v, g: arc ? 10 : 0, t: 0, bomb: false, by: e, kind: e.kind, hp: 1, r: 1.6, ...more };
     w.throws.push(x); if (e.boss) e.wise = max(0, e.wise - 1); if (e.slot) e.slot.by = x; tell('toss', { foe: e, p: from.clone(), what: x }); return x;
   }

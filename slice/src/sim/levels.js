@@ -43,16 +43,16 @@ export const LEVELS = [
     goals: [done('Finish everything'), goal('manners', 'Take no more than five hits', (s) => s.hits <= 5), goal('full', 'Fill the belly to the top 6 times', (s) => s.filled >= 6)] },
   { id: 'double', name: 'You, But Better', place: 'heart', boss: 'double', line: 'They have built a you that knocks first.', idea: 'Swallow its goop and send it back.',
     goals: [done('Meet yourself'), goal('mirror', 'Take no more than three hits', (s) => s.hits <= 3), goal('polite', 'Eat 30 of the crew', (s) => s.eaten >= 30)] },
-].map((l, i) => ({ boss: null, wind: false, pace: 1, bite: 1, acts: PROGRAM[l.id] ?? actsOf(l.boss), ...l, n: i + 1 }));
+].map((l, i) => ({ boss: null, wind: false, pace: 1, press: 1, bite: 1, swap: 0, flock: 1, acts: PROGRAM[l.id] ?? actsOf(l.boss), ...l, n: i + 1 }));
 /** A level or a side door. */
 export const levelOf = (id) => LEVELS.find((l) => l.id === id) ?? DOORS.find((l) => l.id === id) ?? LEVELS[0];
 
-/** The further in, the less patient they are. Multiplied with the difficulty. A level's own `pace` is how fast its clock runs, its `bite` how much harder than the others it has to try on Ferocious: warnings that much shorter, feet that much faster. */
+/** The further in, the less patient they are. Multiplied with the difficulty. A level's own `pace` is how fast its clock runs, its `press` how much harder than the others it has to try: warnings and pauses that much shorter, feet that much faster. `bite` takes its place on Ferocious, and `swap` is every how many squads something with wings or a basket comes along instead of six of them, `flock` is how many gliders that may be. */
 export const HEAT = { glade: { warn: 1, speed: 1 }, lantern: { warn: 0.9, speed: 1.15 }, storm: { warn: 0.8, speed: 1.25 }, heart: { warn: 0.86, speed: 1.15 } };
 
-/** Difficulty changes time and character, never the rules. `sly`: they feint, shoot twice and mix their teams, see twist() in script.js. `haste` is the clock of the acts, `rest` the pause between two blows of one of them. `heal`: one heart back between acts. `breather`: seconds after a hit in which no other blow may land. `warn` stretches every warning, `crowd` every squad. */
+/** Difficulty changes time and character, never the rules. `sly`: they feint, shoot twice and mix their teams, see twist() in script.js. `haste` is the clock of the acts, `rest` the pause between two blows of one of them. `heal`: one heart back after every so many acts. `swift`: how much faster whatever they throw flies. `breather`: seconds after a hit in which no other blow may land. `warn` stretches every warning, `crowd` every squad. */
 export const MODES = {
-  gentle: { id: 'gentle', name: 'Gentle', health: 8, heal: true, breather: 3.4, warn: 1.35, speed: 0.86, crowd: 0.8 },
-  proper: { id: 'proper', name: 'Proper', health: 6, heal: true, breather: 2.9, warn: 1, speed: 1, crowd: 1 },
-  ferocious: { id: 'ferocious', name: 'Ferocious', health: 5, heal: true, breather: 4, warn: 1.1, speed: 1.15, crowd: 1, sly: true, haste: 1.3, rest: 0.15 },
+  gentle: { id: 'gentle', name: 'Gentle', health: 8, heal: 1, breather: 3.4, warn: 1.35, speed: 0.86, crowd: 0.8 },
+  proper: { id: 'proper', name: 'Proper', health: 6, heal: 1, breather: 2.9, warn: 1, speed: 1, crowd: 1 },
+  ferocious: { id: 'ferocious', name: 'Ferocious', health: 5, heal: 2, breather: 7, warn: 1.35, speed: 1.15, crowd: 1, sly: true, haste: 1.3, rest: 0.15, swift: 1.3 },
 };

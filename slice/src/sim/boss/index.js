@@ -48,7 +48,9 @@ export function makeBoss(g) {
   }
   /** May this attack be stopped by hurting it? Never two in a row, or nobody would ever see what they had planned. */
   const stop = (e) => { if (e.wise) return false; e.wise = g.mode.sly ? 3 : 1; return true; };
-  const tools = { at, part, spill, stop };
+  /** On Ferocious every other attack is followed by the same again, with a warning of its own but without the pause. True: do not lean back yet. */
+  const twice = (e) => (e.echo = g.mode.sly && !e.echo);
+  const tools = { at, part, spill, stop, twice };
 
   function bar() {
     const b = w.boss, e = b.foe, live = e.parts.filter((x) => x.counts !== false);

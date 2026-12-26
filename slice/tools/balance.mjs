@@ -76,7 +76,7 @@ function curve(l) {
   const won = (runs) => String(Math.round(mean(runs, (r) => r.won) * 100)).padStart(3), hits = (runs) => mean(runs, (r) => r.w.stats.hits).toFixed(1), near = (runs) => { const all = sum(runs, (r) => sum(r.field, (row) => sum(row, Number))); return Math.round(100 * sum(runs, (r) => sum(r.field, (row) => row[0] + row[1])) / all); };
   let out = `${String(l.n).padStart(2)} ${l.id.padEnd(9)}`;
   for (const m of only) for (const skill of m === 'proper' ? ['ace', 'human', 'clumsy'] : m === 'gentle' ? ['human', 'clumsy'] : ['ace', 'human']) {
-    const runs = list({ skill, mode: m }); out += ` ${m[0]}·${skill[0]} ${won(runs)} (${hits(runs)})`; if (skill !== 'ace') out += ` 4x ${won(list({ skill, mode: m }, persist))}`; if (m === 'proper' && skill === 'human') out += ` near ${near(runs)} %`;
+    const runs = list({ skill, mode: m }); out += ` ${m[0]}·${skill[0]} ${won(runs)} (${hits(runs)})`; if (skill !== 'ace' && m !== 'ferocious') out += ` 4x ${won(list({ skill, mode: m }, persist))}`; if (m === 'proper' && skill === 'human') out += ` near ${near(runs)} %`;
   }
   return out;
 }

@@ -23,7 +23,7 @@ export const PHASES = [
 const BALLOONS = [[0, 8.8, -7.7], [0, 8.3, 0], [0, 8.8, 7.7], [0, 14.8, -10.7], [0, 15.4, -3.7], [0, 15.1, 3.7], [0, 14.5, 10.7]];
 const HATCH = [-4.8, 0, 4.8], HANDS = 5, UP = 6.5; // hands on deck · seconds until they are all back up the rope
 
-export function make(g, { at, part, spill, stop }) {
+export function make(g, { at, part, spill, stop, twice }) {
   const { w, rnd } = g, { tell } = w, near = (x) => x.p.distanceTo(w.nose.tip) < 29;
 
   function enter(e, phase) {
@@ -63,7 +63,7 @@ export function make(g, { at, part, spill, stop }) {
     if (!g.windUp(e, dt, 4.4, 1.7, 1.7)) return;
     if (e.volley === 'ballast') { w.throws.push(Object.assign(bomb(e), { by: e })); tell('drop', { foe: e, what: 'bomb' }); }
     else for (const s of e.shots < 3 ? [0] : [-4, 4]) g.toss(e, at(e, 3, 0, s), V(0, 6.4, s * 0.5), 20);
-    e.shots++; e.timer = -0.6;
+    e.shots++; e.timer = twice(e) ? 9 : -0.6;
   }
   // --- 2 ---
   function hatches(e, dt) {
@@ -75,7 +75,7 @@ export function make(g, { at, part, spill, stop }) {
     e.volley = 'hatch';
     if (e.aim > 0) { if ((e.aim -= dt) <= 0) { e.want = null; e.pause = 0.7; } return; } // a look at what it did
     if (!g.windUp(e, dt, 0.7, 1.7, 1.4)) return;
-    const p = e.want.p; for (const s of [-3, 0, 3]) g.toss(e, p.clone(), V(0, 6.4, s), 19); e.shots++; e.aim = 1.6; e.timer = -0.6;
+    const p = e.want.p; for (const s of [-3, 0, 3]) g.toss(e, p.clone(), V(0, 6.4, s), 19); e.shots++; e.aim = twice(e) ? 0.2 : 1.6; e.timer = -0.6;
   }
   // --- 3 ---
   function chairs(e, dt) {
@@ -87,7 +87,7 @@ export function make(g, { at, part, spill, stop }) {
     e.volley = 'chairs'; if (!e.aboard) { e.wind = 0; e.s = 'in'; return; }
     if (!g.windUp(e, dt, 2.4, 1.6, 1.5)) return;
     const n = Math.ceil(e.aboard / 2); for (let i = 0; i < n; i++) g.toss(e, at(e, 2, 2.5, (i - (n - 1) / 2) * 4), V(0, 6.4, (i - (n - 1) / 2) * 2.5), 16, true);
-    e.shots++; e.timer = -0.6;
+    e.shots++; e.timer = twice(e) ? 9 : -0.6;
   }
   /** One of the crew less. They hold on to each other, which is how five of them end up in one nose. */
   function off(e, how) {
