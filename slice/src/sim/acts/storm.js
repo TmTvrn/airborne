@@ -47,7 +47,7 @@ export const LOOM = [
   ] },
   { name: 'The sewing circle', list: [
     [0.6, 'piper', 1, { a: -0.1 }], [1.5, 'netter', 2, { a: 0, spread: 1 }], [4, 'brute', 2, { a: 0, spread: 0.7 }], [4.5, 'packer', 1, { a: 0 }], [11, 'rush', 12, { a: 0.6, form: 'snake' }], [15, 'clear', 7],
-    [16, 'bomb', 2, { a: 0, spread: 1.4, gap: 7 }], [17, 'rush', 12, { a: 0.5 }], [18, 'roof', 2, { a: -0.4, spread: 0.5 }], [20, 'netter', 1, { a: 0.4 }], [22, 'brute', 2, { a: 0.4, spread: 0.4 }], [23, 'packer', 1, { a: 0.4 }], [25, 'piper', 1, { a: 0.3 }], [26, 'rush', 12, { a: -0.3 }],
+    [16, 'bomb', 2, { a: 0, spread: 1.4, gap: 7 }], [17, 'rush', 12, { a: 0.5 }], [18, 'roof', 2, { a: -0.4, spread: 0.5 }], [20, 'netter', 1, { a: 0.4 }], [22, 'brute', 2, { a: 0.4, spread: 0.4 }], [26, 'rush', 12, { a: -0.3 }],
   ] },
   { name: 'Loose threads', list: [ // only small ones, but a great many, and two looms that would like your nose shut
     [0.6, 'netter', 1, { a: 0.6 }], [1, 'rush', 12, { a: -0.6 }], [3, 'rush', 12, { a: 0 }], [6, 'floater', 12, { a: 0, spread: 1.5, d: 36, y: 18, gap: 0.5 }], [12, 'clear', 5],

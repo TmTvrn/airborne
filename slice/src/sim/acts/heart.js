@@ -33,13 +33,13 @@ export const KITCHEN = [
   { name: 'Soup', menu: card('Second', 'Leaf broth with thunder', 'Lift the lids'), list: [
     [0.8, 'roof', 4, { a: 0, spread: 1.5, gap: 0 }], [6, 'bomb', 2, { a: 0, spread: 1.2, gap: 7 }], [8, 'packer', 1, { a: 0.1 }], [9, 'roof', 2, { a: 0, spread: 0.6 }], [11, 'rush', 12, { a: 0.4, form: 'snake' }], [13, 'glider', 2, { a: -0.2, spread: 1, gap: 1.6 }] ] },
   { name: 'Fish', menu: card('Third', 'Things with wings, in a side wind', 'Lead your shots'), list: [
-    [0.6, 'gust', 1, { dir: 1, time: 5 }], [1, 'glider', 3, { a: -0.3, spread: 1, gap: 1.2 }], [6, 'netter', 2, { a: 0, spread: 1.2 }], [9, 'gust', 1, { dir: -1, time: 5 }], [10, 'glider', 3, { a: 0.3, spread: 1, gap: 1.2 }], [13, 'dragon', 2, { a: 0, spread: 1.4 }], [14, 'rush', 12, { a: 0.3 }], [16, 'glider', 2, { a: 0, spread: 1.4, gap: 1.6 }] ] },
+    [0.6, 'gust', 1, { dir: 1, time: 5 }], [1, 'glider', 3, { a: -0.3, spread: 1, gap: 1.2 }], [6, 'netter', 2, { a: 0, spread: 1.2 }], [7, 'rush', 12, { a: -0.5 }], [9, 'gust', 1, { dir: -1, time: 5 }], [10, 'glider', 3, { a: 0.3, spread: 1, gap: 1.2 }], [13, 'dragon', 2, { a: 0, spread: 1.4 }], [14, 'rush', 12, { a: 0.3 }], [16, 'glider', 2, { a: 0, spread: 1.4, gap: 1.6 }] ] },
   { name: 'Sorbet', menu: card('Between', 'Silence, with one flute', 'Breathe. Aim. Breathe'), list: [
     [0.5, 'hush'], [3, 'piper', 2, { a: 0, spread: 1.7 }], [9, 'clear', 2], [10, 'hauler', 2, { a: 0, spread: 1.2, gap: 10 }], [11, 'rush', 12, { a: 0, form: 'row' }] ] },
   { name: 'Roots', menu: card('Fourth', 'Diggers in their own soil', 'Goop from above'), list: [
     [0.6, 'digger', 5, { a: 0, spread: 1.7, gap: 1 }], [5, 'rush', 14, { a: 0, form: 'row' }], [9, 'digger', 3, { a: 0, spread: 1.2 }], [11, 'rush', 13, { a: -0.5 }], [12, 'netter', 1, { a: 0.2 }], [13, 'brute', 2, { a: 0.3, spread: 0.6 }], [14, 'glider', 2, { a: 0, spread: 1.5, gap: 1.4 }] ] },
   { name: 'The roast', menu: card('Fifth', 'Brutes in a packer crust, with music', 'Start at the back'), list: [
-    [0.6, 'brute', 4, { a: 0, spread: 1.4, gap: 0 }], [1, 'packer', 3, { a: 0, spread: 1.1 }], [2, 'piper', 1, { a: 0 }], [10, 'hauler', 2, { a: 0, spread: 1.5, gap: 8 }], [13, 'rush', 14, { a: -0.5 }] ] },
+    [0.6, 'brute', 4, { a: 0, spread: 1.4, gap: 0 }], [1, 'packer', 3, { a: 0, spread: 1.1 }], [2, 'piper', 1, { a: 0 }], [10, 'hauler', 2, { a: 0, spread: 1.5, gap: 8 }], [13, 'rush', 14, { a: -0.5 }], [14, 'glider', 2, { a: 0.3, spread: 0.9, gap: 1.6 }] ] },
   { name: 'Dessert', menu: card('Last', 'Everything that was left', 'You asked for it'), list: [
     [1, 'hush'], [2.5, 'roof', 3, { a: 0, spread: 1.4 }], [4, 'glider', 3, { a: 0, spread: 1.6, gap: 1.2 }], [8, 'rush', 15, { a: 0.5, form: 'snake' }], [10, 'digger', 2, { a: -0.5, spread: 0.5 }], [15, 'clear', 8],
     [16, 'piper', 1, { a: 0.1 }], [17, 'brute', 3, { a: 0, spread: 1.3, gap: 0 }], [17.4, 'packer', 1, { a: 0 }], [20, 'netter', 1, { a: -0.2 }], [22, 'dragon', 3, { a: 0, spread: 1.5 }], [26, 'bomb', 2, { a: 0, spread: 1, gap: 7 }], [28, 'rush', 15, { a: 0 }], [32, 'clear', 9], [33, 'floater', 21, { a: 0, spread: 1.7, d: 36, y: 18, gap: 0.5 }] ] },
