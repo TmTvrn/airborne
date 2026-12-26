@@ -154,8 +154,9 @@ export function makeSound() {
         // Nobody plays while somebody is about to sneeze.
         mixer.hold(end && page >= 0 && page < 2 && screen === 'story' ? 0.02 : screen === 'pause' ? 0.4 : screen === 'title' || end ? 0.9 : 0.7); music.want(place, SCREEN[screen] ?? 0.3);
       }
-      // The tape for now comes first, then every effect, in a small share of the frame. A slow machine gets a longer turn.
-      const now = performance.now(), share = clamp((now - before) * (live ? 0.12 : 0.3), 2, 25); before = now;
+      // The tape for now comes first, then every effect, in a small share of the frame. A slow machine gets a longer turn,
+      // and a full clearing needs its frames for itself: quiet moments are for baking.
+      const now = performance.now(), gap = now - before, share = live ? clamp(gap * 0.12, 2, 25) * clamp(1.2 - w.foes.length / 30, 0.15) : clamp(gap * 0.3, 2, 25); before = now;
       mixer.tick(); music.tick(share);
       if (music.now || !mixer.ctx) mixer.ahead(share / 2);
     },
