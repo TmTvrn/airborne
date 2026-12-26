@@ -50,7 +50,7 @@ export const CELLAR = [
     [12, 'rush', 16, { a: -0.9, form: 'snake', to: 0.3 }], [13, 'digger', 1, { a: 0.7 }], [17, 'hauler', 1, { a: 0.6 }], [18, 'glider', 2, { a: -0.5, spread: 0.7, gap: 2.2 }], [21, 'rush', 15, { a: 0.7 }],
   ] },
   { name: 'The heavy furniture', list: [ // six big ones that nothing could stop, and a floor that has been dug through for three acts
-    [0.6, 'brute', 6, { a: 0.1, spread: 1.7, gap: 0 }], [1.2, 'packer', 2, { a: 0.1, spread: 1 }], [5.6, 'cavein'], [12, 'clear', 4],
+    [0.6, 'brute', 6, { a: 0.1, spread: 1.7, gap: 0 }], [1.2, 'packer', 2, { a: 0.1, spread: 1 }], [7.4, 'cavein'], [12, 'clear', 4],
     [13, 'digger', 3, { a: -0.7, spread: 0.6 }], [14, 'roof', 3, { a: 0.7, spread: 0.6 }], [18, 'rush', 16, { a: 0.2 }], [19, 'packer', 3, { a: -0.7, spread: 0.4 }], [21, 'bomb', 1, { a: -0.7 }], [23, 'glider', 1, { a: 0.6 }],
   ] },
   { name: 'Excuse me, is this seat taken', list: [ // they come up between the feet of a waiting squad

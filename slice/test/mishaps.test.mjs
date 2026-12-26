@@ -31,7 +31,7 @@ test('a wall falls backwards, a leaf finds a new head, a hole opens under heavy 
   a.w.harm(wall, 99, 'goop'); a.run(.1); assert.ok(behind.dead && !before.dead); assert.equal(a.count('mishap', 'timber'), 1);
   const b = stage(), roof = b.w.spawn('roof', { a: 0, d: 22, daze: 9 }), next = b.w.spawn('brute', { a: .3, d: 24, stop: 24 });
   b.run(1, { suck: true }, roof); assert.equal(b.count('mishap', 'leaf'), 1); assert.ok(next.blind > 1);
-  const c = stage(), mole = c.w.spawn('digger', { a: 0, d: 30 }), heavy = c.w.spawn('brute', { a: .05, d: 30, stop: 30 }); c.w.harm(mole, 5, 'goop'); assert.ok(heavy.sunk > 2); c.run(1); assert.ok(heavy.y < 1 && heavy.wind === 0); c.run(3); assert.equal(heavy.y, 2);
+  const c = stage(), mole = c.w.spawn('digger', { a: 0, d: 30 }), heavy = c.w.spawn('brute', { a: .05, d: 30, stop: 30 }); c.w.harm(mole, 5, 'goop'); assert.ok(heavy.sunk > 2); c.run(1); assert.ok(heavy.y < 0 && heavy.wind === 0); c.run(3); assert.equal(heavy.y, 2);
 });
 test('floaters ride on big backs and get off in front of the nose, or with their horse', () => {
   const { w, run, count } = stage(), horse = w.spawn('brute', { a: 0, d: 34, stop: 13 }), e = w.spawn('floater', { a: 0, d: 34, y: 7 }); run(.1); assert.equal(e.ride, horse); assert.equal(count('mishap', 'ride'), 1); assert.ok(e.p.y > 5);

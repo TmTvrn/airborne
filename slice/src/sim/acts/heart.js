@@ -11,7 +11,7 @@ export const PARADE = [
     [14, 'hauler', 1, { a: 0 }], [15, 'roof', 2, { a: -0.7, spread: 0.4 }], [16, 'dragon', 2, { a: 0.6, spread: 0.8 }],
   ] },
   { name: 'They have not seen you', list: [ // eight of the biggest, in step, from one end to the other, and not one of them looks round. It would be so easy
-    [0.5, 'hush'], [1.5, 'brute', 7, { a: -0.95, spread: 0, gap: 8, to: 0.95, lane: 25, band: true }], [2, 'hush'], [16, 'clear', 2],
+    [0.5, 'hush'], [1.5, 'brute', 7, { a: -0.5, spread: 1, gap: 0, to: 0.95, lane: 27, band: true }], [2, 'hush'], [16, 'clear', 2],
     [17, 'glider', 2, { a: -0.9, spread: 0.3, gap: 1.6 }], [18, 'digger', 2, { a: 0.9, spread: 0.3 }], [22, 'glider', 2, { a: 0.9, spread: 0.3, gap: 1.6 }], [24, 'digger', 2, { a: -0.9, spread: 0.3 }], [26, 'netter', 1, { a: 0, stop: 46 }], [29, 'rush', 17, { a: 0.1 }],
   ] },
   { name: 'Confetti', list: [

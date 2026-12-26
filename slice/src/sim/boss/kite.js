@@ -19,7 +19,7 @@ export const PHASES = [
   { name: 'On the other hand', line: 'Two votes less. It does not go any quieter.', cap: 12, again: 2, list: [
     [4, 'rush', 8, { a: -0.8 }], [11, 'gust', 1, { dir: -1, time: 5 }], [14, 'floater', 7, { a: 0.7, spread: 0.7, d: 28, y: 13, gap: 0.5 }], [20, 'piper', 1, { a: 0.2 }], [22, 'rush', 8, { a: 0.8 }], [30, 'clear', 4]] },
   { name: 'And another thing', line: 'Only the two who started it are left.', cap: 12, again: 2, list: [
-    [5, 'rush', 14, { a: 0, form: 'row', hold: 34, wait: 6 }], [7, 'glider', 1, { a: 0.8 }], [11, 'gust', 1, { dir: 1, time: 5 }], [13, 'rush', 10, { a: -0.8, form: 'row' }], [16, 'glider', 2, { a: 0.3, spread: 1.4, gap: 2.4 }], [19, 'floater', 7, { a: 0, spread: 1.8, d: 28, y: 13, gap: 0.5 }], [24, 'rush', 10, { a: 0.8 }], [30, 'clear', 4]] },
+    [2.5, 'rush', 14, { a: 0, form: 'row', hold: 34, wait: 8 }], [7, 'glider', 1, { a: 0.8 }], [11, 'gust', 1, { dir: 1, time: 5 }], [13, 'rush', 10, { a: -0.8, form: 'row' }], [16, 'glider', 2, { a: 0.3, spread: 1.4, gap: 2.4 }], [19, 'floater', 7, { a: 0, spread: 1.8, d: 28, y: 13, gap: 0.5 }], [24, 'rush', 10, { a: 0.8 }], [30, 'clear', 4]] },
 ];
 const LINK = 4.1, UNTIL = [2, 5, 7], CUT = 15;
 

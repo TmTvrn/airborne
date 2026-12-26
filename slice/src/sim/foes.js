@@ -203,7 +203,7 @@ export function makeFoes(g) {
       if (flies(e) && w.wind.z && e.kind !== 'netter' && !e.boss) e.a = clamp(e.a + w.wind.z * (e.kind === 'floater' ? 0.7 : 0.25) * dt / max(e.d, 14), -HALF, HALF);
       if (e.boss) g.bossLive(e, dt, go);
       else if (e.ride) g.ride(e);
-      else if (e.sunk > 0) { e.wind = 0; e.y = max(0.5, e.y - dt * 9); if ((e.sunk -= dt) <= 0) { e.y = 2; tell('climb', { foe: e }); } }
+      else if (e.sunk > 0) { e.wind = 0; e.y = max(-1.4, e.y - dt * 9); if ((e.sunk -= dt) <= 0) { e.y = 2; tell('climb', { foe: e }); } }
       else if (e.blind > 0) { e.wind = 0; e.daze = 0.3; e.a = clamp(e.a + sin(e.t * 2 + e.seed) * go * 3 / e.d, -HALF, HALF); } // into whatever stands there
       else if (e.band && !(e.daze > 0)) marchPast(e, go);
       else if (e.home) { e.d += go * 7; if (e.d > FAR + 4) e.dead = true; }
