@@ -17,7 +17,7 @@ const goal = (id, text, test) => ({ id, text, test });
 
 export const LEVELS = [
   { id: 'rim', name: 'Wipe Your Feet', place: 'glade', pace: 1.3, line: 'Something smells wonderful in there. Nobody has invited you.', idea: 'Acid for the air, goop for the ground, vacuum for the snacks.',
-    goals: [done('Get in'), goal('clean', 'Take no more than one hit', (s) => s.hits <= 1), goal('greedy', 'Eat 25 of them. They were being polite', (s) => s.eaten >= 25)] },
+    goals: [done('Get in'), goal('clean', 'Take no more than one hit', (s) => s.hits <= 1), goal('greedy', 'Eat 23 of them. They were being polite', (s) => s.eaten >= 23)] },
   { id: 'parcel', name: 'Special Delivery', place: 'glade', pace: 1.45, line: 'They are sending for something heavy. Express.', idea: 'A longshot stops the delivery before it lands.',
     goals: [done('Survive the post'), goal('postman', 'Shoot down 17 Haulers before they drop anything', (s) => s.intercepts >= 17), goal('sender', 'Knock over 32 with a single Return. Wrong address', (s) => s.bestReturn >= 32)] },
   { id: 'airship', name: 'The Good Ship Enough', place: 'glade', boss: 'airship', line: 'Seven balloons, one village, no patience left.', idea: 'Pop what carries them, then hit what opens.',
@@ -28,18 +28,18 @@ export const LEVELS = [
     goals: [done('Calm the floor down'), goal('gardener', 'Flip 38 diggers out of the ground', (s) => s.flipped >= 38), goal('floorshow', 'Reach a chain of 120', (s) => s.bestChain >= 120)] },
   { id: 'tower', name: 'Everyone on Top', place: 'lantern', boss: 'tower', line: 'They have been stacking since breakfast.', idea: 'It lifts a foot before it steps. That is the moment.',
     goals: [done('Unstack them'), goal('steady', 'Take no more than two hits', (s) => s.hits <= 2), goal('variety', 'Reach a chain of 190', (s) => s.bestChain >= 190)] },
-  { id: 'music', name: 'Shut the Band Up', place: 'storm', pace: 1.8, wind: true, line: 'It is catchy. That is the problem.', idea: 'Stop the music far away, and lean into the wind.',
-    goals: [done('Get some quiet'), goal('critic', 'Longshot 13 pipers', (s) => s.critic >= 13), goal('eared', 'Take no more than three hits while a piper is playing', (s) => s.hitsInTune <= 3)] },
+  { id: 'music', name: 'Shut the Band Up', place: 'storm', pace: 1.76, wind: true, line: 'It is catchy. That is the problem.', idea: 'Stop the music far away, and lean into the wind.',
+    goals: [done('Get some quiet'), goal('critic', 'Longshot 18 pipers', (s) => s.critic >= 18), goal('eared', 'Take no more than three hits while a piper is playing', (s) => s.hitsInTune <= 3)] },
   { id: 'loom', name: 'A Stitch in Time', place: 'storm', pace: 1.85, wind: true, line: 'They have knitted you something. It is not a present.', idea: 'Swat the net. If it gets you, a full goop blows it out.',
     goals: [done('Get out of the wool'), goal('moth', 'Swat 13 nets out of the air', (s) => s.nets >= 13), goal('sneeze', 'Blow out 2 nets with goop. Bless you', (s) => s.sneezed >= 2)] },
   { id: 'kite', name: 'The Long Argument', place: 'storm', boss: 'kite', wind: true, line: 'Seven crews, one dragon, no agreement.', idea: 'A knot glows before its part attacks. Cut it.',
     goals: [done('End the argument'), goal('calm', 'Take no more than two hits', (s) => s.hits <= 2), goal('sniper', 'Hit it with 36 longshots', (s) => s.bossShots >= 36)] },
-  { id: 'parade', name: 'Nobody Told the Brutes', place: 'heart', pace: 1.6, line: 'A parade in your honour. It is not in your honour.', idea: 'The big ones protect each other. Break the order.',
-    goals: [done('Rain on it'), goal('heavy', 'Knock over 72 big ones', (s) => s.heavies >= 72), goal('marshal', 'Hit 20 with a single Return', (s) => s.bestReturn >= 20)] },
+  { id: 'parade', name: 'Nobody Told the Brutes', place: 'heart', pace: 1.72, line: 'A parade in your honour. It is not in your honour.', idea: 'The big ones protect each other. Break the order.',
+    goals: [done('Rain on it'), goal('heavy', 'Knock over 70 big ones', (s) => s.heavies >= 70), goal('marshal', 'Hit 20 with a single Return', (s) => s.bestReturn >= 20)] },
   { id: 'kitchen', name: 'The Last Clean Plate', place: 'heart', pace: 1.75, line: 'Seven courses. You are not on the guest list. You are on the menu.', idea: 'Read the menu card, then use everything.',
     goals: [done('Finish everything'), goal('manners', 'Take no more than five hits', (s) => s.hits <= 5), goal('full', 'Fill the belly to the top 6 times', (s) => s.filled >= 6)] },
   { id: 'double', name: 'You, But Better', place: 'heart', boss: 'double', line: 'They have built a you that knocks first.', idea: 'Swallow its goop and send it back.',
-    goals: [done('Meet yourself'), goal('mirror', 'Take no more than three hits', (s) => s.hits <= 3), goal('polite', 'Eat 32 of the crew', (s) => s.eaten >= 32)] },
+    goals: [done('Meet yourself'), goal('mirror', 'Take no more than three hits', (s) => s.hits <= 3), goal('polite', 'Eat 30 of the crew', (s) => s.eaten >= 30)] },
 ].map((l, i) => ({ boss: null, wind: false, pace: 1, acts: PROGRAM[l.id] ?? actsOf(l.boss), ...l, n: i + 1 }));
 export const levelOf = (id) => LEVELS.find((l) => l.id === id) ?? LEVELS[0];
 
@@ -50,5 +50,5 @@ export const HEAT = { glade: { warn: 1, speed: 1 }, lantern: { warn: 0.9, speed:
 export const MODES = {
   gentle: { id: 'gentle', name: 'Gentle', health: 8, heal: true, warn: 1.35, speed: 0.86, crowd: 0.8 },
   proper: { id: 'proper', name: 'Proper', health: 6, heal: true, warn: 1, speed: 1, crowd: 1 },
-  ferocious: { id: 'ferocious', name: 'Ferocious', health: 4, heal: true, warn: 0.82, speed: 1.12, crowd: 1.25 },
+  ferocious: { id: 'ferocious', name: 'Ferocious', health: 4, heal: true, warn: 0.82, speed: 1.12, crowd: 1.2 },
 };

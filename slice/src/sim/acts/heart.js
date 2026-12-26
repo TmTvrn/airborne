@@ -20,7 +20,7 @@ export const PARADE = [
   ] },
   { name: 'The very end of the parade', list: [
     [0.5, 'hush'], [2.5, 'piper', 2, { a: 0, spread: 0.8 }], [3.5, 'brute', 4, { a: 0, spread: 1.2, gap: 0 }], [4, 'packer', 1, { a: 0 }], [11, 'rush', 17, { a: 0.6 }], [14, 'glider', 3, { a: 0, spread: 1.6, gap: 2 }], [20, 'clear', 5],
-    [21, 'hauler', 2, { a: 0, spread: 1.2, gap: 12 }], [23, 'roof', 2, { a: 0, spread: 1 }], [29, 'rush', 18, { a: 0, form: 'row' }], [33, 'clear', 5],
+    [21, 'hauler', 2, { a: 0, spread: 1.2, gap: 12 }], [23, 'roof', 2, { a: 0, spread: 1 }], [27, 'brute', 3, { a: 0.4, spread: 0.6 }], [29, 'rush', 18, { a: 0, form: 'row' }], [33, 'clear', 7],
     [34, 'brute', 4, { a: 0, spread: 1.3, gap: 0 }], [34.5, 'packer', 1, { a: 0 }], [35, 'piper', 1, { a: 0 }], [37, 'bomb', 2, { a: 0, spread: 1, gap: 7 }], [44, 'digger', 2, { a: 0, spread: 1.4 }], [46, 'packer', 2, { a: 0, spread: 1.4 }], [47, 'glider', 2, { a: 0, spread: 1.4, gap: 2.4 }], [49, 'rush', 17, { a: -0.3 }], [50, 'brute', 3, { a: 0.3, spread: 0.7 }],
   ] },
 ];

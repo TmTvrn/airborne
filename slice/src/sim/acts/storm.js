@@ -26,7 +26,7 @@ export const MUSIC = [
   { name: 'The big band', list: [
     [0.6, 'piper', 4, { a: 0, spread: 1.7 }], [2, 'rush', 14, { a: -0.5, form: 'snake' }], [4, 'rush', 14, { a: 0.5, form: 'snake' }], [8, 'gust', 1, { dir: 1, time: 5 }], [9, 'glider', 1, { a: -0.2 }], [10, 'bomb', 2, { a: 0, spread: 1.2, gap: 6 }], [15, 'clear', 8],
     [16, 'brute', 2, { a: 0.4, spread: 0.4 }], [16.4, 'packer', 1, { a: 0.4 }], [17, 'piper', 1, { a: 0.45 }], [18, 'dragon', 2, { a: -0.5, spread: 0.6 }], [21, 'gust', 1, { dir: 1, time: 5 }], [26, 'clear', 8],
-    [27, 'hush'], [30, 'piper', 2, { a: 0, spread: 0.6 }], [31, 'rush', 18, { a: 0, form: 'row' }], [32, 'brute', 2, { a: 0, spread: 1.4 }], [34, 'glider', 2, { a: 0, spread: 1.2, gap: 2.4 }], [35, 'packer', 1, { a: 0 }], [36, 'gust', 1, { dir: -1, time: 6 }], [40, 'bomb', 1, { a: 0 }],
+    [27, 'hush'], [30, 'piper', 2, { a: 0, spread: 0.6 }], [31, 'rush', 18, { a: 0, form: 'row' }], [32, 'brute', 2, { a: 0, spread: 1.4 }], [34, 'glider', 1, { a: 0.3 }], [35, 'packer', 1, { a: 0 }], [36, 'gust', 1, { dir: -1, time: 6 }], [40, 'bomb', 1, { a: 0 }],
   ] },
 ];
 

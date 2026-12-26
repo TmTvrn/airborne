@@ -1,7 +1,7 @@
 // Everybody you swallow waits in the belly. Three or more, and the next full goop ball takes them all with it: the Return.
 //
 // world.passengers  [{ id, kind, p, v, t, hops, spin, dead }]: the ones bouncing across the clearing after a Return
-import { FAR, KIND } from '../core/config.js';
+import { FAR, KIND, REACH } from '../core/config.js';
 import { V, cos, hypot, max, min, sin } from '../core/math.js';
 
 const GRAVITY = 34, HOPS = 4, KNOCKS = 5; // jumps from the ground, people one passenger can knock over
@@ -25,7 +25,7 @@ export function makeBelly(g) {
   function choose(x) {
     let best = null, least = 1e9;
     for (const e of w.foes.flatMap((o) => (o.boss ? o.parts.filter((x) => !x.idle) : o))) {
-      if (!g.here(e) || e.pull || x.seen.has(e.id) || e.s === 'under' || e.d > FAR + 4 || (e.p.y > 20 && !e.boss)) continue;
+      if (!g.here(e) || e.pull || x.seen.has(e.id) || e.s === 'under' || e.d > FAR + 4 || (e.p.y > 20 && !e.boss) || (e.kind === 'piper' && e.d > REACH)) continue; // a piper far back hears them coming
       const far = hypot(e.p.x - x.p.x, e.p.z - x.p.z); if (far > 26) continue;
       const value = far + (!e.boss && w.passengers.some((o) => o !== x && o.aim === e.id) ? 14 : 0) + e.d * 0.12;
       if (value < least) { least = value; best = e; }

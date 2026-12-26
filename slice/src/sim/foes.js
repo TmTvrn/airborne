@@ -51,9 +51,9 @@ export function makeFoes(g) {
   function dodge(e, go) {
     if (e.stuck || (e.kind !== 'piper' && e.seed % 1 < 0.4)) return false;
     for (const s of w.shots) {
-      if (!s.big || s.dead) continue; const left = (s.v.y + Math.sqrt(max(0, s.v.y * s.v.y + 2 * s.g * s.p.y))) / s.g; if (left > (e.kind === 'piper' ? 1 : 0.55)) continue;
-      const dx = e.p.x - s.p.x - s.v.x * left, dz = e.p.z - s.p.z - s.v.z * left, far = hypot(dx, dz); if (far > 3.5 + s.big * 4) continue;
-      e.a = clamp(e.a + (dz >= 0 ? 1 : -1) * (e.kind === 'piper' ? 14 : 9.5) * go / e.d, -HALF, HALF); if (dx < 0) e.d -= go * 3; return true;
+      if (!s.big || s.dead) continue; const left = (s.v.y + Math.sqrt(max(0, s.v.y * s.v.y + 2 * s.g * s.p.y))) / s.g; if (left > (e.kind === 'piper' ? 1.3 : 0.55)) continue;
+      const dx = e.p.x - s.p.x - s.v.x * left, dz = e.p.z - s.p.z - s.v.z * left, far = hypot(dx, dz); if (far > (e.kind === 'piper' ? 6 : 3.5) + s.big * 4) continue;
+      e.a = clamp(e.a + (dz >= 0 ? 1 : -1) * (e.kind === 'piper' ? 18 : 9.5) * go / e.d, -HALF, HALF); if (dx < 0) e.d -= go * 3; return true;
     }
     return false;
   }

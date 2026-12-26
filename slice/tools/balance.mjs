@@ -1,5 +1,6 @@
 // Plays levels without a screen and prints how they went.
 //   node tools/balance.mjs [level|all] [mode] [--seeds 8] [--without vacuum] [--acts] [--kit dough,mint] [--check]
+//   --table   the rows of docs/balance.md, every difficulty and every missing verb
 //   --acts    where the hits happen, act by act          --check   compare with the target table of GAME.md, exit 1 when one misses
 import * as T from 'three';
 import { CAMERA } from '../src/core/config.js';
@@ -9,7 +10,7 @@ import { makePilot, SKILL } from '../src/sim/pilot.js';
 import { makeWorld } from '../src/sim/world.js';
 
 const args = process.argv.slice(2), value = (name, or) => (args.includes(name) ? args[args.indexOf(name) + 1] : or);
-const named = args.filter((x, i) => !x.startsWith('--') && !(args[i - 1]?.startsWith('--') && !['--acts', '--check'].includes(args[i - 1])));
+const named = args.filter((x, i) => !x.startsWith('--') && !(args[i - 1]?.startsWith('--') && !['--acts', '--check', '--table'].includes(args[i - 1])));
 const [which = 'all', mode = 'proper'] = named, seeds = Number(value('--seeds', 8)), without = value('--without', null), kit = value('--kit', '').split(',').filter(Boolean);
 const camera = new T.PerspectiveCamera(CAMERA.fov, 16 / 9, 0.5, 260); camera.position.set(...CAMERA.at); camera.lookAt(...CAMERA.to); camera.updateMatrixWorld(); frameCamera(camera, 16 / 9);
 
@@ -33,9 +34,21 @@ export const TARGET = {
 };
 const aim = (l) => (TARGET[mode].any ?? (l.id === 'rim' ? TARGET[mode].rim : TARGET[mode][l.place] ?? TARGET[mode].early));
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+const chosen = () => LEVELS.filter((l) => (which === 'all' ? true : which === 'normal' ? !l.boss : which === 'bosses' ? l.boss : which.split(',').includes(l.id)));
+/** One line of docs/balance.md: how Proper goes, the other two difficulties, and what an ace misses without each verb. */
+function row(l) {
+  const many = (skill, more = {}, n = seeds) => Array.from({ length: n }, (_, i) => play({ level: l.id, skill, seed: i + 1, ...more })), few = Math.ceil(seeds / 2);
+  const won = (runs) => `${Math.round(mean(runs, (r) => r.won) * 100)}`, hits = (runs) => mean(runs, (r) => r.w.stats.hits).toFixed(1), middle = (runs, f) => runs.map(f).sort((a, b) => a - b)[runs.length >> 1];
+  const [ace, human, clumsy] = ['ace', 'human', 'clumsy'].map((s) => many(s)), done = human.filter((r) => r.won), by = Object.entries(merge(human.map((r) => r.by))).sort((a, b) => b[1] - a[1]), all = sum(by, (x) => x[1]);
+  const leaf = l.goals.slice(1).map((x) => `${Math.round(100 * sum([...ace, ...done], (r) => r.w.goals.includes(x.id)) / (ace.length + done.length))}`).join(' / ');
+  const lacking = ['acid', 'goop', 'vacuum', 'longshot'].map((v) => { const runs = many('ace', { without: v }, few); return `${won(runs)} (${hits(runs)})`; }).join(' | ');
+  return `| ${l.n} ${l.id} | ${won(ace)} / ${won(human)} / ${won(clumsy)} | ${hits(ace)} / ${hits(human)} / ${hits(clumsy)} | ${Math.round(mean(done.length ? done : human, (r) => r.w.t))} s | ${middle(human, (r) => r.w.stats.bestChain)} | ${all ? by.slice(0, 2).map(([k, n]) => `${k} ${Math.round(100 * n / all)}`).join(', ') : ''} | ${leaf} | ${Math.round(mean(done.length ? done : human, (r) => r.w.crumbs))} | ${won(many('human', { mode: 'gentle' }, few))} | ${won(many('ace', { mode: 'ferocious' }, few))} / ${won(many('human', { mode: 'ferocious' }, few))} | ${lacking} |`;
+}
+
+if (import.meta.url === `file://${process.argv[1]}` && args.includes('--table')) for (const l of chosen()) console.log(row(l));
+else if (import.meta.url === `file://${process.argv[1]}`) {
   let missed = 0;
-  for (const l of LEVELS.filter((l) => (which === 'all' ? true : which === 'normal' ? !l.boss : which === 'bosses' ? l.boss : which.split(',').includes(l.id)))) {
+  for (const l of chosen()) {
     console.log(`\n${l.n} ${l.id} · ${mode}${without ? ' · without ' + without : ''}${kit.length ? ' · ' + kit : ''}`);
     for (const skill of Object.keys(SKILL)) {
       const runs = Array.from({ length: seeds }, (_, i) => play({ level: l.id, skill, seed: i + 1, mode, without, kit })), rate = mean(runs, (r) => r.won), goal = aim(l)[skill];
