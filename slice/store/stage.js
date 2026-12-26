@@ -34,6 +34,7 @@ export function stage() {
     run,
     begin(s, runup, see) {
       shot = { ...s, say: '' }; card.textContent = ''; card.className = s.screen === 'title' ? 'low' : ''; ui.classList.toggle('all', s.hud === true); ui.classList.toggle('boss', s.hud === 'boss');
+      Object.assign(game.input, { x: 0.3, y: 0, acid: false, goop: false, suck: false, focus: false }); // nobody inherits the hands of the shot before
       if (s.screen) { game.screen(s.screen, s.data); for (let i = 0; i < (s.beat ?? 0); i++) document.querySelector('.story [data-do=told]').click(); } else {
         const w = () => game.world, there = s.when ? new Function('w', `return ${s.when}`) : null, skip = () => { steady(); game.skip(STEP); };
         game.play(s.level, { seed: 2, from: s.from ?? 0 }); if (s.skill === 'nobody') game.pilot(false); else game.pilot(true, s.skill ?? 'ace');
@@ -48,6 +49,6 @@ export function stage() {
       shot = s; t = 0; return `starts at ${game.world.t.toFixed(2)} s, ${game.now}`;
     },
     /** What the evening came to. Picture and sound have to agree. */
-    print: () => ({ t: +game.world.t.toFixed(3), score: game.world.score, foes: game.world.foes.length, x: +game.input.x.toFixed(4) }),
+    print: () => (shot.screen ? { screen: shot.screen } : { t: +game.world.t.toFixed(3), score: game.world.score, foes: game.world.foes.length, x: +game.input.x.toFixed(4) }),
   };
 }

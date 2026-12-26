@@ -6,7 +6,7 @@
 // Without a graphics card a frame takes about three seconds, so `shots` needs an hour. Two at once are fine: LAST=1 starts from the end.
 // Nothing runs in real time. The game is stepped by exactly 1/30 s, and so is every animation of the page. ffmpeg is the one of the machine or FFMPEG=path.
 import { spawn, execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEEDS } from '../src/app/deeds.js';
@@ -48,7 +48,7 @@ async function shots(b) {
     const pipe = spawn(ffmpeg, ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', FPS, '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-preset', 'medium', '-crf', '12', '-pix_fmt', 'yuv420p', half], { stdio: ['pipe', 'inherit', 'inherit'] }), done = new Promise((ok) => pipe.on('close', ok));
     for (let i = 0; i < n; i++) { await p.evaluate(() => window.film.run(1)); const jpg = await p.screenshot({ type: 'jpeg', quality: 96, animations: 'allow', timeout: 120000 }); if (!pipe.stdin.write(jpg)) await new Promise((ok) => pipe.stdin.once('drain', ok)); }
     pipe.stdin.end(); if (await done) throw new Error(`ffmpeg failed at ${s.name}`);
-    writeFileSync(film(s) + '.json', JSON.stringify(await p.evaluate(() => window.film.print()))); renameSync(half, film(s)); console.log(s.name, n, 'frames'); await p.close();
+    writeFileSync(film(s) + '.json', JSON.stringify(await p.evaluate(() => window.film.print()))); renameSync(half, film(s)); unlinkSync(half + '.lock'); console.log(s.name, n, 'frames'); await p.close();
   }
 }
 
@@ -58,18 +58,20 @@ async function sound(b) {
     const real = performance.now.bind(performance); performance.now = () => real() / 200; // tapes are written in a share of real time. Here nobody waits
     const Offline = OfflineAudioContext, ctx = new Offline(2, ${Math.ceil((total / FPS) * RATE)}, ${RATE});
     Object.defineProperty(ctx, 'state', { get: () => 'running' }); ctx.pauseAt = (t) => Offline.prototype.suspend.call(ctx, t); ctx.goOn = () => Offline.prototype.resume.call(ctx); ctx.suspend = ctx.resume = async () => {};
+    // The help with aiming counts in pixels, so the page has to believe in the window that the pictures use: small for the run-up, large from the cut on.
+    window.pretend = (w, h) => { for (const [k, v] of [['innerWidth', w], ['innerHeight', h]]) Object.defineProperty(window, k, { get: () => v, configurable: true }); };
     window.desk = ctx; window.AudioContext = function () { return ctx; };
   })()`);
-  const { wave, prints } = await p.evaluate(async ([list, runup, fps]) => {
-    const { desk, film } = window, cuts = [], prints = {}; let k = 0; for (const s of list) { cuts[k] = s; k += s.n; } const total = k; let shot = null; k = 0;
-    const step = () => { if (cuts[k]) { if (shot) prints[shot.name] = film.print(); shot = cuts[k]; film.begin(shot, runup, false); } film.run(1, false); k++; };
+  const { wave, prints } = await p.evaluate(async ([list, runup, fps, small, large]) => {
+    const { desk, film, pretend } = window, cuts = [], prints = {}; let k = 0; for (const s of list) { cuts[k] = s; k += s.n; } const total = k; let shot = null; k = 0;
+    const step = () => { if (cuts[k]) { if (shot) prints[shot.name] = film.print(); shot = cuts[k]; pretend(small.width, small.height); film.begin(shot, runup, false); pretend(large.width, large.height); } film.run(1, false); k++; };
     dispatchEvent(new Event('pointerdown')); step();
     const next = () => { if (k < total) desk.pauseAt(k / fps).then(() => { step(); next(); desk.goOn(); }); }; next();
     const tape = await desk.startRendering(); prints[shot.name] = film.print();
     const [l, r] = [0, 1].map((c) => tape.getChannelData(c)), pcm = new Int16Array(l.length * 2); l.forEach((v, i) => { pcm[i * 2] = Math.max(-1, Math.min(1, v)) * 32767; pcm[i * 2 + 1] = Math.max(-1, Math.min(1, r[i])) * 32767; });
     let text = ''; const bytes = new Uint8Array(pcm.buffer); for (let i = 0; i < bytes.length; i += 32768) text += String.fromCharCode(...bytes.subarray(i, i + 32768));
     return { wave: btoa(text), prints };
-  }, [SHOTS.map((s) => ({ ...s, n: frames(s) })), RUNUP, FPS]);
+  }, [SHOTS.map((s) => ({ ...s, n: frames(s) })), RUNUP, FPS, SMALL, LARGE]);
   writeFileSync(join(out, 'sound.pcm'), Buffer.from(wave, 'base64')); writeFileSync(join(out, 'sound.json'), JSON.stringify(prints)); console.log('sound', (total / FPS).toFixed(1), 's');
 }
 
