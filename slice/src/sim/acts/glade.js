@@ -39,16 +39,21 @@ export const PARCEL = [
   ] },
   { name: 'By air mail', list: [
     [0.8, 'glider', 1, { a: 0.2 }], [1, 'clear'], [2, 'glider', 2, { a: 0, spread: 1.1, gap: 2.4 }], [6, 'clear'],
-    [7, 'hush'], [9, 'hauler', 1, { a: -0.2 }], [10.5, 'glider', 1, { a: 0.5 }], [13, 'brute', 1, { a: 0.4 }], [15, 'packer', 1, { a: -0.4 }], [17, 'clear', 4],
-    [18, 'dragon', 2, { a: 0, spread: 1.4 }], [18.5, 'rush', 8, { a: 0.5 }], [19, 'hauler', 1, { a: 0 }], [22, 'glider', 2, { a: 0, spread: 1.4, gap: 2 }],
+    [7, 'hush'], [9, 'hauler', 1, { a: -0.2 }], [10.5, 'glider', 1, { a: 0.5 }], [15, 'packer', 1, { a: -0.4 }], [17, 'clear', 2],
+    [18, 'dragon', 2, { a: 0, spread: 1.4 }], [18.5, 'rush', 8, { a: 0.5 }], [19, 'hauler', 1, { a: 0 }], [20, 'rush', 10, { a: -0.6 }], [24, 'glider', 1, { a: 0.1 }],
   ] },
   { name: 'Signature required', list: [
-    [0.8, 'brute', 1, { a: 0.3 }], [1, 'packer', 1, { a: 0.35 }], [3, 'hauler', 1, { a: -0.7 }], [4, 'glider', 1, { a: -0.2 }], [6, 'rush', 11, { a: -0.5, form: 'snake' }], [10, 'clear', 6],
+    [0.8, 'brute', 1, { a: 0.3 }], [1, 'packer', 1, { a: 0.35 }], [3, 'hauler', 1, { a: -0.7 }], [6, 'rush', 11, { a: -0.5, form: 'snake' }], [10, 'clear', 6],
     [11, 'hauler', 2, { a: 0, spread: 1.4, gap: 14 }], [14, 'floater', 11, { a: 0, spread: 1.4, d: 40, y: 20, gap: 0.8 }], [20, 'clear', 5],
-    [21, 'brute', 1, { a: -0.4 }], [21.4, 'packer', 1, { a: -0.4 }], [23, 'bomb', 1, { a: -0.4 }], [24, 'rush', 10, { a: 0.7, form: 'row' }], [25, 'rush', 10, { a: 0.1, form: 'row' }], [29, 'glider', 1, { a: 0.4 }], [31, 'rush', 9, { a: -0.2 }], [32, 'rush', 9, { a: 0.6 }],
+    [21, 'brute', 1, { a: -0.4 }], [21.4, 'packer', 1, { a: -0.4 }], [23, 'bomb', 2, { a: 0, spread: 0.8, gap: 6 }], [24, 'rush', 10, { a: 0.7, form: 'row' }], [25, 'rush', 10, { a: 0.1, form: 'row' }], [29, 'glider', 1, { a: 0.4 }], [31, 'rush', 9, { a: -0.2 }], [32, 'rush', 9, { a: 0.6 }],
+  ] },
+  { name: 'Return to sender', list: [ // a belly full of postmen, then something worth throwing them at
+    [0.6, 'floater', 12, { a: 0, spread: 1.1, d: 26, y: 12, gap: 0.5 }], [3, 'rush', 9, { a: 0.6 }], [9, 'clear', 3],
+    [10, 'brute', 3, { a: 0, spread: 0.7, gap: 0 }], [10.5, 'packer', 1, { a: 0 }], [13, 'hush'], [14, 'clear', 2],
+    [15, 'hauler', 1, { a: 0.7 }], [17, 'floater', 10, { a: -0.5, spread: 0.7, d: 30, y: 14, gap: 0.5 }], [20, 'hauler', 1, { a: -0.7 }], [22, 'rush', 10, { a: 0 }],
   ] },
   { name: 'Everything must go', list: [
-    [0.6, 'hauler', 1, { a: -0.75 }], [3.6, 'hauler', 1, { a: 0 }], [6.6, 'hauler', 1, { a: 0.75 }], [7, 'rush', 9, { a: -0.2 }], [11, 'packer', 1, { a: 0 }], [12, 'brute', 2, { a: 0.4, spread: 0.5 }], [16, 'glider', 2, { a: -0.3, spread: 0.8, gap: 2 }], [20, 'clear', 5],
-    [21, 'hush'], [24, 'bomb', 3, { a: 0, spread: 1.4, gap: 5 }], [25, 'rush', 12, { a: -0.5, form: 'row' }], [26, 'rush', 12, { a: 0.5, form: 'row' }], [29, 'hauler', 2, { a: 0, spread: 1, gap: 12 }], [32, 'packer', 1, { a: 0 }], [33, 'rush', 10, { a: 0.7 }], [34, 'rush', 10, { a: 0 }], [35, 'rush', 10, { a: -0.7 }],
+    [0.6, 'hauler', 1, { a: -0.75 }], [3.6, 'hauler', 1, { a: 0 }], [6.6, 'hauler', 1, { a: 0.75 }], [7, 'rush', 9, { a: -0.2 }], [11, 'packer', 1, { a: 0 }], [12, 'brute', 2, { a: 0.4, spread: 0.5 }], [14, 'rush', 10, { a: -0.6 }], [16, 'glider', 2, { a: -0.3, spread: 0.8, gap: 2 }], [18, 'packer', 1, { a: 0.6 }], [20, 'clear', 5],
+    [21, 'hush'], [24, 'bomb', 4, { a: 0, spread: 1.5, gap: 6 }], [25, 'rush', 12, { a: -0.5, form: 'row' }], [26, 'rush', 12, { a: 0.5, form: 'row' }], [29, 'hauler', 2, { a: 0, spread: 1, gap: 12 }], [31, 'brute', 3, { a: 0, spread: 1.2 }], [32, 'packer', 2, { a: 0, spread: 1.2 }], [34, 'rush', 10, { a: 0.6 }], [36, 'rush', 10, { a: -0.6 }],
   ] },
 ];

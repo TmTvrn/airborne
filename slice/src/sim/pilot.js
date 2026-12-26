@@ -8,8 +8,8 @@ import { SIP } from './longshot.js';
 
 export const SKILL = {
   ace: { react: 0.13, error: 5, hand: 15, forget: 0, plan: 0.12 },
-  human: { react: 0.28, error: 24, hand: 7, forget: 1 / 8, plan: 0.42 },
-  clumsy: { react: 0.5, error: 48, hand: 6, forget: 1 / 8, plan: 0.5 },
+  human: { react: 0.28, error: 24, hand: 6.5, forget: 1 / 8, plan: 0.85 },
+  clumsy: { react: 0.5, error: 48, hand: 6, forget: 1 / 8, plan: 0.85 },
 };
 const small = (e) => !!KIND[e.kind].small, flies = (e) => !!KIND[e.kind].fly, heavy = (e) => KIND[e.kind].size > 2 && !flies(e);
 const VACUUM = 18, RISK = 0.45; // up to here small ones are worth breathing in · how much warning must be left to finish something else
@@ -69,12 +69,13 @@ export function makePilot({ skill = 'ace', seed = 5, without = null } = {}) {
     const over = !plan || plan.at.dead || (plan.at.pull && plan.verb !== 'vacuum');
     const busy = plan && !over && ((plan.verb === 'goop' && n.charge > 0) || (plan.verb === 'longshot' && n.focus > 0));
     hold -= dt;
+    if (think > 0.35 && (foes.some((e) => e.s === 'dive' && e !== plan?.at) || throws.some((x) => x.p.x < 24 && x !== plan?.at))) think = 0.35; // what comes flying gets a look sooner
     if ((think <= 0 && !busy) || over) {
       const before = plan;
       const next = choose(w, foes, throws);
       // Goop already in the nose has to go somewhere, so it goes to the nearest thing on the ground.
       if (n.charge > 0 && next?.verb !== 'goop') { const e = foes.filter((o) => !flies(o)).sort((a, b) => a.d - b.d)[0]; plan = e ? { verb: 'goop', at: e, charge: 0.12 } : next; } else plan = next;
-      think = me.plan; if (plan && (plan.at !== before?.at || plan.verb !== before?.verb)) hold = plan.verb === before?.verb && plan.verb === 'vacuum' ? 0 : me.react; // looking at something else takes a moment
+      think = me.plan; if (plan && (plan.at !== before?.at || plan.verb !== before?.verb)) hold = plan.verb === before?.verb && plan.verb === 'vacuum' ? 0 : me.react * 0.6; // looking at something else takes a moment
     }
     input.acid = input.suck = input.focus = false;
     if (!plan) { input.goop = false; const lane = w.foes.find((e) => e.s === 'warn' && e.wind > 0.3), at = V(cos(lane?.a ?? 0) * 40, lane ? 14 : 5, sin(lane?.a ?? 0) * 40).project(camera), k = 1 - exp(-dt * 4); input.x += (at.x - input.x) * k; input.y += (at.y - input.y) * k; return; }

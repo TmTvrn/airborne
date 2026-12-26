@@ -21,7 +21,7 @@ export const PARADE = [
   { name: 'The very end of the parade', list: [
     [0.5, 'hush'], [2.5, 'piper', 2, { a: 0, spread: 0.8 }], [3.5, 'brute', 3, { a: 0, spread: 1.2, gap: 0 }], [4, 'packer', 1, { a: 0 }], [11, 'rush', 14, { a: 0.6 }], [14, 'glider', 3, { a: 0, spread: 1.6, gap: 1.2 }], [20, 'clear', 5],
     [21, 'hauler', 2, { a: 0, spread: 1.2, gap: 12 }], [23, 'roof', 2, { a: 0, spread: 1 }], [29, 'rush', 15, { a: 0, form: 'row' }], [33, 'clear', 5],
-    [34, 'brute', 3, { a: 0, spread: 1.3, gap: 0 }], [34.5, 'packer', 2, { a: 0, spread: 1 }], [35, 'piper', 1, { a: 0 }], [37, 'bomb', 2, { a: 0, spread: 1, gap: 7 }], [44, 'digger', 2, { a: 0, spread: 1.4 }],
+    [34, 'brute', 3, { a: 0, spread: 1.3, gap: 0 }], [34.5, 'packer', 1, { a: 0 }], [35, 'piper', 1, { a: 0 }], [37, 'bomb', 2, { a: 0, spread: 1, gap: 7 }], [44, 'digger', 2, { a: 0, spread: 1.4 }],
   ] },
 ];
 
@@ -37,7 +37,7 @@ export const KITCHEN = [
   { name: 'Sorbet', menu: card('Between', 'Silence, with one flute', 'Breathe. Aim. Breathe'), list: [
     [0.5, 'hush'], [3, 'piper', 2, { a: 0, spread: 1.7 }], [9, 'clear', 2], [10, 'hauler', 2, { a: 0, spread: 1.2, gap: 10 }], [11, 'rush', 12, { a: 0, form: 'row' }] ] },
   { name: 'Roots', menu: card('Fourth', 'Diggers in their own soil', 'Goop from above'), list: [
-    [0.6, 'digger', 5, { a: 0, spread: 1.7, gap: 1 }], [5, 'rush', 14, { a: 0, form: 'row' }], [9, 'digger', 3, { a: 0, spread: 1.2 }], [12, 'netter', 1, { a: 0.2 }], [14, 'glider', 2, { a: 0, spread: 1.5, gap: 1.4 }] ] },
+    [0.6, 'digger', 5, { a: 0, spread: 1.7, gap: 1 }], [5, 'rush', 14, { a: 0, form: 'row' }], [9, 'digger', 3, { a: 0, spread: 1.2 }], [11, 'rush', 13, { a: -0.5 }], [12, 'netter', 1, { a: 0.2 }], [13, 'brute', 2, { a: 0.3, spread: 0.6 }], [14, 'glider', 2, { a: 0, spread: 1.5, gap: 1.4 }] ] },
   { name: 'The roast', menu: card('Fifth', 'Brutes in a packer crust, with music', 'Start at the back'), list: [
     [0.6, 'brute', 4, { a: 0, spread: 1.4, gap: 0 }], [1, 'packer', 3, { a: 0, spread: 1.1 }], [2, 'piper', 1, { a: 0 }], [10, 'hauler', 2, { a: 0, spread: 1.5, gap: 8 }], [13, 'rush', 14, { a: -0.5 }] ] },
   { name: 'Dessert', menu: card('Last', 'Everything that was left', 'You asked for it'), list: [

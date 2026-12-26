@@ -48,7 +48,7 @@ export function makeScript(g) {
   function script(dt) {
     wind(dt);
     if (w.rest > 0) { w.rest -= dt; if (w.rest <= 0) { w.act++; open(); save(); } return; }
-    w.actT += dt; const { list } = acts[w.act], due = () => list[w.next];
+    w.actT += dt * g.mode.pace; const { list } = acts[w.act], due = () => list[w.next];
     while (due() && w.actT >= due()[0]) {
       const [at, what, n, o] = due();
       if (what === 'clear' && w.foes.length > (n ?? 0)) { w.actT = at; return; }
