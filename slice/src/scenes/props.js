@@ -59,7 +59,7 @@ export const PROPS = {
   /** Five times round the intruder, in its own coordinates. */
   bonds(m) {
     const b = m.joint('bonds'); [1.7, 2.35, 3.1, 3.75, 4.4].forEach((y, k) => m.rod(b, k % 2 ? 0xe9c88e : 0xd4ac6c, Array.from({ length: 33 }, (_, i) => {
-      const a = (i * tau) / 32, c = cos(a), d = sin(a), n = (Math.abs(c) ** 4 + Math.abs(d) ** 4) ** -0.25; return [-7.6 + 8.1 * c * n, y + 0.35 * cos(a * 2 + k) - 0.3 * c, (7 - 0.25 * k) * d * n];
+      const a = Math.PI + (i * tau) / 32, c = cos(a), d = sin(a), n = (Math.abs(c) ** 4 + Math.abs(d) ** 4) ** -0.25; return [-7.6 + 8.1 * c * n, y + 0.35 * cos(a * 2 + k) - 0.3 * c, (7 - 0.25 * k) * d * n];
     }), 0.24, 0.24, CORD, 64, 7));
   },
   /** Tied round a nose, with a bow so that it looks nice. */

@@ -46,7 +46,7 @@ const parcel = {
     // They follow a sound in the sky with their arms out, three steps left, three steps right.
     const sway = 2.2 * sin(t * 4.2), hit = t >= 2.75, box = s.prop('parcel'), away = 7 * span(t, 4.3, 5.7), lift = span(t, 3.75, 4.0);
     ['a', 'b', 'c'].forEach((n, i) => {
-      const z = (i - 1) * 2.7, waiting = all(head(0.25 * sin(t * 4.2), -0.75), hands(0.72, 0.35), mouth(0.4));
+      const z = (i - 1) * 2.7, waiting = all(head(0.25 * sin(t * 4.2), -0.75), hands(0.72, -0.35), mouth(0.4));
       if (i === 1 && hit) { // still there, underneath
         s.who(n).at(37.6, away, away ? -1.1 : 0, { d: -t * 9, size: 0.86 }, (p) => p.crest.scale.setScalar(0.01));
         if (away) s.who(n).e.v.set(0, 0, 4); s.who(n).seen = lift > 0; return;

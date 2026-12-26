@@ -12,8 +12,8 @@ export const thud = (t, at, deep = 0.35) => (t < at ? 0 : deep * Math.exp(-(t - 
 export const hump = (t, a, b) => sin(Math.PI * clamp((t - a) / (b - a)));
 
 export const all = (...moves) => (p, root, t) => { for (const move of moves) move?.(p, root, t); };
-/** Both hands of a small one: `up` 0 hanging, 0.5 straight ahead, 1 overhead, `out` to the sides. */
-export const hands = (up, out = 0.2, only) => (p) => { for (const s of only ? [only] : sides) { p['arm' + s]?.rotation.set(-s * out, 0, -2.95 * up); p['elbow' + s]?.rotation.set(0, 0, -0.1); } };
+/** Both hands of a small one: `up` 0 hanging, 0.5 straight ahead, 1 overhead, `out` to the sides, less than nothing crosses them. */
+export const hands = (up, out = 0.2, only) => (p) => { for (const s of only ? [only] : sides) { p['arm' + s]?.rotation.set(s * out * (up > 0.5 ? 1 : -1), 0, -2.95 * up); p['elbow' + s]?.rotation.set(0, 0, -0.1); } };
 /** The head: to the right of the picture, down, and tilted. */
 export const head = (side = 0, down = 0, tilt = 0) => (p) => { const h = p.head; h.rotation.y += side; h.rotation.z += down; h.rotation.x += tilt; };
 export const lean = (down, side = 0, turn = 0) => (p) => { p.body.rotation.z += down; p.body.rotation.x += side; p.body.rotation.y += turn; };

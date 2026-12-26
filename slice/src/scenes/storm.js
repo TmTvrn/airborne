@@ -17,7 +17,7 @@ const music = {
     // First the knees, then the hips. The hands still hold the ears shut.
     [['a', -3.7], ['b', -0.8]].forEach(([n, z], i) => {
       const caught = span(t, 1.8, 2.3), wild = span(t, 2.9, 3.4), side = sin(beat / 2), me = s.who(n);
-      me.at(38, z + 0.35 * side * caught, 0.5 * side * wild, { y: step * caught * (0.4 + 0.6 * wild), d: -t * 6 * caught }, all(wild > 0.5 ? all(hands(0.75 + 0.22 * sin(beat / 2 + i), 0.75), mouth(0.7), eyes(1.25)) : all(hands(0.86, 0.95), (p) => { p.elbow1.rotation.set(-1.3, 0, 0); p['elbow-1'].rotation.set(1.3, 0, 0); }, eyes(caught ? 1.25 : 0.2)), head(0, caught && wild < 0.5 ? 0.65 : 0), lean(0, 0.22 * side * caught)));
+      me.at(38, z + 0.35 * side * caught, 0.5 * side * wild, { y: step * caught * (0.4 + 0.6 * wild), d: -t * 6 * caught }, all(wild > 0.5 ? all(hands(0.75 + 0.22 * sin(beat / 2 + i), 0.75), mouth(0.7), eyes(1.25)) : all(hands(0.86, -0.95), (p) => { p.elbow1.rotation.set(-1.3, 0, 0); p['elbow-1'].rotation.set(1.3, 0, 0); }, eyes(caught ? 1.25 : 0.2)), head(0, caught && wild < 0.5 ? 0.65 : 0), lean(0, 0.22 * side * caught)));
       if (caught) me.e.v.set(-4, 0, 0);
     });
     if (late) {
@@ -67,11 +67,11 @@ const kite = {
     const snap = 3.75, gone = t >= snap, u = line(t, snap, snap + 0.45), shift = gone ? 0 : 1.1 * sin(t * 3.3) * (1 + 0.3 * t);
     [['a', -3.4, -1], ['b', -6.1, -1], ['c', 3.4, 1], ['d', 6.1, 1]].forEach(([n, z, side], i) => {
       const down = u >= 1;
-      s.who(n).at(38, z + shift + side * 2.6 * u, gone && down ? 0 : side * 1.35, { y: 1.1 * hump(t, snap, snap + 0.45), s: gone && !down ? 'fall' : 'in', daze: down ? 1 : 0, d: -t * 5 }, gone ? press(thud(t, snap + 0.45)) : all(hands(0.5, 0.05), lean(-0.55 - 0.12 * sin(t * 6.6 + i)), mouth(0.4 + 0.4 * max(0, sin(t * 6.6))), eyes(0.6), tremble(0.03, 50)));
+      s.who(n).at(38, z + shift + side * 2.6 * u, gone && down ? 0 : -side * 1.35, { y: 1.1 * hump(t, snap, snap + 0.45), s: gone && !down ? 'fall' : 'in', daze: down ? 1 : 0, d: -t * 5 }, gone ? press(thud(t, snap + 0.45)) : all(hands(0.5, 0.05), lean(-0.55 - 0.12 * sin(t * 6.6 + i)), mouth(0.4 + 0.4 * max(0, sin(t * 6.6))), eyes(0.6), tremble(0.03, 50)));
     });
     // The captain stands on the rope, which is not a good place for a captain.
     const hop = gone ? 5.2 * hump(t, snap, 5.0) : 0, spin = gone ? 15 * line(t, snap, 5.0) : 0;
-    s.who('boss').at(37.8, gone ? 0 : shift * 0.5, t > 5 ? 0 : spin, { y: (gone ? 0 : 1.45) + hop, s: gone && t < 5 ? 'fall' : 'in', daze: t > 5 ? 1 : 0 }, gone ? press(thud(t, 5.0)) : all(hands(0.55, 1.3), (p) => { p.arm1.rotation.y = 0.5 * sin(t * 6); }, head(t < 1.7 ? 0.8 * Math.sign(sin(t * 3.3)) : 0.5 * sin(t * 8), 0.05), mouth(0.5 + 0.5 * sin(t * 13)), lean(0, 0.18 * sin(t * 6.6))));
+    s.who('boss').at(37.8, gone ? 0 : shift * 0.5, t > 5 ? 0 : spin, { y: (gone ? 0 : 1.45) + hop, s: gone && t < 5 ? 'fall' : 'in', daze: t > 5 ? 1 : 0 }, gone ? press(thud(t, 5.0)) : all(hands(0.2, 1.3 + 0.2 * sin(t * 6.6)), (p) => { p.arm1.rotation.y = 0.5 * sin(t * 6); }, head(t < 1.7 ? 0.8 * Math.sign(sin(t * 3.3)) : 0.5 * sin(t * 8), 0.05), mouth(0.5 + 0.5 * sin(t * 13)), lean(0, 0.18 * sin(t * 6.6))));
     if (!gone) s.prop('rope:1').between(s.V(37.3, 1.95, -7.4 + shift), s.V(37.3, 1.75, shift * 0.5), 1.1).root.updateMatrix();
     if (!gone) s.prop('rope:2').between(s.V(37.3, 1.75, shift * 0.5), s.V(37.3, 1.95, 7.4 + shift), 1.1);
     else if (u < 1) for (const k of [1, 2]) { const side = k === 1 ? -1 : 1; s.prop(`rope:${k}`).between(s.V(37.3, 2 - u, side * (5 + 3 * u)), s.V(37.3, 2.4 + 2.5 * hump(u, 0, 1), side * (1 + 4 * u)), 1.1); }
@@ -86,7 +86,7 @@ const entrance = {
   shots: [
     { at: 0, eye: [10, 3, -5], to: [52, 20, 4], toTo: [46, 13, 0], fov: 54, open: 0.4 },
     { at: 2.2, eye: [18, 6, 0], eyeTo: [20, 7.4, 0], to: [40, 9.4, 0], fov: 46, open: 0.8 },
-    { at: 4.15, eye: [14, 7, -3], to: [44, 10, 2], fov: 50, open: 0.5 },
+    { at: 4.15, eye: [14, 7, -3], to: [44, 10, 2], fov: 41, open: 0.5 },
   ],
   act(s, t) {
     // A corkscrew out of the sky that ends in front of the lens.
@@ -129,9 +129,9 @@ const lost = {
   ],
   act(s, t) {
     const lift = 9.5 * line(t, 4.1, 5.8) ** 1.6, jerk = t > 3.7 && t < 4.1 ? 0.5 * abs(sin((t - 3.7) * 16)) : 0, y = lift + jerk, swing = 0.12 * sin(t * 4) * line(t, 4.1, 4.5);
-    s.hero.at(43, 0, 0, { y, roll: swing }).act({ tip: [6, 3, t > 2.1 && t < 3.6 ? 4 : -3.8], bend: [5, 5.2, t > 2.1 && t < 3.6 ? 1.3 : -1.2], laugh: 0, guilt: 0.35, lids: t > 3.0 && t < 3.15 ? 1 : 0.4, eyes: t < 2.1 ? [0.2, 0] : [0, t < 3.0 ? 0.42 : 0], look: [0, 0], also: (p) => { p.ears.forEach((x) => { x.rotation.z -= 0.3; }); p.crests.forEach((x) => { x.rotation.z += 0.9; }); } });
+    s.hero.at(43, 0, 0, { y, roll: swing }).act({ tip: [6, 3, t > 2.1 && t < 3.6 ? 4 : -3.8], bend: [5, 5.2, t > 2.1 && t < 3.6 ? 1.3 : -1.2], laugh: 0, guilt: 0.35, lids: t > 3.0 && t < 3.15 ? 1 : 0.25, eyes: t < 2.1 ? [0.2, 0] : [0, t < 3.0 ? 0.3 : 0], look: [0, 0], also: (p) => { p.ears.forEach((x) => { x.rotation.z -= 0.3; }); p.crests.forEach((x) => { x.rotation.z += 0.9; }); } });
     s.prop('bonds').at(43, y, 0, { yaw: Math.PI, roll: s.hero.root.rotation.x }); s.hero.tie(s.prop('bow:1'), 0.8);
-    s.prop('bow:2').at(43.2, y + 9.4, 0.4, { roll: 0.1 * sin(t * 5), size: 1.7 }); // for the looks
+    s.prop('bow:2').at(43.2, y + 10.3, 0.4, { roll: 0.1 * sin(t * 5), size: 1.7 }); // for the looks
     if (t < 2.1) s.who('n').at(41, 7 - 1.0 * t, 0.5, { y: 6.6 + 0.4 * sin(t * 5), s: 'tell', wind: 0.3 });
     s.who('h').at(43, 0, 0, { y: y + 13 + (t < 3.6 ? 20 : 0), wind: 0, fist: 0 }); if (t > 3.6) for (const k of [1, 2]) s.prop(`rope:${k}`).between(s.V(43, y + 8.6, k === 1 ? -4 : 4), s.V(43, y + 13.6, k === 1 ? -0.5 : 0.5), 1.3);
     [['a', -6.4, 37], ['b', 6.6, 37], ['c', 9.2, 38], ['boss', -9.4, 37.4]].forEach(([n, z, x], i) => s.who(n).at(x, z, t > 4.1 ? 0 : i % 3 ? -2.2 : 2.2, { y: t > 4.3 ? bob(t, 7 + i * 0.6, 0.6) : 0 }, all(head(0, t > 4.1 ? -0.7 : -0.3), t > 4.1 ? all(hands(0.95, 0.55 + 0.25 * sin(t * 13 + i)), mouth(0.6)) : hands(0.15, 0.7))));

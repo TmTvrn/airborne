@@ -23,7 +23,7 @@ export function makeIntruder(hero, group) {
       nose.aim.set(Math.cos(look[0]), look[1], Math.sin(look[0]));
       feel = { ...CALM }; for (const [k, v] of Object.entries(more)) if (k in CALM) feel[k] = v; else if (k in nose) nose[k] = v;
       Object.assign(w, { hurt, plug, rest }); w.belly.list = belly; w.belly.ready = belly.length >= 3; after = (p, t) => {
-        p.jaw.rotation.z += 0.12 - 0.5 * laugh; p.pupils.forEach((x) => { x.rotation.y -= eyes[0]; x.rotation.z += eyes[1]; });
+        p.jaw.rotation.z += 0.12 - 0.5 * laugh; p.pupils.forEach((x, i) => { x.rotation.y -= eyes[0]; x.rotation.z = Math.min(x.rotation.z + eyes[1], 0.36 - 0.8 * (lids === null ? 0 : [].concat(lids)[i] ?? lids)); }); // not through the lid
         if (lids !== null) p.lids.forEach((x, i) => { const shut = [].concat(lids)[i] ?? lids; x.rotation.z = 0.35 - 1.6 * shut; p.pupils[i].scale.x = shut > 0.8 ? 0.4 : 1; });
         also?.(p, t);
       }; return me;
