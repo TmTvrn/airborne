@@ -11,6 +11,8 @@ import { makeView } from './view.js';
 const canvas = document.querySelector('canvas'), ask = new URLSearchParams(location.search), still = ask.has('still');
 const root = document.querySelector('#screens');
 let game = null;
+// The letters travel inside the page, but unpacking them takes a moment. Nobody sees another typeface first.
+await Promise.all([...document.fonts].map((face) => face.load()));
 // The title first. Growing a forest takes a moment, and nobody should have to look at nothing meanwhile.
 if (!ask.has('level')) { curtain(root); document.body.classList.add('open'); await new Promise((seen) => requestAnimationFrame(() => setTimeout(seen))); }
 const settings = () => game.settings(), pad = makePad(), view = makeView(canvas);

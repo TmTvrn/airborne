@@ -64,15 +64,15 @@ export const shelf = {
 #ui .deed i { position:absolute; left:18%; right:18%; bottom:-.1em; height:.34em; border-radius:1em; background:linear-gradient(90deg,#f7cf94 var(--u),#1c0b1f 0); box-shadow:0 0 0 .1em #2a1526 }
 #ui .shelf .sums { top:8.4em; left:50%; width:52em; margin-left:-26em; grid-template-columns:1fr 1fr; gap:.62em 3em; justify-items:stretch; padding:1.9em 2.6em!important }
 #ui .shelf .sums p { display:flex; justify-content:space-between; align-items:baseline; gap:1em; padding-bottom:.42em; border-bottom:.07em dashed #c7935f66; font-size:1em; color:#f0d9ea }
-#ui .shelf .sums b { font:900 1.25em/1 Georgia,serif; color:var(--thread); white-space:nowrap; font-variant-numeric:tabular-nums }
+#ui .shelf .sums b { font:900 1.25em/1 var(--head); color:var(--thread); white-space:nowrap; font-variant-numeric:tabular-nums }
 #ui .shelf .pictures { top:8.4em; left:50%; width:52em; margin-left:-26em; display:flex; flex-wrap:wrap; justify-content:center; gap:1.1em 1.5em }
 #ui button.picture { min-width:0; width:15.4em; padding:.55em .55em .7em; font-size:1em; border-radius:.5em .7em .6em .5em; background:var(--weave),linear-gradient(#d08a58,#7a3f30); transform:rotate(-.6deg) }
 #ui button.picture:nth-child(2n) { transform:rotate(.7deg) }
 #ui button.picture::before { display:none }
 #ui .picture canvas { width:100%; display:block; border-radius:.25em; box-shadow:0 0 0 .13em #2a1526 }
-#ui .picture span { display:block; margin-top:.5em; font:italic 700 .9em/1.2 Georgia,serif; color:#fff0d2; text-shadow:0 .08em #34111c; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+#ui .picture span { display:block; margin-top:.5em; font:italic 600 .9em/1.2 var(--head); color:#fff0d2; text-shadow:0 .08em #34111c; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
 #ui .shelf .note { position:absolute; left:50%; bottom:1em; width:36em; margin-left:-18em; display:grid; grid-template-columns:1fr auto; gap:.2em 1em; align-items:baseline; padding:.7em 1.4em .8em }
-#ui .shelf .note h3 { margin:0; font:900 1.45em/1.1 Georgia,serif }
+#ui .shelf .note h3 { margin:0; font:900 1.45em/1.1 var(--head) }
 #ui .shelf .note b { grid-row:1; grid-column:2; color:var(--thread); font-size:.94em }
 #ui .shelf .note p { grid-column:1/-1; color:#f0d9ea; font-size:.98em }
 #ui .shelf footer { left:auto; right:1.8em; bottom:1.3em; flex-direction:column; gap:.35em; align-items:flex-end }`,

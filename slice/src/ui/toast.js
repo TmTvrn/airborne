@@ -10,7 +10,7 @@ export const toastStyle = `
 #ui .toast .leaf { width:2.4em }
 #ui .toast div { display:grid; gap:.16em }
 #ui .toast small { font-size:.8em; color:var(--thread) }
-#ui .toast b { font:900 1.2em/1.08 Georgia,serif; color:#ffe9c0 }
+#ui .toast b { font:900 1.2em/1.08 var(--head); color:#ffe9c0 }
 #ui .toast span { font-size:.88em; font-weight:600; color:#f0d9ea }
 @keyframes pop { from { transform:translateY(1.4em) scale(.85) } }`;
 

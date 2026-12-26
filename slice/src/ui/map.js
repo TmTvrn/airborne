@@ -31,7 +31,7 @@ export const map = {
 #ui .map .stop { position:absolute; width:300px; height:330px; margin:-330px 0 0 -150px; padding:0; min-width:0; background:none; box-shadow:none; border-radius:40px; outline:none; transform:none; filter:none }
 #ui .map .stop::before, #ui .map .stop::after { display:none }
 #ui .map .tag { position:absolute; left:50%; top:100%; transform:translateX(-50%) rotate(-1.5deg); transform-origin:50% -20px; display:flex; align-items:center; gap:10px; padding:7px 16px 7px 13px; white-space:nowrap;
-  font:900 27px/1 Georgia,serif; color:#f7e6c4; border-radius:14px 18px 15px 19px; background:var(--weave),linear-gradient(#7d4a35,#4a2529); box-shadow:0 0 0 3px #2a1526,0 7px 12px #0d0414aa,inset 0 2px 1px #d59a68; text-shadow:0 2px #2a1526; transition:transform .18s }
+  font:900 27px/1 var(--head); color:#f7e6c4; border-radius:14px 18px 15px 19px; background:var(--weave),linear-gradient(#7d4a35,#4a2529); box-shadow:0 0 0 3px #2a1526,0 7px 12px #0d0414aa,inset 0 2px 1px #d59a68; text-shadow:0 2px #2a1526; transition:transform .18s }
 #ui .map .tag::before { content:''; position:absolute; left:18%; right:18%; bottom:100%; height:22px; border:solid #2a1526; border-width:0 4px }
 #ui .map .stop:nth-child(2n) .tag { transform:translateX(-50%) rotate(1.8deg) }
 #ui .map .tag .leaf { width:23px }
@@ -44,13 +44,13 @@ export const map = {
 #ui .map .where { text-shadow:0 .08em .5em #1a0826,0 .06em #34111c }
 #ui .map .where h2 { font-size:2.15em }
 #ui .map .where p { margin-top:.25em; font-size:1em; color:#f0d9ea }
-#ui .purse { position:relative; display:flex; gap:1.4em; font:900 1.25em/1 Georgia,serif }
+#ui .purse { position:relative; display:flex; gap:1.4em; font:900 1.25em/1 var(--head) }
 #ui .count { display:flex; align-items:center; gap:.42em }
 #ui .count svg { width:1.3em; height:1.3em }
 #ui .map .pick { position:absolute; right:2.4em; bottom:3.5em; width:26em; padding:.75em 1.4em .9em; display:grid; grid-template-columns:1fr auto; gap:.3em .8em; align-items:baseline }
-#ui .map .pick h3 { margin:0; font:900 1.6em/1.05 Georgia,serif; letter-spacing:-.02em }
+#ui .map .pick h3 { margin:0; font:900 1.6em/1.05 var(--head); letter-spacing:-.02em }
 #ui .map .order { font-size:.82em; color:var(--thread) }
-#ui .map .line { grid-column:1/-1; font:italic 600 1em/1.3 Georgia,serif; color:#f0d9ea }
+#ui .map .line { grid-column:1/-1; font:italic 600 1em/1.3 var(--head); color:#f0d9ea }
 #ui .map nav { position:absolute; right:2.4em; top:5.2em; display:grid; gap:.5em; justify-items:end }
 #ui .map nav button { font-size:.86em; min-width:11.4em; padding-block:.5em }
 #ui .map nav .tempting::after { content:''; position:absolute; right:-.3em; top:-.3em; width:.95em; height:.95em; border-radius:50%; background:radial-gradient(circle at 35% 30%,#fff0c4,#f0b25c 55%,#c4703a); box-shadow:0 0 0 .14em #2a1526; animation:tempt 1.2s ease-in-out infinite alternate }

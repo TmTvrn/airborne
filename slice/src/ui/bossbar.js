@@ -10,7 +10,7 @@ export const bossStyle = `
 #hud .boss canvas { width:4.2em; height:4.2em; border-radius:50%; background:radial-gradient(#8a5a92,#35193f); box-shadow:0 0 0 .13em #2a1526,0 0 0 .24em #e1b679,0 .3em .7em #12061a }
 #hud .boss.hit canvas { animation:flinch .22s ease-out }
 #hud .boss > div { display:grid; grid-template-columns:1fr auto; gap:.36em .8em; align-items:baseline }
-#hud .boss .name { font:900 1.42em/1 Georgia,serif; color:#ffe9c0; text-shadow:0 .07em 0 #4a1c2c,0 0 .5em #1b0822; white-space:nowrap }
+#hud .boss .name { font:900 1.42em/1 var(--head); color:#ffe9c0; text-shadow:0 .07em 0 #4a1c2c,0 0 .5em #1b0822; white-space:nowrap }
 #hud .boss .round { font-size:.9em; color:var(--thread); white-space:nowrap }
 #hud .pieces { grid-column:1/-1; display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:.4em }
 #hud .pieces .track { width:auto; height:1em; border-width:.12em }

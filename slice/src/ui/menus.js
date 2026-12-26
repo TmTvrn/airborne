@@ -15,7 +15,7 @@ export const title = {
 #ui .title .row { display:flex; gap:.7em }
 #ui .title .row button { min-width:0; font-size:.98em; padding:.62em 1.25em }
 #ui .title .main { line-height:1.05 }
-#ui .title .main small { display:block; margin-top:.3em; font:700 .5em/1.2 'Trebuchet MS',sans-serif; text-shadow:none }
+#ui .title .main small { display:block; margin-top:.3em; font:700 .5em/1.2 var(--text); text-shadow:none }
 #ui .title.under .menu { visibility:hidden }`,
   make(el, { state }) {
     let ready = false;
@@ -91,9 +91,9 @@ export const settings = {
 #ui .settings .menu { gap:1.1em; padding:1.6em 2.4em 1.7em!important }
 #ui .two { display:grid; grid-template-columns:21em 21em; gap:2.6em }
 #ui .list { display:grid; gap:.34em; align-content:start }
-#ui .list h3 { margin:.65em 0 .1em; font:900 1.06em/1 Georgia,serif; color:var(--thread) }
+#ui .list h3 { margin:.65em 0 .1em; font:900 1.06em/1 var(--head); color:var(--thread) }
 #ui .list h3:first-child { margin-top:0 }
-#ui button.set { display:flex; justify-content:space-between; align-items:center; gap:1em; width:100%; min-width:0; padding:.5em .8em; font:700 .94em/1.2 'Trebuchet MS',sans-serif; color:var(--bone); background:#1c0b1f73; box-shadow:none; border-radius:.75em .9em .7em .85em; text-shadow:none; transform:none }
+#ui button.set { display:flex; justify-content:space-between; align-items:center; gap:1em; width:100%; min-width:0; padding:.5em .8em; font:700 .94em/1.2 var(--text); color:var(--bone); background:#1c0b1f73; box-shadow:none; border-radius:.75em .9em .7em .85em; text-shadow:none; transform:none }
 #ui button.set::before, #ui button.key::before { display:none }
 #ui button.set:focus { background:linear-gradient(#ffedb8,#efb36c); color:#231329; outline:none }
 #ui .set > span:first-child { white-space:nowrap }
@@ -106,7 +106,7 @@ export const settings = {
 #ui .set.plain { justify-content:center; margin-top:.3em }
 #ui .binds { display:grid; gap:.3em }
 #ui .binds p { display:grid; grid-template-columns:1fr 6.9em 6.9em; gap:.45em; align-items:center; font-size:.94em; padding-left:.8em }
-#ui button.key { min-width:0; padding:.42em .3em; font:700 .92em/1.1 'Trebuchet MS',sans-serif; color:var(--bone); background:linear-gradient(#5c3a63,#35193f); border-radius:.6em; box-shadow:0 .14em #1c0923,inset 0 .06em .08em #b07784; text-shadow:none; min-height:2em }
+#ui button.key { min-width:0; padding:.42em .3em; font:700 .92em/1.1 var(--text); color:var(--bone); background:linear-gradient(#5c3a63,#35193f); border-radius:.6em; box-shadow:0 .14em #1c0923,inset 0 .06em .08em #b07784; text-shadow:none; min-height:2em }
 #ui button.key:focus { outline:.13em solid var(--bone); outline-offset:.1em }
 #ui button.key.wait { background:linear-gradient(#ffedb8,#efb36c); color:#231329 }`,
 

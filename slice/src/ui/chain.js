@@ -19,12 +19,12 @@ export const chainStyle = `
 #hud .chain::before { content:''; position:absolute; z-index:-1; inset:-1.4em -2em -1.4em -3em; background:radial-gradient(closest-side at 60% 50%,#1b0822c0,#1b082277 55%,#1b082200) }
 #hud .chain[data-stage="2"] { --hot:#ffc04a } #hud .chain[data-stage="3"] { --hot:#ff9a4a } #hud .chain[data-stage="4"] { --hot:#ff7a6a } #hud .chain[data-stage="5"] { --hot:#d9fa94 }
 #hud .word { min-height:1.3em; white-space:nowrap }
-#hud .word b { display:inline-block; font:900 1.3em/1 Georgia,serif; color:var(--hot); transform-origin:100% 60%; text-shadow:0 .06em 0 #4a1c2c,0 0 .5em #1b0822 }
+#hud .word b { display:inline-block; font:900 1.3em/1 var(--head); color:var(--hot); transform-origin:100% 60%; text-shadow:0 .06em 0 #4a1c2c,0 0 .5em #1b0822 }
 #hud .chain[data-stage="1"] .word b { font-size:1.45em } #hud .chain[data-stage="2"] .word b { font-size:1.65em } #hud .chain[data-stage="3"] .word b { font-size:1.85em } #hud .chain[data-stage="4"] .word b { font-size:2em } #hud .chain[data-stage="5"] .word b { font-size:2.15em }
 #hud .chain[data-stage="4"] .word b, #hud .chain[data-stage="5"] .word b { animation:swagger .5s ease-in-out infinite alternate }
 #hud .chain.grow .word b { animation:leap .42s ease-out }
 #hud .much { display:flex; align-items:baseline; gap:.5em; white-space:nowrap }
-#hud .much b { font:900 1.5em/1 Georgia,serif; color:#ffe9c0; transform-origin:100% 60%; display:inline-block; font-variant-numeric:tabular-nums }
+#hud .much b { font:900 1.5em/1 var(--head); color:#ffe9c0; transform-origin:100% 60%; display:inline-block; font-variant-numeric:tabular-nums }
 #hud .much span { font-size:.88em; color:#f3dcee }
 #hud .chain.up .much b { animation:thump .22s ease-out }
 #hud .signs { display:flex; gap:.24em }
@@ -38,7 +38,7 @@ export const chainStyle = `
 #hud .chain.torn .much, #hud .chain.torn .signs, #hud .chain.torn .time, #hud .chain.spent .signs, #hud .chain.spent .time { visibility:hidden }
 #hud .chain.torn .word b { color:#ff8a7a; animation:none; position:relative; clip-path:polygon(0 0,52% 0,44% 40%,55% 62%,47% 100%,0 100%) }
 #hud .chain.torn .word { position:relative; animation:tearLeft .8s ease-in both }
-#hud .chain.torn .word::after { content:attr(data-word); position:absolute; right:0; top:0; font:inherit; font:900 var(--size,1.3em)/1 Georgia,serif; color:#ff8a7a; clip-path:polygon(52% 0,100% 0,100% 100%,47% 100%,55% 62%,44% 40%); animation:tearRight .8s ease-in both }
+#hud .chain.torn .word::after { content:attr(data-word); position:absolute; right:0; top:0; font:inherit; font:900 var(--size,1.3em)/1 var(--head); color:#ff8a7a; clip-path:polygon(52% 0,100% 0,100% 100%,47% 100%,55% 62%,44% 40%); animation:tearRight .8s ease-in both }
 #hud .chain.spent { animation:letgo 1.3s ease-in both }
 @keyframes thump { 30% { transform:scale(1.25) rotate(-3deg) } }
 @keyframes leap { 30% { transform:scale(1.5) rotate(-6deg); color:#fff } }

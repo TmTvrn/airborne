@@ -27,13 +27,13 @@ export const result = {
 #ui .results { background:radial-gradient(ellipse at 50% 45%,#210e29c9,#210e2966 75%) }
 #ui .results .menu { width:33em; grid-template-columns:minmax(0,1fr); gap:.72em; justify-items:center; padding:1.4em 2.2em 1.6em!important; margin-top:2.6em }
 #ui .ribbon { width:9.4em; margin:-4.6em 0 -.8em; filter:drop-shadow(0 .18em .15em #190e20aa) }
-#ui .results .remark { font:italic 600 1.08em/1.32 Georgia,serif; color:#f7dcea; text-align:center; max-width:25em }
+#ui .results .remark { font:italic 600 1.08em/1.32 var(--head); color:#f7dcea; text-align:center; max-width:25em }
 #ui .results .total { position:relative; display:grid; justify-items:center; line-height:1 }
-#ui .results .score { font:900 3.5em/1.05 Georgia,serif; color:#ffe2a4; text-shadow:0 .05em #6b2c2c; font-variant-numeric:tabular-nums }
-#ui .results .new { position:absolute; left:100%; top:52%; white-space:nowrap; margin-left:.7em; padding:.28em .7em; border-radius:.9em 1.1em .8em 1em; font:900 .82em/1 Georgia,serif; color:#231329; background:linear-gradient(#ffedb8,#efb36c); transform:rotate(-7deg) scale(0); transition:transform .3s cubic-bezier(.3,1.7,.5,1) }
+#ui .results .score { font:900 3.5em/1.05 var(--head); color:#ffe2a4; text-shadow:0 .05em #6b2c2c; font-variant-numeric:tabular-nums }
+#ui .results .new { position:absolute; left:100%; top:52%; white-space:nowrap; margin-left:.7em; padding:.28em .7em; border-radius:.9em 1.1em .8em 1em; font:900 .82em/1 var(--head); color:#231329; background:linear-gradient(#ffedb8,#efb36c); transform:rotate(-7deg) scale(0); transition:transform .3s cubic-bezier(.3,1.7,.5,1) }
 #ui .results .new.on { transform:rotate(-7deg) scale(1) }
 #ui .sum { display:flex; gap:1.9em; text-align:center; font-size:.86em; color:#e5c5dd }
-#ui .sum b { display:block; font:900 1.75em/1.25 Georgia,serif; color:var(--thread); font-variant-numeric:tabular-nums }
+#ui .sum b { display:block; font:900 1.75em/1.25 var(--head); color:var(--thread); font-variant-numeric:tabular-nums }
 #ui .sum em { font-style:normal; display:flex; gap:.3em; align-items:center }
 #ui .sum .crumb { width:1em }
 #ui .results .goals { width:100% }
@@ -97,11 +97,11 @@ export const offer = {
 #ui .offer .three { display:grid; grid-template-columns:repeat(3,14em); gap:1.1em }
 #ui .offer .three button { min-width:0; padding:.9em 1em 1.2em; display:grid; justify-items:center; gap:.4em; font-size:1em; color:var(--bone); background:linear-gradient(#46265a,#2b1434); align-content:start }
 #ui .offer .three img { width:6.6em }
-#ui .offer .three b { font:900 1.25em/1.1 Georgia,serif; color:var(--thread) }
+#ui .offer .three b { font:900 1.25em/1.1 var(--head); color:var(--thread) }
 #ui .offer .kit:empty { display:none }
 #ui .offer .kit { display:flex; align-items:center; gap:.3em; font-size:.9em; color:#e5c5dd; min-height:2.6em }
 #ui .offer .kit img { height:2.6em }
-#ui .offer .three small { font:600 .92em/1.3 'Trebuchet MS',sans-serif }`,
+#ui .offer .three small { font:600 .92em/1.3 var(--text) }`,
   make(el, { go }) {
     return {
       enter({ list, kit }) {

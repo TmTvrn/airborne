@@ -25,19 +25,19 @@ export const card = {
 #ui .card .menu { width:27.5em; grid-template-columns:minmax(0,1fr); justify-items:stretch; gap:.62em; padding:1.35em 2.1em 1.3em!important }
 #ui .card h2 { font-size:2.1em; line-height:1.02; margin-top:-.3em }
 #ui .card .order, #ui .label { font-size:.8em; color:var(--thread) }
-#ui .card .line { font:italic 600 1.02em/1.3 Georgia,serif; color:#f0d9ea }
+#ui .card .line { font:italic 600 1.02em/1.3 var(--head); color:#f0d9ea }
 #ui .goals { list-style:none; margin:0; padding:.6em .9em; display:grid; gap:.42em; border-radius:1em; background:#1c0b1f8c; box-shadow:inset 0 .12em .3em #12061a }
 #ui .goals li { display:grid; grid-template-columns:1.7em 1fr; gap:.6em; align-items:center; font-size:.94em }
 #ui .goals .leaf { width:1.55em }
 #ui .best { font-size:.9em; color:#e5c5dd; display:flex; gap:.6em; align-items:center }
-#ui .best b { color:var(--bone); font:900 1.25em/1 Georgia,serif }
+#ui .best b { color:var(--bone); font:900 1.25em/1 var(--head) }
 #ui .best .crown { width:1.5em }
 #ui .field { display:grid; gap:.4em }
 #ui .modes { display:grid; grid-template-columns:1fr 1fr 1.15fr; gap:.45em }
 #ui button.chip { min-width:0; padding:.5em .6em; font-size:.95em; border-radius:1em 1.2em .9em 1.1em }
 #ui .mood { font-size:.82em; color:#e5c5dd; min-height:1.2em }
 #ui .bib { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:.45em }
-#ui button.pocket { min-width:0; height:3.7em; padding:.2em .5em .2em .3em; display:flex; align-items:center; gap:.35em; font:700 .9em/1.12 'Trebuchet MS',sans-serif; text-align:left; color:var(--bone); background:#1c0b1f8c; box-shadow:inset 0 .12em .3em #12061a; border-radius:.9em 1.1em .8em 1em; text-shadow:none }
+#ui button.pocket { min-width:0; height:3.7em; padding:.2em .5em .2em .3em; display:flex; align-items:center; gap:.35em; font:700 .9em/1.12 var(--text); text-align:left; color:var(--bone); background:#1c0b1f8c; box-shadow:inset 0 .12em .3em #12061a; border-radius:.9em 1.1em .8em 1em; text-shadow:none }
 #ui button.pocket::before { opacity:.3 }
 #ui button.pocket img { height:3.2em }
 #ui button.pocket.none { justify-content:center; text-align:center; color:#d3b3cb; font-weight:600 }

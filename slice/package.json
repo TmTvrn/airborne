@@ -7,6 +7,13 @@
     "test": "node --test test/*.test.mjs",
     "check": "npm test && npm run build && node look.cjs smoke"
   },
-  "dependencies": { "three": "0.170.0" },
-  "devDependencies": { "esbuild": "^0.28.2" }
+  "dependencies": {
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "@fontsource-variable/fraunces": "^6.0.0",
+    "@fontsource-variable/nunito": "^6.0.0",
+    "esbuild": "^0.28.2",
+    "subset-font": "^2.10.0"
+  }
 }

@@ -9,7 +9,7 @@ export const style = `
           repeating-linear-gradient(-54deg,#17081c12 0 1px,transparent 1px 3px);
   --felt:var(--weave),linear-gradient(165deg,#593154,#351932 62%,#241525);
   position:fixed; inset:0; pointer-events:none; color:var(--bone);
-  font:bold min(2.6vh,1.73vw)/1.2 'Trebuchet MS',sans-serif;
+  font:bold min(2.6vh,1.73vw)/1.2 var(--text);
 }
 #ui * { box-sizing:border-box }
 #ui h1, #ui p, #ui h2 { margin:0 }
@@ -21,7 +21,7 @@ export const style = `
 #ui .title .menu { position:absolute; left:3%; width:42%; gap:1.5em }
 #ui h1 { width:100%; filter:drop-shadow(0 .25em .35em #130617); transform:rotate(-4deg) }
 #ui h1 canvas { position:static; width:100%; height:auto }
-#ui h2 { font:900 2.45em/1.1 Georgia,serif; letter-spacing:-.04em; text-shadow:0 .07em #34111c }
+#ui h2 { font:900 2.45em/1.1 var(--head); letter-spacing:-.04em; text-shadow:0 .07em #34111c }
 #ui section:not(.title) .menu {
   padding:2.25em 3em; background:var(--felt); border-radius:2em 2.6em 2em 2.3em;
   box-shadow:0 .3em 0 #29101f,0 .8em 2em #100411bb,inset 0 0 0 3px #b17254;
@@ -30,7 +30,7 @@ export const style = `
 #ui button {
   position:relative; cursor:pointer; border:none; border-radius:1.6em 1.4em 1.7em 1.3em;
   padding:.64em 1.4em; min-width:10em;
-  font:900 1.52em/1.14 Georgia,serif; color:#231329;
+  font:900 1.52em/1.14 var(--head); color:#231329;
   background:var(--weave),linear-gradient(#ffedb8,#ffce82 30%,#efb36c 77%,#cb7341);
   box-shadow:0 .17em #553526,0 .22em var(--shade),0 .4em .55em #1b07187a,inset 0 .05em .09em #fffbe3;
   text-shadow:0 .05em #fff6c376; transition:transform 120ms;
@@ -56,7 +56,7 @@ export const style = `
 #ui button:focus { outline:.1em solid var(--bone); outline-offset:.24em; transform:translateY(-.07em) rotate(-.8deg) }
 #ui button.chip.on { color:#231329; text-shadow:none; background:var(--weave),linear-gradient(#ffedb8,#efb36c) }
 #ui button.shut { opacity:.6 }
-#ui kbd { display:inline-block; font:700 .92em/1 'Trebuchet MS',sans-serif; padding:.34em .55em; border-radius:.45em; color:#f7e6c4; background:linear-gradient(#6d4a6f,#3a1f43); box-shadow:0 .16em #160a1c,inset 0 .06em .06em #c193b8; text-shadow:none; white-space:nowrap }
+#ui kbd { display:inline-block; font:700 .92em/1 var(--text); padding:.34em .55em; border-radius:.45em; color:#f7e6c4; background:linear-gradient(#6d4a6f,#3a1f43); box-shadow:0 .16em #160a1c,inset 0 .06em .06em #c193b8; text-shadow:none; white-space:nowrap }
 #ui kbd.round { border-radius:50%; min-width:1.75em; text-align:center; padding-inline:.3em }
 #ui footer { position:absolute; left:2.4em; bottom:1.25em; display:flex; gap:1.5em; font-size:.84em; color:#f0d9ea; text-shadow:0 .1em .3em #1a0826 }
 #ui footer .hint-key { display:flex; align-items:center; gap:.5em; font:inherit; color:inherit; padding:0; min-width:0; background:none; box-shadow:none; text-shadow:inherit; border-radius:.4em }

@@ -13,7 +13,7 @@ export const story = {
   style: `
 #ui .story .stage { object-position:50% 88% }
 #ui .story .caption { position:absolute; left:0; right:0; bottom:0; padding:2.6em 4em 1.4em; display:flex; justify-content:center; align-items:center; gap:2.4em; background:linear-gradient(#1a082600,#1a0826f2 46%) }
-#ui .story .caption p { font:900 1.75em/1.25 Georgia,serif; text-shadow:0 .08em #34111c; color:#fff0d2 }
+#ui .story .caption p { font:900 1.75em/1.25 var(--head); text-shadow:0 .08em #34111c; color:#fff0d2 }
 #ui .story .caption.in p { animation:spoken .7s ease-out both }
 #ui .story .caption button { font-size:1.05em; min-width:7em }
 #ui .story .stage.in { animation:arrive .5s ease-out }

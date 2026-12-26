@@ -43,7 +43,7 @@ export const credits = {
 #ui .credits .plaque { position:absolute; left:0; right:0; bottom:1.7em; text-align:center; display:grid; gap:.35em; justify-items:center }
 #ui .credits .plaque.in { animation:spoken .5s ease-out }
 #ui .credits h2 { font-size:2.5em }
-#ui .credits p { font:italic 600 1.18em/1.35 Georgia,serif; color:#f7e3ef; max-width:32em; text-shadow:0 .08em .2em #1a0826 }
+#ui .credits p { font:italic 600 1.18em/1.35 var(--head); color:#f7e3ef; max-width:32em; text-shadow:0 .08em .2em #1a0826 }
 #ui .credits .corner { position:absolute; right:2em; bottom:1.8em }
 #ui .credits .corner button { font-size:1.05em; min-width:7em }`,
   make(el) {

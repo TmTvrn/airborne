@@ -5,7 +5,7 @@ import { headingStyle } from './heading.js';
 import { sightStyle } from './sight.js';
 
 export const hudStyle = `${sightStyle}${chainStyle}${bossStyle}${headingStyle}
-#hud { font:700 max(.95em,14px)/1.1 Georgia,serif; text-shadow:0 .1em .12em #16051b }
+#hud { font:700 max(.95em,14px)/1.1 var(--head); text-shadow:0 .1em .12em #16051b }
 #hud.held { visibility:hidden }
 #hud.held * { animation-play-state:paused!important }
 #hud .patch { position:absolute }
@@ -13,7 +13,7 @@ export const hudStyle = `${sightStyle}${chainStyle}${bossStyle}${headingStyle}
 #hud .charge { bottom:1.25em; right:1.25em }
 #hud .tally { position:absolute; top:1em; right:1.4em; text-align:right }
 #hud .tally::before { content:''; position:absolute; z-index:-1; inset:-3.5em -4em -2.5em -6em; background:radial-gradient(closest-side at 62% 44%,#1b0822b0,#1b082266 55%,#1b082200) }
-#hud .score { font:900 1.9em/1 Georgia,serif; color:#ffe9c0; font-variant-numeric:tabular-nums; text-shadow:0 .06em 0 #4a1c2c,0 0 .5em #1b0822 }
+#hud .score { font:900 1.9em/1 var(--head); color:#ffe9c0; font-variant-numeric:tabular-nums; text-shadow:0 .06em 0 #4a1c2c,0 0 .5em #1b0822 }
 #hud .wave { margin-top:.35em; font-size:.92em; color:#f3dcee }
 /* One sentence at a time, on cloth that nothing shines through. */
 #hud .notice { left:46%; bottom:1.25em; translate:-50% 0; width:max-content; max-width:28em; text-align:center; text-wrap:balance; line-height:1.3; padding:.5em 1.3em; font-size:1.12em; background:var(--weave),linear-gradient(165deg,#593154,#351932 62%,#241525); --line:#c7935f; border-color:var(--line); box-shadow:0 .12em 0 #1c0923,0 .3em .9em #12061a }
@@ -34,7 +34,7 @@ export const hudStyle = `${sightStyle}${chainStyle}${bossStyle}${headingStyle}
 #hud:has(.boss:not([hidden])) .gust { top:8.9em; left:1.25em }
 #hud .return { display:none; margin:0 0 .55em; align-items:center; justify-content:space-between; gap:.7em; white-space:nowrap }
 #hud .return kbd { font-size:.8em }
-#hud .return b { color:var(--lime); font:900 1.08em/1 Georgia,serif }
+#hud .return b { color:var(--lime); font:900 1.08em/1 var(--head) }
 #hud .ready .return { display:flex }
 #hud .bar { display:flex; align-items:center; justify-content:space-between; gap:.6em }
 #hud .track { position:relative; display:block; background:#1c0b1f; height:.82em; width:7em; border-radius:1em; overflow:hidden; border:.08em solid #e1b679 }
@@ -80,8 +80,8 @@ export const hudStyle = `${sightStyle}${chainStyle}${bossStyle}${headingStyle}
 #hud .course { position:absolute; left:1em; top:9.2em; font-size:.84em; width:15.5em; padding:.8em 1em .9em; display:grid; gap:.35em; text-align:center; color:#3b1a28; text-shadow:none; background:var(--weave),linear-gradient(#fff6dc,#f0d6ab); border-radius:.4em .6em .5em .7em; box-shadow:0 0 0 .14em #2a1526,0 .5em 1em #12061a99,inset 0 0 0 .28em #fff6dc,inset 0 0 0 .34em #b9763f }
 #hud .course.in { animation:serve 3.6s both }
 #hud .course small { font-size:.8em; letter-spacing:.06em; color:#9a4a3a }
-#hud .course b { font:900 1.55em/1.05 Georgia,serif }
-#hud .course em { font:italic 600 .95em/1.3 Georgia,serif }
+#hud .course b { font:900 1.55em/1.05 var(--head) }
+#hud .course em { font:italic 600 .95em/1.3 var(--head) }
 @keyframes serve { 0% { transform:translateX(-22em) rotate(-9deg) } 9% { transform:rotate(1deg) } 13%,88% { transform:rotate(-2deg) } 100% { transform:translateX(-24em) rotate(-12deg) } }
 #hud .track.dry i { background:#977484 }
 #hud .track.full { box-shadow:0 0 .48em var(--lime); border-color:var(--bone) }

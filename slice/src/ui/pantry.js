@@ -40,14 +40,14 @@ export const pantry = {
 #ui .pantry > canvas, #ui .pantry .shelves { position:absolute; left:0; top:0; height:100vh; width:266.67vh; object-fit:fill }
 #ui button.jar { background:none; box-shadow:none; min-width:0; padding:0; border-radius:.8em; transform:none }
 #ui button.jar::before { display:none }
-#ui .pantry .shelves h3 { position:absolute; left:3.75%; margin:0; font:900 1em/1 Georgia,serif; color:#ffe9c4; text-shadow:0 .1em .1em #241026 }
+#ui .pantry .shelves h3 { position:absolute; left:3.75%; margin:0; font:900 1em/1 var(--head); color:#ffe9c4; text-shadow:0 .1em .1em #241026 }
 #ui .pantry .jar { position:absolute; width:5.8%; margin-left:-2.9%; transform:translateY(-100%)!important; outline:none; transition:none }
 #ui .pantry .jar img { width:100%; display:block; transition:transform .16s; transform-origin:50% 95% }
 #ui .pantry .jar:not(.own) img { filter:brightness(.94) saturate(.9) }
 #ui .pantry .jar.dear:not(.own) img { filter:brightness(.68) saturate(.7) }
 #ui .pantry .jar:hover, #ui .pantry .jar:focus { filter:none; z-index:2 }
 #ui .pantry .jar:focus img { transform:scale(1.2) rotate(-2deg); filter:drop-shadow(0 0 .7em #ffce82)!important }
-#ui .pantry .price { position:absolute; left:50%; bottom:-.2em; transform:translateX(-50%); display:flex; align-items:center; gap:.25em; white-space:nowrap; padding:.25em .55em; font:900 .66em/1 Georgia,serif; color:#231329; text-shadow:none; background:linear-gradient(#ffedb8,#efb36c); border-radius:.5em .7em .6em .5em; box-shadow:0 0 0 .13em #2a1526 }
+#ui .pantry .price { position:absolute; left:50%; bottom:-.2em; transform:translateX(-50%); display:flex; align-items:center; gap:.25em; white-space:nowrap; padding:.25em .55em; font:900 .66em/1 var(--head); color:#231329; text-shadow:none; background:linear-gradient(#ffedb8,#efb36c); border-radius:.5em .7em .6em .5em; box-shadow:0 0 0 .13em #2a1526 }
 #ui .pantry .price .crumb { width:1.1em }
 #ui .pantry .own .price { background:linear-gradient(#5c3a63,#35193f); color:#f7e6c4 }
 #ui .pantry .own .price .crumb { display:none }
@@ -57,7 +57,7 @@ export const pantry = {
 #ui .pantry .detail { position:absolute; right:3em; top:24%; width:24em; min-height:15em; align-content:start; justify-items:start; gap:.7em; padding:1.9em 2.1em!important }
 #ui .pantry .detail .order { font-size:.8em; color:var(--thread) }
 #ui .pantry .detail h2 { font-size:2.2em; margin-top:-.2em }
-#ui .pantry .detail .line { font:600 1.12em/1.36 Georgia,serif; color:#f7e3ef }
+#ui .pantry .detail .line { font:italic 600 1.12em/1.36 var(--head); color:#f7e3ef }
 #ui .pantry .deal { font-size:.96em; color:var(--thread); margin-top:auto!important }
 #ui .patch { border-radius:1.3em 1.6em 1.2em 1.5em; border:.08em solid #c7935f; background:var(--felt); padding:.61em 1.07em; box-shadow:0 .12em 0 #1c0923,0 .25em .35em #1105256b,inset 0 .1em .12em #a16262 }`,
 
