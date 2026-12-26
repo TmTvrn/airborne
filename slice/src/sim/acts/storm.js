@@ -47,7 +47,7 @@ export const LOOM = [
   ] },
   { name: 'The sewing circle', list: [
     [0.6, 'piper', 1, { a: -0.1 }], [1.5, 'netter', 2, { a: 0, spread: 1 }], [4, 'brute', 2, { a: 0, spread: 0.7 }], [4.5, 'packer', 1, { a: 0 }], [11, 'rush', 12, { a: 0.6, form: 'snake' }], [15, 'clear', 7],
-    [16, 'bomb', 2, { a: 0, spread: 1.4, gap: 7 }], [17, 'rush', 12, { a: 0.5 }], [18, 'roof', 2, { a: -0.4, spread: 0.5 }], [20, 'netter', 1, { a: 0.4 }], [22, 'brute', 2, { a: 0.4, spread: 0.4 }], [26, 'rush', 12, { a: -0.3 }],
+    [16, 'bomb', 2, { a: 0, spread: 1.4, gap: 7 }], [17, 'rush', 12, { a: 0.5 }], [18, 'roof', 2, { a: -0.4, spread: 0.5 }], [20, 'netter', 1, { a: 0.4 }], [22, 'brute', 2, { a: 0.4, spread: 0.4 }], [26, 'rush', 12, { a: -0.3 }], [28, 'glider', 2, { a: 0, spread: 1.2, gap: 1.8 }],
   ] },
   { name: 'Loose threads', list: [ // only small ones, but a great many, and two looms that would like your nose shut
     [0.6, 'netter', 1, { a: 0.6 }], [1, 'rush', 12, { a: -0.6 }], [3, 'rush', 12, { a: 0 }], [6, 'floater', 12, { a: 0, spread: 1.5, d: 36, y: 18, gap: 0.5 }], [12, 'clear', 5],
@@ -55,6 +55,6 @@ export const LOOM = [
   ] },
   { name: 'It is a cardigan', list: [
     [0.6, 'netter', 2, { a: 0, spread: 1.6 }], [2, 'digger', 3, { a: 0, spread: 1.2 }], [5, 'glider', 2, { a: 0, spread: 1.4, gap: 1.4 }], [9, 'rush', 14, { a: -0.4 }], [9.5, 'rush', 13, { a: 0.5 }], [10, 'gust', 1, { dir: 1, time: 5 }], [16, 'clear', 8],
-    [17, 'hush'], [20, 'brute', 3, { a: 0, spread: 1.4 }], [20.5, 'packer', 1, { a: 0 }], [21, 'rush', 13, { a: 0.7 }], [22, 'netter', 2, { a: 0, spread: 0.8 }], [25, 'piper', 1, { a: 0.5 }], [28, 'rush', 15, { a: 0, form: 'row' }], [33, 'glider', 1, { a: -0.1 }], [35, 'bomb', 2, { a: 0, spread: 1.2, gap: 6 }], [36, 'netter', 1, { a: 0 }],
+    [17, 'hush'], [20, 'brute', 3, { a: 0, spread: 1.4 }], [20.5, 'packer', 1, { a: 0 }], [21, 'rush', 13, { a: 0.7 }], [22, 'netter', 2, { a: 0, spread: 0.8 }], [25, 'piper', 1, { a: 0.5 }], [28, 'rush', 15, { a: 0, form: 'row' }], [33, 'glider', 1, { a: -0.1 }], [35, 'bomb', 2, { a: 0, spread: 1.2, gap: 6 }], [36, 'netter', 1, { a: 0 }], [38, 'packer', 2, { a: 0, spread: 1.3 }], [40, 'glider', 2, { a: 0.2, spread: 1, gap: 2 }], [41, 'brute', 2, { a: 0, spread: 0.8 }],
   ] },
 ];

@@ -1,5 +1,6 @@
 // Being hit, hitting, and what it is worth.
 import { KIND } from '../core/config.js';
+import { crumbsOf } from './script.js';
 import { V, abs, clamp, hypot, max, min } from '../core/math.js';
 
 export const POINTS = { runner: 50, floater: 60, captain: 90, glider: 120, brute: 260, packer: 260, hauler: 240, ram: 260, dragon: 240, roof: 260, digger: 160, piper: 220, netter: 220 };
@@ -56,7 +57,7 @@ export function makeBlows(g) {
     if (w.has('bib') && w.belly.list.length) { const lost = w.belly.list.splice(0); w.belly.ready = false; tell('spill', { p: p.clone(), lost, by }); return; }
     w.stats.hits++; if (w.foes.some((e) => e.kind === 'piper' && e.playing && !e.dead)) w.stats.hitsInTune++;
     tell('ouch', { p: p.clone(), by });
-    if (--w.health <= 0) { w.state = 'lost'; tell('lost'); }
+    if (--w.health <= 0) { w.state = 'lost'; w.stats.time = w.t; w.crumbs = crumbsOf(w.score); tell('lost'); }
   }
 
   /** Books the moment a blow would land. Two blows never share the same 0.8 seconds: whoever asks second has to wait. */
@@ -109,7 +110,6 @@ export function makeBlows(g) {
   function swat(x) {
     if (x.bomb) return boom(x);
     if (--x.hp > 0) return;
-    if (!x.net) for (const o of w.throws) if (o !== x && !o.dead && !o.back && !o.bomb && !o.net && o.by === x.by && o.p.distanceTo(x.p) < 5) o.dead = true; // a pair from one volley goes together
     if (x.net) { w.stats.nets++; score({ kind: 'net', p: x.p }, 'acid'); }
     w.stats.swatted++; tell('swat', { p: x.p.clone(), net: !!x.net });
     if (w.has('pepper') && x.by && !x.by.dead && !x.net) { const v = x.by.p.clone().sub(x.p), T0 = clamp(v.length() / 34, 0.2, 2); x.back = true; x.t = 0; x.g = 0; x.v.copy(v.divideScalar(T0)); } else x.dead = true;

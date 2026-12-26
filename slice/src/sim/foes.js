@@ -94,7 +94,7 @@ export function makeFoes(g) {
     // A wall that comes closer after every throw. Up close it stamps.
     brute(e, dt, go) {
       if (walkTo(e, go, e.stop, 5)) return;
-      if (e.stop > 13) { if (windUp(e, dt, 1.2, 1.6, 1.5)) { g.toss(e, V(e.p.x, 7, e.p.z), V(0, 6, 0), 17, true); e.timer = -0.4; e.stop = max(12, e.stop - 6); } }
+      if (e.stop > 13) { if (windUp(e, dt, 0.8, 1.5, 1.5)) { g.toss(e, V(e.p.x, 7, e.p.z), V(0, 6, 0), 17, true); e.timer = -0.4; e.stop = max(12, e.stop - 6); } }
       else if (windUp(e, dt, 1.2, 2.1, 0)) { tell('stomp', { foe: e, p: e.p.clone() }); g.hurtYou(e.p, e); e.timer = -0.8; }
     },
     // Hides behind the nearest brute and shoots over its shoulder. When the wall falls it runs back and thinks again.
@@ -103,7 +103,7 @@ export function makeFoes(g) {
       if (e.wall && e.wall.dead) { e.panic = 1; e.timer = -1.2; e.wind = 0; e.stop = min(36, e.d + 7); tell('exposed', { foe: e }); } e.wall = wall;
       if (wall) { e.a += clamp(wall.a - e.a, -go * 0.3, go * 0.3); e.stop = clamp(wall.d + 7.5, 20, 40); if (e.d < e.stop - 1) e.d += go * 4; }
       if (walkTo(e, go, e.stop + (wall ? 0.5 : 0), 6.5)) return;
-      if (windUp(e, dt, 1.4, 1.3, 1.6)) { for (const z of [-2, 2]) g.toss(e, V(e.p.x, 6, e.p.z), V(0, 6.5, z), 17); e.timer = -0.8; }
+      if (windUp(e, dt, 1, 1.2, 1.6)) { for (const z of [-2, 2]) g.toss(e, V(e.p.x, 6, e.p.z), V(0, 6.5, z), 17); e.timer = -0.5; }
     },
     glider(e, dt, go) {
       if (e.s === 'warn') {

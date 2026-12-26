@@ -13,11 +13,16 @@ export function makeNose(g) {
   function takeAim(input, camera, width, height) {
     ray.setFromCamera(input, camera); n.locked = null; const far = input.focus || n.focus; const reach = far ? clamp(height * .044, 22, 52) : 48, zoom = far ? 0 : height * 0.5 * camera.projectionMatrix.elements[5]; let best = 1;
     for (const e of w.foes) { if (!g.here(e) || (e.s === 'under' && n.charge === 0)) continue; scr.copy(e.p).project(camera); const d = hypot((scr.x - input.x) * width / 2, (scr.y - input.y) * height / 2) / (reach + 0.7 * zoom * KIND[e.kind].size / q.copy(e.p).distanceTo(camera.position)); if (d < best && scr.z < 1) { best = d; n.locked = e; } } // big and close things are easy to point at
+    // Acid also locks on to what they throw, so swatting is a matter of looking, not of luck.
+    let thrown = null;
+    if (!far && !n.charge && !input.goop) for (const x of w.throws) { if (x.dead || x.back) continue; scr.copy(x.p).project(camera); const d = hypot((scr.x - input.x) * width / 2, (scr.y - input.y) * height / 2) / (reach + zoom * x.r / q.copy(x.p).distanceTo(camera.position)); if (d < best && scr.z < 1) { best = d; thrown = x; } }
+    n.swat = thrown; if (thrown) n.locked = null;
     const hit = ray.ray.intersectPlane(ground, V()), e = n.locked;
-    if (e) n.target.copy(e.p).addScaledVector(e.v, n.charge > 0 || far ? 0 : n.tip.distanceTo(e.p) / STREAM);
+    if (thrown) n.target.copy(thrown.p).addScaledVector(thrown.v, n.tip.distanceTo(thrown.p) / (STREAM - thrown.v.x));
+    else if (e) n.target.copy(e.p).addScaledVector(e.v, n.charge > 0 || far ? 0 : n.tip.distanceTo(e.p) / STREAM);
     else if (hit && hit.x > 2 && hypot(hit.x, hit.z) < 72) { const d = hypot(hit.x, hit.z); n.target.copy(hit).multiplyScalar(max(1, 7 / d)).setY(0.6); }
     else if (ray.ray.intersectPlane(wall, q)) n.target.set(max(6, q.x), clamp(q.y, 0, 40), clamp(q.z, -70, 70));
-    n.land.copy(n.target); if (e ? !g.flies(e) : n.target.y < 1) n.land.y = 0.2;
+    n.land.copy(n.target); if (e ? !g.flies(e) : !thrown && n.target.y < 1) n.land.y = 0.2;
   }
   function moveNose(dt) {
     n.kick *= exp(-dt * 7); n.fired += dt; q.copy(n.target).sub(scr.set(0, 6.5, 0)).normalize(); n.aim.lerp(q, 1 - exp(-dt * 16)).normalize();

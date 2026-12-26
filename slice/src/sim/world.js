@@ -12,7 +12,7 @@
 // world.passengers the ones bouncing on after a Return, see belly.js
 // world.throws     what they shoot: { p, v, r, bomb, net, dirt, back, kind, by }
 // world.splats     goop on the ground: { p, r, t }
-// world.nose       { base, bend, tip, aim, charge, fired, kick, suck, wet, dry, spray, gulps: [{ u 1..0, kind }] }
+// world.nose       { base, bend, tip, aim, charge, fired, kick, suck, wet, dry, spray, locked: the foe under the pointer, swat: the thrown thing under it, gulps: [{ u 1..0, kind }] }
 //
 // The parts: foes.js who comes and what they do · nose.js the four verbs · blows.js hits, score, chain · belly.js the Return
 //            script.js acts, wind, checkpoints, goals · levels.js the program
@@ -35,7 +35,7 @@ export function makeWorld({ seed = 1, level = 'rim', kit = [], mode = 'proper', 
   const w = {
     level: levelOf(level), mode: rules.id, kit: [...kit], maxHealth: mode === 'proper' ? HEALTH : rules.health, endless, checkpoint: start.act, saved: null, goals: [],
     state: 'title', events: [],
-    nose: { base: V(0, 6.4), bend: V(4, 4), tip: V(8, 6), aim: V(1, 0, 0), target: V(30, 6), land: V(), locked: null, charge: 0, focus: 0, reload: 0, last: 0, fired: 1, kick: 0, suck: 0, wet: 1, dry: false, spray: false, gulps: [], cool: 0 },
+    nose: { base: V(0, 6.4), bend: V(4, 4), tip: V(8, 6), aim: V(1, 0, 0), target: V(30, 6), land: V(), locked: null, swat: null, charge: 0, focus: 0, reload: 0, last: 0, fired: 1, kick: 0, suck: 0, wet: 1, dry: false, spray: false, gulps: [], cool: 0 },
   };
   w.tell = (type, more) => w.events.push({ type, ...more });
   w.has = (id) => w.kit.includes(id);

@@ -8,6 +8,9 @@ import { APPROACH, FAR, HALF } from '../core/config.js';
 import { clamp, floor, max, min, mix } from '../core/math.js';
 import { BREATH } from './acts.js';
 
+/** What a score is worth in the pantry, won or lost. */
+export const crumbsOf = (score) => floor(score / 400);
+
 const EDGE = 0.85, BLOW = 9; // how far out an angle of 1 is · strength of a gust
 export function makeScript(g) {
   const { w, rnd, acts } = g, { tell } = w; let gust = null;
@@ -60,7 +63,7 @@ export function makeScript(g) {
   }
   function finish() {
     if (w.act + 1 < acts.length) { w.rest = BREATH; gust = null; if (g.mode.heal) w.health = min(w.maxHealth, w.health + 1); tell('breath', { act: w.act }); return; }
-    w.state = 'won'; w.stats.time = w.t; w.crumbs = floor(w.score / 150);
+    w.state = 'won'; w.stats.time = w.t; w.crumbs = crumbsOf(w.score);
     w.goals = w.level.goals.filter((x) => x.test(w.stats, w)).map((x) => x.id);
     for (const id of w.goals) tell('goal', { id }); tell('won');
   }

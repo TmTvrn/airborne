@@ -29,7 +29,7 @@ export const ROOFS = [
   { name: 'The whole street', list: [
     [0.8, 'hush'], [2.2, 'roof', 5, { a: 0, spread: 1.7, gap: 0 }], [7, 'rush', 10, { a: -0.5 }], [8, 'rush', 10, { a: 0.5 }], [8.5, 'dragon', 2, { a: 0, spread: 1 }], [13, 'clear', 9],
     [14, 'brute', 2, { a: -0.5, spread: 0.4 }], [14.4, 'packer', 1, { a: -0.5 }], [16, 'roof', 2, { a: 0.4, spread: 0.6 }], [20, 'glider', 2, { a: 0.4, spread: 0.7, gap: 1.2 }], [24, 'clear', 7],
-    [25, 'roof', 3, { a: 0, spread: 1.2 }], [26, 'rush', 13, { a: 0, form: 'row' }], [29, 'brute', 3, { a: 0.1, spread: 1 }], [31, 'bomb', 1, { a: 0.1 }], [30, 'packer', 2, { a: 0.1, spread: 0.7 }], [33, 'glider', 1, { a: 0.4 }], [33, 'rush', 11, { a: -0.7 }], [34, 'rush', 11, { a: 0.7 }], [35, 'roof', 2, { a: 0, spread: 0.6 }], [37, 'hauler', 2, { a: 0, spread: 1.2, gap: 9 }], [39, 'brute', 2, { a: -0.5, spread: 0.4 }], [40, 'packer', 1, { a: -0.5 }], [42, 'floater', 12, { a: 0.2, spread: 1.4, d: 38, y: 19, gap: 0.5 }],
+    [25, 'roof', 3, { a: 0, spread: 1.2 }], [26, 'rush', 13, { a: 0, form: 'row' }], [29, 'brute', 3, { a: 0.1, spread: 1 }], [30, 'packer', 2, { a: 0.1, spread: 0.7 }], [31, 'bomb', 1, { a: 0.1 }], [33, 'glider', 1, { a: 0.4 }], [33, 'rush', 11, { a: -0.7 }], [34, 'rush', 11, { a: 0.7 }], [35, 'roof', 2, { a: 0, spread: 0.6 }], [37, 'hauler', 2, { a: 0, spread: 1.2, gap: 9 }], [39, 'brute', 2, { a: -0.5, spread: 0.4 }], [40, 'packer', 1, { a: -0.5 }], [42, 'floater', 12, { a: 0.2, spread: 1.4, d: 38, y: 19, gap: 0.5 }],
   ] },
 ];
 
