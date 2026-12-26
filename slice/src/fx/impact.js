@@ -52,6 +52,7 @@ export function impacts(scene) {
       case 'burp': fire(p,15,.6,YOU,16,true,-3); break;
       case 'unplug': if (e.blown) fire(p,7,.42,'#7ff0c0',18); break;
       case 'partGone': fire(e.part?.p ?? p,6.5,.42,about(e.foe?.kind).color,18); break;
+      case 'bossDown': fire(p,19,.9,'#fff3c4',20,true).flat = true; fire(p,10,.5,about(e.foe?.kind).color,20); break;
       case 'phase': fire(p,12,.6,about(e.foe?.kind).color,20); break;
       case 'passenger': if (e.foe) fire(p,4.2,.26,about(e.kind).color,12); break;
       case 'splash': fire(p,e.r ?? 3+4.2*e.big,.39,YOU,16,true,.55); break;

@@ -68,8 +68,7 @@ export function* record(name) {
       for (let i = 0, k = from % total; i < note.length; i++) { out[k] += note[i] * gain; if (++k === total) k = 0; }
       yield;
     }
-    for (let i = 0; i < total; i++) { const v = out[i]; if (v > 0.5 || v < -0.5) out[i] = Math.sign(v) * (0.5 + 0.35 * Math.tanh((Math.abs(v) - 0.5) / 0.35)); }
-    yield;
+    for (let from = 0; from < total; from += 60000) { for (let i = from, to = min(total, from + 60000); i < to; i++) { const v = out[i]; if (v > 0.5 || v < -0.5) out[i] = Math.sign(v) * (0.5 + 0.35 * Math.tanh((Math.abs(v) - 0.5) / 0.35)); } yield; }
   }
   return made;
 }
