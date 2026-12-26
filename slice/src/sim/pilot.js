@@ -8,8 +8,8 @@ import { SIP } from './longshot.js';
 
 export const SKILL = {
   ace: { react: 0.13, error: 5, hand: 15, forget: 0, plan: 0.12 },
-  human: { react: 0.28, error: 24, hand: 9, forget: 1 / 8, plan: 0.3 },
-  clumsy: { react: 0.5, error: 48, hand: 6, forget: 1 / 5, plan: 0.55 },
+  human: { react: 0.28, error: 24, hand: 7, forget: 1 / 8, plan: 0.42 },
+  clumsy: { react: 0.5, error: 48, hand: 6, forget: 1 / 8, plan: 0.5 },
 };
 const small = (e) => !!KIND[e.kind].small, flies = (e) => !!KIND[e.kind].fly, heavy = (e) => KIND[e.kind].size > 2 && !flies(e);
 const VACUUM = 18, RISK = 0.45; // up to here small ones are worth breathing in · how much warning must be left to finish something else
@@ -35,7 +35,7 @@ export function makePilot({ skill = 'ace', seed = 5, without = null } = {}) {
   /** Everything worth doing right now, each with how much it matters. */
   function choose(w, foes, throws) {
     const n = w.nose, acid = can('acid') && !n.dry && n.wet > 0.05 && !(w.plug > 0), breath = can('vacuum') && !(w.plug > 0), ready = w.belly.ready;
-    let best = null; const offer = (value, verb, at, charge = 1) => { if (value > (best?.value ?? 0)) best = { value, verb, at, charge }; };
+    let best = null; const offer = (value, verb, at, charge = 1) => { if (plan && plan.at === at && plan.verb === verb) value += 9; if (value > (best?.value ?? 0)) best = { value, verb, at, charge }; };
     const urgent = foes.some((e) => (e.s === 'tell' && e.wind > 0.3 && e.d < 14) || (small(e) && e.d < 13) || e.s === 'dive') || throws.some((x) => x.p.x < 26);
     for (const x of throws) { const time = x.p.x / max(4, -x.v.x); if (!x.back && time < 1.5) { if (acid) offer(100 - time * 10, 'acid', x); else if (breath && w.has('mint') && !x.bomb) offer(90, 'vacuum', x); } }
     for (const e of foes) {

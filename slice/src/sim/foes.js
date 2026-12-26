@@ -95,7 +95,7 @@ export function makeFoes(g) {
     brute(e, dt, go) {
       if (walkTo(e, go, e.stop, 5)) return;
       if (e.stop > 13) { if (windUp(e, dt, 1.2, 1.6, 1.5)) { g.toss(e, V(e.p.x, 7, e.p.z), V(0, 6, 0), 17, true); e.timer = -0.4; e.stop = max(12, e.stop - 6); } }
-      else if (windUp(e, dt, 1, 1.7, 0)) { tell('stomp', { foe: e, p: e.p.clone() }); g.hurtYou(e.p, e); e.timer = -0.8; }
+      else if (windUp(e, dt, 1.2, 2.1, 0)) { tell('stomp', { foe: e, p: e.p.clone() }); g.hurtYou(e.p, e); e.timer = -0.8; }
     },
     // Hides behind the nearest brute and shoots over its shoulder. When the wall falls it runs back and thinks again.
     packer(e, dt, go) {
@@ -103,7 +103,7 @@ export function makeFoes(g) {
       if (e.wall && e.wall.dead) { e.panic = 1; e.timer = -1.2; e.wind = 0; e.stop = min(36, e.d + 7); tell('exposed', { foe: e }); } e.wall = wall;
       if (wall) { e.a += clamp(wall.a - e.a, -go * 0.3, go * 0.3); e.stop = clamp(wall.d + 7.5, 20, 40); if (e.d < e.stop - 1) e.d += go * 4; }
       if (walkTo(e, go, e.stop + (wall ? 0.5 : 0), 6.5)) return;
-      if (windUp(e, dt, 1.4, 1.3, 1.4)) { for (const z of [-2, 2]) g.toss(e, V(e.p.x, 6, e.p.z), V(0, 6.5, z), 19); e.timer = -0.4; }
+      if (windUp(e, dt, 1.4, 1.3, 1.6)) { for (const z of [-2, 2]) g.toss(e, V(e.p.x, 6, e.p.z), V(0, 6.5, z), 17); e.timer = -0.8; }
     },
     glider(e, dt, go) {
       if (e.s === 'warn') {
@@ -124,11 +124,11 @@ export function makeFoes(g) {
       if (e.s === 'under') {
         e.up = max(0, e.up - dt * 3); e.wind = 0; e.a += clamp(e.to - e.a, -go * 0.35, go * 0.35);
         if (e.d > e.stop) { e.d = max(e.stop, e.d - go * 7.5); return; }
-        e.timer += dt; if (e.timer < 0.5 || abs(e.to - e.a) > 0.05) return;
+        e.timer += dt; if (e.timer < 1 || abs(e.to - e.a) > 0.05) return;
         e.s = 'aim'; e.timer = 0; e.shots = 0; tell('digup', { foe: e }); return;
       }
       e.up = min(1, e.up + dt * 4);
-      if (windUp(e, dt, 0.35, 1.1, 1.1)) { g.toss(e, V(e.p.x - 1, 3, e.p.z), V(0, 6, 0), 12, true, { dirt: true, r: 1.5 }); e.shots++; }
+      if (windUp(e, dt, 0.35, 1.1, 1.1)) { g.toss(e, V(e.p.x - 1, 3, e.p.z), V(0, 6, 0), 12, true, { dirt: true, r: 1.9 }); e.shots++; }
       else if (e.shots && e.timer > 0.7) { e.s = 'under'; e.timer = -0.8; e.to = clamp(e.a + (e.a > 0 ? -1 : 1) * rnd(0.3, 0.8), -HALF, HALF); tell('digdown', { foe: e }); }
     },
     // Far away, playing. As long as it plays, the others are quick and wear a ward. Alone on stage it comes closer to be heard.

@@ -5,6 +5,7 @@ import { V, abs, clamp, hypot, max, min } from '../core/math.js';
 export const POINTS = { runner: 50, floater: 60, captain: 90, glider: 120, brute: 260, packer: 260, hauler: 240, ram: 260, dragon: 240, roof: 260, digger: 160, piper: 220, netter: 220 };
 export const CHAIN_TIME = 2.5; // seconds to find the next one
 export const MERCY = 0.8; // after a hit nothing else counts for this long
+export const BREATHER = 2.6; // and nobody starts a blow that would land sooner than this
 export const LEAST = 0.9; // no warning is ever shorter, whatever the difficulty says
 const VERB = { acid: 'acid', fall: 'acid', pepper: 'acid', fizz: 'acid', goop: 'goop', snipe: 'longshot', bomb: 'bomb', vacuum: 'vacuum', return: 'return' };
 
@@ -45,7 +46,8 @@ export function makeBlows(g) {
   function hurtYou(p, by) {
     if (w.state !== 'play') return;
     if (w.mercy > 0) { tell('swat', { p: p.clone(), mercy: true }); return; }
-    w.hurt = 1; w.shake = 1; w.stop = 0.07; w.mercy = MERCY; endChain();
+    w.hurt = 1; w.shake = 1; w.stop = 0.07; w.mercy = MERCY; w.calm = w.t + BREATHER; endChain();
+    for (const e of w.foes) if (g.here(e) && g.small(e) && !e.pull && !g.flies(e) && e.d < 15) { e.panic = max(e.panic, 0.6); e.wind = 0; } // they frighten themselves
     if (w.has('bib') && w.belly.list.length) { const lost = w.belly.list.splice(0); w.belly.ready = false; tell('spill', { p: p.clone(), lost, by }); return; }
     w.stats.hits++; if (w.foes.some((e) => e.kind === 'piper' && e.playing && !e.dead)) w.stats.hitsInTune++;
     tell('ouch', { p: p.clone(), by });
@@ -56,7 +58,7 @@ export function makeBlows(g) {
   function claim(e, seconds) {
     const at = w.t + seconds; if (e.slot && e.slot.at > w.t) return true;
     w.due = w.due.filter((d) => d.at > w.t - 0.1 && !d.by.dead);
-    if (w.due.some((d) => abs(d.at - at) < MERCY)) return false;
+    if (at < w.calm || w.due.some((d) => abs(d.at - at) < MERCY)) return false;
     w.due.push(e.slot = { at, by: e }); return true;
   }
 
@@ -68,7 +70,7 @@ export function makeBlows(g) {
   /** Something flies at the nose. `more` makes it a net or dirt. */
   function toss(e, from, to, speed, arc, more) {
     const v = to.sub(from), T0 = v.length() / speed; v.divideScalar(T0); if (arc) v.y += 5 * T0;
-    const x = { p: from, v, g: arc ? 10 : 0, t: 0, bomb: false, by: e, kind: e.kind, hp: 1, r: 1.1, ...more };
+    const x = { p: from, v, g: arc ? 10 : 0, t: 0, bomb: false, by: e, kind: e.kind, hp: 1, r: 1.6, ...more };
     w.throws.push(x); if (e.slot) e.slot.by = x; tell('toss', { foe: e, p: from.clone(), what: x }); return x;
   }
 

@@ -11,8 +11,8 @@ export function makeNose(g) {
   const { w, rnd } = g, { tell } = w, n = w.nose, q = V(), scr = V(), ray = new T.Raycaster();
 
   function takeAim(input, camera, width, height) {
-    ray.setFromCamera(input, camera); n.locked = null; const far = input.focus || n.focus; let best = far ? clamp(height * .044, 22, 52) : 48;
-    for (const e of w.foes) { if (!g.here(e) || (e.s === 'under' && n.charge === 0)) continue; scr.copy(e.p).project(camera); const d = hypot((scr.x - input.x) * width / 2, (scr.y - input.y) * height / 2); if (d < best && scr.z < 1) { best = d; n.locked = e; } }
+    ray.setFromCamera(input, camera); n.locked = null; const far = input.focus || n.focus; const reach = far ? clamp(height * .044, 22, 52) : 48, zoom = far ? 0 : height * 0.5 * camera.projectionMatrix.elements[5]; let best = 1;
+    for (const e of w.foes) { if (!g.here(e) || (e.s === 'under' && n.charge === 0)) continue; scr.copy(e.p).project(camera); const d = hypot((scr.x - input.x) * width / 2, (scr.y - input.y) * height / 2) / (reach + 0.7 * zoom * KIND[e.kind].size / q.copy(e.p).distanceTo(camera.position)); if (d < best && scr.z < 1) { best = d; n.locked = e; } } // big and close things are easy to point at
     const hit = ray.ray.intersectPlane(ground, V()), e = n.locked;
     if (e) n.target.copy(e.p).addScaledVector(e.v, n.charge > 0 || far ? 0 : n.tip.distanceTo(e.p) / STREAM);
     else if (hit && hit.x > 2 && hypot(hit.x, hit.z) < 72) { const d = hypot(hit.x, hit.z); n.target.copy(hit).multiplyScalar(max(1, 7 / d)).setY(0.6); }

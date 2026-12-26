@@ -40,7 +40,7 @@ export function makeWorld({ seed = 1, level = 'rim', kit = [], mode = 'proper', 
   w.tell = (type, more) => w.events.push({ type, ...more });
   w.has = (id) => w.kit.includes(id);
   const rest = () => Object.assign(w, {
-    t: 0, act: start.act, actT: 0, next: 0, rest: 0, health: w.maxHealth, shake: 0, stop: 0, hurt: 0, mercy: 0, plug: 0, gust: 0, wind: { x: 0, z: 0 }, boss: null, due: [],
+    t: 0, act: start.act, actT: 0, next: 0, rest: 0, health: w.maxHealth, shake: 0, stop: 0, hurt: 0, mercy: 0, calm: 0, plug: 0, gust: 0, wind: { x: 0, z: 0 }, boss: null, due: [],
     foes: [], shots: [], throws: [], splats: [], passengers: [], events: [], stats: structuredClone(start.stats ?? stats()), score: start.score ?? 0, crumbs: 0, goals: [], returnHits: 0,
     belly: { list: [], max: 6, ready: false }, chain: { n: 0, t: 0, verb: null },
   });
