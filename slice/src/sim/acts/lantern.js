@@ -23,7 +23,7 @@ export const ROOFS = [
   ] },
   { name: 'Sudden weather', list: [
     [0.5, 'hush'], [3, 'roof', 1, { a: 0.9, to: 0.4 }], [3.2, 'clear'], // somebody is late, and very much alone
-    [4, 'hush'], [5, 'roof', 7, { a: 0, spread: 2, gap: 0, d: 50 }], [8.6, 'gust', 1, { dir: 1, time: 5, leaves: true }], [12, 'clear', 8], // from edge to edge, shoulder to shoulder, unbeatable. And then it gets windy
+    [4, 'hush'], [5, 'roof', 7, { a: 0, spread: 2, gap: 0, d: 52 }], [6.4, 'gust', 1, { dir: 1, time: 5, leaves: true }], [12, 'clear', 8], // from edge to edge, shoulder to shoulder, unbeatable. And then it gets windy
     [13, 'floater', 15, { a: 0.3, spread: 1.6, d: 38, y: 19, gap: 0.5 }], [15, 'brute', 3, { a: 0.7, spread: 0.6 }], [15.5, 'gold', 1, { side: -1 }], [16, 'roof', 3, { a: -0.8, spread: 0.4 }], [18, 'glider', 1, { a: 0 }], [19, 'packer', 2, { a: 0.7, spread: 0.5 }],
   ] },
   { name: 'The whole street', list: [

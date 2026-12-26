@@ -50,7 +50,7 @@ export const LOOM = [
     [16, 'bomb', 3, { a: 0, spread: 1.7, gap: 7 }], [17, 'rush', 15, { a: 0.8 }], [18, 'roof', 3, { a: -0.7, spread: 0.5 }], [20, 'netter', 1, { a: 0.7, stop: 46 }], [22, 'brute', 3, { a: 0.6, spread: 0.5 }], [26, 'rush', 15, { a: -0.5 }], [28, 'glider', 1, { a: 0.5 }], [29, 'roof', 3, { a: 0, spread: 1.4 }],
   ] },
   { name: 'One size fits all', list: [ // a net for the whole clearing, with the whole clearing under it
-    [0.5, 'hush'], [1, 'netter', 1, { a: 0.1, grand: true, hp: 30, stop: 43 }], [1.4, 'rush', 15, { a: -0.45, form: 'row', hold: 24, wait: 9 }], [1.8, 'rush', 15, { a: 0.55, form: 'row', hold: 24, wait: 9.5 }], [3, 'brute', 2, { a: 0.1, spread: 0.5, stop: 30 }], [12, 'clear', 5],
+    [0.5, 'hush'], [1, 'netter', 1, { a: 0.1, grand: true, hp: 62, stop: 43 }], [1.4, 'rush', 15, { a: -0.45, form: 'row', hold: 24, wait: 9 }], [1.8, 'rush', 15, { a: 0.55, form: 'row', hold: 24, wait: 9.5 }], [3, 'brute', 2, { a: 0.1, spread: 0.5, stop: 30 }], [12, 'clear', 5],
     [13, 'gold', 1, { side: -1 }], [14, 'floater', 15, { a: 0, spread: 1.9, d: 36, y: 18, gap: 0.5 }], [15, 'netter', 2, { a: 0, spread: 1.8 }], [17, 'rush', 16, { a: 0.9, form: 'snake', to: 0.2 }], [19, 'rush', 16, { a: -0.9, form: 'snake', to: -0.2 }], [21, 'bomb', 3, { a: 0.1, spread: 1.6, gap: 7 }], [23, 'digger', 3, { a: 0, spread: 1.4 }],
   ] },
   { name: 'It is a cardigan', list: [
