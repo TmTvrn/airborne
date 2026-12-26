@@ -16,7 +16,7 @@ const done = (text) => ({ id: 'done', text, test: (s, w) => w.state === 'won' })
 const goal = (id, text, test) => ({ id, text, test });
 
 export const LEVELS = [
-  { id: 'rim', name: 'Wipe Your Feet', place: 'glade', line: 'Something smells wonderful in there. Nobody has invited you.', idea: 'Acid for the air, goop for the ground, vacuum for the snacks.',
+  { id: 'rim', name: 'Wipe Your Feet', place: 'glade', pace: 1.3, line: 'Something smells wonderful in there. Nobody has invited you.', idea: 'Acid for the air, goop for the ground, vacuum for the snacks.',
     goals: [done('Get in'), goal('clean', 'Take no more than one hit', (s) => s.hits <= 1), goal('greedy', 'Eat 15 of them. They were being polite', (s) => s.eaten >= 15)] },
   { id: 'parcel', name: 'Special Delivery', place: 'glade', pace: 1.45, line: 'They are sending for something heavy. Express.', idea: 'A longshot stops the delivery before it lands.',
     goals: [done('Survive the post'), goal('postman', 'Shoot down 15 Haulers before they drop anything', (s) => s.intercepts >= 15), goal('sender', 'Knock over 28 with a single Return. Wrong address', (s) => s.bestReturn >= 28)] },
@@ -36,7 +36,7 @@ export const LEVELS = [
     goals: [done('End the argument'), goal('calm', 'Take no more than two hits', (s) => s.hits <= 2), goal('sniper', 'Hit it with 6 longshots', (s) => s.bossShots >= 6)] },
   { id: 'parade', name: 'Nobody Told the Brutes', place: 'heart', pace: 1.6, line: 'A parade in your honour. It is not in your honour.', idea: 'The big ones protect each other. Break the order.',
     goals: [done('Rain on it'), goal('heavy', 'Knock over 70 big ones', (s) => s.heavies >= 70), goal('marshal', 'Hit 20 with a single Return', (s) => s.bestReturn >= 20)] },
-  { id: 'kitchen', name: 'The Last Clean Plate', place: 'heart', pace: 1.65, line: 'Seven courses. You are not on the guest list. You are on the menu.', idea: 'Read the menu card, then use everything.',
+  { id: 'kitchen', name: 'The Last Clean Plate', place: 'heart', pace: 1.75, line: 'Seven courses. You are not on the guest list. You are on the menu.', idea: 'Read the menu card, then use everything.',
     goals: [done('Finish everything'), goal('manners', 'Take no more than three hits', (s) => s.hits <= 3), goal('full', 'Fill the belly to the top 6 times', (s) => s.filled >= 6)] },
   { id: 'double', name: 'You, But Better', place: 'heart', boss: 'double', line: 'They have built a you that knocks first.', idea: 'Swallow its goop and send it back.',
     goals: [done('Meet yourself'), goal('mirror', 'Take no more than three hits', (s) => s.hits <= 3), goal('polite', 'Eat 20 of the crew', (s) => s.eaten >= 20)] },
@@ -44,11 +44,11 @@ export const LEVELS = [
 export const levelOf = (id) => LEVELS.find((l) => l.id === id) ?? LEVELS[0];
 
 /** The further in, the less patient they are. Multiplied with the difficulty. A level's own `pace` is how fast its clock runs. */
-export const HEAT = { glade: { warn: 1, speed: 1 }, lantern: { warn: 0.9, speed: 1.15 }, storm: { warn: 0.8, speed: 1.25 }, heart: { warn: 0.88, speed: 1.12 } };
+export const HEAT = { glade: { warn: 1, speed: 1 }, lantern: { warn: 0.9, speed: 1.15 }, storm: { warn: 0.8, speed: 1.25 }, heart: { warn: 0.84, speed: 1.18 } };
 
 /** Difficulty changes time and number, never the rules. `heal`: one heart back between acts. `warn` stretches every warning, `crowd` every squad. */
 export const MODES = {
   gentle: { id: 'gentle', name: 'Gentle', health: 8, heal: true, warn: 1.35, speed: 0.86, crowd: 0.8 },
   proper: { id: 'proper', name: 'Proper', health: 6, heal: true, warn: 1, speed: 1, crowd: 1 },
-  ferocious: { id: 'ferocious', name: 'Ferocious', health: 4, heal: true, warn: 0.95, speed: 1.05, crowd: 1.15 },
+  ferocious: { id: 'ferocious', name: 'Ferocious', health: 4, heal: true, warn: 0.8, speed: 1.15, crowd: 1.3 },
 };

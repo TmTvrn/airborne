@@ -17,7 +17,7 @@ export const KIND = {
   brute: { name: 'Brute', color: '#ffd23c', hp: 14, size: 3 }, // walking shield in a coat of leaves
   packer: { name: 'Packer', color: '#ff7a33', hp: 12, size: 2.7 }, // four legs, basket, crew
   hauler: { name: 'Hauler', color: '#ffe3a2', hp: 18, size: 3.5, fly: true },
-  ram: { name: 'Ram', color: '#ce7442', hp: 16, size: 2.75 },
+  ram: { name: 'Ram', color: '#ce7442', hp: 24, size: 2.75 },
   dragon: { name: 'Dragon', color: '#2fe0d0', hp: 20, size: 3.5, fly: true }, // carries a basket of floaters or a bomb
   // One new team player per place. They answer to a verb first and to force second.
   roof: { name: 'Leaf Roof', color: '#e9e2c0', hp: 10, size: 3 }, // four runners under one leaf, acid runs off

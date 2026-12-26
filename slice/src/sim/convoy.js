@@ -43,11 +43,14 @@ export function convoy(spawn, tell, toss, windUp) {
       }
       return;
     }
-    if (e.d > 21) { e.d = Math.max(21, e.d - go * 4.4); e.s = 'in'; return; }
+    // It was sent for a reason: the toughest shell on the ground, and it rolls closer after every shot.
+    e.stop ??= 21;
+    if (e.d > e.stop) { e.d = Math.max(e.stop, e.d - go * 6); e.s = 'in'; return; }
     if (windUp(e, dt, .85, 1.25, .8)) {
       const muzzle = e.d - 3.4;
       e.fired = true;
-      toss(e, V(muzzle * cos(e.a), 2.1, muzzle * sin(e.a)), V(0, 6.5, 0), 22, false);
+      for (const z of [-1.6, 1.6]) toss(e, V(muzzle * cos(e.a), 2.1, muzzle * sin(e.a)), V(0, 6.5, z), 22, false);
+      e.stop = Math.max(13, e.stop - 4);
     }
   }
   return { hauler, ram };

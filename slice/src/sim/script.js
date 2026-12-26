@@ -74,7 +74,7 @@ export function makeScript(g) {
       w.next++; call(what, n, o);
     }
     if (w.boss && !w.boss.foe.dead) { if (!due()) { w.next = 0; w.actT = -(act.again ?? 0); } return; }
-    if (w.foes.length) return;
+    if (w.foes.some((e) => !e.leaving && !e.dead)) return; // whoever is on the way home is not worth waiting for
     if (due()) { if (!(w.next && list[w.next - 1][1] === 'hush')) w.actT = max(w.actT, due()[0] - 0.5); } // never an empty stage unless it is meant
     else if (w.throws.length === 0) finish();
   }
