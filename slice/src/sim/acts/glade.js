@@ -54,6 +54,6 @@ export const PARCEL = [
   ] },
   { name: 'Everything must go', list: [
     [0.6, 'hauler', 1, { a: -0.75 }], [3.6, 'hauler', 1, { a: 0 }], [6.6, 'hauler', 1, { a: 0.75 }], [7, 'rush', 9, { a: -0.2 }], [11, 'packer', 1, { a: 0 }], [12, 'brute', 2, { a: 0.4, spread: 0.5 }], [14, 'rush', 10, { a: -0.6 }], [16, 'glider', 2, { a: -0.3, spread: 0.8, gap: 2 }], [18, 'packer', 1, { a: 0.6 }], [20, 'clear', 5],
-    [21, 'hush'], [24, 'bomb', 4, { a: 0, spread: 1.5, gap: 6 }], [25, 'rush', 12, { a: -0.5, form: 'row' }], [26, 'rush', 12, { a: 0.5, form: 'row' }], [29, 'hauler', 2, { a: 0, spread: 1, gap: 12 }], [31, 'brute', 3, { a: 0, spread: 1.2 }], [32, 'packer', 2, { a: 0, spread: 1.2 }], [34, 'rush', 10, { a: 0.6 }], [36, 'rush', 10, { a: -0.6 }],
+    [21, 'hush'], [24, 'bomb', 4, { a: 0, spread: 1.5, gap: 6 }], [25, 'rush', 12, { a: -0.5, form: 'row' }], [26, 'rush', 12, { a: 0.5, form: 'row' }], [29, 'hauler', 2, { a: 0, spread: 1, gap: 12 }], [31, 'brute', 3, { a: 0, spread: 1.2 }], [32, 'packer', 2, { a: 0, spread: 1.2 }], [34, 'rush', 10, { a: 0.6 }], [36, 'rush', 10, { a: -0.6 }], [40, 'hauler', 3, { a: 0, spread: 1.5, gap: 8 }], [42, 'brute', 2, { a: 0.4, spread: 0.5 }], [44, 'rush', 10, { a: 0 }],
   ] },
 ];

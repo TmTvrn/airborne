@@ -24,12 +24,12 @@ export const ROOFS = [
   { name: 'Lost property', list: [
     [0.5, 'hush'], [3, 'roof', 1, { a: 0.8 }], [3.2, 'clear'], // somebody is late, and very much alone
     [4, 'roof', 1, { a: -0.9 }], [5, 'roof', 1, { a: 0.9 }], [6, 'rush', 11, { a: 0 }], [9, 'bomb', 2, { a: 0, spread: 0.9, gap: 7 }], [13, 'roof', 2, { a: 0, spread: 0.3, gap: 5 }], [16, 'clear', 4],
-    [17, 'floater', 12, { a: 0, spread: 1.6, d: 38, y: 19, gap: 0.5 }], [19, 'brute', 2, { a: 0.5, spread: 0.4 }], [20, 'roof', 2, { a: -0.5, spread: 0.4 }], [23, 'packer', 1, { a: 0.5 }],
+    [17, 'floater', 12, { a: 0, spread: 1.6, d: 38, y: 19, gap: 0.5 }], [19, 'brute', 2, { a: 0.5, spread: 0.4 }], [20, 'roof', 2, { a: -0.5, spread: 0.4 }], [22, 'glider', 2, { a: 0, spread: 1.2, gap: 1.6 }], [23, 'packer', 1, { a: 0.5 }],
   ] },
   { name: 'The whole street', list: [
     [0.8, 'hush'], [2.2, 'roof', 5, { a: 0, spread: 1.7, gap: 0 }], [7, 'rush', 10, { a: -0.5 }], [8, 'rush', 10, { a: 0.5 }], [8.5, 'dragon', 2, { a: 0, spread: 1 }], [13, 'clear', 9],
     [14, 'brute', 2, { a: -0.5, spread: 0.4 }], [14.4, 'packer', 1, { a: -0.5 }], [16, 'roof', 2, { a: 0.4, spread: 0.6 }], [20, 'glider', 2, { a: 0.4, spread: 0.7, gap: 1.2 }], [24, 'clear', 7],
-    [25, 'roof', 3, { a: 0, spread: 1.2 }], [26, 'rush', 13, { a: 0, form: 'row' }], [29, 'brute', 3, { a: 0.1, spread: 1 }], [31, 'bomb', 1, { a: 0.1 }], [30, 'packer', 2, { a: 0.1, spread: 0.7 }], [33, 'glider', 1, { a: 0.4 }], [33, 'rush', 11, { a: -0.7 }], [34, 'rush', 11, { a: 0.7 }], [35, 'roof', 2, { a: 0, spread: 0.6 }],
+    [25, 'roof', 3, { a: 0, spread: 1.2 }], [26, 'rush', 13, { a: 0, form: 'row' }], [29, 'brute', 3, { a: 0.1, spread: 1 }], [31, 'bomb', 1, { a: 0.1 }], [30, 'packer', 2, { a: 0.1, spread: 0.7 }], [33, 'glider', 1, { a: 0.4 }], [33, 'rush', 11, { a: -0.7 }], [34, 'rush', 11, { a: 0.7 }], [35, 'roof', 2, { a: 0, spread: 0.6 }], [37, 'hauler', 2, { a: 0, spread: 1.2, gap: 9 }], [39, 'brute', 2, { a: -0.5, spread: 0.4 }], [40, 'packer', 1, { a: -0.5 }], [42, 'floater', 12, { a: 0.2, spread: 1.4, d: 38, y: 19, gap: 0.5 }],
   ] },
 ];
 
@@ -55,10 +55,10 @@ export const CELLAR = [
   ] },
   { name: 'Excuse me, is this seat taken', list: [ // they come up between the feet of a waiting squad
     [0.6, 'rush', 12, { a: 0, form: 'row' }], [1, 'digger', 2, { a: 0, spread: 0.7, d: 44, gap: 4 }], [7, 'rush', 12, { a: -0.6 }], [8, 'digger', 2, { a: -0.5, spread: 0.4 }], [14, 'clear', 3],
-    [15, 'floater', 12, { a: 0.2, spread: 1.4, d: 36, y: 18, gap: 0.5 }], [17, 'digger', 3, { a: 0, spread: 1.4 }], [20, 'bomb', 1, { a: 0.5 }], [21, 'brute', 2, { a: 0.5, spread: 0.4 }], [25, 'dragon', 2, { a: -0.4, spread: 0.7 }],
+    [15, 'floater', 12, { a: 0.2, spread: 1.4, d: 36, y: 18, gap: 0.5 }], [17, 'digger', 3, { a: 0, spread: 1.4 }], [20, 'bomb', 1, { a: 0.5 }], [21, 'brute', 2, { a: 0.5, spread: 0.4 }], [22, 'glider', 2, { a: -0.2, spread: 0.8, gap: 1.8 }], [25, 'dragon', 2, { a: -0.4, spread: 0.7 }],
   ] },
   { name: 'Everybody downstairs', list: [
     [0.6, 'digger', 2, { a: 0, spread: 1.3 }], [3, 'glider', 2, { a: 0, spread: 1.3, gap: 2 }], [8, 'rush', 12, { a: 0.5 }], [11, 'hauler', 1, { a: -0.4 }], [15, 'clear', 5],
-    [16, 'hush'], [19, 'digger', 5, { a: 0, spread: 1.7, gap: 1 }], [21, 'dragon', 2, { a: 0, spread: 1.4 }], [22, 'rush', 11, { a: 0.6 }], [23, 'brute', 2, { a: 0, spread: 1 }], [24, 'packer', 1, { a: 0.3 }], [27, 'rush', 13, { a: -0.3 }], [31, 'glider', 2, { a: 0.1, spread: 1.2, gap: 2 }], [32, 'brute', 2, { a: 0, spread: 0.8 }],
+    [16, 'hush'], [19, 'digger', 5, { a: 0, spread: 1.7, gap: 1 }], [21, 'dragon', 2, { a: 0, spread: 1.4 }], [22, 'rush', 11, { a: 0.6 }], [23, 'brute', 2, { a: 0, spread: 1 }], [24, 'packer', 1, { a: 0.3 }], [27, 'rush', 13, { a: -0.3 }], [31, 'glider', 2, { a: 0.1, spread: 1.2, gap: 2 }], [32, 'brute', 2, { a: 0, spread: 0.8 }], [34, 'packer', 2, { a: 0, spread: 1.2 }], [36, 'rush', 12, { a: 0.6 }], [38, 'digger', 2, { a: 0, spread: 1 }], [40, 'hauler', 1, { a: 0.2 }],
   ] },
 ];

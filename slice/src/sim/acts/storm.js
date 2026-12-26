@@ -51,7 +51,7 @@ export const LOOM = [
   ] },
   { name: 'Loose threads', list: [ // only small ones, but a great many, and two looms that would like your nose shut
     [0.6, 'netter', 1, { a: 0.6 }], [1, 'rush', 12, { a: -0.6 }], [3, 'rush', 12, { a: 0 }], [6, 'floater', 12, { a: 0, spread: 1.5, d: 36, y: 18, gap: 0.5 }], [12, 'clear', 5],
-    [13, 'hush'], [15, 'netter', 2, { a: 0, spread: 1.5 }], [17, 'rush', 13, { a: 0.6, form: 'snake' }], [19, 'rush', 13, { a: -0.6, form: 'snake' }], [23, 'digger', 2, { a: 0, spread: 0.8 }],
+    [13, 'hush'], [15, 'netter', 2, { a: 0, spread: 1.5 }], [17, 'rush', 13, { a: 0.6, form: 'snake' }], [19, 'rush', 13, { a: -0.6, form: 'snake' }], [22, 'glider', 2, { a: 0.1, spread: 1, gap: 2 }], [23, 'digger', 2, { a: 0, spread: 0.8 }],
   ] },
   { name: 'It is a cardigan', list: [
     [0.6, 'netter', 2, { a: 0, spread: 1.6 }], [2, 'digger', 3, { a: 0, spread: 1.2 }], [5, 'glider', 2, { a: 0, spread: 1.4, gap: 1.4 }], [9, 'rush', 14, { a: -0.4 }], [9.5, 'rush', 13, { a: 0.5 }], [10, 'gust', 1, { dir: 1, time: 5 }], [16, 'clear', 8],
