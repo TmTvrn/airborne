@@ -29,7 +29,7 @@ if (still) window.game = {
   frame: game.frame, step: game.step, input: input.input, go: game.go, view, play: game.play, screen: game.screen, progress: game.progress, pilot: game.watch,
   get world() { return game.world; }, get state() { return game.state; }, get now() { return game.now; },
   /** Lets the pilot play for `s` seconds. Only the last few frames are drawn. */
-  watch(s, skill) { game.watch(true, skill); if (!game.playing()) game.play('rim'); for (let i = 0; i < s * 30 - 12 && game.playing(); i++) game.step(1 / 30, false); for (let i = 0; i < 12; i++) game.frame(1 / 30); },
+  watch(s, skill) { game.watch(true, skill); if (!game.playing()) game.play('rim'); for (let i = 0; i < s * 30 - 12 && game.playing(); i++) game.skip(1 / 30); for (let i = 0; i < 12; i++) game.frame(1 / 30); },
   /** Lets a screen move for `s` seconds. */
   wait(s) { for (let i = 0; i < s * 30; i++) game.frame(1 / 30, false); game.frame(1 / 30); },
 };

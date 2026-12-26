@@ -9,15 +9,23 @@ import { makePilot, makeWorld } from '../sim/world.js';
 import { leaf } from '../ui/parts.js';
 import { remark } from '../ui/remarks.js';
 import * as campaign from './campaign.js';
+import { deedOf, earned, steam } from './deeds.js';
+import { makePractice } from './practice.js';
+import { shell } from './shell.js';
+import { makeStreak } from './streak.js';
+import { count } from './tally.js';
 
 const LINGER = { won: 2.1, lost: 1.5 }; // seconds to enjoy or regret it before the results come
 
 export function makeGame({ root, view, sound, save, makeUi, quality, input: hands, pad, ask, still }) {
   let state = save.load(), world = makeWorld({ seed: 1 }), stack = [], run = null, over = 0, pilot = null, after = null, told = null;
+  // The practice corner borrows the stage. The evening it interrupted waits here: { world, run, stack }.
+  let practice = null, aside = null;
+  const streak = makeStreak();
   const top = () => stack.at(-1), playing = () => top() === 'play';
   const place = view.scene.userData.place;
   // The clearing is rearranged behind a picture, a moment after the picture has settled.
-  let move = null, nights = 0;
+  let move = null, nights = 0, held = null;
   const moveTo = (id) => { move = { id, wait: 0.45 }; };
   // Behind every full picture the view sews one costume per drawing. Fast machines sew several, and whoever is in a hurry gets the rest at once.
   let chores = WARMUP.length + Object.keys(ACTORS).length + 4;
@@ -44,11 +52,11 @@ export function makeGame({ root, view, sound, save, makeUi, quality, input: hand
   function play(id, opts = {}) {
     const feast = !!(opts.endless || opts.day), seed = opts.seed ?? (opts.day ? campaign.seedOf(opts.day) : (Number(ask.get('seed')) || Date.now()) >>> 0);
     const asked = { seed, level: id ?? 'rim', kit: opts.kit ?? state.packed, mode: opts.mode ?? state.mode, endless: feast, from: opts.from ?? 0 };
-    sound.wake();
+    sound.wake(); bank();
     if (!still) sew(Infinity);
     world = makeWorld(asked);
     world.start();
-    run = { id: asked.level, asked, day: opts.day ?? null, feast, first: opts.first ?? opts.from ?? 0, mark: null, open: [], blame: {} };
+    run = { id: asked.level, asked, day: opts.day ?? null, feast, first: opts.first ?? opts.from ?? 0, mark: null, open: [], blame: {}, since: structuredClone(world.stats), score: world.score };
     // Some goals are earned on the way ("eat 15"), others can only be lost ("no more than one hit").
     run.limits = feast ? [] : world.level.goals.filter((g, i) => i && g.test(world.stats, world));
     run.open = feast ? [] : world.level.goals.filter((g, i) => i && !campaign.record(state, asked.level).leaves[i] && !g.test(world.stats, world));
@@ -56,12 +64,27 @@ export function makeGame({ root, view, sound, save, makeUi, quality, input: hand
     show(['play']);
   }
 
+  /** The evening so far, for the statistics. `state` is how it ended. */
+  const evening = (how) => ({ stats: { ...world.stats, time: world.t }, since: run.since, blame: run.blame, state: how, score: world.score - run.score, health: world.health, courses: world.act, feast: run.feast });
+  /** Whatever was done counts, even when somebody walks out in the middle. Once per evening. */
+  function bank(how = 'left') {
+    if (!run || run.banked || world.t < 3) return;
+    run.banked = true; keep({ ...state, tally: count(state.tally, evening(how)) });
+  }
+  /** What trophies are measured by. During an evening its numbers are already part of it. */
+  const moment = (how = '') => ({ state, tally: run && !run.banked && !practice ? count(state.tally, evening('left')) : state.tally, evening: how, daily: !!run?.day, streak: streak.used, practice: !!practice?.finished });
+  function applaud(how) {
+    const ids = earned(moment(how)); if (!ids.length) return;
+    keep(campaign.award(state, ids)); noise('leaf');
+    for (const id of ids) { ui.deed(deedOf(id)); shell.deed(steam(id)); }
+  }
+
   /** The level is over: progress first, then the picture of it. */
   function settle() {
     const { stats, level } = world, won = world.state === 'won', { feast, id } = run, courses = world.course ?? world.act + 1;
     const base = { won, score: world.score, crumbs: world.crumbs || Math.floor(world.score / 150), mode: world.mode };
     const { state: next, gain } = feast ? campaign.finishFeast(state, { ...base, courses, day: run.day }) : campaign.finish(state, { ...base, id, goals: level.goals.map((g) => world.goals.includes(g.id)) });
-    keep(next);
+    bank(world.state); keep({ ...next, tally: state.tally }); applaud(world.state);
     after = { next: campaign.nextOf(id), story: gain.story };
     const words = remark({ won, boss: !!level.boss, mode: world.mode, health: world.health, feast, courses, stats }, (world.t * 7.13) % 1);
     show(['play', 'results'], { won, feast, level, stats, gain, courses, score: world.score, leaves: campaign.record(state, id).leaves, next: after.next, mark: won || !run.mark?.act ? null : { name: level.acts[run.mark.act]?.name }, remark: words, lost: won || feast ? '' : verdict() });
@@ -72,13 +95,19 @@ export function makeGame({ root, view, sound, save, makeUi, quality, input: hand
     return `Got as far as “${acts[world.act]?.name}”, ${world.act + 1} of ${acts.length}.${worst ? ` Mostly the ${worst[0]}’s fault.` : ''}`;
   }
   const again = () => play(run.id, { ...run.asked, seed: undefined, day: run.day, from: run.first });
-  function branch(id, jump = true) { world = makeWorld({ seed: 1 }); run = null; show(['map'], { id, jump }); }
+  function branch(id, jump = true) { bank(); applaud(); world = makeWorld({ seed: 1 }); run = null; show(['map'], { id, jump }); }
 
   const go = {
     // title
     start() { if (campaign.isNew(state)) tell('smell', () => play('rim')); else branch(); },
-    title() { show(['title']); },
-    help: () => open('help'), settings: () => open('settings'), credits: () => open('credits'),
+    title() { bank(); show(['title']); },
+    /** Straight into the next unfinished level. The branch is for those who want to look around first. */
+    carry: () => play(campaign.ahead(state).id),
+    branch: () => branch(),
+    shelf: () => open('shelf'),
+    /** A picture of the story once more, from the shelf. */
+    recall(id) { const from = stack; told = () => show(from); show([...from, 'story'], id); },
+    help: () => open('help'), settings: () => open('settings'), credits: () => open('credits'), quit: shell.quit,
     // map and card
     look(id) { if (campaign.isOpen(state, id)) { open('card', { id }); moveTo(levelOf(id).place); } else noise('no'); },
     feast() { if (campaign.feastOpen(state)) open('card', { id: 'feast' }); else noise('no'); },
@@ -92,7 +121,12 @@ export function makeGame({ root, view, sound, save, makeUi, quality, input: hand
     },
     // during and after a level
     resume: () => show(['play']),
-    pause(on = true) { if (on && playing() && world.state === 'play') open('pause', { title: run.feast ? 'Midnight Feast' : `${world.level.name} · ${world.level.acts[world.act].name}`, mark: !!run.mark?.act }); else if (!on && top() === 'pause') go.resume(); },
+    /** From the pause card or the instructions, and back to where it came from. */
+    practice() {
+      aside = { world, run, stack, data: held }; run = null; streak.on({ type: 'start' }); sound.wake(); if (!still) sew(Infinity);
+      practice = makePractice({ level: aside.run ? world.level.id : 'rim', kit: [] }); world = practice.world; world.start(); over = 0; show(['play']);
+    },
+    pause(on = true) { if (practice && on) return leave(); if (on && playing() && world.state === 'play') open('pause', held = { title: run.feast ? 'Midnight Feast' : `${world.level.name} · ${world.level.acts[world.act].name}`, mark: !!run.mark?.act }); else if (!on && top() === 'pause') go.resume(); },
     after: {
       next() { if (after.story) tell(after.story, () => (after.next ? branch(after.next.id) : show(['title', 'credits']))); else if (after.next) { branch(after.next.id); go.look(after.next.id); } else branch(); },
       again, mark: () => play(run.id, { ...run.asked, seed: undefined, from: run.mark, first: run.first }), branch: () => branch(run.feast ? undefined : run.id),
@@ -115,6 +149,12 @@ export function makeGame({ root, view, sound, save, makeUi, quality, input: hand
       show(stack.slice(0, -1));
     },
   };
+  /** Out of the practice corner. The stage is given back as it was left. */
+  function leave() {
+    practice = null; ({ world, run, stack } = aside); held = aside.data; aside = null;
+    if (run) pass({ type: 'restore' }, true);
+    show(stack, top() === 'pause' ? held : undefined);
+  }
   function tell(id, then) { told = then; keep(campaign.see(state, id)); world = makeWorld({ seed: 1 }); show(['story'], id); }
   function fullscreen(on) {
     if (on === !!document.fullscreenElement) return;
@@ -130,11 +170,14 @@ export function makeGame({ root, view, sound, save, makeUi, quality, input: hand
       return `<li class="${!had[i] && limit && !fits ? 'off' : ''}">${leaf(had[i] || (fits && !limit))}<span>${g.text}${!had[i] && limit && fits ? ' <small>so far, so good</small>' : ''}</span></li>`;
     }).join('');
   }
-  const ui = makeUi({ root, go, state: () => state, sound: noise, goals });
+  const ui = makeUi({ root, go, state: () => state, sound: noise, goals, moment, coach: () => practice?.line ?? null });
 
   function pass(e, see) {
+    streak.on(e); practice?.on(e);
+    // Everybody who draws starts afresh with the stage that comes back. The play screen reads the rest from the world.
+    if (e.type === 'restore') { for (const x of [view, place, sound]) x.on({ type: 'start' }, world); return; }
     if (e.type === 'checkpoint') run.mark = structuredClone(world.saved);
-    if (e.type === 'ouch') { pad.rumble(0.8, 0.4, 180); const who = KIND[e.by?.kind]?.name; if (who) run.blame[who] = (run.blame[who] ?? 0) + 1; }
+    if (e.type === 'ouch') { pad.rumble(0.8, 0.4, 180); if (!run) return ui.on(e, world); const who = KIND[e.by?.kind]?.name; if (who) run.blame[who] = (run.blame[who] ?? 0) + 1; }
     if (e.type === 'boom') pad.rumble(0.5, 0.2, 140);
     if (e.type === 'return') pad.rumble(0.3, 0.7, 220);
     if (e.type === 'won' || e.type === 'lost') over = LINGER[e.type];
@@ -149,7 +192,8 @@ export function makeGame({ root, view, sound, save, makeUi, quality, input: hand
     world.step(dt, hands.input, view.camera, innerWidth, innerHeight);
     for (const e of world.events.splice(0)) pass(e, see);
     if (world.offer && world.offer !== asked && playing()) serve(asked = world.offer);
-    if ((look += dt) > 0.4 && world.state === 'play') { look = 0; run.open = run.open.filter((g) => { if (!g.test(world.stats, world)) return true; ui.earn(g.text); noise('leaf'); return false; }); }
+    if (practice) { practice.draw(dt); if (practice.finished) { applaud(); leave(); } return; }
+    if ((look += dt) > 0.4 && world.state === 'play') { look = 0; applaud(); run.open = run.open.filter((g) => { if (!g.test(world.stats, world)) return true; ui.earn(g.text); noise('leaf'); return false; }); }
     if (over > 0 && (over -= dt) <= 0) settle();
   }
   /** `see` off: everything moves, only the clearing is not drawn. Tools use it to hurry. */
@@ -177,12 +221,17 @@ export function makeGame({ root, view, sound, save, makeUi, quality, input: hand
   document.addEventListener('visibilitychange', () => { if (document.hidden) go.pause(); });
   addEventListener('pointerdown', () => { sound.wake(); if (state.settings.fullscreen && !document.fullscreenElement) fullscreen(true); });
   addEventListener('keydown', () => sound.wake());
+  addEventListener('pagehide', () => bank());
   hear();
+  // The shell may have missed something, for example an evening without a connection.
+  for (const id of state.deeds) shell.deed(steam(id));
 
   return {
     frame, go, play, step,
     get world() { return world; }, get state() { return state; }, get now() { return top(); },
     playing, settings: () => state.settings,
+    /** One step without a picture: the rules and the words move, the clearing waits. */
+    skip(dt) { step(dt, false); if (playing()) ui.draw(world, dt, view.camera, hands.input); },
     watch(on = true, skill) { pilot = on ? makePilot(skill ? { skill } : {}) : null; },
     /** Opens any screen directly, for pictures and tests. `data`: level id for map and card, card id for story, { won } for results. */
     screen(name, data) {

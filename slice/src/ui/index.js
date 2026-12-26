@@ -8,13 +8,15 @@ import { makeNav } from './nav.js';
 import { pantry } from './pantry.js';
 import { offer, result } from './result.js';
 import { story } from './story.js';
+import { shelf } from './shelf.js';
+import { makeToast, toastHtml, toastStyle } from './toast.js';
 import { makeLessons } from '../app/lessons.js';
 import { relabel, glyph } from './glyphs.js';
 import { paintTitle } from './scenery.js';
 import { style } from './style.js';
 
 const HASTY = ['results', 'offer'];
-const SCREENS = [title, map, card, pantry, story, help, settings, pause, result, offer, credits];
+const SCREENS = [title, map, card, pantry, story, help, settings, pause, result, offer, credits, shelf];
 // One gold for every leaf that was earned.
 const dyes = '<svg width="0" height="0" style="position:absolute"><linearGradient id="gold" x2=".4" y2="1"><stop stop-color="#fff0b8"/><stop offset=".5" stop-color="#f2b052"/><stop offset="1" stop-color="#c25a35"/></linearGradient></svg>';
 
@@ -27,17 +29,18 @@ export function curtain(root) {
 }
 
 /**
+ * coach    () => the line of the practice corner, or null      moment  () => what trophies are measured by, see app/deeds.js
  * go       everything a button can ask for, see app/game.js
  * state    () => progress and settings        sound  (what) => a small noise for a small thing
  */
-export function makeUi({ root, go, state, sound, goals }) {
+export function makeUi({ root, go, state, sound, goals, coach, moment }) {
 
   root.id = 'ui';
-  root.innerHTML = `<style>${style}${hudStyle}${SCREENS.map((s) => s.style ?? '').join('')}</style>${dyes}${hud}${SCREENS.map((s) => `<section class="${s.name}" hidden>${s.html}</section>`).join('')}`;
+  root.innerHTML = `<style>${style}${hudStyle}${toastStyle}${SCREENS.map((s) => s.style ?? '').join('')}</style>${dyes}${hud}${SCREENS.map((s) => `<section class="${s.name}" hidden>${s.html}</section>`).join('')}${toastHtml}`;
   const viewport = { width: innerWidth, height: innerHeight, ratio: devicePixelRatio }, keys = () => state().settings.keys;
   const box = Object.fromEntries(SCREENS.map((s) => [s.name, root.querySelector(`section.${s.name}`)]));
-  const play = makeHud(root, { key: (name) => glyph(name, device, keys()), lessons: makeLessons({ known: () => state().taught, learn: go.learn }) }), plate = root.querySelector('#hud');
-  const made = Object.fromEntries(SCREENS.map((s) => [s.name, s.make(box[s.name], { go, state, sound, goals, viewport, keys })])), rest = {};
+  const play = makeHud(root, { key: (name) => glyph(name, device, keys()), coach, lessons: makeLessons({ known: () => state().taught, learn: go.learn }) }), toast = makeToast(root), plate = root.querySelector('#hud');
+  const made = Object.fromEntries(SCREENS.map((s) => [s.name, s.make(box[s.name], { go, state, sound, goals, moment, viewport, keys })])), rest = {};
   let stack = [], device = 'keys', hover = false, opened = 0;
   const top = () => stack.at(-1), base = () => [...stack].reverse().find((n) => SCREENS.find((s) => s.name === n)?.base || n === 'play');
   const nav = makeNav({ screen: () => box[top()] ?? root, sound, onBack: () => (made[top()]?.back ? made[top()].back() : go.back()) });
@@ -66,7 +69,9 @@ export function makeUi({ root, go, state, sound, goals }) {
   addEventListener('resize', () => { Object.assign(viewport, { width: innerWidth, height: innerHeight, ratio: devicePixelRatio }); if (made.map.fit && stack.includes('map')) made.map.fit(); });
 
   return {
-    say: play.say, earn: play.earn,
+    say: play.say,
+    /** A leaf is safe before the level is over, and so is a trophy. */
+    earn: toast.leaf, deed: toast.deed,
     /** Shows a stack of screens: the last one is in front, the last full picture below it stays visible. */
     show(next, data) {
       const before = top(), back = stack.length > next.length;
@@ -106,6 +111,7 @@ export function makeUi({ root, go, state, sound, goals }) {
     on(e, w) { play.on(e, w); },
     draw(w, dt, camera, pointed) {
       const now = top(), under = base();
+      toast.draw(dt, now === 'play');
       if (now === 'play') play.draw(w, dt, camera, pointed);
       else { made[now]?.draw?.(dt); if (under !== now) made[under]?.draw?.(dt, now === 'card'); }
     },

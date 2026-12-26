@@ -21,7 +21,7 @@ export const map = {
     <header><div class="where"><h2></h2><p></p></div>
       <div class="purse patch"><span class="count">${leaf(true)}<b class="n-leaves"></b></span><span class="count">${crumb}<b class="n-crumbs"></b></span></div></header>
     <div class="pick patch"><h3></h3><p class="order"></p><p class="line"></p></div>
-    <nav>${minor('pantry', 'Pantry')}${minor('feast', 'Midnight Feast')}${minor('daily', 'Dish of the Day')}${minor('settings', 'Settings')}</nav>
+    <nav>${minor('pantry', 'Pantry')}${minor('feast', 'Midnight Feast')}${minor('daily', 'Dish of the Day')}${minor('shelf', 'Shelf')}${minor('settings', 'Settings')}</nav>
     ${footer(hint('move', 'Sniff about'), hint('ok', 'Look closer'), hint('back', 'Leave', 'back'))}`,
   style: `
 #ui .map { background:#2a1044; overflow:hidden }
@@ -105,9 +105,9 @@ export const map = {
       }
     }
     el.addEventListener('focusin', (e) => { const i = stops.indexOf(e.target); if (i >= 0) select(i); });
-    // What the four buttons are for, in the same frame that describes the stops.
+    // What the five buttons are for, in the same frame that describes the stops.
     const ASIDE = {
-      pantry: ['Pantry', 'Twelve jars. They change how you play, not how much.'], settings: ['Settings', 'Louder, softer, other keys.'],
+      pantry: ['Pantry', 'Twelve jars. They change how you play, not how much.'], settings: ['Settings', 'Louder, softer, other keys.'], shelf: ['Shelf', 'Trophies, numbers, and the story once more.'],
       feast: ['Midnight Feast', 'Courses without end, a snack after every second one.'], daily: ['Dish of the Day', 'One menu for everybody, until midnight.'],
     };
     el.addEventListener('focusin', (e) => {
@@ -115,7 +115,7 @@ export const map = {
       const shut = ['feast', 'daily'].includes(e.target.dataset.do) && !feastOpen(state());
       put($('.pick h3'), name); put($('.pick .line'), shut ? 'Opens after level 6. They are still laying the table.' : line); put($('.order'), shut ? 'Still shut' : '');
     });
-    // Along the branch left and right are the neighbours, wherever the picture stands. Up leads to the four buttons.
+    // Along the branch left and right are the neighbours, wherever the picture stands. Up leads to the five buttons.
     const side = [...el.querySelectorAll('nav button')];
     el.addEventListener('step', (e) => {
       const i = stops.indexOf(e.target), way = e.detail, k = side.indexOf(e.target), last = side.length - 1;

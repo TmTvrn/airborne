@@ -4,21 +4,30 @@ import { theatre, theatreStyle } from './rehearsal.js';
 import { logo, paintTitle, scenery } from './scenery.js';
 import { button, footer, hint, minor, put } from './parts.js';
 import { keyName } from './glyphs.js';
-import { QUALITY, isNew } from '../app/campaign.js';
+import { QUALITY, ahead, isNew } from '../app/campaign.js';
+import { shell } from '../app/shell.js';
 
 export const title = {
   name: 'title', base: true, solid: true,
-  html: `${scenery()}<div class="menu">${logo()}<div class="actions">${button('start', 'Break in', 'data-first')}<div class="row">${minor('help', 'How to play')}${minor('settings', 'Settings')}${minor('credits', 'Credits')}</div></div></div>`,
+  html: `${scenery()}<div class="menu">${logo()}<div class="actions">${button('start', 'Break in', 'data-first')}<div class="row">${minor('branch', 'The branch')}${minor('help', 'How to play')}${minor('settings', 'Settings')}${minor('credits', 'Credits')}${shell.here ? minor('quit', 'Leave') : ''}</div></div></div>`,
   style: `
 #ui .title .actions { gap:1.25em }
 #ui .title .row { display:flex; gap:.7em }
 #ui .title .row button { min-width:0; font-size:.98em; padding:.62em 1.25em }
+#ui .title .main { line-height:1.05 }
+#ui .title .main small { display:block; margin-top:.3em; font:700 .5em/1.2 'Trebuchet MS',sans-serif; text-shadow:none }
 #ui .title.under .menu { visibility:hidden }`,
   make(el, { state }) {
     let ready = false;
     return {
       prepare() { if (!ready) paintTitle(el); ready = true; },
-      enter() { this.prepare(); put(el.querySelector('[data-do=start] span'), isNew(state()) ? 'Break in' : 'Back to the branch'); },
+      enter() {
+        this.prepare();
+        // One press and it goes on where it stopped.
+        const fresh = isNew(state()), next = ahead(state());
+        el.querySelector('[data-first] span').innerHTML = fresh ? 'Break in' : `Break in again<small>${next.n} · ${next.name}</small>`;
+        el.querySelector('[data-first]').dataset.do = fresh ? 'start' : 'carry'; el.querySelector('[data-do=branch]').hidden = fresh;
+      },
     };
   },
 };
@@ -26,20 +35,22 @@ export const title = {
 export const pause = {
   name: 'pause', over: 'play',
   html: `<div class="menu"><h2>Everybody holds still</h2><p class="hint"></p><ul class="goals"></ul>
-    <div class="actions">${button('resume', 'Carry on', 'data-first')}${minor('mark', 'From the last quiet moment')}<div class="pair">${minor('again', 'Start over')}${minor('settings', 'Settings')}${minor('help', 'How to play')}${minor('branch', 'To the branch')}</div></div></div>${footer(hint('ok', 'Choose'), hint('back', 'Carry on', 'back'))}`,
+    <div class="actions">${button('resume', 'Carry on', 'data-first')}${minor('mark', 'From the last quiet moment')}<div class="pair">${minor('again', 'Start over')}${minor('settings', 'Settings')}${minor('help', 'How to play')}${minor('practice', 'Practice corner')}${minor('branch', 'To the branch')}</div></div></div>${footer(hint('ok', 'Choose'), hint('back', 'Carry on', 'back'))}`,
   style: `
 #ui .pause .menu { gap:.95em; width:29em; grid-template-columns:minmax(0,1fr); padding:1.7em 2.4em 1.9em!important }
 #ui .pause .actions { gap:.8em; margin-top:.2em }
 #ui .pause .main { font-size:1.4em; min-width:12em }
 #ui .pause .pair { display:grid; grid-template-columns:1fr 1fr; gap:.65em }
 #ui .pause .minor { min-width:12em }
+#ui .pause .pair button:last-child { grid-column:1/-1; justify-self:center }
 #ui .goals .off { opacity:.55; text-decoration:line-through }
 #ui .goals small { font-size:.86em; color:var(--thread) }
 #ui .pause .goals { width:100% }`,
   make(el, { go, goals }) {
+    let said = null; // what it was told last. Whoever comes back from the settings brings nothing along
     return {
-      enter(data) {
-        put(el.querySelector('.hint'), data?.title ?? '');
+      enter(data = said) {
+        said = data; put(el.querySelector('.hint'), data?.title ?? '');
         el.querySelector('.goals').innerHTML = goals(); el.querySelector('.goals').hidden = !el.querySelector('.goals').children.length;
         el.querySelector('[data-do=mark]').hidden = !data?.mark;
       },
@@ -50,7 +61,7 @@ export const pause = {
 
 export const help = {
   name: 'help',
-  html: `<div class="menu"><h2>How to be a guest</h2><p class="hint">Try them here. Everybody on this stage is paid.</p>${theatre}${controls}<div class="actions">${button('back', 'Understood', 'data-first')}</div></div>`,
+  html: `<div class="menu"><h2>How to be a guest</h2><p class="hint">Try them here. Everybody on this stage is paid.</p>${theatre}${controls}<div class="actions">${button('back', 'Understood', 'data-first')}${minor('practice', 'Try it on the real stage')}</div></div>`,
   style: theatreStyle,
   make(el, { keys }) {
     const stage = practice(el, keys);

@@ -1,0 +1,31 @@
+// Something good happened: a leaf, a trophy. One at a time in a corner of its own, over every screen.
+import { leaf } from './parts.js';
+import { badge } from './badges.js';
+
+export const toastHtml = '<div class="toast patch" hidden></div>';
+export const toastStyle = `
+#ui .toast { position:absolute; z-index:5; right:1.2em; bottom:10.4em; display:flex; align-items:center; gap:.8em; max-width:25em; padding:.7em 1.3em .7em .8em; pointer-events:none; animation:pop .4s cubic-bezier(.3,1.6,.5,1) }
+#ui .toast.menu { right:auto; left:50%; bottom:auto; top:1.1em; translate:-50% 0 }
+#ui .toast svg { width:3.4em; flex:none; overflow:visible }
+#ui .toast .leaf { width:2.4em }
+#ui .toast div { display:grid; gap:.16em }
+#ui .toast small { font-size:.8em; color:var(--thread) }
+#ui .toast b { font:900 1.2em/1.08 Georgia,serif; color:#ffe9c0 }
+#ui .toast span { font-size:.88em; font-weight:600; color:#f0d9ea }
+@keyframes pop { from { transform:translateY(1.4em) scale(.85) } }`;
+
+const STAY = 3.8;
+export function makeToast(root) {
+  const el = root.querySelector('.toast'), queue = [];
+  let left = 0;
+  return {
+    leaf(text) { queue.push(`${leaf(true)}<div><small>A leaf</small><b>${text}</b></div>`); },
+    deed(d) { queue.push(`${badge(d.id, true)}<div><small>For the shelf</small><b>${d.name}</b><span>${d.line}</span></div>`); },
+    draw(dt, playing) {
+      el.classList.toggle('menu', !playing);
+      if (left > 0) { if ((left -= dt) > 0) return; el.hidden = true; }
+      if (!queue.length) return;
+      el.innerHTML = queue.shift(); el.hidden = true; void el.offsetWidth; el.hidden = false; left = STAY;
+    },
+  };
+}
