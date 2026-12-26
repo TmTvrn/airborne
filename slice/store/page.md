@@ -120,16 +120,22 @@ Measured so far is only the load: under 150 draws and 1.1 million triangles in a
 | Library logo | `capsules/logo.png` | 1280 wide, clear background |
 | Page background | `capsules/page.jpg` | 1438 x 810 |
 
-## Trailer, 45 seconds, still to be recorded
+## Trailer, 45 seconds
 
-Needs a machine with a graphics card. No voice, the game's own sounds.
+`trailer.mjs` films it from the real game, 1920 x 1080 at 30 frames a second. It steps the game's own clock, so a slow machine gives the same film as a fast one, only later. The cuts are in `shotlist.js`, a contact sheet is in `trailer.jpg`. The film itself stays out of git, in `out/trailer/airborne.mp4`. No voice, only the game's own music and sounds.
 
-1. 0 to 4 s: quiet clearing, everybody on the bridges stares. One sniff. The title.
-2. 4 to 12 s: parachutes arrive. Acid, goop, vacuum, longshot, one after the other, two seconds each.
-3. 12 to 18 s: faces at the windows, *Give them back*, the Return bursts.
-4. 18 to 34 s: one entrance and one hit for each boss, cut on the beat.
-5. 34 to 40 s: the chain climbs from Nibbling to Shameless, and tears.
-6. 40 to 45 s: the smallest one stands in front of the cake with its arms out. Title, date.
+    npm run build
+    node store/trailer.mjs look          ten moments of every shot, to choose them by
+    node store/trailer.mjs shots         the picture, shot by shot. Goes on where it stopped
+    node store/trailer.mjs sound         the sound, from the same evenings
+    node store/trailer.mjs join          puts them together and checks that both saw the same evening
+
+1. The clearing, and somebody uninvited. The title.
+2. Acid, goop, vacuum, longshot, two seconds each. Then everybody is given back.
+3. Four of the large guests, cut on the bar of their music.
+4. Three of the eight side doors.
+5. The chain, with the whole play screen in view.
+6. The smallest one stands in front of the cake with its arms out. The title.
 
 ## Before it goes live
 
