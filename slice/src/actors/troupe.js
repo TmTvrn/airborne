@@ -141,11 +141,11 @@ export function makeTroupe({ scene, renderer }) {
     bodies, home, on,
     /** Puts one body of a kind into the wardrobe, so nobody has to be sewn while the game runs. */
     sew(kind) { give(take(kind, null)); },
-    /** Lets the graphics card see the whole cast once. The first one on stage should not cost a frame. */
-    compile(camera) {
+    /** Lets the graphics card see the whole cast once, shadows included. The first one on stage should not cost a frame. */
+    parade(camera) {
       const cast = [...wardrobe.values()].map((rack) => rack[0]?.root).filter(Boolean);
-      for (const root of cast) scene.add(root);
-      renderer?.compile(scene, camera);
+      for (const root of cast) { root.position.set(30, 2, 0); scene.add(root); }
+      renderer.render(scene, camera);
       for (const root of cast) scene.remove(root);
     },
     draw(w, time, dt) { foes(w, time, dt); farewells(time, dt); flutter(w, time, dt); passengers(w, time, dt); },

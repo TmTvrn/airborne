@@ -6,12 +6,13 @@ import { studio } from '../src/skin/studio.js';
 
 // The same twelve poses a second as in play, without pulling the rules in.
 const twos = t => Math.floor(t*12)/12;
-const cast = ['hauler', 'ram', 'brute', 'packer', 'dragon', 'floater', 'runner', 'captain', 'glider'];
+const cast = ['hauler', 'ram', 'brute', 'packer', 'dragon', 'floater', 'runner', 'captain', 'glider', 'roof', 'digger', 'piper', 'netter'];
 // Height above ground, target relative to the hips, space around the silhouette.
 const framing = {
   hauler: [7, -.6, 16.6], ram: [2, .7, 10.2],
   brute: [2, 2.46, 14.6], packer: [2, 2.30, 14.2], dragon: [6, .1, 17.8],
   floater: [3, 1.25, 10.2], runner: [2, .31, 7.8], captain: [2, .48, 7.9], glider: [4, .3, 9.6],
+  roof: [2, 1.6, 13.5], digger: [2, .6, 10.5], piper: [2, 1.5, 12.5], netter: [6, .2, 13],
 };
 const canvas = document.querySelector('canvas');
 const renderer = new T.WebGLRenderer({ canvas, antialias:true, alpha:true });

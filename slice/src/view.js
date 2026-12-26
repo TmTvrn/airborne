@@ -15,7 +15,7 @@ export function makeView(canvas) {
   studio(renderer, scene);
   let titleDrawn = false;
   // Sewing takes time. One small job per frame while a menu covers the clearing, never in play.
-  const chores = [...WARMUP, ...Object.keys(ACTORS).map((kind) => () => troupe.sew(kind)), () => troupe.compile(camera)];
+  const chores = [...WARMUP, ...Object.keys(ACTORS).map((kind) => () => troupe.sew(kind)), () => { troupe.parade(camera); titleDrawn = false; }];
   const size = (w, h, ratio = 1) => {
     renderer.setPixelRatio(ratio);
     renderer.setSize(w, h, false);
