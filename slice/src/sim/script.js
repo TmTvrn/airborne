@@ -84,7 +84,7 @@ export function makeScript(g) {
   }
   /** A boss changes without a pause: the next act of its level begins, and the evening may start from here again. */
   function nextPhase(phase) {
-    act = g.phaseOf(w.boss.foe.kind, phase); w.actT = w.next = 0; if (g.mode.heal === 1) w.health = min(w.maxHealth, w.health + (w.endless ? 1 : 2)); if (w.endless) return; // on Ferocious only what is left. Everywhere else two hearts: a boss has three acts and no quiet between them
+    act = g.phaseOf(w.boss.foe.kind, phase); w.actT = w.next = 0; if (g.mode.heal === 1) w.health = min(w.maxHealth, w.health + 1); if (w.endless) return; // on Ferocious nobody gives anything back in front of a boss
     w.act++; tell('act', { act: w.act, name: act.name }); save();
   }
   /** An act that has begun can be started again: score and numbers of that moment are kept. */
