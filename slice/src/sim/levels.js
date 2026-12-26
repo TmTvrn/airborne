@@ -35,7 +35,7 @@ export const LEVELS = [
   { id: 'kite', name: 'The Long Argument', place: 'storm', boss: 'kite', wind: true, line: 'Seven crews, one dragon, no agreement.', idea: 'A knot glows before its part attacks. Cut it.',
     goals: [done('End the argument'), goal('calm', 'Take no more than two hits', (s) => s.hits <= 2), goal('sniper', 'Hit it with 36 longshots', (s) => s.bossShots >= 36)] },
   { id: 'parade', name: 'Nobody Told the Brutes', place: 'heart', pace: 1.72, line: 'A parade in your honour. It is not in your honour.', idea: 'The big ones protect each other. Break the order.',
-    goals: [done('Rain on it'), goal('heavy', 'Knock over 70 big ones', (s) => s.heavies >= 70), goal('marshal', 'Hit 20 with a single Return', (s) => s.bestReturn >= 20)] },
+    goals: [done('Rain on it'), goal('peckish', 'Eat 45 on the way. Marching makes hungry', (s) => s.eaten >= 45), goal('marshal', 'Hit 20 with a single Return', (s) => s.bestReturn >= 20)] },
   { id: 'kitchen', name: 'The Last Clean Plate', place: 'heart', pace: 1.75, line: 'Seven courses. You are not on the guest list. You are on the menu.', idea: 'Read the menu card, then use everything.',
     goals: [done('Finish everything'), goal('manners', 'Take no more than five hits', (s) => s.hits <= 5), goal('full', 'Fill the belly to the top 6 times', (s) => s.filled >= 6)] },
   { id: 'double', name: 'You, But Better', place: 'heart', boss: 'double', line: 'They have built a you that knocks first.', idea: 'Swallow its goop and send it back.',

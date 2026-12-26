@@ -59,6 +59,6 @@ export const CELLAR = [
   ] },
   { name: 'Everybody downstairs', list: [
     [0.6, 'digger', 3, { a: 0, spread: 1.3 }], [3, 'glider', 1, { a: 0.3 }], [8, 'rush', 16, { a: 0.5 }], [11, 'hauler', 1, { a: -0.4 }], [15, 'clear', 5],
-    [16, 'hush'], [19, 'digger', 7, { a: 0, spread: 1.7, gap: 1 }], [21, 'dragon', 3, { a: 0, spread: 1.4 }], [22, 'rush', 14, { a: 0.6 }], [23, 'brute', 3, { a: 0, spread: 1 }], [24, 'packer', 1, { a: 0.3 }], [27, 'rush', 17, { a: -0.3 }], [31, 'glider', 1, { a: 0.1 }], [32, 'brute', 4, { a: 0, spread: 1 }], [34, 'packer', 3, { a: 0, spread: 1.2 }], [36, 'rush', 16, { a: 0.6 }], [38, 'digger', 4, { a: 0, spread: 1.2 }], [40, 'hauler', 1, { a: 0.2 }], [42, 'brute', 4, { a: 0, spread: 1.4 }], [43, 'glider', 2, { a: 0, spread: 1.4, gap: 2.6 }], [46, 'rush', 14, { a: -0.5 }],
+    [16, 'hush'], [19, 'digger', 7, { a: 0, spread: 1.7, gap: 1 }], [21, 'dragon', 3, { a: 0, spread: 1.4 }], [22, 'rush', 14, { a: 0.6 }], [23, 'brute', 3, { a: 0, spread: 1 }], [24, 'packer', 1, { a: 0.3 }], [27, 'rush', 17, { a: -0.3 }], [31, 'glider', 1, { a: 0.1 }], [32, 'brute', 4, { a: 0, spread: 1 }], [34, 'packer', 3, { a: 0, spread: 1.2 }], [36, 'rush', 16, { a: 0.6 }], [38, 'digger', 4, { a: 0, spread: 1.2 }], [40, 'hauler', 1, { a: 0.2 }], [42, 'digger', 4, { a: 0, spread: 1.4 }], [42.5, 'brute', 2, { a: 0, spread: 1 }], [43, 'glider', 2, { a: 0, spread: 1.4, gap: 2.6 }], [46, 'rush', 14, { a: -0.5 }],
   ] },
 ];
