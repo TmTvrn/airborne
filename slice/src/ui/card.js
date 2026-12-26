@@ -1,7 +1,7 @@
 // The card before a level: what it is, what there is to earn, what to take along.
-import { LEVELS, MODES } from '../sim/levels.js';
+import { MODES } from '../sim/levels.js';
 import { SNACKS } from '../sim/kit.js';
-import { PLACES, dayOf, record, slots, tempted } from '../app/campaign.js';
+import { PLACES, dayOf, eveningOf, record, slots, tempted } from '../app/campaign.js';
 import { crown, footer, hint, leaf, minor, button, put, thousands } from './parts.js';
 import { jars } from './jars.js';
 
@@ -14,6 +14,7 @@ const MOOD = { gentle: 'Eight hearts, more warning. They are just as angry.', pr
 export const card = {
   name: 'card', over: 'map',
   html: `<div class="menu"><p class="order"></p><h2></h2><p class="line"></p>
+    <p class="rule"><b>In here</b><span></span></p>
     <ul class="goals"></ul>
     <div class="best"></div>
     <div class="field"><span class="label">How angry are they</span><div class="modes">${Object.values(MODES).map((m) => `<button type="button" class="chip" data-do="mode" data-id="${m.id}"><span>${m.name}</span></button>`).join('')}</div><p class="mood"></p></div>
@@ -26,6 +27,10 @@ export const card = {
 #ui .card h2 { font-size:2.1em; line-height:1.02; margin-top:-.3em }
 #ui .card .order, #ui .label { font-size:.8em; color:var(--thread) }
 #ui .card .line { font:italic 600 1.02em/1.3 var(--head); color:#f0d9ea }
+#ui .card .rule { display:grid; grid-template-columns:auto 1fr; gap:.7em; align-items:baseline; padding:.5em .9em; border-radius:.9em 1.1em .8em 1em; color:#231329; background:var(--weave),linear-gradient(#ffedb8,#efb36c); line-height:1.25 }
+#ui .card .best:empty { display:none }
+#ui .card .menu:has(.rule:not([hidden])) { gap:.52em }
+#ui .card .rule b { font:900 1.05em/1 var(--head) }
 #ui .goals { list-style:none; margin:0; padding:.6em .9em; display:grid; gap:.42em; border-radius:1em; background:#1c0b1f8c; box-shadow:inset 0 .12em .3em #12061a }
 #ui .goals li { display:grid; grid-template-columns:1.7em 1fr; gap:.6em; align-items:center; font-size:.94em }
 #ui .goals .leaf { width:1.55em }
@@ -49,10 +54,10 @@ export const card = {
     const $ = (s) => el.querySelector(s);
     let what = { id: 'rim' };
     function refresh() {
-      const s = state(), feast = FEAST[what.id], l = LEVELS.find((x) => x.id === what.id);
-      put($('.order'), feast ? feast.order : `${l.n} · ${PLACES.find((p) => p.id === l.place).name}`);
+      const s = state(), feast = FEAST[what.id], l = eveningOf(what.id);
+      put($('.order'), feast ? feast.order : `${l.door ? 'A crooked door' : l.n} · ${PLACES.find((p) => p.id === l.place).name}`);
       put($('h2'), (feast ?? l).name); put($('.line'), (feast ?? l).line);
-      $('.goals').hidden = !!feast;
+      $('.goals').hidden = !!feast; $('.rule').hidden = !l?.rule; put($('.rule span'), l?.rule ?? '');
       // The daily is the same for everybody, so there is nothing to choose.
       for (const f of el.querySelectorAll('.field')) f.hidden = what.id === 'daily';
       let best = '';
@@ -62,7 +67,7 @@ export const card = {
       } else {
         const rec = record(s, l.id);
         $('.goals').innerHTML = l.goals.map((g, i) => `<li>${leaf(rec.leaves[i])}<span>${g.text}</span></li>`).join('');
-        best = rec.best ? `Best <b>${thousands(rec.best)}</b>${rec.crown ? crown : ''}` : 'Never tried. They still have hope.';
+        best = rec.best ? `Best <b>${thousands(rec.best)}</b>${rec.crown ? crown : ''}` : l.rule ? '' : 'Never tried. They still have hope.';
       }
       $('.best').innerHTML = best;
       for (const b of el.querySelectorAll('.modes button')) { b.classList.toggle('on', b.dataset.id === s.mode); b.setAttribute('aria-pressed', b.dataset.id === s.mode); }

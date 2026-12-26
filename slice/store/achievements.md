@@ -13,7 +13,7 @@ Written by `node store/art.mjs deeds` from `src/app/deeds.js`. Pictures: `achiev
 | `DEED_BULK` | Bulk Refund | Knock over 40 with a single Return. |
 | `DEED_BUFFET` | All You Can Eat | Swallow 500 of them, in total. They were counting. |
 | `DEED_VARIETY` | Five-Course Violence | Use all five verbs in one chain. |
-| `DEED_LEGEND` | Local Legend | Reach a chain of 75. |
+| `DEED_LEGEND` | Local Legend | Reach a chain of 40. It does not get worse than you. |
 | `DEED_UNTOUCHED` | Spotless, Somehow | Finish a level without being hit. |
 | `DEED_WHISKER` | All Part of the Plan | Finish a level with one heart left. |
 | `DEED_DIET` | Just the Salad | Finish a level without swallowing anybody. |

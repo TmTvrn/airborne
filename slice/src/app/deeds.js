@@ -3,12 +3,14 @@
 //
 // moment { state, tally (this evening included), stats, evening: '' | 'won' | 'lost', feast, daily, health, streak: Set of verbs, practice }
 //   `count` and `of`: a number to reach, shown as progress on the shelf · `when`: something that simply happens
+import { DOORS } from './doors.js';
 import { LEVELS } from '../sim/levels.js';
 import { SNACKS } from '../sim/kit.js';
 
 const finished = (id) => ({ state }) => !!state.levels[id]?.leaves[0];
 const leaves = ({ state }) => Object.values(state.levels).reduce((n, l) => n + l.leaves.filter(Boolean).length, 0);
 const crowns = ({ state }) => Object.values(state.levels).filter((l) => l.crown).length;
+const ALL = (LEVELS.length + DOORS.length) * 3;
 const own = (streak) => ['acid', 'goop', 'vacuum', 'longshot', 'return'].filter((v) => streak?.has(v)).length;
 
 export const DEEDS = [
@@ -21,7 +23,7 @@ export const DEEDS = [
   { id: 'bulk', name: 'Bulk Refund', line: 'Knock over 40 with a single Return.', count: ({ tally }) => tally.bestReturn, of: 40 },
   { id: 'buffet', name: 'All You Can Eat', line: 'Swallow 500 of them, in total. They were counting.', count: ({ tally }) => tally.eaten, of: 500 },
   { id: 'variety', name: 'Five-Course Violence', line: 'Use all five verbs in one chain.', when: ({ streak }) => own(streak) === 5 },
-  { id: 'legend', name: 'Local Legend', line: 'Reach a chain of 75.', count: ({ tally }) => tally.bestChain, of: 75 },
+  { id: 'legend', name: 'Local Legend', line: 'Reach a chain of 40. It does not get worse than you.', count: ({ tally }) => tally.bestChain, of: 40 },
   { id: 'untouched', name: 'Spotless, Somehow', line: 'Finish a level without being hit.', when: ({ tally }) => tally.untouched >= 1 },
   { id: 'whisker', name: 'All Part of the Plan', line: 'Finish a level with one heart left.', when: ({ tally }) => tally.whiskers >= 1 },
   { id: 'diet', name: 'Just the Salad', line: 'Finish a level without swallowing anybody.', when: ({ tally }) => tally.fasts >= 1 },
@@ -35,7 +37,7 @@ export const DEEDS = [
   { id: 'night', name: 'Tenth Helping', line: 'Survive ten courses of the Midnight Feast.', count: ({ tally }) => tally.courses, of: 10 },
   { id: 'daily', name: 'Regular Customer', line: 'Eat a Dish of the Day.', when: ({ daily, evening }) => !!daily && !!evening },
   { id: 'crowns', name: 'Royally Unreasonable', line: 'Collect four crowns on Ferocious.', count: crowns, of: 4 },
-  { id: 'tree', name: 'The Whole Tree', line: `Earn all ${LEVELS.length * 3} leaves.`, count: leaves, of: LEVELS.length * 3 },
+  { id: 'tree', name: 'The Whole Tree', line: `Earn all ${ALL} leaves.`, count: leaves, of: ALL },
 ];
 export const deedOf = (id) => DEEDS.find((d) => d.id === id);
 /** The achievement's API name on Steam. */

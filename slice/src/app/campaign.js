@@ -3,6 +3,7 @@
 //
 // state  { v, levels: { id: { leaves: [bool x3], best, crown } }, crumbs, owned: [snack], packed: [snack],
 //          mode, seen: [story card], taught: [lesson], tally (see tally.js), deeds: [trophy], endless: { best, courses }, daily: { day, best }, settings }
+import { DOORS } from './doors.js';
 import { LEVELS, MODES } from '../sim/levels.js';
 import { SNACKS } from '../sim/kit.js';
 import { LESSONS } from './lessons.js';
@@ -19,6 +20,10 @@ export const PLACES = [
   { id: 'storm', name: 'The Windy Side', line: 'Hold on to something. Not to them.' },
   { id: 'heart', name: 'The Oldest Kitchen', line: 'This is where the smell comes from.' },
 ];
+
+/** The way through the tree, and the side doors along it. A door is a level with { door: true, after: id, rule: 'one sentence' }. */
+export const EVENINGS = [...LEVELS, ...DOORS];
+export const eveningOf = (id) => EVENINGS.find((l) => l.id === id);
 
 // Wordless pictures with one line each. `after` names the level that opens the card, the first one opens the game.
 export const STORY = [
@@ -44,7 +49,7 @@ const blank = () => ({ leaves: [false, false, false], best: 0, crown: false });
 /** Whatever was stored, by whichever version, becomes a state the game can use. Unknown parts are left out, broken ones get their first value. */
 export function mend(raw) {
   const from = object(raw), old = object(from.levels), levels = {};
-  for (const { id } of LEVELS) {
+  for (const { id } of EVENINGS) {
     if (!old[id]) continue;
     const l = object(old[id]);
     // Version 1 counted leaves, version 2 remembers which ones.
@@ -83,9 +88,12 @@ function mendSettings(raw) {
 
 export const record = (state, id) => state.levels[id] ?? blank();
 export const done = (state, id) => record(state, id).leaves[0];
-export const leaves = (state, list = LEVELS) => list.reduce((n, l) => n + record(state, l.id).leaves.filter(Boolean).length, 0);
-export const isOpen = (state, id) => { const i = LEVELS.findIndex((l) => l.id === id); return i === 0 || (i > 0 && done(state, LEVELS[i - 1].id)); };
-export const nextOf = (id) => LEVELS[LEVELS.findIndex((l) => l.id === id) + 1] ?? null;
+export const leaves = (state, list = EVENINGS) => list.reduce((n, l) => n + record(state, l.id).leaves.filter(Boolean).length, 0);
+/** A door opens with the level it stands behind, everything else in the order of the branch. */
+export const isOpen = (state, id) => { const { after } = eveningOf(id) ?? {}; if (after) return done(state, after); const i = LEVELS.findIndex((l) => l.id === id); return i === 0 || (i > 0 && done(state, LEVELS[i - 1].id)); };
+/** Nothing comes after a side door. It leads back to where it stands. */
+export const nextOf = (id) => { const i = LEVELS.findIndex((l) => l.id === id); return i < 0 ? null : LEVELS[i + 1] ?? null; };
+export const doorOf = (id) => DOORS.find((d) => d.after === id) ?? null;
 /** The level to point at when the map opens: the first one still unfinished. */
 export const ahead = (state) => LEVELS.find((l) => !done(state, l.id)) ?? LEVELS.at(-1);
 export const feastOpen = (state) => done(state, LEVELS[FEAST_FROM - 1].id);
@@ -118,10 +126,10 @@ export const award = (state, ids) => (ids.length ? { ...state, deeds: [...new Se
 
 /**
  * One level is over. run: { id, won, score, crumbs, mode, goals: [bool x3] }
- * Returns the new state and what to celebrate: { leaves: [index], best, crown, crumbs, opened: level, story: card id }
+ * Returns the new state and what to celebrate: { leaves: [index], best, before: the best until now, crown, crumbs, opened: level, door: level, story: card id }
  */
 export function finish(state, run) {
-  const before = record(state, run.id), gain = { leaves: [], best: false, crown: false, crumbs: 0, opened: null, story: null };
+  const before = record(state, run.id), gain = { leaves: [], best: false, before: before.best, crown: false, crumbs: 0, opened: null, door: null, story: null };
   if (!run.won) {
     // Crumbs that fell out on the way. Enough to feel less bad, not enough to lose on purpose.
     gain.crumbs = Math.floor(number(run.crumbs) / 4);
@@ -133,6 +141,7 @@ export function finish(state, run) {
   gain.crown = run.mode === 'ferocious' && !before.crown;
   gain.crumbs = Math.floor(number(run.crumbs)) + gain.leaves.length * LEAF_BONUS;
   gain.opened = before.leaves[0] ? null : nextOf(run.id);
+  gain.door = before.leaves[0] ? null : doorOf(run.id);
   gain.story = STORY.find((s) => s.after === run.id && !state.seen.includes(s.id))?.id ?? null;
   const after = { leaves: earned, best: Math.max(before.best, Math.floor(number(run.score))), crown: before.crown || gain.crown };
   return { state: { ...state, crumbs: state.crumbs + gain.crumbs, levels: { ...state.levels, [run.id]: after } }, gain };
@@ -144,9 +153,9 @@ export function finishFeast(state, run) {
   const next = { ...state, crumbs: state.crumbs + crumbs };
   if (run.day) {
     const best = state.daily.day === run.day ? state.daily.best : 0;
-    return { state: { ...next, daily: { day: run.day, best: Math.max(best, score) } }, gain: { leaves: [], best: score > best, crumbs } };
+    return { state: { ...next, daily: { day: run.day, best: Math.max(best, score) } }, gain: { leaves: [], best: score > best, before: best, crumbs } };
   }
-  return { state: { ...next, endless: { best: Math.max(state.endless.best, score), courses: Math.max(state.endless.courses, courses) } }, gain: { leaves: [], best: score > state.endless.best, crumbs } };
+  return { state: { ...next, endless: { best: Math.max(state.endless.best, score), courses: Math.max(state.endless.courses, courses) } }, gain: { leaves: [], best: score > state.endless.best, before: state.endless.best, crumbs } };
 }
 
 export function setSetting(state, name, value) {

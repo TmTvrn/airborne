@@ -1,23 +1,28 @@
-// The map: one branch, twelve stops, one nose that cannot wait.
+// The map: one branch, twelve stops, a few crooked doors in between, one nose that cannot wait.
+import { DOORS } from '../app/doors.js';
 import { LEVELS } from '../sim/levels.js';
-import { PLACES, ahead, feastOpen, isOpen, leaves, record, tempted } from '../app/campaign.js';
+import { EVENINGS, PLACES, ahead, eveningOf, feastOpen, isOpen, leaves, record, tempted } from '../app/campaign.js';
 import { twos } from '../sim/world.js';
 import { HOST, critters } from './critters.js';
-import { DEPTH, HIGH, STOPS, WIDE, branch, paintFar, paintNear } from './panorama.js';
+import { door } from './door.js';
+import { DEPTH, HIGH, STOPS, WIDE, branch, ledges, paintFar, paintNear } from './panorama.js';
 import { tools } from './paint.js';
 import { crown, crumb, footer, hint, leaf, leafRow, minor, put, thousands } from './parts.js';
 import { trunk } from './trunk.js';
 
 const ground = (i) => branch(STOPS[i]) - 30 - (STOPS[i] / WIDE) * 26;
+const AT = (id) => LEVELS.findIndex((l) => l.id === id), LEDGES = ledges(DOORS.map((d) => AT(d.after)));
+/** Where every evening stands on the map, in the order of EVENINGS: its feet, and where its tag hangs. */
+const SPOTS = [...LEVELS.map((l, i) => ({ x: STOPS[i], y: ground(i), tag: branch(STOPS[i]) + 52 })), ...LEDGES.map(({ x, y }) => ({ x, y: y - 8, tag: y + 24 }))];
 // How much room each host needs. Bosses are allowed to be too big for their mushroom.
 const SIZE = { runner: 1.12, hauler: 0.92, airship: 0.98, roof: 1.05, digger: 1.12, tower: 0.86, piper: 1.05, netter: 1, kite: 0.88, parade: 0.92, kitchen: 1.12, double: 1.02 };
 const COMPANY = { glade: ['runner', 'captain'], lantern: ['runner', 'digger'], storm: ['glider', 'runner'], heart: ['captain', 'packer'] };
 
 export const map = {
   name: 'map', base: true,
-  html: `<div class="reel"><canvas class="live"></canvas><div class="stops">${LEVELS.map((l, i) => `
-      <button type="button" class="stop" data-do="stop" data-id="${l.id}" style="left:${STOPS[i]}px;top:${Math.round(branch(STOPS[i]) + 52)}px" aria-label="${l.name}">
-        <span class="tag"><b>${l.n}</b>${leafRow([false, false, false])}</span></button>`).join('')}</div></div>
+  html: `<div class="reel"><canvas class="live"></canvas><div class="stops">${EVENINGS.map((l, i) => `
+      <button type="button" class="stop${l.door ? ' side' : ''}" data-do="stop" data-id="${l.id}" style="left:${SPOTS[i].x}px;top:${Math.round(SPOTS[i].tag)}px" aria-label="${l.name}">
+        <span class="tag">${l.door ? '' : `<b>${l.n}</b>`}${leafRow([false, false, false])}</span></button>`).join('')}</div></div>
     <header><div class="where"><h2></h2><p></p></div>
       <div class="purse patch"><span class="count">${leaf(true)}<b class="n-leaves"></b></span><span class="count">${crumb}<b class="n-crumbs"></b></span></div></header>
     <div class="pick patch"><h3></h3><p class="order"></p><p class="line"></p></div>
@@ -29,6 +34,7 @@ export const map = {
 #ui .map .reel canvas { position:absolute; left:0; top:0; display:block; will-change:transform }
 #ui .map .stops { position:absolute; left:0; top:0; will-change:transform }
 #ui .map .stop { position:absolute; width:300px; height:330px; margin:-330px 0 0 -150px; padding:0; min-width:0; background:none; box-shadow:none; border-radius:40px; outline:none; transform:none; filter:none }
+#ui .map .stop.side { width:170px; height:190px; margin:-180px 0 0 -85px }
 #ui .map .stop::before, #ui .map .stop::after { display:none }
 #ui .map .tag { position:absolute; left:50%; top:100%; transform:translateX(-50%) rotate(-1.5deg); transform-origin:50% -20px; display:flex; align-items:center; gap:10px; padding:7px 16px 7px 13px; white-space:nowrap;
   font:900 27px/1 var(--head); color:#f7e6c4; border-radius:14px 18px 15px 19px; background:var(--weave),linear-gradient(#7d4a35,#4a2529); box-shadow:0 0 0 3px #2a1526,0 7px 12px #0d0414aa,inset 0 2px 1px #d59a68; text-shadow:0 2px #2a1526; transition:transform .18s }
@@ -37,6 +43,8 @@ export const map = {
 #ui .map .tag .leaf { width:23px }
 #ui .map .stop:hover .tag { transform:translateX(-50%) translateY(3px) }
 #ui .map .stop.here .tag { color:#231329; text-shadow:none; background:var(--weave),linear-gradient(#ffedb8,#ffce82 40%,#dd8f50); transform:translateX(-50%) scale(1.22) }
+#ui .map .side .tag { padding:5px 11px; transform:translateX(-50%) rotate(-3deg) scale(.9) }
+#ui .map .side.shut .tag { visibility:hidden }
 #ui .map .stop.shut .tag { opacity:.8; filter:saturate(.3) brightness(.8) }
 #ui .map .stop.shut .leaves { display:none }
 #ui .map .tag .crown { position:absolute; width:30px; top:-20px; right:-10px; transform:rotate(14deg) }
@@ -61,12 +69,12 @@ export const map = {
     const $ = (s) => el.querySelector(s), reel = $('.reel'), live = $('.live'), stops = [...el.querySelectorAll('.stop')], rail = $('.stops');
     const rnd = (n) => Math.abs(Math.sin(n * 91.7)) % 1;
     let far, near, draw, body, brush, cam = 0, at = 0, card = false, time = 0, last = -1, drag = null, free = 0;
-    const tip = { x: 300, y: 700 }, mad = LEVELS.map(() => 0);
+    const tip = { x: 300, y: 700 }, mad = EVENINGS.map(() => 0);
     let width = 1600, sniffed = 0;
     // Painted once, on the first quiet moment after the title.
     function prepare() {
       if (far) return;
-      far = paintFar(); near = paintNear();
+      far = paintFar(); near = paintNear(LEDGES);
       reel.prepend(far, near);
       brush = tools(live, { live: true }); draw = critters(brush); body = trunk(brush);
       fit();
@@ -80,27 +88,27 @@ export const map = {
       live.style.width = width + 'px'; live.style.height = HIGH + 'px';
       last = -1;
     }
-    const goal = () => Math.min(WIDE - width, Math.max(0, STOPS[at] - width * (card ? 0.3 : 0.45)));
+    const goal = () => Math.min(WIDE - width, Math.max(0, SPOTS[at].x - width * (card ? 0.3 : 0.45)));
     function select(i, jump = false) {
       at = i; free = 0;
-      const l = LEVELS[i], s = state(), open = isOpen(s, l.id), rec = record(s, l.id), place = PLACES.find((p) => p.id === l.place);
+      const l = EVENINGS[i], s = state(), open = isOpen(s, l.id), rec = record(s, l.id), place = PLACES.find((p) => p.id === l.place);
       stops.forEach((b, k) => b.classList.toggle('here', k === i));
       put($('.where h2'), place.name); put($('.where p'), place.line);
-      put($('.order'), !open ? 'Still shut' : l.boss ? 'A big one' : rec.best ? `Best ${thousands(rec.best)}` : 'Smells new');
-      put($('.pick h3'), open ? l.name : 'Somebody is hiding here');
-      put($('.pick .line'), open ? l.line : `They will come out once you are done with “${LEVELS[i - 1].name}”.`);
-      if (jump) { cam = goal(); tip.x = STOPS[i] - 260; tip.y = 640; }
+      put($('.order'), !open ? 'Still shut' : rec.best ? `Best ${thousands(rec.best)}` : l.door ? 'A side door' : l.boss ? 'A big one' : 'Smells new');
+      put($('.pick h3'), open ? l.name : l.door ? 'A crooked door' : 'Somebody is hiding here');
+      put($('.pick .line'), open ? l.line : l.door ? `Nailed shut until you are done with “${eveningOf(l.after).name}”.` : `They will come out once you are done with “${LEVELS[i - 1].name}”.`);
+      if (jump) { cam = goal(); tip.x = SPOTS[i].x - 260; tip.y = 640; }
     }
     function refresh() {
       const s = state();
-      LEVELS.forEach((l, i) => {
+      EVENINGS.forEach((l, i) => {
         const rec = record(s, l.id), b = stops[i];
         b.classList.toggle('shut', !isOpen(s, l.id));
         b.querySelector('.leaves').outerHTML = leafRow(rec.leaves);
         b.querySelector('.crown')?.remove();
         if (rec.crown) b.querySelector('.tag').insertAdjacentHTML('beforeend', crown);
       });
-      put($('.n-leaves'), `${leaves(s)} / ${LEVELS.length * 3}`); put($('.n-crumbs'), thousands(s.crumbs));
+      put($('.n-leaves'), `${leaves(s)} / ${EVENINGS.length * 3}`); put($('.n-crumbs'), thousands(s.crumbs));
       $('[data-do=pantry]').classList.toggle('tempting', tempted(s));
       for (const what of ['feast', 'daily']) {
         const b = $(`[data-do=${what}]`), open = feastOpen(s);
@@ -118,11 +126,15 @@ export const map = {
       const shut = ['feast', 'daily'].includes(e.target.dataset.do) && !feastOpen(state());
       put($('.pick h3'), name); put($('.pick .line'), shut ? 'Opens after level 6. They are still laying the table.' : line); put($('.order'), shut ? 'Still shut' : '');
     });
-    // Along the branch left and right are the neighbours, wherever the picture stands. Up leads to the five buttons.
+    // Along the branch left and right are the neighbours, wherever the picture stands. Up leads to the five buttons, down to a door if there is one.
     const side = [...el.querySelectorAll('nav button')];
+    /** From a door the way leads to the big stops on either side of it. */
+    const next = (i, dir) => stops[(dir < 0 ? STOPS.findLastIndex((x) => x < SPOTS[i].x) : STOPS.findIndex((x) => x > SPOTS[i].x))];
     el.addEventListener('step', (e) => {
       const i = stops.indexOf(e.target), way = e.detail, k = side.indexOf(e.target), last = side.length - 1;
-      const to = i >= 0 ? { left: stops[i - 1], right: stops[i + 1], up: side[0] }[way] : { left: stops[at], up: side[k - 1], down: side[k + 1] ?? (k === last ? stops[at] : null) }[way];
+      const to = i >= LEVELS.length ? { left: next(i, -1), right: next(i, 1), up: stops[AT(EVENINGS[i].after)] }[way]
+        : i >= 0 ? { left: stops[i - 1], right: stops[i + 1], up: side[0], down: stops[EVENINGS.findIndex((l) => l.after === EVENINGS[i].id)] }[way]
+          : { left: stops[at], up: side[k - 1], down: side[k + 1] ?? (k === last ? stops[at] : null) }[way];
       e.preventDefault();
       if (to) { to.focus({ preventScroll: true }); sound('move'); }
     });
@@ -158,6 +170,7 @@ export const map = {
         }
         draw(HOST[l.id], x + (l.id === 'kite' ? -40 : l.id === 'parade' ? -30 : 0), y + 4, SIZE[HOST[l.id]] ?? 1, { t: t + i, mad: mad[i] });
       });
+      DOORS.forEach((d, k) => { const i = LEVELS.length + k, { x, y } = SPOTS[i]; if (seen(x)) door(brush, x, y, t + k, { open: isOpen(s, d.id), done: record(s, d.id).leaves[0], mad: mad[i] }); });
       const eyes = { x: cam + (card ? 40 : 178), y: 806 }, blink = Math.max(0, 1 - Math.abs(((t + 1) % 4.3) - 0.12) * 9);
       body.nose({ x: eyes.x + 96, y: eyes.y + 66 }, tip, sniffed, t);
       body.face(eyes.x, eyes.y, tip, blink, t);
@@ -183,13 +196,13 @@ export const map = {
       prepare, fit,
       enter(data) {
         prepare(); refresh();
-        const wish = data?.id ?? (last < 0 && !free ? ahead(state()).id : LEVELS[at].id);
-        select(LEVELS.findIndex((l) => l.id === wish), time === 0 || data?.jump);
+        const wish = data?.id ?? (last < 0 && !free ? ahead(state()).id : EVENINGS[at].id);
+        select(EVENINGS.findIndex((l) => l.id === wish), time === 0 || data?.jump);
         return stops[at];
       },
       refresh,
-      select: (id) => { select(LEVELS.findIndex((l) => l.id === id)); return stops[at]; },
-      act(what, b) { if (what === 'stop') { const i = stops.indexOf(b); if (i !== at) select(i); go.look(LEVELS[i].id); return true; } },
+      select: (id) => { select(EVENINGS.findIndex((l) => l.id === id)); return stops[at]; },
+      act(what, b) { if (what === 'stop') { const i = stops.indexOf(b); if (i !== at) select(i); go.look(EVENINGS[i].id); return true; } },
       /** `aside`: a card covers the right half, so the stop moves over to the left. */
       draw(dt, aside) {
         time += dt; card = aside;
@@ -199,8 +212,8 @@ export const map = {
         // Two short sniffs and a long one, then a moment to enjoy it.
         const beat = (time * 1.15) % 2.6, sniff = Math.max(0, Math.sin(beat * 9)) * (beat < 1.4 ? 1 : 0);
         sniffed = sniff;
-        const wide = { parade: 150, airship: 150, kite: 176, tower: 116, double: 168, packer: 120, roof: 146, netter: 128 }[HOST[LEVELS[i].id]] ?? 96;
-        const x = STOPS[i] - wide - sniff * 9, y = ground(i) - 52 + Math.sin(time * 1.7) * 9, k = 1 - Math.exp(-dt * 5);
+        const wide = { parade: 150, airship: 150, kite: 176, tower: 116, double: 168, packer: 120, roof: 146, netter: 128 }[HOST[EVENINGS[i].id]] ?? 96;
+        const x = SPOTS[i].x - wide - sniff * 9, y = SPOTS[i].y - 52 + Math.sin(time * 1.7) * 9, k = 1 - Math.exp(-dt * 5);
         tip.x += (x - tip.x) * k; tip.y += (y + Math.min(150, Math.abs(x - tip.x) * 0.6) - tip.y) * k;
         const close = Math.hypot(x - tip.x, y - tip.y) < 90;
         mad.forEach((m, j) => { const to = (j === i && close) || stops[j].matches(':hover') ? 1 : 0; mad[j] = m + (to - m) * (1 - Math.exp(-dt * 7)); });

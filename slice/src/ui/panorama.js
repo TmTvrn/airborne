@@ -1,6 +1,7 @@
 // The long branch behind the map: four places in one picture, from the garden to the oldest kitchen.
 // Two layers. The far one moves slower than the near one, which carries the branch itself.
 import { mix } from '../core/math.js';
+import { twig } from './door.js';
 import { tools } from './paint.js';
 
 export const HIGH = 900, WIDE = 6240, DEPTH = 0.55;
@@ -8,6 +9,11 @@ const farWide = Math.ceil((WIDE - 1600) * DEPTH + 2300);
 /** Where the twelve stops stand. Every place is three stops, with a wider step into the next one. */
 export const STOPS = Array.from({ length: 12 }, (_, i) => 640 + i * 400 + Math.floor(i / 3) * 150);
 export const branch = (x) => 508 + 38 * Math.sin(x / 330) + 17 * Math.sin(x / 147 + 1);
+/** A side door hangs in the gap behind its stop, or before it when that one is taken. Where its ledge is. */
+export function ledges(afters) {
+  const taken = [];
+  return afters.map((i) => { let x = STOPS[i] + 200; if (taken.includes(x)) x = STOPS[i] - 200; taken.push(x); return { x, y: branch(x) + thick(x) + 162 }; });
+}
 const thick = (x) => 30 + (x / WIDE) * 26;
 
 // sky top, sky glow, far trees, near bark light, bark dark, leaf light, leaf dark
@@ -78,7 +84,8 @@ export function paintFar() {
   return canvas;
 }
 
-export function paintNear() {
+/** `doors`: where the side doors hang, see ledges(). */
+export function paintNear(doors) {
   const canvas = sheet(WIDE), brush = tools(canvas, { seed: 91 }), { rand, light, dye, paint, oval, at, line, c } = brush;
   const run = (from, to, y) => { let d = ''; for (let x = from; x <= to; x += 40) d += `${d ? 'L' : 'M'}${x} ${y(x).toFixed(1)}`; return d; };
   const leaf = (x, y, angle, size, shade = 0) => at(x, y, angle, size, () => {
@@ -101,6 +108,7 @@ export function paintNear() {
     const top = branch(x) + 10, lean = rand(-70, 70), w = rand(12, 26);
     paint(`M${x - w} ${top}Q${x + lean * 0.3} ${top + 150} ${x + lean - w * 1.6} 910H${x + lean + w * 1.6}Q${x + lean * 0.5 + w} ${top + 150} ${x + w} ${top}Z`, dye(x - w, 0, x + w * 1.4, 0, toneAt(x, 3), toneAt(x, 4)), toneAt(x, 4), 3);
   }
+  for (const { x, y } of doors) twig(brush, x, y, branch(x), { bark: toneAt(x, 3), dark: toneAt(x, 4), leaf: toneAt(x, 5) });
   // The branch, in slices so that it can change its colour on the way.
   const top = (x) => branch(x) - thick(x), low = (x) => branch(x) + thick(x);
   for (let x = -40; x < WIDE; x += 20) {

@@ -15,7 +15,7 @@ export const bonusStyle = `
 @keyframes cheer { 0% { transform:scale(.5) } 14% { transform:scale(1.18) rotate(-2deg) } 24%,72% { transform:none; opacity:1 } 100% { transform:translateY(-1.1em); opacity:0 } }`;
 
 export function makeBonus(hud) {
-  const marks = [...hud.querySelectorAll('.bonus')].map((el) => ({ el, left: 0, p: new Vector3() })), seen = new Vector3(), between = (x, a, b) => Math.min(b, Math.max(a, x));
+  const marks = [...hud.querySelectorAll('.bonus')].map((el) => ({ el, left: 0, x: 0, y: 0, p: new Vector3() })), seen = new Vector3(), between = (x, a, b) => Math.min(b, Math.max(a, x));
   function show(html, p, gold = false) {
     const mark = marks.reduce((a, b) => (b.left < a.left ? b : a)), { el } = mark;
     mark.left = STAY; mark.p.copy(p); mark.p.y += HIGH;
@@ -32,7 +32,10 @@ export function makeBonus(hud) {
         if (m.left <= 0) continue;
         if ((m.left -= dt) <= 0) { m.el.hidden = true; continue; }
         seen.copy(m.p).project(camera);
-        m.el.style.left = between(seen.x * 50 + 50, EDGE[0], EDGE[1]) + '%'; m.el.style.top = between(50 - seen.y * 50, EDGE[2], EDGE[3]) + '%';
+        const x = between(seen.x * 50 + 50, EDGE[0], EDGE[1]), other = marks.find((o) => o !== m && o.left > m.left);
+        // The newer of two stands above the older one.
+        let y = between(50 - seen.y * 50, EDGE[2], EDGE[3]); if (other && Math.abs(other.x - x) < 26 && Math.abs(other.y - y) < 5) y = other.y + 5;
+        m.x = x; m.y = y; m.el.style.left = x + '%'; m.el.style.top = y + '%';
       }
     },
   };

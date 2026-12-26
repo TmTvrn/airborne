@@ -1,6 +1,6 @@
 // The flow of the whole game: which screen is open, which world is running, and what happens in between.
 // Screens are a stack. The rules know nothing about it.
-import { LEVELS, levelOf } from '../sim/levels.js';
+import { LEVELS } from '../sim/levels.js';
 import { PLACES } from '../place/moods.js';
 import { KIND } from '../core/config.js';
 import { SNACKS } from '../sim/kit.js';
@@ -109,7 +109,7 @@ export function makeGame({ root, view, sound, save, makeUi, quality, input: hand
     recall(id) { const from = stack; told = () => show(from); show([...from, 'story'], id); },
     help: () => open('help'), settings: () => open('settings'), credits: () => open('credits'), quit: shell.quit,
     // map and card
-    look(id) { if (campaign.isOpen(state, id)) { open('card', { id }); moveTo(levelOf(id).place); } else noise('no'); },
+    look(id) { if (campaign.isOpen(state, id)) { open('card', { id }); moveTo(campaign.eveningOf(id).place); } else noise('no'); },
     feast() { if (campaign.feastOpen(state)) open('card', { id: 'feast' }); else noise('no'); },
     daily() { if (campaign.feastOpen(state)) open('card', { id: 'daily' }); else noise('no'); },
     pantry: () => open('pantry'),
@@ -249,7 +249,7 @@ export function makeGame({ root, view, sound, save, makeUi, quality, input: hand
     },
     /** Pretends that the first `n` levels are done. Never saved by tools, because ?still has nowhere to save. */
     progress(n, more = {}) {
-      const levels = Object.fromEntries(LEVELS.slice(0, n).map((l, i) => [l.id, { leaves: [true, i % 3 !== 1, i % 4 === 0], best: 18400 + i * 7310, crown: i === 2 }]));
+      const levels = Object.fromEntries([...LEVELS.slice(0, n), ...(more.doors ?? []).map(campaign.eveningOf)].map((l, i) => [l.id, { leaves: [true, i % 3 !== 1, i % 4 === 0], best: 18400 + i * 7310, crown: i === 2 }]));
       state = campaign.mend({ ...state, levels, crumbs: 340, seen: ['smell'], ...more });
       ui.refresh();
     },

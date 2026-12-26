@@ -47,7 +47,7 @@ export function makeHud(root, { key, lessons, coach }) {
   function begin(w) {
     notices.clear(); chain.on({ type: 'start' }); bonus.clear(); boss.clear(); heading.clear(); plate = written = ''; served = hearty = 0; told = false; note.hidden = menu.hidden = true; shown = w.score ?? 0;
     if (w.practice) heading.show({ name: 'Practice corner', line: 'Everybody on this stage is paid.' });
-    else if (!w.endless && !w.level.boss) heading.show({ over: w.act ? `${w.level.name}, ${w.act + 1} of ${w.level.acts.length}` : PLACES.find((p) => p.id === w.level.place).name, name: w.act ? w.level.acts[w.act].name : w.level.name, line: w.act ? '' : w.level.line });
+    else if (!w.endless && !w.level.boss) heading.show({ over: w.act ? `${w.level.name}, ${w.act + 1} of ${w.level.acts.length}` : PLACES.find((p) => p.id === w.level.place).name, name: w.act ? w.level.acts[w.act].name : w.level.name, line: w.act ? '' : w.level.rule ?? w.level.line });
   }
   /** Between two acts nobody is there yet: the right time to say what is next. */
   function between(w) {
