@@ -15,7 +15,7 @@
 // world.nose       { base, bend, tip, aim, charge, fired, kick, suck, wet, dry, spray, locked: the foe under the pointer, swat: the thrown thing under it, gulps: [{ u 1..0, kind }] }
 //
 // The parts: foes.js who comes and what they do · nose.js the four verbs · blows.js hits, score, chain · belly.js the Return
-//            script.js acts, wind, checkpoints, goals · levels.js the program
+//            script.js acts, wind, checkpoints, goals · levels.js the program · feast.js courses without end
 import { HEALTH } from '../core/config.js';
 import { V, max, makeRandom } from '../core/math.js';
 import { makeBelly } from './belly.js';
@@ -45,7 +45,7 @@ export function makeWorld({ seed = 1, level = 'rim', kit = [], mode = 'proper', 
     belly: { list: [], max: 6, ready: false }, chain: { n: 0, t: 0, verb: null },
   });
   rest();
-  const heat = HEAT[w.level.place], g = { w, rnd: makeRandom(seed), mode: { ...rules, warn: rules.warn * heat.warn, speed: rules.speed * heat.speed, pace: w.level.pace }, acts };
+  const heat = HEAT[w.level.place], g = { w, seed, rnd: makeRandom(seed), mode: { ...rules, warn: rules.warn * heat.warn, speed: rules.speed * heat.speed, pace: w.level.pace }, acts };
   makeBlows(g); makeBelly(g); makeNose(g); makeFoes(g); makeScript(g);
   const longshot = makeLongshot(g), n = w.nose;
 

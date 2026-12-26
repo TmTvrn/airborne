@@ -1,5 +1,5 @@
 // The pantry: twelve snacks on three shelves. Each one changes how a verb is played instead of adding percent.
-// The rules ask `w.has(id)`. What each one does stands next to the verb it changes, in weapons.js and blows.js.
+// The rules ask `w.has(id)`. What each one does stands next to the verb it changes, in nose.js, belly.js and blows.js.
 export const SNACKS = [
   { id: 'noodle', shelf: 'nose', name: 'Twin Noodle', line: 'Acid leaves both nostrils. Twice as wide, not quite as far.', price: 60 },
   { id: 'pepper', shelf: 'nose', name: 'Pepper Puff', line: 'Whatever you swat out of the air flies back to whoever threw it.', price: 90 },

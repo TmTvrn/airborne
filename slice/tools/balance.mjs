@@ -13,8 +13,8 @@ const named = args.filter((x, i) => !x.startsWith('--') && !(args[i - 1]?.starts
 const [which = 'all', mode = 'proper'] = named, seeds = Number(value('--seeds', 8)), without = value('--without', null), kit = value('--kit', '').split(',').filter(Boolean);
 const camera = new T.PerspectiveCamera(CAMERA.fov, 16 / 9, 0.5, 260); camera.position.set(...CAMERA.at); camera.lookAt(...CAMERA.to); camera.updateMatrixWorld(); frameCamera(camera, 16 / 9);
 
-export function play({ level, skill, seed, mode = 'proper', without = null, kit = [], limit = 600 }) {
-  const w = makeWorld({ level, seed, mode, kit }), pilot = makePilot({ skill, seed: seed * 7 + 1, without }), input = { x: 0, y: 0 }, by = {}, acts = {}, plugs = { n: 0 }; let gulps = 0, most = 0;
+export function play({ level, skill, seed, mode = 'proper', without = null, kit = [], endless = false, limit = 600 }) {
+  const w = makeWorld({ level, seed, mode, kit, endless }), pilot = makePilot({ skill, seed: seed * 7 + 1, without }), input = { x: 0, y: 0 }, by = {}, acts = {}, plugs = { n: 0 }; let gulps = 0, most = 0;
   w.start();
   for (let i = 0; i < limit * 60 && w.state === 'play'; i++) {
     pilot(w, input, camera, 1 / 60); w.step(1 / 60, input, camera); most = Math.max(most, w.foes.length);

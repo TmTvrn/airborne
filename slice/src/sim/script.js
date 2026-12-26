@@ -7,13 +7,14 @@
 import { APPROACH, FAR, HALF } from '../core/config.js';
 import { clamp, floor, max, min, mix } from '../core/math.js';
 import { BREATH } from './acts.js';
+import { course, hurry } from './feast.js';
 
-/** What a score is worth in the pantry, won or lost. */
-export const crumbsOf = (score) => floor(score / 400);
+/** What a score is worth in the pantry, won or lost: about one snack for every level. */
+export const crumbsOf = (score) => floor(score / 900);
 
 const EDGE = 0.85, BLOW = 9; // how far out an angle of 1 is · strength of a gust
 export function makeScript(g) {
-  const { w, rnd, acts } = g, { tell } = w; let gust = null;
+  const { w, rnd, seed } = g, { tell } = w, patience = { ...g.mode }; let gust = null, act = null;
   const wide = HALF * EDGE, spot = (a) => clamp(a, -1.1, 1.1) * wide;
 
   function call(what, n = 1, o = {}) {
@@ -44,14 +45,18 @@ export function makeScript(g) {
     if (gust.t >= gust.time) gust = null;
   }
 
-  const open = () => { const act = acts[w.act]; w.actT = w.next = 0; tell('act', { act: w.act, name: act.name, menu: act.menu }); };
+  function open() {
+    act = w.endless ? course(w.act, seed) : g.acts[w.act]; w.actT = w.next = 0;
+    if (w.endless) { const now = hurry(w.act); g.mode.warn = patience.warn * now.warn; g.mode.speed = patience.speed * now.speed; }
+    tell('act', { act: w.act, name: act.name, menu: act.menu });
+  }
   /** An act that has begun can be started again: score and numbers of that moment are kept. */
   function save() { w.checkpoint = w.act; w.saved = { act: w.act, score: w.score, stats: structuredClone(w.stats) }; if (w.act) tell('checkpoint', { act: w.act }); }
 
   function script(dt) {
     wind(dt);
     if (w.rest > 0) { w.rest -= dt; if (w.rest <= 0) { w.act++; open(); save(); } return; }
-    w.actT += dt * g.mode.pace; const { list } = acts[w.act], due = () => list[w.next];
+    w.actT += dt * g.mode.pace; const { list } = act, due = () => list[w.next];
     while (due() && w.actT >= due()[0]) {
       const [at, what, n, o] = due();
       if (what === 'clear' && w.foes.length > (n ?? 0)) { w.actT = at; return; }
@@ -62,7 +67,7 @@ export function makeScript(g) {
     else if (w.throws.length === 0) finish();
   }
   function finish() {
-    if (w.act + 1 < acts.length) { w.rest = BREATH; gust = null; if (g.mode.heal) w.health = min(w.maxHealth, w.health + 1); tell('breath', { act: w.act }); return; }
+    if (w.endless || w.act + 1 < g.acts.length) { w.rest = BREATH; gust = null; if (g.mode.heal || (w.endless && w.act % 2)) w.health = min(w.maxHealth, w.health + 1); tell('breath', { act: w.act }); return; }
     w.state = 'won'; w.stats.time = w.t; w.crumbs = crumbsOf(w.score);
     w.goals = w.level.goals.filter((x) => x.test(w.stats, w)).map((x) => x.id);
     for (const id of w.goals) tell('goal', { id }); tell('won');
