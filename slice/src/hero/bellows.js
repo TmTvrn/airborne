@@ -1,7 +1,8 @@
 // A single sweep follows the three control points supplied by the simulation.
 // Three sections have real apertures, with an independent transparent outer skin.
 import * as T from 'three';
-import { KIND, YOU, BONE } from '../core/config.js';
+import { YOU, BONE } from '../core/config.js';
+import { about } from '../actors/about.js';
 import { V, UP, PI, clamp, cos, ease, exp, mix, sin } from '../core/math.js';
 
 const wine = '#ac4f5e',
@@ -122,19 +123,37 @@ export function makeBellows(root, cloth) {
     side.crossVectors(tangent, UP).normalize();
     top.crossVectors(side, tangent);
   }
-  return function pose(n, t) {
+  // A head with a view: body, eyes and one mitten flat against the pane.
+  function guest(kind, u, radius, i, t, sideways, up) {
+    const { color } = about(kind), look = 0.3 * sin(t * 1.7 + i * 2.3), blink = sin(t * 1.3 + i * 5) > 0.985 ? 0.3 : 1;
+    frame(u);
+    const c = center.addScaledVector(top, up).addScaledVector(side, sideways);
+    beads.put(c, color, radius);
+    beads.put(p.copy(c).addScaledVector(top, 0.72 * radius).addScaledVector(tangent, -0.55 * radius), color, 0.34 * radius);
+    beads.put(p.copy(c).addScaledVector(side, 0.62 * radius).addScaledVector(top, 0.28 * radius).addScaledVector(tangent, (0.75 + 0.1 * sin(t * 6 + i)) * radius), color, 0.27 * radius);
+    for (const s of [-1, 1]) {
+      p.copy(c).addScaledVector(top, 0.6 * radius).addScaledVector(side, 0.62 * radius).addScaledVector(tangent, (0.36 * s + 0.12 * look) * radius);
+      beads.put(p, BONE, 0.33 * radius * blink);
+      beads.put(p.addScaledVector(top, 0.13 * radius).addScaledVector(side, 0.2 * radius).addScaledVector(tangent, 0.12 * look * radius), '#161126', 0.18 * radius * blink);
+    }
+  }
+  /** `belly` is who is inside. `strain` 0..1 is the Return on its way up, `heave` the moment after, `stuck` a net on the tip. */
+  return function pose(n, t, { belly = [], strain = 0, heave = 0, stuck = 0, bubble = 0 } = {}) {
     curve.v0 = n.base;
     curve.v1 = n.bend;
     curve.v2 = n.tip;
     const lump = n.fired < 0.16 ? mix(0.72, 1.05, n.fired / 0.16) : mix(0.08, 0.72, ease(n.charge));
     const power = n.fired < 0.16 ? n.last : n.charge;
+    // Six people do not fit through a nose. It tries anyway.
+    const crowd = Math.max(strain, n.fired < 0.16 ? heave : 0), tremble = strain ** 3 * 0.09 * sin(t * 47);
     beads.start();
     light.start();
     knots.start();
     for (let j = 0; j <= rows; j++) {
       const u = j / rows;
       frame(u);
-      let swell = bump((u - lump) / 0.14) * power;
+      let swell = bump((u - lump) / (0.14 + 0.05 * crowd)) * power * (1 + 1.65 * crowd + tremble);
+      if (stuck) swell = Math.max(swell, bump((u - 0.76) / 0.16) * stuck);
       for (const g of n.gulps) swell = Math.max(swell, 0.63 * bump((u - g.u) / 0.095));
       const lip = ease(clamp((u - 0.83) / 0.17));
       const ripple = n.spray ? 0.08 * sin(t * 30 - u * 24) : 0.06 * n.suck * sin(t * 22 + u * 28);
@@ -165,15 +184,34 @@ export function makeBellows(root, cloth) {
     for (const geo of meshes) geo.computeVertexNormals();
     if (power > 0) {
       frame(Math.min(1, lump));
-      light.put(center, YOU, 1.85 * power);
+      if (strain) frame(Math.min(0.9, lump));
+      // The more people, the less room for the light behind them.
+      light.put(center, YOU, 1.85 * power * (1 - 0.12 * strain));
+      // They all come along, noses flat against the leather.
+      if (strain) {
+        const mid = Math.min(0.9, lump), ball = 2.6 * power;
+        belly.forEach((kind, i) => {
+          const a = i * 1.05 + t * 2.1;
+          guest(kind, clamp(mid + 0.07 * sin(i * 2.4)), 0.78 * power + 0.18, i, t * 3, 0.72 * ball * cos(a), 0.72 * ball * sin(a));
+        });
+      }
+    } else {
+      // Between meals everybody gets a window seat, nearest the belly first.
+      belly.slice(0, 6).forEach((kind, i) => {
+        const w = Math.floor(i / 2), u = (15 + 17 * w) / rows + (i % 2 ? 0.052 : -0.05);
+        guest(kind, u, (0.74 - 0.07 * w) * (n.spray ? 0.88 : 1), i, t, 0.36, 0.24 + 0.1 * sin(t * 2.6 + i * 1.9) + (n.spray ? 0.08 * sin(t * 33 + i) : 0));
+      });
     }
-    for (let i = 0; i < 6 && !n.gulps.length; i++) {
+    if (bubble > 0) light.put(p.copy(n.tip).addScaledVector(tangent.subVectors(n.tip, n.bend).normalize(), 0.35 + bubble), YOU, 0.2 + 1.05 * bubble);
+    for (let i = 0; i < 6 && !n.gulps.length && !strain; i++) {
+      // Acid sinks below whoever sits in the window.
+      const taken = !n.spray && i < belly.length;
       const u = n.spray ? (i / 6 + t * 2.25) % 1 : (15 + 17 * Math.floor(i / 2)) / rows + (i % 2) * 0.046;
       frame(u);
       light.put(
         p
           .copy(center)
-          .addScaledVector(top, n.spray ? 0 : i % 2 ? 0.07 : -0.21)
+          .addScaledVector(top, n.spray ? 0 : taken ? -0.62 : i % 2 ? 0.07 : -0.21)
           .addScaledVector(side, 0.31 + 0.15 * sin(t * 4 + i)),
         YOU,
         (n.spray ? 0.56 : i % 2 ? 0.31 : 0.52) * n.wet,
@@ -182,19 +220,19 @@ export function makeBellows(root, cloth) {
     for (const g of n.gulps) {
       frame(clamp(g.u));
       const radius = 1.27 - 0.39 * g.u;
-      beads.put(center, KIND[g.kind].color, radius);
+      beads.put(center, about(g.kind).color, radius);
       // A little pair of mittens pressed against the pane.
       for (const sign of [-1, 1]) {
         p.copy(center)
           .addScaledVector(side, (0.67 + 0.51 * sign) * radius)
           .addScaledVector(top, (0.67 - 0.51 * sign) * radius);
-        beads.put(p, KIND[g.kind].color, 0.24 * radius);
+        beads.put(p, about(g.kind).color, 0.24 * radius);
         for (const finger of [-1, 0, 1]) {
           const hand = p.copy(center)
             .addScaledVector(side, (0.68 + 0.62 * sign) * radius)
             .addScaledVector(top, (0.68 - 0.62 * sign) * radius)
             .addScaledVector(tangent, 0.15 * finger * radius);
-          beads.put(hand, KIND[g.kind].color, 0.105 * radius);
+          beads.put(hand, about(g.kind).color, 0.105 * radius);
         }
       }
       p.copy(center).addScaledVector(top, 0.39 * radius).addScaledVector(side, 0.88 * radius);

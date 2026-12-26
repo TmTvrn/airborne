@@ -8,7 +8,8 @@ export function face(root, { joint }) {
   const ears = [],
     lids = [],
     crests = [],
-    pupils = [];
+    pupils = [],
+    cheeks = [];
   face.oval(V(-0.48, -0.1, 0), [3.15, 2.98, 3.21], suede, HIDE, UP, 30);
   face.oval(V(1, -0.26, 0), [2.05, 2.4, 2.75], suede, HIDE, UP, 24);
   face.oval(V(2.26, -1.5, 0), [0.7, 0.95, 2.01], '#3b1922', PLAIN, UP, 20);
@@ -24,6 +25,10 @@ export function face(root, { joint }) {
     jaw.oval(V(1.09, -0.52, 1.18 * s), [0.21, 0.27, 0.22], bone, PLAIN);
     face.oval(V(1.78, -0.28, 1.64 * s), [0.98, 1.29, 1.01], suede, HIDE);
     face.oval(V(1.28, 1.14, 1.48 * s), [1.23, 1.47, 1.36], suede, HIDE);
+    // The same hide as the cheek it lies in. Only a held breath pushes it out.
+    const cheek = joint(head, 1.75, -0.45, 1.75 * s);
+    cheek.oval(V(), [0.9, 1.05, 0.9], suede, HIDE, UP, 11);
+    cheeks.push(cheek.finish());
     const eye = V(1.99, 1.22, 1.61 * s);
     face.oval(eye, [0.92, 0.92, 0.92], '#fff1cb', PLAIN, UP, 20);
     const pupil = joint(head, ...eye);
@@ -69,5 +74,5 @@ export function face(root, { joint }) {
   }
   face.finish();
   jaw.finish();
-  return { head, jaw: jaw.group, lids, ears, crests, pupils };
+  return { head, jaw: jaw.group, lids, ears, crests, pupils, cheeks };
 }
