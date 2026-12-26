@@ -102,7 +102,7 @@ export function audience(scene, seats, breeze) {
     if(now.wave >= 0 && (now.wave += dt*.75) > 1.6) now.wave = -1;
     now.sulk += ((w.state === 'won' ? 1 : 0)-now.sulk)*Math.min(1,dt*3);
     // They are all needed elsewhere. When it is over they come back to their seats.
-    const gone = w.level?.boss === 'double' && w.state !== 'won' && w.state !== 'title' ? 1 : 0;
+    const gone = w.level?.boss === 'double' && !w.level.door && w.state !== 'won' && w.state !== 'title' ? 1 : 0;
     now.empty = gone ? 1 : max(0, now.empty - dt*1.1);
     holders.forEach((h,k) => {
       if(now.empty === 1 && k%2 === 0) { if(h.next !== 'BACK/SOON' && h.next !== 'DO NOT/SIT') { h.next = k%8 ? 'BACK/SOON' : 'DO NOT/SIT'; h.wait = 0; } h.till = 1; }
@@ -130,7 +130,7 @@ export function audience(scene, seats, breeze) {
       last = -1;
     },
     on(e, w) {
-      if(e.type === 'start') { rest(w.level?.boss === 'double' ? 1 : 0); for(const h of holders) h.up = h.till = 0; meals = dealt = 0; }
+      if(e.type === 'start') { rest(w.level?.boss === 'double' && !w.level.door ? 1 : 0); for(const h of holders) h.up = h.till = 0; meals = dealt = 0; }
       if(e.type === 'act') { now.wave = -.3; say('act'); }
       // Breath held in the dark, then the whole gallery is on its feet.
       if(e.type === 'bossIn') { now.gasp = 1.95; now.wave = -1; say('bossIn',2); stand = 2.04; }

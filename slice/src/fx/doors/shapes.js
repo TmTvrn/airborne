@@ -21,14 +21,14 @@ export function birthday() {
 /** Round, black and homemade. The string sticks out at (0, 1.45, 0). */
 export function bomb() {
   const { add, done } = pieces();
-  add(new T.SphereGeometry(0.92, 14, 10), '#33203f'); add(new T.TorusGeometry(0.93, 0.07, 5, 18).rotateX(PI / 2), '#b8354c'); add(new T.CylinderGeometry(0.28, 0.34, 0.26, 10).translate(0, 0.95, 0), '#6f5a7c');
+  add(new T.SphereGeometry(0.92, 14, 10), '#4a3358'); add(new T.TorusGeometry(0.93, 0.07, 5, 18).rotateX(PI / 2), '#b8354c'); add(new T.CylinderGeometry(0.28, 0.34, 0.26, 10).translate(0, 0.95, 0), '#6f5a7c');
   add(new T.CylinderGeometry(0.07, 0.07, 0.45, 5).translate(0, 1.25, 0), '#f3e4c4'); add(new T.SphereGeometry(0.17, 6, 5).translate(-0.6, 0.45, 0.4), '#a08bb0');
   return done();
 }
 /** What a snowball is made of when there is no snow: moss, felt and somebody's hat. */
 export function lump() {
   const { add, done } = pieces(); add(new T.IcosahedronGeometry(0.86, 2), '#5d3f6c');
-  for (let i = 0; i < 26; i++) { const y = 1 - 2 * (i + 0.5) / 26, k = Math.sqrt(1 - y * y), a = i * 2.4; add(new T.IcosahedronGeometry(0.24 + 0.08 * sin(i * 5), 1).translate(cos(a) * k * 0.8, y * 0.8, sin(a) * k * 0.8), ['#6d4a78', '#4b7a45', '#7f5a86', '#55355f'][i % 4]); }
+  for (let i = 0; i < 26; i++) { const y = 1 - 2 * (i + 0.5) / 26, k = Math.sqrt(1 - y * y), a = i * 2.4; add(new T.IcosahedronGeometry(0.2 + 0.07 * sin(i * 5), 0).translate(cos(a) * k * 0.8, y * 0.8, sin(a) * k * 0.8), ['#64456a', '#56604a', '#70566c', '#4d3557'][i % 4]); }
   return done();
 }
 export function pepper() { const { add, done } = pieces(); add(new T.DodecahedronGeometry(1, 0), '#ffffff'); return done(); }

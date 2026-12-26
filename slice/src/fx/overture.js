@@ -43,8 +43,15 @@ export function overture(scene, { thud, pop }) {
     haze.uniforms.strength.value = strength;
     pool.position.set(at.x, 0.5, at.z); pool.scale.set(11, 1, 11); pool.visible = strength > 0.01;
   }
+  // Two others earn the light as well: a captain nobody has followed, and a piper with a full house.
+  let star = null, warm = 0;
+  function soloist(w) {
+    if (w.state !== 'play' || w.boss) return null; const here = w.foes.filter((e) => !e.dead && e.t >= 0 && !e.pull);
+    if (here.length === 1 && here[0].kind === 'captain') return here[0];
+    return here.filter((e) => e.ward > 0).length >= 8 ? here.find((e) => e.kind === 'piper' && e.playing) ?? null : null;
+  }
   return {
-    on(e) { if (e.type === 'start') { who = null; dark = glare = 0; } if (e.type === 'bossIn') { who = e.foe; landed = 0; shown = false; } },
+    on(e) { if (e.type === 'start') { who = star = null; dark = glare = warm = 0; } if (e.type === 'bossIn') { who = e.foe; landed = 0; shown = false; } },
     draw(w, dt) {
       const last = w.boss?.foe, breath = last?.final && !last.dead ? 0.36 * (last.inhale ?? 0) : 0;
       let want = breath, strength = 0;
@@ -61,7 +68,11 @@ export function overture(scene, { thud, pop }) {
         }
         strength *= 0.9 + 0.1 * sin(t * 40);
       }
-      lit(strength, who?.t ?? 0);
+      if (!who) {
+        const next = soloist(w); if (next) star = next; warm = clamp(warm + (next ? dt * 0.8 : -dt * 3)); if (!warm) star = null;
+        if (star) { at.set(star.p.x, 0, star.p.z); strength = 0.42 * warm; want = max(want, 0.14 * warm); }
+      }
+      lit(strength, who?.t ?? (star ? 9 : 0));
       dark += (want - dark) * min(1, dt * (want > dark ? 7 : 11)); glare = max(0, glare - dt * 2.2);
     },
     /** What the picture's exposure is multiplied with. */

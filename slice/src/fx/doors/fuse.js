@@ -1,4 +1,4 @@
-// Pass It On. Everybody has one under the arm, with a string. A lit string burns down where one can see it.
+// Pass It On. Everybody carries one, with a string. A lit string burns down where one can see it.
 import { about } from '../../actors/about.js';
 import { BONE } from '../../core/config.js';
 import { V, cos, makeRandom, min, sin } from '../../core/math.js';
@@ -17,9 +17,9 @@ export function fuse({ bomb, glow, pop, fire }) {
     draw(w, dt) {
       const now = dt && (spark -= dt) < 0; if (now) spark = 0.035;
       for (const e of w.foes) {
-        if (e.dead || e.t < 0 || e.boss || e.gold || e.pull || (e.s === 'under' && e.up < 0.4)) continue; const { size, small } = about(e.kind), r = small ? 0.62 : 0.36 * size, lit = e.fuse > 0;
-        // On the back of the small ones, on top of the large ones. Held up high as soon as it burns.
-        const back = small ? 0.9 : 0, yaw = e.yaw ?? 0; at.set(e.p.x + cos(yaw) * back, e.p.y + (small ? (lit ? 2.4 : 0.55) : size * (e.kind === 'roof' ? 1.15 : 0.95)), e.p.z - sin(yaw) * back);
+        if (e.dead || e.t < 0 || e.boss || e.gold || e.pull || (e.s === 'under' && e.up < 0.4)) continue; const { size, small } = about(e.kind), r = small ? 0.66 : 0.38 * size, lit = e.fuse > 0;
+        // Balanced on the head, where everybody can admire it. Held up higher as soon as it burns.
+        at.set(e.p.x, e.p.y + (small ? (lit ? 2.9 : 2.35) : size * (e.kind === 'brute' ? 1.45 : 1.3)), e.p.z);
         const swell = lit ? 1 + 0.16 * Math.abs(sin(w.t * 22)) * (1 - e.fuse / e.long) : 1; bomb(at, r * swell, r * swell, r * swell);
         if (!lit) continue; const s = r * (0.3 + 0.16 * sin(w.t * 60 + e.seed)); at.y += r * (1.1 + 0.4 * e.fuse / e.long); glow(at, s, s, s, HOT[0]); glow(at, s * 1.7, s * 0.5, s * 0.5, HOT[1], null, w.t * 20); glow(at, s * 0.5, s * 1.7, s * 0.5, HOT[1]);
         if (now && rnd() < 0.7) pop(at, HOT[1 + (rnd() < 0.5 ? 1 : 0)], 1, 7, 0.16);
