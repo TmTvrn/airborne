@@ -6,7 +6,7 @@ import { makeIntruder } from './intruder.js';
 import { PROPS, makeProp } from './props.js';
 
 const BOX = 17; // half the side of the field that gets shadows. In play it is 56, close up that would be all steps
-const BLANK = { a: 0, d: 20, wind: 0, flash: 0, pull: 0, sail: false, load: null, crew: false, leaving: false, stuck: false, daze: 0, fist: 0, timer: 1, roof: 1, up: 1, gold: false, cake: false, away: 0, panic: 0, down: undefined };
+const BLANK = { a: 0, d: 20, wind: 0, flash: 0, pull: 0, sail: false, load: null, crew: false, leaving: false, stuck: false, daze: 0, fist: 0, timer: 1, roof: 1, up: 1, since: 9, gold: false, cake: false, away: 0, panic: 0, down: undefined };
 
 /** A puppet and its strings. Whoever is not put somewhere in a picture is not in it. */
 function makePlayer(kind, name, body, seed) {
@@ -28,7 +28,7 @@ function makePlayer(kind, name, body, seed) {
     },
     show(time, dt) {
       me.root.visible = me.seen; if (!me.seen) return;
-      e.t = 9 + time; me.root.position.copy(e.p); me.root.rotation.set(...me.turn, 'YXZ'); me.root.scale.setScalar(body.full * me.size);
+      e.t = (e.since ?? 9) + time; me.root.position.copy(e.p); me.root.rotation.set(...me.turn, 'YXZ'); me.root.scale.setScalar(body.full * me.size);
       body.pose(e, time); body.tick(dt, e); me.after?.(me.parts, me.root, time);
     },
   };
@@ -39,7 +39,7 @@ export function makeStage({ renderer, set, hero, place, troupe }) {
   const camera = new T.PerspectiveCamera(30, 1, 0.12, 260), group = new T.Group(), size = new T.Vector2(), eye = new T.Vector2();
   const at = V(), to = V(), from = V(), shot = { focus: 10, open: 1, dip: 1 }, intruder = makeIntruder(hero, group), { sun, fill, sky } = place.lamps;
   group.name = 'Scene'; group.visible = false; set.add(group);
-  let film = null, players = new Map(), props = new Map(), hidden = [], box = null, last = -1, world = null;
+  const rack = []; let film = null, players = new Map(), props = new Map(), hidden = [], box = null, last = -1, world = null;
 
   const stage = {
     /** Somebody of the cast by name. */
@@ -51,8 +51,8 @@ export function makeStage({ renderer, set, hero, place, troupe }) {
     },
   };
   const members = (f) => Object.entries(f.cast ?? {});
-  /** Sewing for this film, one costume or prop per bite. */
-  const chores = (f) => [...new Set(members(f).map(([, kind]) => [].concat(kind)[0]))].map((kind) => () => troupe.sew(kind)).concat((f.props ?? []).map((name) => () => PROPS[name] && makeProp(name).dispose()));
+  /** Sewing for this film, one costume or prop per bite. All of them at once on the rack, or the second runner would wear the first one's coat. */
+  const chores = (f) => members(f).map(([, kind]) => () => rack.push(troupe.lend([].concat(kind)[0]))).concat(() => { for (const body of rack.splice(0)) troupe.back(body); }, (f.props ?? []).map((name) => () => makeProp(name.split(':')[0]).dispose()));
 
   function enter(next) {
     film = next; last = -1;
@@ -63,7 +63,7 @@ export function makeStage({ renderer, set, hero, place, troupe }) {
     members(film).forEach(([name, what], i) => {
       const [kind, seed = i * 0.37] = [].concat(what), body = troupe.lend(kind); group.add(body.root); players.set(name, makePlayer(kind, name, body, seed));
     });
-    for (const name of film.props ?? []) { const p = makeProp(name); group.add(p.root); props.set(name, p); }
+    for (const name of film.props ?? []) { const p = makeProp(name.split(':')[0]); group.add(p.root); props.set(name, p); }
     group.visible = true; intruder.enter();
     const c = sun.shadow.camera; box = { left: c.left, right: c.right, top: c.top, bottom: c.bottom, near: c.near, far: c.far, bias: sun.shadow.normalBias, target: sun.target.position.clone() };
   }

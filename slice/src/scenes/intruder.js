@@ -28,11 +28,16 @@ export function makeIntruder(hero, group) {
         also?.(p, t);
       }; return me;
     },
+    /** Puts a prop round the nose, `u` of the way to its tip. */
+    tie(prop, u) {
+      const a = (1 - u) ** 2, b = 2 * u * (1 - u), c = u * u, at = V().addScaledVector(nose.base, a).addScaledVector(nose.bend, b).addScaledVector(nose.tip, c), way = V().subVectors(nose.bend, nose.base).multiplyScalar(1 - u).addScaledVector(V().subVectors(nose.tip, nose.bend), u).normalize();
+      root.updateMatrixWorld(); prop.at(0, 0, 0, { size: root.scale.x }); prop.root.position.copy(root.localToWorld(at)); way.transformDirection(root.matrixWorld); prop.root.quaternion.setFromUnitVectors(V(0, 1, 0), way); return prop;
+    },
     enter() { on = true; group.add(root); },
-    leave() { if (!on) return; on = false; home.add(root); root.visible = true; root.position.set(0, 0, 0); root.scale.setScalar(1); root.rotation.set(0, 0, 0, 'XYZ'); hero.rest(); },
+    leave() { if (!on) return; on = false; home.add(root); root.visible = true; root.position.set(0, 0, 0); root.scale.setScalar(1); root.rotation.set(0, 0, 0, 'XYZ'); hero.parts.body.position.set(0, 0, 0); hero.rest(); },
     show(time, dt) {
       root.visible = me.seen; if (!me.seen) return;
-      w.t = time + 4.6; turn = time; hero.stage(w, w.t, dt, feel); after?.(hero.parts, turn);
+      w.t = time + 4.6; turn = time; hero.parts.body.position.set(0, 0, 0); hero.stage(w, w.t, dt, feel); after?.(hero.parts, turn);
     },
   };
   return me;
