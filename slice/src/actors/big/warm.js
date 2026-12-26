@@ -7,10 +7,14 @@ import { buildRoof } from '../team/roof.js';
 import { buildDigger } from '../team/digger.js';
 import { buildPiper } from '../team/piper.js';
 import { buildNetter } from '../team/netter.js';
+import { buildAirship } from '../boss/airship.js';
+import { buildTower } from '../boss/tower.js';
+import { buildKite } from '../boss/kite.js';
 
 // No per-actor bones, uniforms or spring state until the foe actually arrives.
 export const warmBig = [
   ['brute',buildWalker('brute')], ['packer',buildWalker('packer')],
   ['dragon',buildDragon], ['hauler',buildHauler], ['ram',buildRam],
   ['roof',buildRoof], ['digger',buildDigger], ['piper',buildPiper], ['netter',buildNetter],
+  ['airship',buildAirship], ['tower',buildTower], ['kite',buildKite],
 ].map(([kind,build]) => () => prepare(kind,build));

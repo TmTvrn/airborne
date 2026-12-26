@@ -1,0 +1,83 @@
+// What the four bosses share: one skinned draw whose joints can each glow, go sooty or flash,
+// and the small memory of which part was open, hit or lost a moment ago.
+import * as T from 'three';
+import { AMBER } from '../../core/config.js';
+import { clamp } from '../../core/math.js';
+import { puppet } from '../big/loom.js';
+
+const amber = new T.Color(AMBER).toArray(), UP = new T.Vector3(0, 1, 0);
+
+/** The puppet of loom.js plus tone(joint, glow, soot, white): light and dirt for one joint instead of the whole sheet. */
+export function bossRig(kind, build) {
+  const rig = puppet(kind, build), names = Object.keys(rig.parts), index = new Map(names.map((n, i) => [n, i]));
+  // Joints may share a name on purpose (the crew), so rows are found through the skeleton, not by counting names.
+  const bones = rig.root.getObjectByProperty('isSkinnedMesh', true).skeleton.bones;
+  bones.forEach((b, i) => { if (rig.parts[b.name] === b) index.set(b.name, i); });
+  const data = new Float32Array(bones.length * 4), sheet = new T.DataTexture(data, bones.length, 1, T.RGBAFormat, T.FloatType);
+  const { paint } = rig, cloth = paint.onBeforeCompile;
+  sheet.needsUpdate = true;
+  paint.customProgramCacheKey = () => 'boss';
+  paint.onBeforeCompile = (shader) => {
+    cloth(shader);
+    shader.uniforms.tones = { value: sheet };
+    shader.vertexShader = 'uniform highp sampler2D tones; varying vec4 vTone;\n' + shader.vertexShader.replace(
+      '#include <begin_vertex>', '#include <begin_vertex>\n vTone = texelFetch(tones, ivec2(int(skinIndex.x + .5), 0), 0);');
+    shader.fragmentShader = 'varying vec4 vTone;\n' + shader.fragmentShader
+      .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.05,.035,.06) + .22 * vec3(dot(diffuseColor.rgb, vec3(.33))), vTone.a);')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vTone.rgb * (.45 + .55 * sqrt(diffuseColor.rgb));');
+  };
+  function tone(name, glow = 0, soot = 0, white = 0) {
+    const i = index.get(name) * 4;
+    for (let k = 0; k < 3; k++) data[i + k] = amber[k] * glow + white;
+    data[i + 3] = soot;
+    sheet.needsUpdate = true;
+  }
+  const dispose = rig.dispose;
+  return { ...rig, tone, dispose() { sheet.dispose(); dispose(); } };
+}
+
+/** Ages of the parts, in seconds since they broke, and how far a door or a knot really stands open.
+    A part that already is broken when it is first seen has been broken for a long time. */
+export function memory() {
+  const seen = new Map();
+  return {
+    of(part) {
+      let m = seen.get(part.id);
+      if (!m) seen.set(part.id, m = { age: part.dead ? 9 : -1, open: part.open ?? 0, hp: part.hp, hit: 0 });
+      if (part.dead && m.age < 0) m.age = 0;
+      if (!part.dead) m.age = -1;
+      return m;
+    },
+    tick(dt, parts) {
+      for (const part of parts) {
+        const m = this.of(part);
+        if (m.age >= 0) m.age += dt;
+        if (part.hp < m.hp) m.hit = 1;
+        m.hp = part.hp;
+        m.hit = Math.max(0, m.hit - dt * 5);
+        m.open += ((part.open ?? 0) - m.open) * clamp(dt * 11);
+      }
+    },
+  };
+}
+
+/** Lays a rope, one unit tall when it was sculpted, from a to b. */
+export function stretch(rope, a, b, slack = 1) {
+  const d = b.clone().sub(a), l = Math.max(0.001, d.length());
+  rope.position.copy(a);
+  rope.scale.set(slack, l, slack);
+  rope.quaternion.setFromUnitVectors(UP, d.divideScalar(l));
+}
+
+/** World to the boss' own room. */
+export const inside = (root, p, out) => out.copy(p).sub(root.position).applyQuaternion(root.quaternion.clone().invert()).divide(root.scale);
+
+/** How far a stage of a collapse has come: 0 before `from`, 1 after `to`, eased. */
+export const stage = (t, from, to) => { const u = clamp((t - from) / (to - from)); return u * u * (3 - 2 * u); };
+/** Falls from height h in `time` seconds, then bounces twice, lower each time. */
+export function thump(t, h, time) {
+  if (t <= 0) return h;
+  if (t < time) return h * (1 - (t / time) ** 2);
+  const u = (t - time) / (time * 0.6);
+  return u < 1 ? h * 0.14 * 4 * u * (1 - u) : u < 1.6 ? h * 0.04 * 4 * ((u - 1) / 0.6) * (1 - (u - 1) / 0.6) : 0;
+}

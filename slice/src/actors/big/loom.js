@@ -116,7 +116,7 @@ export function puppet(kind, build) {
   const paint = fabric.clone(), body = new T.SkinnedMesh(g,paint);
   // Scatter some of the dyed light through the thin pulp. Keep the
   // eyes black and give warning tips a readable core in shadow.
-  const flying = KIND[kind]?.fly || kind==='piper'; // seen from far away, all of them
+  const flying = KIND[kind]?.fly || KIND[kind]?.boss || kind==='piper'; // seen from far away, all of them
   paint.customProgramCacheKey = () => flying ? 'airborne' : 'walker';
   paint.onBeforeCompile = shader => {
     shader.fragmentShader = shader.fragmentShader
