@@ -37,7 +37,7 @@ export const map = {
 #ui .map .tag .leaf { width:23px }
 #ui .map .stop:hover .tag { transform:translateX(-50%) translateY(3px) }
 #ui .map .stop.here .tag { color:#231329; text-shadow:none; background:var(--weave),linear-gradient(#ffedb8,#ffce82 40%,#dd8f50); transform:translateX(-50%) scale(1.22) }
-#ui .map .stop.shut .tag { opacity:.62; filter:saturate(.35) }
+#ui .map .stop.shut .tag { opacity:.8; filter:saturate(.3) brightness(.8) }
 #ui .map .stop.shut .leaves { display:none }
 #ui .map .tag .crown { position:absolute; width:30px; top:-20px; right:-10px; transform:rotate(14deg) }
 #ui .map header { position:absolute; left:2.4em; right:2.4em; top:1.5em; display:flex; justify-content:space-between; align-items:flex-start }
@@ -55,7 +55,7 @@ export const map = {
 #ui .map nav button { font-size:.86em; min-width:11.4em; padding-block:.5em }
 #ui .map.under header, #ui .map.under nav, #ui .map.under .pick, #ui .map.under footer { display:none }`,
 
-  make(el, { go, state, viewport }) {
+  make(el, { go, state, viewport, sound }) {
     const $ = (s) => el.querySelector(s), reel = $('.reel'), live = $('.live'), stops = [...el.querySelectorAll('.stop')], rail = $('.stops');
     const rnd = (n) => Math.abs(Math.sin(n * 91.7)) % 1;
     let far, near, draw, body, brush, cam = 0, at = 0, card = false, time = 0, last = -1, drag = null, free = 0;
@@ -105,6 +105,14 @@ export const map = {
       }
     }
     el.addEventListener('focusin', (e) => { const i = stops.indexOf(e.target); if (i >= 0 && i !== at) select(i); });
+    // Along the branch left and right are the neighbours, wherever the picture stands. Up leads to the four buttons.
+    const side = [...el.querySelectorAll('nav button')];
+    el.addEventListener('step', (e) => {
+      const i = stops.indexOf(e.target), way = e.detail, k = side.indexOf(e.target), last = side.length - 1;
+      const to = i >= 0 ? { left: stops[i - 1], right: stops[i + 1], up: side[0] }[way] : { left: stops[at], up: side[k - 1], down: side[k + 1] ?? (k === last ? stops[at] : null) }[way];
+      e.preventDefault();
+      if (to) { to.focus({ preventScroll: true }); sound('move'); }
+    });
     el.addEventListener('wheel', (e) => { free = 3; cam = Math.min(WIDE - width, Math.max(0, cam + e.deltaY + e.deltaX)); }, { passive: true });
     reel.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, cam, moved: false }; });
     addEventListener('pointermove', (e) => {

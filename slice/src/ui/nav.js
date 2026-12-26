@@ -6,10 +6,12 @@ export function choose(from, others, way) {
   let best = null, least = Infinity, far = null, most = 0;
   for (const o of others) {
     const [p, q] = mid(o.box), ahead = (p - a) * sign;
+    // Something wide that begins behind us is not ahead, even when its middle is.
+    const edge = across ? (sign > 0 ? o.box.left : -o.box.left - o.box.width) : (sign > 0 ? o.box.top : -o.box.top - o.box.height), begins = edge >= a * sign;
     // Things that overlap sideways count as straight ahead, whatever their width.
     const low = across ? o.box.top - (from.top + from.height) : o.box.left - (from.left + from.width), high = across ? from.top - (o.box.top + o.box.height) : from.left - (o.box.left + o.box.width);
     const aside = Math.max(0, low, high) * 3 + Math.abs(q - b) * 0.25;
-    if (ahead > 4 && ahead + aside < least) { least = ahead + aside; best = o; }
+    if (begins && ahead > 4 && ahead + aside < least) { least = ahead + aside; best = o; }
     if (ahead < -4 && aside < 60 && -ahead > most) { most = -ahead; far = o; }
   }
   // Lists run around at their ends. Rows do not, that would feel like falling off a shelf.

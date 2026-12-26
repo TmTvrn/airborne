@@ -18,7 +18,7 @@ export const card = {
     <div class="best"></div>
     <div class="field"><span class="label">How angry are they</span><div class="modes">${Object.values(MODES).map((m) => `<button type="button" class="chip" data-do="mode" data-id="${m.id}"><span>${m.name}</span></button>`).join('')}</div><p class="mood"></p></div>
     <div class="field"><span class="label"></span><div class="bib"></div></div>
-    <div class="actions">${button('begin', 'Break in', 'data-first')}${minor('pantry', 'Pantry')}</div></div>
+    <div class="actions">${button('begin', 'Break in', 'data-first')}${minor('back', 'Not yet')}</div></div>
     ${footer(hint('ok', 'Choose'), hint('back', 'Back to the branch', 'back'))}`,
   style: `
 #ui .card { place-items:start end; padding-top:1.5em; background:linear-gradient(90deg,#1a082600 30%,#1a0826b8 62%); padding-right:3.4em }
@@ -36,13 +36,11 @@ export const card = {
 #ui .modes { display:grid; grid-template-columns:1fr 1fr 1.15fr; gap:.45em }
 #ui button.chip { min-width:0; padding:.5em .6em; font-size:.95em; border-radius:1em 1.2em .9em 1.1em }
 #ui .mood { font-size:.82em; color:#e5c5dd; min-height:1.2em }
-#ui .bib { display:flex; gap:.4em; align-items:center; min-height:1.4em }
-#ui button.jar { background:none; box-shadow:none; min-width:0; padding:0; border-radius:.8em; transform:none }
-#ui button.jar::before { display:none }
-#ui .bib .jar { width:3.35em; flex:0 1 3.35em; opacity:.45; filter:saturate(.6) }
-#ui .bib .jar img { width:100%; display:block }
-#ui .bib .jar.on { opacity:1; filter:drop-shadow(0 0 .35em #ffcf8f) }
-#ui .bib .none { font-size:.88em; color:#e5c5dd }
+#ui .bib { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:.45em }
+#ui button.pocket { min-width:0; height:4.3em; padding:.2em .5em .2em .3em; display:flex; align-items:center; gap:.35em; font:700 .9em/1.12 'Trebuchet MS',sans-serif; text-align:left; color:var(--bone); background:#1c0b1f8c; box-shadow:inset 0 .12em .3em #12061a; border-radius:.9em 1.1em .8em 1em; text-shadow:none }
+#ui button.pocket::before { opacity:.3 }
+#ui button.pocket img { height:3.6em }
+#ui button.pocket.none { justify-content:center; text-align:center; color:#d3b3cb; font-weight:600 }
 #ui .card .actions { display:flex; justify-content:space-between; align-items:center; gap:1em }
 #ui .card .actions .main { flex:1; font-size:1.4em }
 #ui .card .actions .minor { min-width:8em }`,
@@ -68,10 +66,9 @@ export const card = {
       for (const b of el.querySelectorAll('.modes button')) { b.classList.toggle('on', b.dataset.id === s.mode); b.setAttribute('aria-pressed', b.dataset.id === s.mode); }
       put($('.mood'), MOOD[s.mode]);
       const room = slots(s), pics = jars();
-      put(el.querySelectorAll('.label')[1], s.owned.length ? `In the bib, ${s.packed.length} of ${room}` : 'The bib is empty');
-      const bib = $('.bib'), focused = bib.contains(document.activeElement) ? document.activeElement.dataset.id : null;
-      bib.innerHTML = s.owned.length ? SNACKS.filter((x) => s.owned.includes(x.id)).map((x) => `<button type="button" class="jar${s.packed.includes(x.id) ? ' on' : ''}" data-do="pack" data-id="${x.id}" title="${x.name}. ${x.line}"><img src="${pics[x.id]}" alt="${x.name}"></button>`).join('') : '<p class="none">Crumbs buy snacks. Snacks change how you fight.</p>';
-      if (focused) bib.querySelector(`[data-id=${focused}]`)?.focus();
+      put(el.querySelectorAll('.label')[1], s.packed.length ? 'In the bib' : s.owned.length ? 'The bib is empty. The pantry is not' : 'The bib is empty');
+      // Full pockets first, then the holes that could still be filled. All of them lead to the pantry.
+      $('.bib').innerHTML = Array.from({ length: room }, (_, i) => SNACKS.find((x) => x.id === s.packed[i])).map((x) => `<button type="button" class="pocket${x ? '' : ' none'}" data-do="pantry" title="${x?.line ?? ''}">${x ? `<img src="${pics[x.id]}" alt=""><span>${x.name}</span>` : '<span>Room for a snack</span>'}</button>`).join('');
     }
     return {
       enter(data) { if (data?.id) what = data; refresh(); },

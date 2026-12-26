@@ -69,7 +69,7 @@ export function makeUi({ root, go, state, sound, goals }) {
       if (under !== now) made[under]?.prepare?.();
       const first = made[now].enter?.(data);
       hover = false;
-      nav.enter(first ?? (back ? rest[now] : null));
+      nav.enter(back && data === undefined && rest[now]?.isConnected ? rest[now] : first);
       relabel(root, device, keys());
     },
     /** Progress changed while a screen is open. */

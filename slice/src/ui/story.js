@@ -77,7 +77,7 @@ export const story = {
   html: `<canvas class="stage" width="1600" height="900"></canvas><canvas class="stage move" width="1600" height="900"></canvas>
     <div class="caption"><p></p>${button('told', 'Go on', 'data-first')}</div>`,
   style: `
-#ui .story .stage { object-position:50% 50% }
+#ui .story .stage { object-position:50% 88% }
 #ui .story .caption { position:absolute; left:0; right:0; bottom:0; padding:5em 4em 1.6em; display:flex; justify-content:center; align-items:center; gap:2.4em; background:linear-gradient(#1a082600,#1a0826e6 55%) }
 #ui .story .caption p { font:900 1.75em/1.25 Georgia,serif; text-shadow:0 .08em #34111c; color:#fff0d2 }
 #ui .story .caption button { font-size:1.05em; min-width:7em }

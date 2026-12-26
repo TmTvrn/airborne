@@ -27,7 +27,7 @@ export function nearest(world, input, camera, aspect) {
   return near;
 }
 
-export const brand = (id = '') => (/054c|dualsense|dualshock|playstation|wireless controller/i.test(id) ? 'sony' : 'xbox');
+export const brand = (id = '') => (!/xbox|045e/i.test(id) && /054c|dualsense|dualshock|playstation|wireless controller/i.test(id) ? 'sony' : 'xbox');
 
 export function makePad(list = () => globalThis.navigator?.getGamepads?.() ?? []) {
   let before = [], index = -1, repeat = 0, held = '';

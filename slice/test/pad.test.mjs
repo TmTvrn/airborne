@@ -36,5 +36,6 @@ test('buttons report once, directions repeat, and the last one touched is used',
   all = [];
   assert.ok(pad.poll(0.016).lost);
   assert.equal(pad.poll(0.016), null);
-  assert.equal(brand('Xbox 360 Controller'), 'xbox');
+  assert.equal(brand('Xbox Wireless Controller'), 'xbox');
+  assert.equal(brand('Wireless Controller (Vendor: 054c)'), 'sony');
 });

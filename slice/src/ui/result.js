@@ -45,7 +45,7 @@ export const result = {
 #ui .results .opened { font-size:.92em; color:var(--thread) }
 #ui .results .opened .crown { width:1.4em; vertical-align:-.2em; margin-right:.4em }
 #ui .results .actions { margin-top:.35em; display:flex; gap:.9em; align-items:center }
-#ui .results .actions .main { font-size:1.4em }
+#ui .results .actions .main { font-size:1.4em; min-width:8em }
 #ui .results .actions .minor { min-width:7.4em }
 #ui .results .opened:empty { display:none }`,
 
