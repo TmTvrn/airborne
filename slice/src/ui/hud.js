@@ -2,6 +2,7 @@
 // Everything has one place at the edge, and every sentence goes through one queue: app/notices.js.
 import { PLACES } from '../app/campaign.js';
 import { makeNotices } from '../app/notices.js';
+import { SNACKS } from '../sim/kit.js';
 import { threat } from '../app/threats.js';
 import { bonusHtml, makeBonus } from './bonus.js';
 import { bossHtml, makeBossBar } from './bossbar.js';
@@ -11,7 +12,7 @@ import { headingHtml, makeHeading } from './heading.js';
 import { cap } from './glyphs.js';
 import { houseHtml, makeHouse } from './house.js';
 import { hudStyle } from './hudstyle.js';
-import { put, thousands } from './parts.js';
+import { parcel, put, thousands } from './parts.js';
 import { makeSight, sight } from './sight.js';
 
 const meter = (id, name, verb) => `<div class="bar"><span><kbd class="first" data-g="${verb}"></kbd>${name}</span><div class="track"><i id="${id}"></i></div></div>`;
@@ -22,7 +23,7 @@ const NEAR = 24; // somebody this close needs the middle of the picture
 
 export const hud = `<div id="hud" hidden>
   <div class="hurt"></div>
-  <div class="vitals patch"><div id="hp"></div>${meter('wet', 'Acid', 'acid')}<div class="first"><b><kbd data-g="suck"></kbd>Vacuum</b></div><div class="precision"><b><kbd data-g="focus"></kbd>Longshot</b><span></span></div><div class="how"></div></div>
+  <div class="vitals patch"><span class="gift" hidden>${parcel}</span><div id="hp"></div>${meter('wet', 'Acid', 'acid')}<div class="first"><b><kbd data-g="suck"></kbd>Vacuum</b></div><div class="precision"><b><kbd data-g="focus"></kbd>Longshot</b><span></span></div><div class="how"></div></div>
   <div class="gust patch" hidden><svg viewBox="0 0 60 30"><path d="M4 11H38q9 0 8 -6M4 18H48q8 0 6 7M10 25H30" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></svg><span>Wind</span></div>
   ${sight}<div class="dot" hidden><svg viewBox="-22 -22 44 44" fill="none" stroke-linecap="round"><circle class="rail" r="17"/><circle class="arc" r="17" pathLength="1" stroke-dasharray="0 1" transform="rotate(-90)"/></svg><i></i></div>
   <div class="tally"><div class="score"></div><div class="wave"></div></div>
@@ -48,6 +49,7 @@ export function makeHud(root, { key, lessons, known, coach, reminder }) {
   }
   function begin(w) {
     notices.clear(); chain.on({ type: 'start' }); bonus.clear(); boss.clear(); heading.clear(); plate = written = ''; served = hearty = 0; told = false; note.hidden = menu.hidden = true; shown = w.score ?? 0;
+    $('.vitals .gift').hidden = !w.gift?.taken;
     // Until the three plain verbs are learned their keys stand next to their names, for the whole evening, so that nothing vanishes while somebody reads it.
     box.classList.toggle('green', !w.rules.id && !['acid', 'goop', 'suck'].every((id) => known().includes(id)));
     if (w.practice) heading.show({ name: 'Practice corner', line: 'Everybody on this stage is paid.' });
@@ -124,6 +126,9 @@ export function makeHud(root, { key, lessons, known, coach, reminder }) {
         case 'phase': heading.show({ over: `Round ${w.boss.phase} of ${w.boss.phases}`, name: w.endless ? w.boss.name : w.level.acts[w.act]?.name ?? w.boss.name, line: e.line }); break;
         case 'bossDown': heading.show({ name: LAST[e.foe.kind] ?? 'Down it comes', seconds: 3 }); break;
         case 'rules': if (w.endless && e.id) heading.show({ over: 'The chef’s surprise', name: e.name, line: e.line }); break;
+        case 'gift': say(e.line, 'event', 3.4); break;
+        case 'combo': heading.show({ over: `${e.of.map((id) => SNACKS.find((s) => s.id === id).name).join(' and ')} belong together`, name: e.name, line: e.line, seconds: 3.6 }); break;
+        case 'lastOrders': heading.show({ over: 'The kitchen is closing', name: 'Last orders', line: `One heart goes with every second course now. ${e.left > 1 ? `${e.left} are left` : 'This one is yours'}.`, seconds: 3.6 }); break;
         case 'snipe': if (e.foe?.dead && e.foe.load === 'ram') say('Return to sender', 'flavor', 1.6); else if (e.foe && !e.foe.dead && !e.far && !e.foe.boss) say('Too close for a longshot', 'event', 1.4); break;
         case 'gust': blows = e.dir; break;
         case 'unplug': say(e.blown ? 'Bless you' : 'That took a while', 'flavor', 1.4); break;

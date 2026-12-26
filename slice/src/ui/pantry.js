@@ -1,6 +1,7 @@
 // Three shelves with four jars each, and somebody below who can hardly wait.
 import { SHELVES, SNACKS } from '../sim/kit.js';
 import { slots } from '../app/campaign.js';
+import { pairsOf } from '../app/pairs.js';
 import { twos } from '../sim/world.js';
 import { tools } from './paint.js';
 import { jars } from './jars.js';
@@ -32,7 +33,7 @@ export const pantry = {
     <div class="shelves">${SHELVES.map((s, r) => `<h3 style="top:${((Y[r] + 27) / 9).toFixed(2)}%">${s.name}</h3>${SNACKS.filter((x) => x.shelf === s.id).map((x, i) => `
       <button type="button" class="jar" data-do="snack" data-id="${x.id}" style="left:${(X[i] / WALL) * 100}%;top:${(Y[r] - 8) / 9}%"><img alt="${x.name}"><span class="price">${crumb}<b>${x.price}</b></span></button>`).join('')}`).join('')}</div>
     <div class="purse patch"><span class="count">${crumb}<b></b></span></div>
-    <div class="menu detail"><p class="order"></p><h2></h2><p class="line"></p><p class="deal"></p></div>
+    <div class="menu detail"><p class="order"></p><h2></h2><p class="line"></p><div class="pairs"></div><p class="deal"></p></div>
     ${footer(hint('move', 'Browse'), hint('ok', 'Buy or pack'), hint('back', 'Close the door quietly', 'back'))}`,
   style: `
 #ui .pantry { background:#210e2c }
@@ -58,6 +59,11 @@ export const pantry = {
 #ui .pantry .detail .order { font-size:.8em; color:var(--thread) }
 #ui .pantry .detail h2 { font-size:2.2em; margin-top:-.2em }
 #ui .pantry .detail .line { font:italic 600 1.12em/1.36 var(--head); color:#f7e3ef }
+/* Two jars tied together with one thread. */
+#ui .pantry .pairs { display:grid; gap:.5em; width:100%; margin-top:.2em }
+#ui .pairs p { padding:.5em .8em .55em; border-radius:.8em 1em .7em .9em; border:.09em dashed #c7935f77; font-size:.9em; line-height:1.3; color:#d9bcd2 }
+#ui .pairs b { font:900 1.12em/1.2 var(--head); color:#e9cfae }
+#ui .pairs p.on { border-style:solid; border-color:var(--lime); color:#f3e6f0 } #ui .pairs p.on b { color:var(--lime) }
 #ui .pantry .deal { font-size:.96em; color:var(--thread); margin-top:auto!important }
 #ui .patch { border-radius:1.3em 1.6em 1.2em 1.5em; border:.08em solid #c7935f; background:var(--felt); padding:.61em 1.07em; box-shadow:0 .12em 0 #1c0923,0 .25em .35em #1105256b,inset 0 .1em .12em #a16262 }`,
 
@@ -75,6 +81,7 @@ export const pantry = {
     function describe() {
       const s = state(), x = SNACKS.find((q) => q.id === at.dataset.id), own = s.owned.includes(x.id), packed = s.packed.includes(x.id), short = x.price - s.crumbs;
       put($('.detail .order'), SHELVES.find((r) => r.id === x.shelf).name); put($('.detail h2'), x.name); put($('.detail .line'), x.line);
+      $('.pairs').innerHTML = pairsOf(x.id, s.packed).map((c) => `<p class="${packed && c.ready ? 'on' : ''}"><b>${c.name}</b>, with ${c.other.name}. ${c.line}</p>`).join('');
       put($('.deal'), packed ? `In the bib, ${s.packed.length} of ${slots(s)}. Choose it again to put it back.` : own ? `Yours. Choose it to take it along (${s.packed.length} of ${slots(s)}).` : short > 0 ? `${x.price} crumbs. You are ${short} short.` : `${x.price} crumbs. You have been looking at it for a while.`);
     }
     function refresh() {

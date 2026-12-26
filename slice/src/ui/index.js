@@ -3,6 +3,7 @@ import { card } from './card.js';
 import { hud, hudStyle, makeHud } from './hud.js';
 import { map } from './map.js';
 import { credits } from './credits.js';
+import { film } from './film.js';
 import { help, pause, settings, title } from './menus.js';
 import { makeNav } from './nav.js';
 import { pantry } from './pantry.js';
@@ -16,7 +17,7 @@ import { paintTitle } from './scenery.js';
 import { style } from './style.js';
 
 const HASTY = ['results', 'offer'];
-const SCREENS = [title, map, card, pantry, story, help, settings, pause, result, offer, credits, shelf];
+const SCREENS = [title, map, card, pantry, story, help, settings, pause, result, offer, credits, shelf, film];
 // One gold for every leaf that was earned.
 const dyes = '<svg width="0" height="0" style="position:absolute"><linearGradient id="gold" x2=".4" y2="1"><stop stop-color="#fff0b8"/><stop offset=".5" stop-color="#f2b052"/><stop offset="1" stop-color="#c25a35"/></linearGradient></svg>';
 
@@ -50,6 +51,8 @@ export function makeUi({ root, go, state, sound, goals, coach, moment, reminder 
   const hasty = () => HASTY.includes(top()) && performance.now() - opened < 450;
   /** One key for once more, wherever the focus is. */
   const hurry = () => { const b = top() === 'results' && box.results.querySelector('[data-do=again]'); if (b) act(b); };
+  /** The parcel has a key of its own as well. */
+  const accept = () => { const b = top() === 'results' && box.results.querySelector('[data-do=gift]'); if (b) act(b); };
   /** The shoulders turn pages: places on the branch, pages of the shelf. */
   const turn = (by) => { if (made[top()]?.turn) { hover = false; sound('move'); nav.focus(made[top()].turn(by)); } };
   function act(b, e) {
@@ -68,10 +71,13 @@ export function makeUi({ root, go, state, sound, goals, coach, moment, reminder 
   const WAY = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right' };
   addEventListener('keydown', (e) => {
     if (!top() || top() === 'play' || e.defaultPrevented) return;
+    // In a film every key means the same.
+    if (made[top()]?.press) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) made[top()].press(); return; }
     if (WAY[e.code]) { e.preventDefault(); hover = false; nav.step(WAY[e.code]); }
     if (e.code === 'Escape' && !e.repeat) { e.stopImmediatePropagation(); nav.back(); }
     if (e.code === 'KeyQ' || e.code === 'KeyE') turn(e.code === 'KeyE' ? 1 : -1);
     if (e.code === 'KeyR' && !e.repeat) hurry();
+    if (e.code === 'KeyG' && !e.repeat) accept();
     if (e.code === 'Enter' && e.repeat) e.preventDefault();
   });
   addEventListener('resize', () => { Object.assign(viewport, { width: innerWidth, height: innerHeight, ratio: devicePixelRatio }); if (made.map.fit && stack.includes('map')) made.map.fit(); });
@@ -108,10 +114,12 @@ export function makeUi({ root, go, state, sound, goals, coach, moment, reminder 
     /** One reading of the controller, while a menu is open. */
     pad(read) {
       if (top() === 'help') made.help.held(read.down);
+      if (made[top()]?.press) { if (read.pressed.size) made[top()].press(); return; }
       if (read.used) hover = false;
       if (read.move) nav.step(read.move);
       if (read.pressed.has('ok')) nav.press();
       if (read.pressed.has('x')) hurry();
+      if (read.pressed.has('y')) accept();
       if (read.pressed.has('suck') || read.pressed.has('focus')) turn(read.pressed.has('focus') ? 1 : -1);
       if (read.pressed.has('back') || (read.pressed.has('pause') && top() === 'pause')) { sound('back'); nav.back(); }
     },

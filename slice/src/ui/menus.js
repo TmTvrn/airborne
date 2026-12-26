@@ -4,7 +4,7 @@ import { theatre, theatreStyle } from './rehearsal.js';
 import { logo, paintTitle, scenery } from './scenery.js';
 import { button, footer, hint, minor, put } from './parts.js';
 import { keyName, label } from './glyphs.js';
-import { QUALITY, eveningOf, isNew, wish } from '../app/campaign.js';
+import { FILMS, QUALITY, eveningOf, isNew, wish } from '../app/campaign.js';
 import { shell } from '../app/shell.js';
 
 // What the big button says to somebody who has been here before. It always has a reason to come in again.
@@ -80,13 +80,13 @@ const slider = (name, label) => `<button type="button" class="set" data-set="${n
 const option = (name, label) => `<button type="button" class="set" data-set="${name}"><span>${label}</span><span class="value"><u>‹</u><b></b><u>›</u></span></button>`;
 const ACTIONS = { acid: 'Acid', goop: 'Goop', suck: 'Vacuum', focus: 'Longshot', pause: 'Pause' };
 const RANGE = { master: [0, 1, 0.1], music: [0, 1, 0.1], effects: [0, 1, 0.1], shake: [0, 1, 0.25], aim: [0.4, 2, 0.1] };
-const MODES = ['gentle', 'proper', 'ferocious'], WORDS = { auto: 'By itself', high: 'High', medium: 'Medium', low: 'Low', gentle: 'Gentle', proper: 'Proper', ferocious: 'Ferocious' };
+const MODES = ['gentle', 'proper', 'ferocious'], WORDS = { auto: 'By itself', high: 'High', medium: 'Medium', low: 'Low', gentle: 'Gentle', proper: 'Proper', ferocious: 'Ferocious', new: 'New ones', always: 'Always', never: 'Never' };
 
 export const settings = {
   name: 'settings',
   html: `<div class="menu"><h2>House rules</h2><div class="two">
       <div class="list"><h3>Sound</h3>${slider('master', 'Everything').replace('<button', '<button data-first')}${slider('music', 'Music')}${slider('effects', 'Splashes, shouts')}
-        <h3>Picture</h3>${option('quality', 'Quality')}${option('fullscreen', 'Fullscreen')}${slider('shake', 'Screen shake')}
+        <h3>Picture</h3>${option('quality', 'Quality')}${option('fullscreen', 'Fullscreen')}${slider('shake', 'Screen shake')}${option('films', 'Little films')}
         <h3>Memory</h3><button type="button" class="set" data-do="forget"><span>Start from nothing</span><span class="value"><b></b></span></button></div>
       <div class="list"><h3>Play</h3>${option('mode', 'Next try is')}${slider('aim', 'Controller aim')}<button type="button" class="set" data-do="relearn"><span>Explain everything again</span><span class="value"><b></b></span></button>
         <h3>Keys and mouse</h3><div class="binds">${Object.entries(ACTIONS).map(([a, label]) => `<p><span>${label}</span>${[0, 1].map((i) => `<button type="button" class="key" data-do="bind" data-id="${a}" data-slot="${i}"></button>`).join('')}</p>`).join('')}</div>
@@ -135,6 +135,7 @@ export const settings = {
       if (range) go.set(name, Math.round(Math.min(range[1], Math.max(range[0], v + sign * range[2])) * 100) / 100);
       else if (name === 'mode') go.mode(turn(MODES));
       else if (name === 'quality') go.set(name, turn(QUALITY));
+      else if (name === 'films') go.set(name, turn(FILMS));
       else go.set(name, !v);
       refresh();
     }

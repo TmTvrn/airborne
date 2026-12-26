@@ -12,6 +12,7 @@ export const hudStyle = `${sightStyle}${chainStyle}${bossStyle}${headingStyle}${
 #hud.held * { animation-play-state:paused!important }
 #hud .patch { position:absolute }
 #hud .vitals { top:1.25em; left:1.25em; min-width:12.6em }
+#hud .vitals .gift { position:absolute; right:-1.3em; bottom:-1em; width:2.5em; transform:rotate(9deg); line-height:0; filter:drop-shadow(0 .1em .1em #12061a) }
 #hud .charge { bottom:1.25em; right:1.25em }
 #hud .tally { position:absolute; top:1em; right:1.4em; text-align:right }
 #hud .tally::before { content:''; position:absolute; z-index:-1; inset:-3.5em -4em -2.5em -6em; background:radial-gradient(closest-side at 62% 44%,#1b0822b0,#1b082266 55%,#1b082200) }

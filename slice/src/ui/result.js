@@ -1,7 +1,8 @@
 // What it came to: the numbers arrive in a rhythm, the best moment is told, the leaves land one by one.
-import { crown, crumb, footer, hint, leaf, minor, button, put, thousands } from './parts.js';
+import { crown, crumb, parcel, footer, hint, leaf, minor, button, put, thousands } from './parts.js';
 import { jars } from './jars.js';
 import { SNACKS } from '../sim/kit.js';
+import { pairsOf } from '../app/pairs.js';
 
 /** The embroidered portrait. Its eyes tell the ending. */
 const portrait = (won) => `<svg class="ribbon" viewBox="-105 -77 210 155" fill="#241228" stroke="#281122" stroke-width="3">
@@ -34,7 +35,7 @@ export const result = {
     <div class="total"><b class="score">0</b><span class="new">New best</span><p class="versus"></p></div>
     <div class="sum"><span><b class="chain"></b>Best chain</span><span><b class="ate"></b>Swallowed</span><span><b class="hits"></b>Hits taken</span><span><b class="crumbs"></b><em>${crumb}Crumbs</em></span></div>
     <p class="moment"><small></small><span></span></p>
-    <ul class="goals"></ul><p class="opened"></p><div class="actions"></div></div>${footer(hint('ok', 'Choose'), hint('x', 'Again', 'again'), hint('back', 'To the branch', 'back'))}`,
+    <ul class="goals"></ul><p class="opened"></p><div class="present"></div><div class="actions"></div></div>${footer(hint('ok', 'Choose'), hint('x', 'Again', 'again'), hint('back', 'To the branch', 'back'))}`,
   style: `
 #ui .results { background:radial-gradient(ellipse at 50% 45%,#210e29c9,#210e2966 75%) }
 #ui .results .menu { width:36em; grid-template-columns:minmax(0,1fr); gap:.46em; justify-items:center; padding:1.2em 2.2em 1.1em!important; margin-top:2.6em }
@@ -76,7 +77,16 @@ export const result = {
 #ui .results .actions .main { font-size:1.4em; min-width:8em; padding:.5em 1.8em }
 #ui .results .actions .main small { display:block; font:700 .54em/1.25 var(--text); text-shadow:none }
 #ui .results .actions .minor { min-width:6.4em }
-#ui .results .opened:empty { display:none }`,
+#ui .results .opened:empty, #ui .results .present:empty { display:none }
+/* Somebody has left it on the doorstep. It hangs out of the card, so that nobody has to walk past it to get to the buttons. */
+#ui .results .present { position:absolute; left:calc(100% - 1.2em); bottom:3.2em; width:15.5em }
+#ui .results .present button { display:grid; justify-items:center; gap:.3em; width:100%; min-width:0; padding:3.3em 1.1em .95em; font:600 .92em/1.32 var(--text); color:#3b1a28; text-shadow:none; background:var(--weave),linear-gradient(#fff6dc,#f0d6ab); border-radius:.5em .8em .6em .7em; box-shadow:0 .16em .3em #12061a88,inset 0 0 0 .2em #fff6dc,inset 0 0 0 .26em #b9763f; transform:rotate(1.6deg) }
+#ui .results .present button::before { display:none }
+#ui .results .present b { font:900 1.2em/1.1 var(--head) }
+#ui .results .present kbd { margin-top:.35em }
+#ui .parcel { overflow:visible }
+#ui .results .present .parcel { position:absolute; top:-1.6em; left:50%; width:5em; margin-left:-2.5em; filter:drop-shadow(0 .2em .15em #12061a99); animation:nudge 2.6s 1.2s ease-in-out infinite }
+@keyframes nudge { 0%,72%,100% { transform:none } 78% { transform:translateY(-.35em) rotate(-5deg) } 84% { transform:rotate(4deg) } 90% { transform:rotate(-2deg) } }`,
 
   make(el, { go, sound }) {
     const $ = (s) => el.querySelector(s), again = (node, name) => { node.classList.remove(name); void node.offsetWidth; node.classList.add(name); };
@@ -100,6 +110,7 @@ export const result = {
       $('.goals').innerHTML = feast ? '' : level.goals.map((g, i) => `<li class="${gain.leaves.includes(i) ? 'wait fresh' : ''}">${leaf(run.leaves[i])}<span>${g.text}${run.missing[i] && !run.leaves[i] ? ` <small>${run.missing[i]}</small>` : ''}</span></li>`).join('');
       $('.opened').innerHTML = [feast ? `${run.courses} course${run.courses === 1 ? '' : 's'}` : '', gain.crown ? `${crown}A crown, for being unreasonable` : '', gain.door ? `A crooked door has come open: “${gain.door.name}”` : '', gain.row > 1 ? `${gain.row} days in a row. They have started to set a place for you` : '', ...(happy ? [] : run.lost)].filter(Boolean).join('<br>');
       $('footer [data-do=again]').lastChild.data = run.mark ? 'From the start' : 'Again';
+      $('.present').innerHTML = run.gift ? `<button type="button" data-do="gift">${parcel}<b>For you. No sender</b><span>${run.gift.line}</span><kbd data-g="gift"></kbd></button>` : '';
       $('.actions').innerHTML = onward(run);
       const arrive = (node, text) => () => { if (text !== undefined) { put(node, text); again(node, 'land'); } else { node.classList.remove('late'); again(node, 'come'); } sound('count'); };
       for (const s of ['.versus', '.moment', '.opened']) { $(s).classList.remove('come'); $(s).classList.add('late'); }
@@ -139,13 +150,16 @@ export const offer = {
 #ui .offer .kit:empty { display:none }
 #ui .offer .kit { display:flex; align-items:center; gap:.3em; font-size:.9em; color:#e5c5dd; min-height:2.6em }
 #ui .offer .kit img { height:2.6em }
-#ui .offer .three small { font:600 .92em/1.3 var(--text) }`,
+#ui .offer .three small { font:600 .92em/1.3 var(--text) }
+/* It goes with something that is already on board: the most interesting thing anybody can know about it. */
+#ui .offer .pair { align-self:end; margin-top:.3em; padding:.45em .7em .5em; border-radius:.7em .9em .6em .8em; border:.1em solid var(--lime); background:#1c0b1f8c; font:600 .88em/1.28 var(--text); color:#f3e6f0 }
+#ui .offer .pair b { display:block; font-size:1.12em; color:var(--lime) }`,
   make(el, { go }) {
     return {
       enter({ list, kit }) {
         const pics = jars();
         el.querySelector('.kit').innerHTML = kit.length ? `Already on board ${kit.map((id) => `<img src="${pics[id]}" alt="">`).join('')}` : '';
-        el.querySelector('.three').innerHTML = list.map((id) => SNACKS.find((s) => s.id === id)).filter(Boolean).map((s) => `<button type="button" data-do="take" data-id="${s.id}"><img src="${pics[s.id]}" alt=""><b>${s.name}</b><small>${s.line}</small></button>`).join('');
+        el.querySelector('.three').innerHTML = list.map((id) => SNACKS.find((s) => s.id === id)).filter(Boolean).map((s) => `<button type="button" data-do="take" data-id="${s.id}"><img src="${pics[s.id]}" alt=""><b>${s.name}</b><small>${s.line}</small>${pairsOf(s.id, kit).filter((c) => c.ready).slice(0, 1).map((c) => `<span class="pair"><b>${c.name}</b>With your ${c.other.name}: ${c.line}</span>`).join('')}</button>`).join('');
       },
       act(name, b) { if (name === 'take') { go.take(b.dataset.id); return true; } },
     };

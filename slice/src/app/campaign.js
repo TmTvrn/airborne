@@ -3,6 +3,7 @@
 //
 // state  { v, levels: { id: { leaves: [bool x3], best, crown } }, crumbs, owned: [snack], packed: [snack],
 //          mode, seen: [story card], taught: [lesson], tally (see tally.js), deeds: [trophy], endless: { best, courses }, daily: { day, best }, settings,
+//          films: [id] little films already seen, see films.js
 //          close: { id: [n x3] } the nearest anybody came to an open goal, regular: { row, best } days in a row and the best of all daily dishes }
 import { DOORS } from '../sim/doors.js';
 import { LEVELS, MODES } from '../sim/levels.js';
@@ -40,7 +41,8 @@ export const KEYS = {
   acid: ['Mouse0', ''], goop: ['Mouse2', 'Space'], suck: ['KeyF', ''], focus: ['ShiftLeft', 'ShiftRight'], pause: ['Escape', 'KeyP'],
 };
 export const QUALITY = ['auto', 'high', 'medium', 'low'];
-export const SETTINGS = { master: 0.8, music: 0.7, effects: 0.9, shake: 1, aim: 1, fullscreen: false, quality: 'auto', muted: false, keys: KEYS };
+export const FILMS = ['new', 'always', 'never']; // which little films are shown
+export const SETTINGS = { master: 0.8, music: 0.7, effects: 0.9, shake: 1, aim: 1, films: 'new', fullscreen: false, quality: 'auto', muted: false, keys: KEYS };
 const RANGE = { master: [0, 1], music: [0, 1], effects: [0, 1], shake: [0, 1], aim: [0.4, 2] };
 
 const number = (x, fallback = 0, low = 0, high = 1e9) => (Number.isFinite(x) ? Math.min(high, Math.max(low, x)) : fallback);
@@ -62,6 +64,7 @@ export function mend(raw) {
     v: VERSION, levels, owned, crumbs: Math.floor(number(from.crumbs)),
     mode: MODES[from.mode] ? from.mode : 'proper',
     seen: known(from.seen, STORY),
+    films: [...new Set(Array.isArray(from.films) ? from.films : [])].filter((id) => typeof id === 'string' && /^[a-z]+(:[a-z]+)?$/.test(id)).slice(0, 60),
     taught: known(from.taught, LESSONS),
     tally: mendTally(from.tally),
     deeds: known(from.deeds, DEEDS),
@@ -86,7 +89,7 @@ function mendSettings(raw) {
     const pair = object(from.keys)[action];
     keys[action] = Array.isArray(pair) && pair.length === 2 && pair.every((k) => typeof k === 'string') && pair.some(Boolean) ? [...pair] : [...first];
   }
-  const out = { keys, fullscreen: from.fullscreen === true, muted: from.muted === true, quality: QUALITY.includes(from.quality) ? from.quality : 'auto' };
+  const out = { keys, fullscreen: from.fullscreen === true, muted: from.muted === true, quality: QUALITY.includes(from.quality) ? from.quality : 'auto', films: FILMS.includes(from.films) ? from.films : 'new' };
   for (const [name, [low, high]] of Object.entries(RANGE)) out[name] = number(from[name], SETTINGS[name], low, high);
   return out;
 }
@@ -145,6 +148,8 @@ export function pack(state, id) {
 }
 export const setMode = (state, mode) => (MODES[mode] ? { ...state, mode } : state);
 export const see = (state, id) => (state.seen.includes(id) ? state : { ...state, seen: [...state.seen, id] });
+/** A film counts as seen from its first picture on, however soon somebody skips it. */
+export const watched = (state, id) => (state.films.includes(id) ? state : { ...state, films: [...state.films, id] });
 /** A lesson is done once and for all. Without an id every lesson may be given again. */
 export const learn = (state, id) => (!id ? { ...state, taught: [] } : state.taught.includes(id) ? state : { ...state, taught: [...state.taught, id] });
 

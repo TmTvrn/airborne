@@ -14,12 +14,15 @@ export const bonusStyle = `
 #hud .bonus .crumb { width:1em; vertical-align:-.12em }
 @keyframes cheer { 0% { transform:scale(.5) } 14% { transform:scale(1.18) rotate(-2deg) } 24%,72% { transform:none; opacity:1 } 100% { transform:translateY(-1.1em); opacity:0 } }`;
 
+const GAP = 12; // pixels between a word and the hearts
 export function makeBonus(hud) {
-  const marks = [...hud.querySelectorAll('.bonus')].map((el) => ({ el, left: 0, x: 0, y: 0, p: new Vector3() })), seen = new Vector3(), between = (x, a, b) => Math.min(b, Math.max(a, x));
+  let corner = null; // where the panel with the hearts ends, right and bottom. It grows with what is on it
+  const marks = [...hud.querySelectorAll('.bonus')].map((el) => ({ el, left: 0, x: 0, y: 0, half: 0, p: new Vector3() })), panel = hud.querySelector('.vitals'), seen = new Vector3(), between = (x, a, b) => Math.min(b, Math.max(a, x));
   function show(html, p, gold = false) {
     const mark = marks.reduce((a, b) => (b.left < a.left ? b : a)), { el } = mark;
     mark.left = STAY; mark.p.copy(p); mark.p.y += HIGH;
     el.innerHTML = html; el.classList.toggle('gold', gold); el.hidden = false; el.classList.remove('in'); void el.offsetWidth; el.classList.add('in');
+    mark.half = el.offsetWidth * 0.75; corner = panel.getBoundingClientRect(); // with the swell at the start
   }
   return {
     clear() { for (const m of marks) { m.left = 0; m.el.hidden = true; } },
@@ -32,9 +35,11 @@ export function makeBonus(hud) {
         if (m.left <= 0) continue;
         if ((m.left -= dt) <= 0) { m.el.hidden = true; continue; }
         seen.copy(m.p).project(camera);
-        const x = between(seen.x * 50 + 50, EDGE[0], EDGE[1]), other = marks.find((o) => o !== m && o.left > m.left);
+        let x = between(seen.x * 50 + 50, EDGE[0], EDGE[1]); const other = marks.find((o) => o !== m && o.left > m.left);
         // The newer of two stands above the older one.
         let y = between(50 - seen.y * 50, EDGE[2], EDGE[3]); if (other && Math.abs(other.x - x) < 26 && Math.abs(other.y - y) < 5) y = other.y + 5;
+        // Nothing is ever said on top of the hearts.
+        if ((y * innerHeight) / 100 < corner.bottom + 2 * GAP) x = Math.max(x, ((corner.right + GAP + m.half) / innerWidth) * 100);
         m.x = x; m.y = y; m.el.style.left = x + '%'; m.el.style.top = y + '%';
       }
     },

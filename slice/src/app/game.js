@@ -11,6 +11,8 @@ import { remark } from '../ui/remarks.js';
 import * as campaign from './campaign.js';
 import { advice } from './advice.js';
 import { deedOf, earned, steam } from './deeds.js';
+import { ending, overture, wanted } from './films.js';
+import { makeFalls } from './falls.js';
 import { makeHighlight } from './highlight.js';
 import { missed, reminder, standing } from './goals.js';
 import { makePractice } from './practice.js';
@@ -22,10 +24,10 @@ const MILDER = { ferocious: 'proper', proper: 'gentle' }; // offered after being
 const LINGER = { won: 2.1, lost: 1.5 }; // seconds to enjoy or regret it before the results come
 
 export function makeGame({ root, view, sound, save, makeUi, quality, input: hands, pad, ask, still }) {
-  let state = save.load(), world = makeWorld({ seed: 1 }), stack = [], run = null, over = 0, falls = { id: '', n: 0 }, pilot = null, after = null, told = null;
+  let state = save.load(), world = makeWorld({ seed: 1 }), stack = [], run = null, over = 0, pilot = null, after = null, told = null;
   // The practice corner borrows the stage. The evening it interrupted waits here: { world, run, stack }.
   let practice = null, aside = null;
-  const streak = makeStreak();
+  const streak = makeStreak(), falls = makeFalls();
   const top = () => stack.at(-1), playing = () => top() === 'play';
   const place = view.scene.userData.place;
   // The clearing is rearranged behind a picture, a moment after the picture has settled.
@@ -52,13 +54,23 @@ export function makeGame({ root, view, sound, save, makeUi, quality, input: hand
   }
   const open = (name, data) => show([...stack, name], data);
 
-  /** Starts a level at once. opts: { kit, mode, seed, from (a saved checkpoint or an act), endless, day } */
+  /** Shows whichever of these films is wanted, one after the other, then goes on. Without any it goes on at once. */
+  function films(ids, then) {
+    const [id, ...rest] = wanted(state, ids, view.scene.has);
+    if (!id) return then();
+    keep(campaign.watched(state, id)); show(['film'], id); view.scene.play(id, { onEnd: () => films(rest, then) });
+  }
+  /** Sews what an evening is going to show, while its card covers the clearing. */
+  const rehearse = (id) => { const l = campaign.eveningOf(id); for (const film of wanted(state, [...overture(id), ...ending(l, true), ...ending(l, false)], view.scene.has)) view.scene.prepare(film); };
+  const premiere = (id, opts) => films(overture(id), () => play(id, opts));
+
+  /** Starts a level at once. opts: { kit, mode, seed, from (a saved checkpoint or an act), endless, day, gift } */
   function play(id, opts = {}) {
     const feast = !!(opts.endless || opts.day), seed = opts.seed ?? (opts.day ? campaign.seedOf(opts.day) : (Number(ask.get('seed')) || Date.now()) >>> 0);
-    const asked = { seed, level: id ?? 'rim', kit: opts.kit ?? state.packed, mode: opts.mode ?? state.mode, endless: feast, from: opts.from ?? 0 };
+    const asked = { seed, level: id ?? 'rim', kit: opts.kit ?? state.packed, mode: opts.mode ?? state.mode, endless: feast, from: opts.from ?? 0, gift: opts.gift ?? null };
     sound.wake(); bank();
     if (!still) sew(Infinity);
-    world = makeWorld(asked);
+    world = makeWorld({ ...asked, defeats: feast ? 0 : falls.at(asked.level, asked.from) });
     world.start();
     run = { id: asked.level, asked, highlight: makeHighlight(), day: opts.day ?? null, feast, first: opts.first ?? opts.from ?? 0, mark: null, open: [], blame: {}, since: structuredClone(world.stats), score: world.score };
     // Some goals are earned on the way ("eat 15"), others can only be lost ("no more than one hit").
@@ -88,38 +100,46 @@ export function makeGame({ root, view, sound, save, makeUi, quality, input: hand
     const { stats, level } = world, won = world.state === 'won', { feast, id } = run, courses = world.course ?? world.act + 1;
     const base = { won, score: world.score, crumbs: world.crumbs || Math.floor(world.score / 150), mode: world.mode };
     const { state: next, gain } = feast ? campaign.finishFeast(state, { ...base, courses, day: run.day }) : campaign.finish(state, { ...base, id, goals: level.goals.map((g) => world.goals.includes(g.id)) });
-    falls = { id, n: won || feast ? 0 : (falls.id === id ? falls.n : 0) + 1 };
+    if (won) falls.won();
+    // The rules offer a parcel as soon as they were told of one defeat. Whether it was the same place both times is known here.
+    const back = run.mark?.act ? run.mark : run.first, often = won || feast ? 0 : falls.lost(id, back), gift = often > 1 && world.gift && !world.gift.taken ? world.gift : null;
     bank(world.state); keep({ ...(feast ? next : campaign.approach(next, id, stats)), tally: state.tally }); applaud(world.state);
     after = { next: campaign.nextOf(id), story: gain.story };
     const words = remark({ won, boss: !!level.boss, mode: world.mode, health: world.health, feast, courses, stats }, (world.t * 7.13) % 1);
-    show(['play', 'results'], { won, feast, level, stats, gain, courses, score: world.score, leaves: campaign.record(state, id).leaves, next: after.next, mark: won || !run.mark?.act ? null : { name: level.acts[run.mark.act]?.name }, remark: words, moment: run.highlight.best, lost: won || feast ? '' : verdict(), gentler: falls.n > 1 && MILDER[world.mode],
-      missing: feast ? [] : level.goals.map((g) => (world.goals.includes(g.id) ? '' : missed(g, stats))) });
+    if (gift) run.gift = { id: gift.id, from: back };
+    const card = { won, feast, level, stats, gain, courses, score: world.score, leaves: campaign.record(state, id).leaves, next: after.next, mark: won || !run.mark?.act ? null : { name: level.acts[run.mark.act]?.name }, remark: words, moment: run.highlight.best, lost: won || feast ? '' : verdict(), gentler: falls.row > 1 && MILDER[world.mode], gift,
+      missing: feast ? [] : level.goals.map((g) => (world.goals.includes(g.id) ? '' : missed(g, stats))) };
+    films(feast ? [] : ending(level, won), () => show(['play', 'results'], card));
   }
   /** How far it went, whose fault it was and what helps. The useful sentences after a defeat. */
   function verdict() {
     const { acts } = world.level;
     return [`Got as far as “${acts[world.act]?.name}”, ${world.act + 1} of ${acts.length}.`, advice(run.blame)].filter(Boolean);
   }
-  const again = () => play(run.id, { ...run.asked, seed: undefined, day: run.day, from: run.first });
+  /** Once more, from the start or wherever `more` says. A gift lasts for one attempt, so it is not taken along. */
+  const retry = (more) => play(run.id, { ...run.asked, seed: undefined, gift: null, from: run.first, first: run.first, ...more });
+  const again = () => retry({ day: run.day });
   function branch(id, jump = true) { bank(); applaud(); world = makeWorld({ seed: 1 }); run = null; show(['map'], { id, jump }); }
 
   const go = {
     // title
-    start() { if (campaign.isNew(state)) tell('smell', () => play('rim')); else branch(); },
+    start() { if (campaign.isNew(state)) { rehearse('rim'); tell('smell', () => premiere('rim')); } else branch(); },
     title() { bank(); show(['title']); },
     /** Straight into the next unfinished level. Whoever has been through finds what is still open, with its card. */
-    carry() { const { id, kind } = campaign.wish(state); if (kind === 'on') return play(id); branch(kind === 'feast' ? undefined : id); if (kind === 'feast') go.feast(); else go.look(id); },
+    carry() { const { id, kind } = campaign.wish(state); if (kind === 'on') return premiere(id); branch(kind === 'feast' ? undefined : id); if (kind === 'feast') go.feast(); else go.look(id); },
     branch: () => branch(),
     shelf: () => open('shelf'),
     /** A picture of the story once more, from the shelf. */
     recall(id) { const from = stack; told = () => show(from); show([...from, 'story'], id); },
     help: () => open('help'), settings: () => open('settings'), credits: () => open('credits'), quit: shell.quit,
     // map and card
-    look(id) { if (campaign.isOpen(state, id)) { open('card', { id }); moveTo(campaign.eveningOf(id).place); } else noise('no'); },
+    look(id) { if (campaign.isOpen(state, id)) { open('card', { id }); moveTo(campaign.eveningOf(id).place); rehearse(id); } else noise('no'); },
     feast() { if (campaign.feastOpen(state)) open('card', { id: 'feast' }); else noise('no'); },
     daily() { if (campaign.feastOpen(state)) open('card', { id: 'daily' }); else noise('no'); },
     pantry: () => open('pantry'),
-    begin({ id }) { if (id === 'daily') play('rim', { day: campaign.dayOf(new Date()), mode: 'proper', kit: [] }); else if (id === 'feast') play('rim', { endless: true }); else play(id); },
+    begin({ id }) { if (id === 'daily') play('rim', { day: campaign.dayOf(new Date()), mode: 'proper', kit: [] }); else if (id === 'feast') play('rim', { endless: true }); else premiere(id); },
+    /** Enough of the film. */
+    skip: () => view.scene.skip(),
     mode: (id) => keep(campaign.setMode(state, id)),
     pack: (id) => keep(campaign.pack(state, id)),
     snack(id) {
@@ -139,8 +159,10 @@ export function makeGame({ root, view, sound, save, makeUi, quality, input: hand
       next() { if (after.story) tell(after.story, () => (after.next ? branch(after.next.id) : show(['title', 'credits']))); else if (after.next) { branch(after.next.id); go.look(after.next.id); } else branch(run.id); },
       again,
       /** The same evening with fewer elbows, from the last quiet moment if there was one. */
-      gentler() { const mode = MILDER[run.asked.mode]; go.mode(mode); if (run.mark?.act) play(run.id, { ...run.asked, mode, seed: undefined, from: run.mark, first: run.first }); else play(run.id, { ...run.asked, mode, seed: undefined, from: run.first }); },
-      mark: () => play(run.id, { ...run.asked, seed: undefined, from: run.mark, first: run.first }), branch: () => branch(run.feast ? undefined : run.id),
+      gentler() { const mode = MILDER[run.asked.mode]; go.mode(mode); retry({ mode, from: run.mark?.act ? run.mark : run.first }); },
+      mark: () => retry({ from: run.mark }),
+      /** The parcel on the doorstep. */
+      gift() { if (run.gift) retry({ from: run.gift.from, gift: run.gift.id }); }, branch: () => branch(run.feast ? undefined : run.id),
     },
     take(id) { (world.pick ?? world.take)?.call(world, id); noise('buy'); show(['play']); },
     /** One thing understood. Without an id everything may be explained once more. */
@@ -220,7 +242,7 @@ export function makeGame({ root, view, sound, save, makeUi, quality, input: hand
     const covered = world.state === 'title', shake = world.shake;
     world.shake = shake * state.settings.shake;
     if (covered && see && !still) sew();
-    if (see) view.draw(world, playing() ? dt : 0);
+    if (see) view.draw(world, playing() || top() === 'film' ? dt : 0);
     world.shake = shake;
     if (covered && !still && top() === 'title' && !ui.prepare()) place.ahead();
     if (move && !playing() && (move.wait -= dt) <= 0) { place.prepare(move.id, view.camera); move = null; }
