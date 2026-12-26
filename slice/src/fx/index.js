@@ -65,6 +65,16 @@ export function makeFx({ scene }) {
     for (let i = from; i < active; i++) { bits[i].v.x -= 4; bits[i].life *= .7; } // towards you, where it can be seen
     pop(foe.p,color,1+Math.round(wide*1.4),8,.2+.07*wide,false,wide*.4);
   }
+  // Whatever shakes the thicket beside you costs it a few petals. They fly the way the push went.
+  const CORNER = [V(14.5,2.6,17),V(17,2.4,20),V(21,2.6,24),V(-2,2,-24)];
+  function shaken(nose, amount) {
+    for (const at of CORNER) {
+      const from = active;
+      pop(at,rnd() < .5 ? '#c583ac' : '#8f5a96',Math.round(3+5*amount),4,.3);
+      dir.subVectors(at,nose).setY(0).normalize();
+      for (let i = from; i < active; i++) { bits[i].v.addScaledVector(dir,9*amount); bits[i].life += .5; }
+    }
+  }
   function on(e, w) {
     wind.on(e);
     blast.on(e, w);
@@ -78,7 +88,8 @@ export function makeFx({ scene }) {
         if (e.foe.kind === 'ram') thud(p, 2.15, 32, 10);
         break;
       case 'hit': pop(p, YOU, 3, 6, .22, true); beaten(e.foe, w.t); break;
-      case 'lob': pop(p, YOU, 6, 5, .25, true); break;
+      case 'lob': pop(p, YOU, 6, 5, .25, true); if (e.riders) shaken(p,1); break;
+      case 'snipe': shaken(w.nose.tip,.35); break;
       case 'drip': pop(p, YOU, 2, 4, .16, true); break;
       case 'splash':
         pop(p, YOU, Math.round(17+e.big*22), 7+e.big*7, .36+e.big*.23, true);
@@ -101,7 +112,7 @@ export function makeFx({ scene }) {
       case 'digup': case 'digdown': pop(p, SOIL, 18, 9, .46); pop(p, '#8a6a86', 8, 6, .3); break;
       case 'flip': pop(p, SOIL, 26, 14, .5); pop(p, YOU, 6, 9, .24, true); break;
       case 'plug': pop(p, '#7ff0c0', 8, 6, .2); break;
-      case 'unplug': pop(p, e.blown ? '#7ff0c0' : '#d8c9a8', e.blown ? 26 : 8, e.blown ? 15 : 5, .24); if (e.blown) pop(p, YOU, 14, 13, .34, true); break;
+      case 'unplug': pop(p, e.blown ? '#7ff0c0' : '#d8c9a8', e.blown ? 26 : 8, e.blown ? 15 : 5, .24); if (e.blown) { pop(p, YOU, 14, 13, .34, true); shaken(w.nose.tip,1); } break;
       case 'silence': pop(p, BONE, 12, 7, .26, false, 3); break;
       case 'passenger': pop(p, BONE, 9, 8, .26); break;
       case 'spill': pop(p, YOU, 14, 9, .34, true); break;

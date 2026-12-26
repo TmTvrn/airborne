@@ -1,6 +1,7 @@
 // What moves through the air: leaves, fireflies, rain, mist, and the gust itself.
 // Every drop and leaf is worked out by the graphics card from a seed and the shared drift. Nothing is written per frame.
 import * as T from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { max, makeRandom, sin } from '../core/math.js';
 
 // The air is a box that repeats. Things leaving on one side come back on the other.
@@ -36,6 +37,17 @@ function leafShape() {
   const g = new T.PlaneGeometry(1, 1.7, 2, 3), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) { const y = p.getY(i) / 0.85; p.setXYZ(i, p.getX(i) * (1.02 - y * y), p.getY(i), 0.35 * Math.abs(p.getX(i)) + 0.22 * y * y); }
   return g;
+}
+
+// A shirt, a sock and a pair of long johns, cut from one piece each. The whole part of u says which one a triangle belongs to.
+function washingShapes() {
+  const cut = (points) => new T.ShapeGeometry(new T.Shape(points.map(([x, y]) => new T.Vector2(x, y))));
+  const pieces = [
+    cut([[-0.55, -1], [0.55, -1], [0.55, 0.3], [1.15, -0.05], [1.35, 0.4], [0.6, 0.95], [0.22, 0.95], [0, 0.78], [-0.22, 0.95], [-0.6, 0.95], [-1.35, 0.4], [-1.15, -0.05], [-0.55, 0.3]]),
+    cut([[-0.32, 1], [0.32, 1], [0.32, -0.2], [0.9, -0.55], [1, -0.85], [0.8, -1.05], [0.1, -1.05], [-0.32, -0.6]]),
+    cut([[-0.6, 1.1], [0.6, 1.1], [0.72, -1.1], [0.24, -1.1], [0, 0.25], [-0.24, -1.1], [-0.72, -1.1]]),
+  ];
+  return mergeGeometries(pieces.map((g, k) => { const { position: p, uv } = g.attributes; for (let i = 0; i < p.count; i++) uv.setXY(i, k + 0.1 + 0.3 * (p.getX(i) + 1.35), 0.5 + p.getY(i) * 0.4); return g; }));
 }
 
 export function weather(scene, breeze) {
@@ -85,24 +97,36 @@ export function weather(scene, breeze) {
       gl_Position = projectionMatrix * mv;
     }`, fragment: `void main() { vec2 q = vUv * 2. - 1.; float edge = .16 * sin(vUv.x * 17. + vSeed * 30. + uTime * .2) + .08 * sin(vUv.x * 41. + vSeed * 9.);
       float a = smoothstep(1., .1, length(vec2(q.x, q.y + edge * (1. - q.x * q.x)))) ; gl_FragColor = vec4(uColor, a * vFade * uOther.r); ${PAINT}\n}` });
-  // The gust drawn with a brush: long strokes that end in a curl, running in from the windward side.
-  const strokes = cloud(scene, breeze, 'Gust', { geometry: new T.PlaneGeometry(1, 1, 26, 1), count: 26, vertex: `
+  // Air itself: a handful of long, soft streaks that taper to nothing at both ends. The leaves and the washing tell the rest.
+  const strokes = cloud(scene, breeze, 'Gust', { geometry: new T.PlaneGeometry(1, 1, 48, 1), count: 6, vertex: `
     void main() {
-      float z = mod(seed.z * 150. + uDrift.z * (1.1 + .5 * seed.w), 150.) - 75., u = uv.x, curl = smoothstep(.72, 1., u) * 4.4, r = .9 + .9 * seed.w;
-      vec3 p = vec3(12. + 64. * seed.x, 2.5 + 20. * seed.y * seed.y, z);
-      float here = step(.01, uGust) * step(z * uDir / 75., uFront);
-      float len = 17. + 14. * seed.w, w = position.y * (.08 + .2 * sin(u * 3.14)) * (1. + p.x * .02);
-      vec3 q = vec3(0., .55 * sin(u * 7. + seed.x * 20.), (min(u, .72) - .72) * len);
-      q.z += sin(curl) * r; q.y += (1. - cos(curl)) * r;
-      q += vec3(0., cos(curl), -sin(curl)) * w; q.z *= uDir;
-      vFade = here * smoothstep(0., .4, u) * smoothstep(1., .9, u) * (.45 + .55 * uGust); vUv = uv; vSeed = seed.w;
+      float z = mod(seed.z * 150. + uDrift.z * (1.2 + .4 * seed.w), 150.) - 75., u = uv.x;
+      vec3 p = vec3(26. + 44. * order + 8. * seed.x, 4. + 13. * seed.y, z);
+      float here = step(.01, uGust) * step(z * uDir / 75., uFront), len = 26. + 18. * seed.w;
+      vec3 q = vec3(0., 1.1 * sin(u * 3.6 + seed.x * 20. + uTime * .8) * u, (u - 1.) * len * uDir);
+      q.y += position.y * .62 * pow(sin(u * 3.14159), 1.6);
+      vFade = here * sin(u * 3.14159) * uGust * (.5 + .5 * smoothstep(75., 45., abs(z))); vUv = uv; vSeed = seed.w;
       gl_Position = projectionMatrix * viewMatrix * vec4(p + q, 1.);
-    }`, fragment: `void main() { gl_FragColor = vec4(uColor, vFade * .5); ${PAINT}\n}` });
+    }`, fragment: `void main() { float across = 1. - abs(vUv.y * 2. - 1.); gl_FragColor = vec4(uColor, vFade * across * across * .3); ${PAINT}\n}` });
+  // Somebody's washing. It comes past, turning over and flapping, and nobody ever sees it again.
+  const washing = cloud(scene, breeze, 'Runaway washing', { geometry: washingShapes(), count: 9, solid: true, vertex: `
+    void main() {
+      vec3 p = travel(vec3(0., 0., .95 + .3 * seed.w)); p.x = 22. + 40. * seed.x; p.y = 4.5 + 13. * seed.y + 2.2 * sin(uTime * 1.7 + seed.x * 30.);
+      float mine = step(abs(floor(uv.x + .001) - floor(seed.w * 2.999)), .1), here = step(.01, uGust) * behind(p) * mine;
+      float a = uTime * (1.6 + 1.6 * seed.w) * uDir + seed.x * 40., b = .7 * sin(uTime * 2.3 + seed.z * 20.);
+      vec3 q = position * (1.5 + .5 * seed.y) * here;
+      q.z += .34 * sin(uTime * 13. + position.y * 2.6 + position.x * 1.7 + seed.x * 9.) * here;
+      vec3 n = normalize(vec3(-.5 * cos(uTime * 13. + position.y * 2.6 + position.x * 1.7 + seed.x * 9.), 0., 1.));
+      q.xy = mat2(cos(a), sin(a), -sin(a), cos(a)) * q.xy; q.xz = mat2(cos(b), sin(b), -sin(b), cos(b)) * q.xz;
+      vFade = .62 + .34 * n.x + .12 * sin(a); vUv = vec2(fract(uv.x), uv.y); vSeed = seed.z;
+      // Laid out facing the front.
+      gl_Position = projectionMatrix * viewMatrix * vec4(p + q.zyx, 1.);
+    }`, fragment: `void main() { vec3 dye = mix(uColor, uOther, step(.5, fract(vSeed * 5.))); float stripe = step(.5, fract(vSeed * 11.)) * step(.5, fract(vUv.y * 5.)); gl_FragColor = vec4(dye * vFade * (1. - .18 * stripe), 1.); ${PAINT}\n}` });
 
   const AIRS = {
     glade: {},
     lantern: { sparks: [0.75, '#ffe1ee', '#d9d2ff'], mist: [0.26, '#8f8bd8'] },
-    storm: { leaves: 0.34, rain: 1, mist: [0.4, '#9f8ee6'], flash: true },
+    storm: { leaves: 0.34, rain: 1, mist: [0.4, '#9f8ee6'], flash: true, washing: ['#b98fd0', '#5f78b8'] },
     heart: { sparks: [1, '#ffd9b8', '#ffc9c4'], mist: [0.2, '#e0a9a4'] },
   };
   const LEAF = { glade: ['#6d2f63', '#a55084'], lantern: ['#3d3a80', '#7a6fc0'], storm: ['#5a2f8a', '#c070b8'], heart: ['#8a3a52', '#d99a94'] };
@@ -115,6 +139,7 @@ export function weather(scene, breeze) {
       strokes.u.uColor.value.set(id === 'heart' ? '#ffeade' : '#f1ecff'); rain.u.uColor.value.set('#d5f0ff');
       if (air.sparks) { sparks.u.uAmount.value = air.sparks[0]; sparks.u.uColor.value.set(air.sparks[1]); sparks.u.uOther.value.set(air.sparks[2]); }
       if (air.mist) { mist.u.uOther.value.setRGB(air.mist[0], 0, 0); mist.u.uColor.value.set(air.mist[1]); }
+      if (air.washing) { washing.u.uColor.value.set(air.washing[0]); washing.u.uOther.value.set(air.washing[1]); }
       wait = 5; flash = 0;
     },
     quality(name) {
@@ -122,11 +147,10 @@ export function weather(scene, breeze) {
       for (const x of [leaves, sparks, rain]) x.few(share);
       sparks.mesh.visible = !!air.sparks; rain.mesh.visible = !!air.rain; mist.mesh.visible = !!air.mist && name !== 'low';
     },
-    on() {},
     /** Gives back 0..1: how much the sky is lit up from behind right now. Slow and soft, never a strobe. */
     tick(w, dt) {
       const windy = w.gust > 0;
-      strokes.mesh.visible = windy; leaves.mesh.visible = windy || !!air.leaves;
+      strokes.mesh.visible = windy; washing.mesh.visible = windy && !!air.washing; leaves.mesh.visible = windy || !!air.leaves;
       flash = max(0, flash - dt * 1.7);
       if (air.flash && (wait -= dt) < 0) { flash = twice ? 1 : 0.55; wait = twice ? 9 + 5 * sin(w.t * 3) : 0.45; twice = !twice; }
       return flash * flash;

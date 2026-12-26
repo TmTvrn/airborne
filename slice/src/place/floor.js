@@ -19,7 +19,7 @@ const beam = (x, z) => Math.exp(-(((z - 4 - (x - 30) * .12) / (15 + (60 - x) * .
 const LIGHT = { glade: dapple, lantern: glow, storm: (x, z) => .45 * dapple(x * .7 + 9, z * .7), heart: beam };
 
 const PATTERN = `
-  uniform float uFloor, uRain; varying vec2 vFloor;
+  uniform float uFloor, uRain, uGust, uFront, uDir; uniform vec3 uDrift; varying vec2 vFloor;
   float hash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 9871.7); }
   float cloud(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
     return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + 1.), f.x), f.y); }
@@ -67,14 +67,22 @@ const PATTERN = `
     return c * (1.1 + .26 * (good - .5) - .42 * late * mix(.5, 1., fade) + .1 * ray) * (1. - .55 * min(1., split) * smoothstep(4., 8., r));
   }`;
 
+// Wind on the floor is a change of light: broad soft bands run with it, the first one along its front.
+const GUST = `
+  float blown() {
+    float front = uFront * 75. - vFloor.y * uDir, here = smoothstep(-3., 9., front);
+    float band = smoothstep(.42, .85, cloud(vec2(vFloor.x * .03 + vFloor.y * .012, (vFloor.y - uDrift.z * 1.1) * .055)));
+    return uGust * here * (.5 * band + .4 * exp(-front * front * .012));
+  }`;
+
 export function carpet(scene, breeze) {
   const mat = skin('moss').clone(), floorAs = { value: 0 };
   mat.vertexColors = true;
   mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uFloor = floorAs; shader.uniforms.uRain = breeze.u.uTime;
+    shader.uniforms.uFloor = floorAs; shader.uniforms.uRain = breeze.u.uTime; for (const k of ['uGust', 'uFront', 'uDir', 'uDrift']) shader.uniforms[k] = breeze.u[k];
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vFloor;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFloor = position.xz;');
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>' + PATTERN)
-      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = pattern(diffuseColor.rgb);')
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>' + PATTERN + GUST)
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = pattern(diffuseColor.rgb);\nif (uGust > .01) diffuseColor.rgb *= 1. + blown();')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = wet > 0. ? mix(roughnessFactor, .58, wet) : uFloor > 2.5 ? 1. : roughnessFactor;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (wet > 0.) normal = normalize(mix(normal, nonPerturbedNormal, wet * .94));');
   };

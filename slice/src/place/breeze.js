@@ -18,8 +18,10 @@ export function makeBreeze() {
   const u = {
     uTime: { value: 0 }, uLean: { value: 0 }, uSwing: { value: 0 }, uBend: { value: 0 }, uDrift: { value: new T.Vector3() },
     uFront: { value: -2 }, uDir: { value: 1 }, uGust: { value: 0 },
+    uPuff: { value: [new T.Vector4(), new T.Vector4()] }, // [x, z, reach, strength now] of the last push from the nose and of the last one out there
     uTint: { value: new T.Color(1, 1, 1) }, uGray: { value: 0 }, uGlow: { value: new T.Color(1, 1, 1) },
   };
+  const pushes = [{ x: 0, v: 0 }, { x: 0, v: 0 }]; // two springs, one per puff
   let lean = 0, speed = 0, dir = 1, warn = 0;
   const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
   return {
@@ -38,13 +40,16 @@ export function makeBreeze() {
       u.uDir.value = dir;
       u.uGust.value = gust;
       u.uFront.value = blow ? 2 : warn > 0 ? -1.2 + 1.2 * warn : -2;
+      pushes.forEach((s, i) => { const h = Math.min(dt, 0.04); s.v += (-s.x * 120 - s.v * 5) * h; s.x += s.v * h; u.uPuff.value[i].w = s.x; });
       const d = u.uDrift.value;
       d.x += calm.x * dt; d.y -= dt; d.z += (calm.z + blow * 2.6 + dir * warn * 5) * dt;
     },
     /** Called when the rules announce wind, before it has a direction one could read. */
     announce(side) { dir = side; },
+    /** Somebody sneezed, shot or burst something. Leaves within `reach` duck away from `p` and swing back. `far` is out on the clearing. */
+    puff(p, reach, strength, far = 0) { u.uPuff.value[far].set(p.x, p.z, reach, 0); pushes[far].x = 0; pushes[far].v = strength * 16; },
     /** Everything at rest, as before the first second. */
-    rest() { lean = speed = warn = 0; u.uLean.value = u.uGust.value = 0; u.uFront.value = -2; },
+    rest() { lean = speed = warn = 0; for (const s of pushes) s.x = s.v = 0; u.uLean.value = u.uGust.value = 0; u.uFront.value = -2; },
     /** The twin of the shader's swing(). Adds it to `out`. */
     ride(p, out) {
       const s = u.uSwing.value; if (!s) return out;
@@ -58,11 +63,11 @@ export function makeBreeze() {
       shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uMoodTint; uniform float uGray;')
         .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.3, .5, .2))), uGray) * uMoodTint;');
     },
-    /** Bridges swing. Leaves also bend from their stem, which sits at uv.y = 0. */
+    /** Bridges swing. Leaves also bend from their stem, which sits at uv.y = 0, in the wind and away from a puff. */
     sway(shader, leaf = false) {
-      for (const k of ['uTime', 'uLean', 'uSwing', 'uBend']) shader.uniforms[k] = u[k];
-      const bend = leaf ? 'float tip = uv.y * uv.y * uBend; transformed.z += tip * (uLean * 1.5 + .16 * sin(uTime * 2.6 + position.x * .7 + position.z * .4)); transformed.y -= tip * abs(uLean) * .5;' : '';
-      shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\nuniform float uTime, uLean, uSwing, uBend;${SWING}`)
+      for (const k of ['uTime', 'uLean', 'uSwing', 'uBend', 'uPuff']) shader.uniforms[k] = u[k];
+      const bend = leaf ? 'float tip = uv.y * uv.y * uBend; transformed.z += tip * (uLean * 1.5 + .16 * sin(uTime * 2.6 + position.x * .7 + position.z * .4)); transformed.y -= tip * abs(uLean) * .5; for (int i = 0; i < 2; i++) if (uPuff[i].z > 0.) { vec2 away = position.xz - uPuff[i].xy; float near = length(away), push = uv.y * uv.y * uPuff[i].w * (1. - smoothstep(.2, 1., near / uPuff[i].z)); transformed.xz += away / (near + .5) * push; transformed.y -= .45 * abs(push); }' : '';
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\nuniform float uTime, uLean, uSwing, uBend; uniform vec4 uPuff[2];${SWING}`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>
           if (uSwing > 0.) {
             #ifdef USE_INSTANCING

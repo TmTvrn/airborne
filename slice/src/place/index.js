@@ -15,6 +15,7 @@ import { makeBreeze } from './breeze.js';
 import { MOODS } from './moods.js';
 import { SCENERY } from './scenery.js';
 import { weather } from './weather.js';
+import { verge } from './verge.js';
 import { workshop } from './workshop.js';
 
 function lamps(scene) {
@@ -39,6 +40,12 @@ function lamps(scene) {
     scene.environmentIntensity = m.shine;
   } };
 }
+// What makes the leaves duck: [how far, how much, 1 when it happens out on the clearing]
+const PUSH = {
+  lob: (e) => (e.riders ? [52, 2.4, 0] : [26, 0.35 + 0.7 * (e.big ?? 0), 0]),
+  snipe: () => [44, 1.2, 0], unplug: (e) => (e.blown ? [60, 2.6, 0] : [14, 0.4, 0]), burp: () => [50, 1.9, 0], ouch: () => [40, 1, 0],
+  splash: (e) => [9 + 16 * (e.big ?? 0), 1 + (e.big ?? 0), 1], return: (e) => (e.burst ? [55, 3, 1] : [50, 2, 0]), boom: () => [34, 2.4, 1], stomp: () => [22, 1, 1],
+};
 const paint = (color, tone) => (Array.isArray(tone) ? color.setRGB(...tone) : color.set(tone));
 
 export function makePlace({ scene, renderer }) {
@@ -65,6 +72,7 @@ export function makePlace({ scene, renderer }) {
     crowd.dress(m.crowd); air.enter(id, m); air.quality(level);
     return true;
   }
+  verge(workshop(scene, breeze));
   enter('glade');
   /** Lightning far behind the trees: the sky and the soft light swell, nothing blinks. */
   function sheet(f) { far.sky.material.color.setScalar(1 + .34*f); light.flash(.7*f); }
@@ -84,7 +92,8 @@ export function makePlace({ scene, renderer }) {
       if (e.type === 'gust') breeze.announce(e.dir);
       if (e.type === 'start') breeze.rest();
       if (e.type === 'checkpoint') flare = 1;
-      crowd.on(e, w); air.on(e, w);
+      if (e.type in PUSH) { const [reach, strength, far] = PUSH[e.type](e); breeze.puff(far ? e.p : w.nose.tip, reach, strength, far); }
+      crowd.on(e, w);
     },
     quality(name) { level = name; air.quality(name); },
     tick(w, time, dt) {
