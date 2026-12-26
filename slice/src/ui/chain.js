@@ -4,7 +4,7 @@ import { STAGES, stageOf } from '../app/streak.js';
 import { put } from './parts.js';
 
 // One small sign per verb, drawn around 0,0.
-const SIGN = {
+export const SIGN = {
   acid: '<path d="M0 -9Q8 2 5 6Q0 11 -5 6Q-8 2 0 -9"/>',
   goop: '<path d="M-9 5Q-10 -2 -4 -4Q-2 -10 4 -7Q10 -5 8 1Q12 7 4 7H-5Q-9 8 -9 5"/>',
   vacuum: '<path d="M-9 -7Q0 -2 9 -7Q6 0 3 2V8H-3V2Q-6 0 -9 -7"/>',

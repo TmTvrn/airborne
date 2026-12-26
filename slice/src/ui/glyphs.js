@@ -2,10 +2,10 @@
 const NAMES = { Mouse0: 'Left mouse', Mouse1: 'Middle mouse', Mouse2: 'Right mouse', Mouse3: 'Mouse 4', Mouse4: 'Mouse 5', Space: 'Space', ShiftLeft: 'Shift', ShiftRight: 'Right Shift', ControlLeft: 'Ctrl', ControlRight: 'Right Ctrl', AltLeft: 'Alt', AltRight: 'Right Alt', Escape: 'Esc', Enter: 'Enter', Backspace: 'Back', Tab: 'Tab', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', CapsLock: 'Caps', Backquote: '`', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backslash: '\\' };
 export const keyName = (code) => NAMES[code] ?? code.replace(/^Key|^Digit/, '').replace(/^Numpad/, 'Num ');
 const PADS = {
-  xbox: { ok: 'A', back: 'B', x: 'X', y: 'Y', gift: 'Y', pause: '☰', acid: 'RT', goop: 'LT', focus: 'RB', suck: 'LB', move: '✥', aim: 'Stick', side: '◂▸', turn: 'LB RB' },
-  sony: { ok: '✕', back: '○', x: '□', y: '△', gift: '△', pause: 'Options', acid: 'R2', goop: 'L2', focus: 'R1', suck: 'L1', move: '✥', aim: 'Stick', side: '◂▸', turn: 'L1 R1' },
+  xbox: { ok: 'A', back: 'B', x: 'X', y: 'Y', gift: 'Y', spin: 'RS', zoom: 'LT RT', pause: '☰', acid: 'RT', goop: 'LT', focus: 'RB', suck: 'LB', move: '✥', aim: 'Stick', side: '◂▸', turn: 'LB RB' },
+  sony: { ok: '✕', back: '○', x: '□', y: '△', gift: '△', spin: 'R', zoom: 'L2 R2', pause: 'Options', acid: 'R2', goop: 'L2', focus: 'R1', suck: 'L1', move: '✥', aim: 'Stick', side: '◂▸', turn: 'L1 R1' },
 };
-const KEYS = { ok: 'Enter', back: 'Esc', x: 'R', y: 'C', gift: 'G', move: 'Arrows', aim: 'Mouse', side: '← →', turn: 'Q E' };
+const KEYS = { ok: 'Enter', back: 'Esc', x: 'R', y: 'C', gift: 'G', spin: 'Drag', zoom: 'Wheel', move: 'Arrows', aim: 'Mouse', side: '← →', turn: 'Q E' };
 
 export function glyph(name, device, keys) {
   if (device !== 'keys') return PADS[device]?.[name] ?? name;

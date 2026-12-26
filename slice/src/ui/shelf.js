@@ -43,7 +43,7 @@ function wood(canvas) {
 export const shelf = {
   name: 'shelf', base: true, solid: true,
   html: `<canvas class="stage" width="1600" height="900"></canvas><canvas class="stage planks" width="1600" height="900"></canvas>
-    <header><h2>What you brought home</h2><div class="tabs">${TABS.map(([id, name], i) => `<button type="button" class="chip" data-do="tab" data-id="${id}" ${i ? '' : 'data-first'}><span>${name}</span></button>`).join('')}</div></header>
+    <header><h2>What you brought home</h2><div class="tabs">${TABS.map(([id, name], i) => `<button type="button" class="chip" data-do="tab" data-id="${id}" ${i ? '' : 'data-first'}><span>${name}</span></button>`).join('')}<button type="button" class="chip" data-do="cabinet"><span>The cabinet</span></button></div></header>
     <div class="page deeds">${DEEDS.map((d) => `<button type="button" class="deed" data-do="deed" data-id="${d.id}" aria-label="${d.name}">${badge(d.id, false)}<i></i></button>`).join('')}</div>
     <div class="menu page sums">${SUMS.map(([name]) => `<p><span>${name}</span><b></b></p>`).join('')}<em class="rest"></em></div>
     <div class="page pictures">${STORY.map((s) => `<button type="button" class="picture" data-do="recall" data-id="${s.id}"><canvas width="480" height="270"></canvas><span></span></button>`).join('')}</div>
@@ -82,7 +82,7 @@ export const shelf = {
 #ui .shelf footer { left:auto; right:1.8em; bottom:1.3em; flex-direction:column; gap:.35em; align-items:flex-end }`,
 
   make(el, { state, moment }) {
-    const $ = (s) => el.querySelector(s), chips = [...el.querySelectorAll('.tabs button')], deeds = [...el.querySelectorAll('.deed')], pictures = [...el.querySelectorAll('.picture')];
+    const $ = (s) => el.querySelector(s), chips = [...el.querySelectorAll('[data-do=tab]')], deeds = [...el.querySelectorAll('.deed')], pictures = [...el.querySelectorAll('.picture')];
     let tab = 'deeds', planks = null, waiting = [];
     // Eight to a plank, straight above the wood whatever shape the window has.
     deeds.forEach((b, i) => { b.style.left = `${13.4 + (i % 8) * 10.45}%`; b.style.top = `${(PLANKS[Math.floor(i / 8)] - 16) / 9}%`; });

@@ -6,6 +6,7 @@ import { KIND } from '../core/config.js';
 import { SNACKS } from '../sim/kit.js';
 import { ACTORS, WARMUP } from '../actors/index.js';
 import { makePilot, makeWorld } from '../sim/world.js';
+import { makeVitrine } from '../ui/vitrine.js';
 import { leaf } from '../ui/parts.js';
 import { remark } from '../ui/remarks.js';
 import * as campaign from './campaign.js';
@@ -18,9 +19,10 @@ import { missed, reminder, standing } from './goals.js';
 import { makePractice } from './practice.js';
 import { screen, shell } from './shell.js';
 import { makeStreak } from './streak.js';
-import { count } from './tally.js';
+import { count, noGuests } from './tally.js';
 
 const MILDER = { ferocious: 'proper', proper: 'gentle' }; // offered after being carried out twice
+const HELD = ['help', 'cabinet']; // screens that want to know what is held, not only what was pressed
 const LINGER = { won: 2.1, lost: 1.5 }; // seconds to enjoy or regret it before the results come
 
 export function makeGame({ root, view, sound, save, makeUi, quality, input: hands, pad, ask, still }) {
@@ -73,7 +75,7 @@ export function makeGame({ root, view, sound, save, makeUi, quality, input: hand
     if (!still) sew(Infinity);
     world = makeWorld({ ...asked, defeats: feast ? 0 : falls.at(asked.level, asked.from) });
     world.start();
-    run = { id: asked.level, asked, highlight: makeHighlight(), day: opts.day ?? null, feast, first: opts.first ?? opts.from ?? 0, mark: null, open: [], blame: {}, since: structuredClone(world.stats), score: world.score };
+    run = { id: asked.level, asked, highlight: makeHighlight(), day: opts.day ?? null, feast, first: opts.first ?? opts.from ?? 0, mark: null, open: [], blame: {}, guests: noGuests(), since: structuredClone(world.stats), score: world.score };
     // Some goals are earned on the way ("eat 15"), others can only be lost ("no more than one hit").
     run.limits = feast ? [] : world.level.goals.filter((g, i) => i && g.test(world.stats, world));
     run.open = feast ? [] : world.level.goals.filter((g, i) => i && !campaign.record(state, asked.level).leaves[i] && !g.test(world.stats, world));
@@ -82,7 +84,7 @@ export function makeGame({ root, view, sound, save, makeUi, quality, input: hand
   }
 
   /** The evening so far, for the statistics. `state` is how it ended. */
-  const evening = (how) => ({ stats: { ...world.stats, time: world.t }, since: run.since, blame: run.blame, state: how, score: world.score - run.score, health: world.health, courses: world.act, feast: run.feast });
+  const evening = (how) => ({ stats: { ...world.stats, time: world.t }, since: run.since, blame: run.blame, guests: run.guests, state: how, score: world.score - run.score, health: world.health, courses: world.act, feast: run.feast });
   /** Whatever was done counts, even when somebody walks out in the middle. Once per evening. */
   function bank(how = 'left') {
     if (!run || run.banked || world.t < 3) return;
@@ -129,7 +131,7 @@ export function makeGame({ root, view, sound, save, makeUi, quality, input: hand
     /** Straight into the next unfinished level. Whoever has been through finds what is still open, with its card. */
     carry() { const { id, kind } = campaign.wish(state); if (kind === 'on') return premiere(id); branch(kind === 'feast' ? undefined : id); if (kind === 'feast') go.feast(); else go.look(id); },
     branch: () => branch(),
-    shelf: () => open('shelf'),
+    shelf: () => open('shelf'), cabinet: () => open('cabinet'),
     /** A picture of the story once more, from the shelf. */
     recall(id) { const from = stack; told = () => show(from); show([...from, 'story'], id); },
     help: () => open('help'), settings: () => open('settings'), credits: () => open('credits'), quit: shell.quit,
@@ -204,10 +206,15 @@ export function makeGame({ root, view, sound, save, makeUi, quality, input: hand
       return `<li class="${!had[i] && limit && !fits ? 'off' : ''}">${leaf(had[i] || (fits && !limit))}<span>${g.text}${had[i] ? '' : ` <small>${far(g)}</small>`}</span></li>`;
     }).join('');
   }
-  const ui = makeUi({ root, go, state: () => state, sound: noise, goals, moment, reminder: () => (run && !run.feast ? reminder(world.level.goals.filter((g, i) => i && !campaign.record(state, run.id).leaves[i]), world.stats) : ''), coach: () => practice?.line ?? null });
+  const ui = makeUi({ root, go, state: () => state, sound: noise, goals, moment, vitrine: () => makeVitrine(view), reminder: () => (run && !run.feast ? reminder(world.level.goals.filter((g, i) => i && !campaign.record(state, run.id).leaves[i]), world.stats) : ''), coach: () => practice?.line ?? null });
 
+  /** Who came and how they went, for the cabinet. Somebody swallowed is not sent home as well. */
+  function greet(e) {
+    const list = { arrive: 'met', bossIn: 'met', gone: 'sent', bossDown: 'sent', gulp: e.goop ? null : 'ate' }[e.type], kind = e.foe?.kind;
+    if (list && kind && !(e.type === 'arrive' && e.foe.boss)) run.guests[list][kind] = (run.guests[list][kind] ?? 0) + 1;
+  }
   function pass(e, see) {
-    streak.on(e); practice?.on(e); run?.highlight.on(e, world);
+    streak.on(e); practice?.on(e); if (run) { run.highlight.on(e, world); greet(e); }
     // Everybody who draws starts afresh with the stage that comes back. The play screen reads the rest from the world.
     if (e.type === 'restore') { for (const x of [view, place, sound]) x.on({ type: 'start' }, world); return; }
     if (e.type === 'checkpoint') run.mark = structuredClone(world.saved);
@@ -235,7 +242,7 @@ export function makeGame({ root, view, sound, save, makeUi, quality, input: hand
     const read = pad.poll(dt);
     if (read) {
       if (read.lost && playing()) go.pause();
-      if (playing()) { hands.steer(read, dt, world, view.camera, innerWidth / innerHeight); if (read.pressed.has('pause')) go.pause(); } else if (read.used) { hands.touchedPad(); sound.wake(); if (!ui.busy) ui.pad(read); } else if (top() === 'help') ui.pad(read);
+      if (playing()) { hands.steer(read, dt, world, view.camera, innerWidth / innerHeight); if (read.pressed.has('pause')) go.pause(); } else if (read.used) { hands.touchedPad(); sound.wake(); if (!ui.busy) ui.pad(read); } else if (HELD.includes(top())) ui.pad(read);
     }
     ui.device(hands.device);
     if (playing()) step(dt);

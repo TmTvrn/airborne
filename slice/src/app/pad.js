@@ -36,7 +36,7 @@ export function makePad(list = () => globalThis.navigator?.getGamepads?.() ?? []
     connected: false,
     /**
      * Once a frame. Answers null without a controller, otherwise
-     * { down: name → bool, pressed: Set of names, aim: {x, y}, move: direction to step in menus or '', used: touched just now, lost }
+     * { down: name → bool, pressed: Set of names, aim: {x, y}, move: direction to step in menus or '', look: the right stick alone, dt, used: touched just now, lost }
      */
     poll(dt) {
       const all = [...list()].filter((p) => p?.connected);
@@ -46,7 +46,7 @@ export function makePad(list = () => globalThis.navigator?.getGamepads?.() ?? []
       const pad = (mine && busy(mine) ? mine : all.find(busy)) ?? mine ?? all[0];
       const lost = this.connected && !mine;
       this.connected = !!pad;
-      if (!pad) { before = []; index = -1; return lost ? { lost, down: {}, pressed: new Set(), aim: { x: 0, y: 0 }, move: '', used: false } : null; }
+      if (!pad) { before = []; index = -1; return lost ? { lost, down: {}, pressed: new Set(), aim: { x: 0, y: 0 }, look: { x: 0, y: 0 }, dt, move: '', used: false } : null; }
       if (pad.index !== index) { index = pad.index; before = []; this.brand = brand(pad.id); }
       const now = pad.buttons.map((b) => b.pressed || b.value > 0.35), down = {}, pressed = new Set();
       for (const [name, i] of Object.entries(BUTTON)) { down[name] = !!now[i]; if (now[i] && !before[i]) pressed.add(name); }
@@ -57,7 +57,7 @@ export function makePad(list = () => globalThis.navigator?.getGamepads?.() ?? []
       let move = '';
       if (way !== held) { move = way; repeat = 0.38; } else if (way && (repeat -= dt) <= 0) { move = way; repeat = 0.13; }
       held = way;
-      return { lost, down, pressed, aim, move, used: pressed.size > 0 || !!move || !!(aim.x || aim.y) };
+      return { lost, down, pressed, aim, look: b, dt, move, used: pressed.size > 0 || !!move || !!(aim.x || aim.y) };
     },
     rumble(strong, weak, ms) {
       const pad = [...list()].find((p) => p?.index === index);

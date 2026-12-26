@@ -1,4 +1,5 @@
 // All screens, sewn onto one page. A screen shows what it is told and asks `go` for everything else.
+import { cabinet } from './cabinet.js';
 import { card } from './card.js';
 import { hud, hudStyle, makeHud } from './hud.js';
 import { map } from './map.js';
@@ -17,7 +18,7 @@ import { paintTitle } from './scenery.js';
 import { style } from './style.js';
 
 const HASTY = ['results', 'offer'];
-const SCREENS = [title, map, card, pantry, story, help, settings, pause, result, offer, credits, shelf, film];
+const SCREENS = [title, map, card, pantry, story, help, settings, pause, result, offer, credits, shelf, cabinet, film];
 // One gold for every leaf that was earned.
 const dyes = '<svg width="0" height="0" style="position:absolute"><linearGradient id="gold" x2=".4" y2="1"><stop stop-color="#fff0b8"/><stop offset=".5" stop-color="#f2b052"/><stop offset="1" stop-color="#c25a35"/></linearGradient></svg>';
 
@@ -32,17 +33,18 @@ export function curtain(root) {
 /**
  * reminder () => one open goal and how far it is, for the quiet between two fights
  * coach    () => the line of the practice corner, or null      moment  () => what trophies are measured by, see app/deeds.js
+ * vitrine  () => the turntable for the cabinet, see vitrine.js
  * go       everything a button can ask for, see app/game.js
  * state    () => progress and settings        sound  (what) => a small noise for a small thing
  */
-export function makeUi({ root, go, state, sound, goals, coach, moment, reminder }) {
+export function makeUi({ root, go, state, sound, goals, coach, moment, reminder, vitrine }) {
 
   root.id = 'ui';
   root.innerHTML = `<style>${style}${hudStyle}${toastStyle}${SCREENS.map((s) => s.style ?? '').join('')}</style>${dyes}${hud}${SCREENS.map((s) => `<section class="${s.name}" hidden>${s.html}</section>`).join('')}${toastHtml}`;
   const viewport = { width: innerWidth, height: innerHeight, ratio: devicePixelRatio }, keys = () => state().settings.keys;
   const box = Object.fromEntries(SCREENS.map((s) => [s.name, root.querySelector(`section.${s.name}`)]));
   const play = makeHud(root, { key: (name) => glyph(name, device, keys()), coach, reminder, known: () => state().taught, lessons: makeLessons({ known: () => state().taught, learn: go.learn }) }), toast = makeToast(root), plate = root.querySelector('#hud');
-  const made = Object.fromEntries(SCREENS.map((s) => [s.name, s.make(box[s.name], { go, state, sound, goals, moment, viewport, keys })])), rest = {};
+  const made = Object.fromEntries(SCREENS.map((s) => [s.name, s.make(box[s.name], { go, state, sound, goals, moment, viewport, keys, vitrine })])), rest = {};
   let stack = [], device = 'keys', hover = false, opened = 0;
   const top = () => stack.at(-1), base = () => [...stack].reverse().find((n) => SCREENS.find((s) => s.name === n)?.base || n === 'play');
   const nav = makeNav({ screen: () => box[top()] ?? root, sound, onBack: () => (hasty() ? null : made[top()]?.back ? made[top()].back() : go.back()) });
@@ -65,7 +67,7 @@ export function makeUi({ root, go, state, sound, goals, coach, moment, reminder 
   root.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && box[top()]?.contains(b)) act(b, e); });
   // The mouse and the keys share one focus, so there is never a second thing lit up. Stops on the map only wave.
   root.addEventListener('pointerover', (e) => { const b = hover && e.target.closest('button:not([tabindex="-1"])'); if (b && !b.matches('.stop') && document.activeElement !== b && box[top()]?.contains(b)) { nav.focus(b); sound('move'); } });
-  addEventListener('pointermove', (e) => { if (e.movementX || e.movementY) hover = true; });
+  addEventListener('pointermove', (e) => { if (e.movementX || e.movementY) { hover = true; root.classList.remove('keyed'); } });
   // A click next to a button must not leave the screen without a focus.
   root.addEventListener('mousedown', (e) => { if (!e.target.closest('button')) e.preventDefault(); });
   const WAY = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right' };
@@ -73,8 +75,9 @@ export function makeUi({ root, go, state, sound, goals, coach, moment, reminder 
     if (!top() || top() === 'play' || e.defaultPrevented) return;
     // In a film every key means the same.
     if (made[top()]?.press) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) made[top()].press(); return; }
-    if (WAY[e.code]) { e.preventDefault(); hover = false; nav.step(WAY[e.code]); }
+    if (WAY[e.code]) { e.preventDefault(); hover = false; root.classList.add('keyed'); nav.step(WAY[e.code]); }
     if (e.code === 'Escape' && !e.repeat) { e.stopImmediatePropagation(); nav.back(); }
+    made[top()]?.key?.(e.code);
     if (e.code === 'KeyQ' || e.code === 'KeyE') turn(e.code === 'KeyE' ? 1 : -1);
     if (e.code === 'KeyR' && !e.repeat) hurry();
     if (e.code === 'KeyG' && !e.repeat) accept();
@@ -114,9 +117,10 @@ export function makeUi({ root, go, state, sound, goals, coach, moment, reminder 
     /** One reading of the controller, while a menu is open. */
     pad(read) {
       if (top() === 'help') made.help.held(read.down);
+      made[top()]?.pad?.(read);
       if (made[top()]?.press) { if (read.pressed.size) made[top()].press(); return; }
       if (read.used) hover = false;
-      if (read.move) nav.step(read.move);
+      if (read.move) { root.classList.add('keyed'); nav.step(read.move); }
       if (read.pressed.has('ok')) nav.press();
       if (read.pressed.has('x')) hurry();
       if (read.pressed.has('y')) accept();
