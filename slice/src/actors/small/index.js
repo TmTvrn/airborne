@@ -181,5 +181,5 @@ export function makeSmall({kind}) {
     else if(boss) b.cape.rotation.z+=spring;
     else b.crest.rotation.z-=spring;
   }
-  return {root,pose,tick,dispose(){skeleton.dispose();material.dispose();}};
+  return {root,parts:b,pose,tick,dispose(){skeleton.dispose();material.dispose();}};
 }

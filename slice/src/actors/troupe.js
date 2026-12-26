@@ -7,13 +7,14 @@ import { makeActor, ACTORS } from './index.js';
 import { grown } from './distance.js';
 import { follow, remember } from './farewell.js';
 import { about } from './about.js';
+import { makeAntics } from './antics.js';
 
 const HOMEWARD = 12, HEAVY = 4, SPARE = 10; // on their way home at once · big ones among them · kept per kind
 const WRECK = 5.5; // seconds a beaten boss stays to be looked at, longer when it was the last thing to beat
 const DULL = new T.Color('#6d5f80'), SOOT = new T.Color('#1d1822'), LEAF_FLIGHT = 0.42;
 
 export function makeTroupe({ scene, renderer }) {
-  const bodies = new Map(), wardrobe = new Map(), parting = new Map(), home = [], leaves = [], wrecks = [], riders = new Map();
+  const bodies = new Map(), wardrobe = new Map(), parting = new Map(), home = [], leaves = [], wrecks = [], riders = new Map(), antics = makeAntics();
   const at = V(), turn = new T.Quaternion(), axis = V(0.4, 0.2, 1).normalize();
 
   function take(kind, foe) {
@@ -57,6 +58,7 @@ export function makeTroupe({ scene, renderer }) {
     home.push(Object.assign(remember(foe, by), { body, heavy }));
   }
   function on(e) {
+    antics.on(e);
     if (e.type === 'start') {
       for (const list of [bodies, riders]) { for (const body of list.values()) give(body); list.clear(); }
       for (const list of [home, leaves, wrecks]) for (const f of list.splice(0)) give(f.body);
@@ -66,7 +68,7 @@ export function makeTroupe({ scene, renderer }) {
   }
 
   function foes(w, time, dt) {
-    const seen = new Set();
+    const seen = new Set(); antics.plan(w, time);
     for (const e of w.foes) {
       if (e.t < 0 || e.dead) continue; // the rules keep the dead around while the hit freezes
       seen.add(e.id);
@@ -84,12 +86,14 @@ export function makeTroupe({ scene, renderer }) {
       }
       b.pose(e, time);
       b.tick(dt, e);
+      antics.play(e, b, time);
       enter(b.root, e);
     }
     for (const [id, b] of bodies) {
       if (seen.has(id)) continue;
       const bye = parting.get(id);
       bodies.delete(id);
+      antics.forget(id);
       // A glider that crashed into the nose, or anybody that close, would only be in the way.
       if (bye?.type === 'strip') leaves.push({ body: b, from: bye.foe.p.clone(), foe: { ...bye.foe, roof: 0.4, leafOnly: true, flash: 0 }, age: 0 });
       else if (bye?.foe.boss) fell(b, bye.foe);

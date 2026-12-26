@@ -4,7 +4,8 @@ import { BANK, RATE, bake } from '../src/sound/bank.js';
 import { BAND_RATE, lengthOf, play, record } from '../src/sound/band.js';
 import { LAYERS, THEMES, bar, part } from '../src/sound/score.js';
 import { hertz, loudness } from '../src/sound/tools.js';
-import { mix } from '../src/sound/music.js';
+import { DESK, ROOM } from '../src/sound/mixer.js';
+import { PHRASE, mix, plan } from '../src/sound/music.js';
 import { makeSound } from '../src/sound/index.js';
 import { KIND } from '../src/core/config.js';
 
@@ -52,7 +53,7 @@ test('tapes: right length, no clipping, no seam, and quieter than a warning even
       s.forEach((v, i) => { all[i] += v; });
     }
     // Both on their way through the desk at the first settings: music 0.7 and lowered by the warning, effects 0.9.
-    const music = loudness(all, BAND_RATE) * 0.8 * 0.7 ** 1.6 * 0.45, warning = BANK['warn:glider'].loud * 1.25 * 0.9 ** 1.6;
+    const music = loudness(all, BAND_RATE) * DESK.music * 0.7 ** 1.6 * 0.45, warning = BANK['warn:glider'].loud * DESK.warn * DESK.effects * 0.9 ** 1.6;
     assert.ok(warning > music * 3, `${name}: ${music} against ${warning}`); assert.ok(music * 12 > warning, `${name} is still there`);
   }
 });
@@ -81,7 +82,7 @@ test('every event of the rules is heard, mute is silent, and a crowd never gets 
     sound.on({ type, foe: type === 'bossDown' ? { ...foe, kind: 'tower' } : foe, p, by: 'goop', n: 10, big: 1, ward: 1 }, world()); assert.ok(s.heard.length > before, type);
   }
   for (let i = 0; i < 400; i++) { s.ctx.currentTime += 0.02; sound.on({ type: 'gone', foe: { ...foe, kind: 'runner' }, p, by: 'return' }, world()); }
-  assert.ok(sound.mixer.playing <= 26);
+  assert.ok(sound.mixer.playing <= Object.values(ROOM).reduce((a, b) => a + b));
   s.ctx.currentTime += 9; sound.volumes({ master: 0, music: 1, effects: 1 }); const before = s.heard.length; sound.on({ type: 'boom', p }); assert.equal(s.heard.length, before);
 });
 test('a warning lasts as long as the threat, and stops with it', (t) => {
@@ -98,4 +99,17 @@ test('music changes on the first beat, joins in with danger and rests in between
   until('title', world(), 'menu'); assert.equal(tapes().length, 5); assert.equal(new Set(tapes().map((x) => x.at)).size, 1, 'all five start together');
   until('play', world(), 'glade'); const start = tapes()[0].at, bars = (tapes()[5].at - start) / (THEMES.menu.unit * THEMES.menu.bar); assert.ok(Math.abs(bars - Math.round(bars)) < 1e-6);
   assert.deepEqual(mix(0).map(Math.round), [1, 0, 0, 0, 0]); assert.deepEqual(mix(1), [1, 1, 1, 1, 1]);
+});
+test('the tune rests now and then, the strings never do, and nobody is silent twice in a row', () => {
+  const phrases = Array.from({ length: 7 }, (_, i) => plan(i * PHRASE)), lead = LAYERS.indexOf('lead');
+  assert.ok(phrases.filter((p) => !p[lead]).length >= 2); assert.ok(phrases.every((p) => p[0] > 0.4));
+  phrases.forEach((p, i) => assert.ok(p[lead] || phrases[(i + 1) % 7][lead], `phrase ${i}`));
+});
+test('the evening ends with a sneeze: only after the last level, only on the second picture', (t) => {
+  const s = studio(t), sound = makeSound(), long = () => s.heard.filter((x) => x.buffer.length > 5 * 32000 && !x.loop).length; sound.wake();
+  for (const [id, times] of [['rim', 0], ['double', 1]]) {
+    const w = { ...world(), level: { id, place: 'heart' } }; sound.on({ type: 'start' }, w); sound.on({ type: 'won' }, w); sound.on({ type: 'screen', name: 'story' }, w); assert.equal(long(), 0);
+    for (let i = 0; i < 3; i++) { s.ctx.currentTime += 6; sound.on({ type: 'ui', what: 'press' }, w); }
+    assert.equal(long(), times, id);
+  }
 });

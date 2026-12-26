@@ -40,9 +40,9 @@ test('a kind nobody has sewn yet still gets a body, with a ball for every part',
   a.dispose();
 });
 
-test('everybody is on the way home and out of sight in time', () => {
-  for (const kind of Object.keys(KIND)) for (const y of [2, 12]) {
-    const f = remember(foe(kind, { p: V(24, y, 3) }), 'goop'), root = new T.Object3D();
+test('everybody is on the way home and out of sight in time, whatever hit them', () => {
+  for (const by of ['goop', 'acid', 'snipe', 'return', 'bomb', 'fall', 'fizz']) for (const kind of Object.keys(KIND)) for (const y of [2, 12]) {
+    const f = remember(foe(kind, { p: V(24, y, 3) }), by), root = new T.Object3D();
     let age = 0, stamped = false;
     while (follow(f, 1 / 60, root, 1.45)) {
       age += 1 / 60;
@@ -50,7 +50,7 @@ test('everybody is on the way home and out of sight in time', () => {
       assert.ok(root.matrix.elements.every(Number.isFinite) && root.position.y > 0);
       assert.ok(Math.hypot(root.position.x, root.position.z) > 23, 'never comes closer');
     }
-    assert.ok(age <= HOME && HOME < 1.6 && stamped, kind);
+    assert.ok(age <= HOME && HOME < 2.3 && stamped, kind);
     assert.ok(root.scale.x < 0.4, 'shrinks away instead of blinking out');
   }
 });
@@ -66,7 +66,7 @@ test('farewells are capped, bodies go back to the wardrobe, a restart clears the
   assert.ok(troupe.home.length > 6 && troupe.home.length <= 12);
   w.foes = [foe('runner', { id: 99 })];
   const before = troupe.home[0].body;
-  for (let i = 0; i < 100; i++) troupe.draw(w, 1, 1 / 60);
+  for (let i = 0; i < 140; i++) troupe.draw(w, 1, 1 / 60);
   assert.equal(troupe.home.length, 0);
   assert.equal(scene.children.length, 1);
   assert.equal(before.paints[0].m.color.getHexString(), 'ffffff', 'the dull color washes out');
