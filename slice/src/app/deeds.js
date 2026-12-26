@@ -18,7 +18,7 @@ export const DEEDS = [
   { id: 'kite', name: 'Closing Statement', line: 'End The Long Argument.', when: finished('kite') },
   { id: 'double', name: 'It’s Not Me, It’s You', line: 'Meet yourself and win.', when: finished('double') },
   { id: 'receipt', name: 'No Receipt', line: 'Give a bellyful of guests back.', when: ({ tally }) => tally.returned >= 1 },
-  { id: 'bulk', name: 'Bulk Refund', line: 'Knock over 25 with a single Return.', count: ({ tally }) => tally.bestReturn, of: 25 },
+  { id: 'bulk', name: 'Bulk Refund', line: 'Knock over 40 with a single Return.', count: ({ tally }) => tally.bestReturn, of: 40 },
   { id: 'buffet', name: 'All You Can Eat', line: 'Swallow 500 of them, in total. They were counting.', count: ({ tally }) => tally.eaten, of: 500 },
   { id: 'variety', name: 'Five-Course Violence', line: 'Use all five verbs in one chain.', when: ({ streak }) => own(streak) === 5 },
   { id: 'legend', name: 'Local Legend', line: 'Reach a chain of 75.', count: ({ tally }) => tally.bestChain, of: 75 },

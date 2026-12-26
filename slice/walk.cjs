@@ -54,6 +54,9 @@ const [, , what = 'keys'] = process.argv, OK = 0, BACK = 1, START = 9, HASTE = 4
     await p.keyboard.down('Space'); await frames(9); await p.evaluate(() => dispatchEvent(new Event('blur'))); await at('pause'); await p.keyboard.up('Space'); await key('Escape'); await frames(); assert.equal(await p.evaluate(() => window.game.input.goop), false);
     // M and Escape in every menu.
     for (const name of ['title', 'map', 'card', 'pantry', 'story', 'help', 'settings', 'credits', 'shelf']) { await p.evaluate((n) => window.game.screen(n), name); await frames(); await key('KeyM'); assert.equal(await p.evaluate(() => window.game.state.settings.muted), true, name); await key('KeyM'); await key('Escape'); await frames(); }
+    // Forgetting everything needs two presses, also in the middle of an evening.
+    await p.evaluate(() => { window.game.play('rim', { seed: 2 }); window.game.go.pause(); window.game.go.settings(); }); await frames();
+    for (const left of [7, 0]) { await p.click('.settings [data-do=forget]'); assert.equal(await p.evaluate(() => Object.keys(window.game.state.levels).length), left); } await at('title');
     // Every size while playing.
     await p.evaluate(() => window.game.play('rim', { seed: 2 }));
     for (const [width, height] of [[960, 540], [1920, 800], [1024, 768], [1280, 720]]) { await p.setViewportSize({ width, height }); await frames(3); assert.deepEqual(await p.evaluate(() => { const r = window.game.view.renderer.domElement.getBoundingClientRect(); return [r.width, r.height]; }), [width, height]); }

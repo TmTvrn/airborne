@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { LEVELS } from '../src/sim/levels.js';
 import { SNACKS } from '../src/sim/kit.js';
-import { STORY, LEAF_BONUS, ahead, bind, buy, dayOf, done, feastOpen, finish, finishFeast, fresh, isNew, isOpen, leaves, mend, pack, record, seedOf, setSetting, slots } from '../src/app/campaign.js';
+import { STORY, LEAF_BONUS, ahead, bind, buy, dayOf, done, feastOpen, finish, finishFeast, fresh, isNew, isOpen, leaves, mend, pack, record, restart, seedOf, setSetting, slots } from '../src/app/campaign.js';
 
 const win = (state, id, more = {}) => finish(state, { id, won: true, score: 100, crumbs: 40, mode: 'proper', goals: [true, false, false], ...more });
 const until = (n) => LEVELS.slice(0, n).reduce((s, l) => win(s, l.id).state, fresh());
@@ -77,4 +77,11 @@ test('a key given twice swaps places instead of leaving somebody without', () =>
   assert.equal(s.settings.keys.suck[0], 'Mouse0');
   assert.equal(s.settings.keys.acid[0], 'KeyF');
   assert.equal(setSetting(s, 'aim', 90).settings.aim, 2);
+});
+test('starting from nothing keeps the house rules and the trophies, and nothing else', () => {
+  let state = mend({ levels: { rim: { leaves: [true, true, false], best: 5 } }, crumbs: 90, seen: ['smell'], deeds: ['shoes'], mode: 'gentle' });
+  state = bind(setSetting(state, 'music', 0.2), 'suck', 0, 'KeyQ');
+  const again = restart(state);
+  assert.ok(isNew(again)); assert.equal(again.crumbs, 0); assert.deepEqual(again.deeds, ['shoes']); assert.equal(again.mode, 'gentle');
+  assert.deepEqual(again.settings, state.settings);
 });

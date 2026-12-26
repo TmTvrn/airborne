@@ -67,6 +67,9 @@ export function mend(raw) {
 }
 export const fresh = () => mend(null);
 
+/** From the beginning, with the house rules as they are. Trophies stay, Steam does not take them back either. */
+export const restart = (state) => mend({ settings: state.settings, mode: state.mode, deeds: state.deeds });
+
 function mendSettings(raw) {
   const from = object(raw), keys = {};
   for (const [action, first] of Object.entries(KEYS)) {

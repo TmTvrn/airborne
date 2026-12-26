@@ -141,6 +141,8 @@ export function makeGame({ root, view, sound, save, makeUi, quality, input: hand
     set(name, value) { keep(campaign.setSetting(state, name, value)); if (name === 'fullscreen') screen.set(value); if (name === 'quality') quality.apply(); if (name === 'master' || name === 'effects') noise('count'); },
     bind: (action, slot, code) => keep(campaign.bind(state, action, slot, code)),
     unbind: () => keep(campaign.setSetting(state, 'keys', campaign.KEYS)),
+    /** Everything is unlearned, and nobody has ever been here. */
+    forget() { run = null; keep(campaign.restart(state)); world = makeWorld({ seed: 1 }); show(['title']); },
     mute() { keep(campaign.setSetting(state, 'muted', !state.settings.muted)); if (!sound.volumes) sound.toggle(); const words = state.settings.muted ? 'Sound off' : 'Sound on'; if (playing()) ui.say(words, 0.8); else ui.note(words); },
     back() {
       if (top() === 'title') return;

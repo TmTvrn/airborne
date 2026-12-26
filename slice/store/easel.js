@@ -1,5 +1,7 @@
 // The capsule pictures, painted in a page by the same hands that paint the title: src/ui.
 // Every picture is a stage (the night forest, larger than needed), then whoever is in it, then the name.
+import { DEEDS, steam } from '../src/app/deeds.js';
+import { badge } from '../src/ui/badges.js';
 import { critters } from '../src/ui/critters.js';
 import { glen } from '../src/ui/glen.js';
 import { tools } from '../src/ui/paint.js';
@@ -83,4 +85,12 @@ export function icon(size) {
   c.restore();
   return canvas;
 }
-window.easel = { capsule, logo, icon, names: Object.keys(PICTURES) };
+/** A trophy the way Steam wants it: 256 pixels, once earned and once still open. */
+export async function patch(id, on) {
+  const canvas = sheet(256, 256), { c, light } = tools(canvas), sewn = new Image();
+  c.fillStyle = light(100, 80, 240, ...(on ? ['#7a4a8c', '#2f1640'] : ['#3a2946', '#180c20'])); c.fillRect(0, 0, 256, 256);
+  sewn.src = `data:image/svg+xml,${encodeURIComponent(badge(id, on).replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg" width="236" height="236"'))}`;
+  await sewn.decode(); c.drawImage(sewn, 10, 10);
+  return canvas;
+}
+window.easel = { capsule, logo, icon, patch, names: Object.keys(PICTURES), deeds: DEEDS.map((d) => [d.id, steam(d.id)]) };
