@@ -3,6 +3,7 @@ import * as T from 'three';
 import { BONE, RED, YOU } from '../core/config.js';
 import { about } from '../actors/about.js';
 import { V, sin, cos, PI, makeRandom } from '../core/math.js';
+import { FALL } from './fall.js';
 import { batches, burr, clod, furniture, net } from './forms.js';
 import { liquid } from './liquid.js';
 import { contacts } from './contact.js';
@@ -10,11 +11,6 @@ import { flight } from './flight.js';
 import { makeMarks } from './marks.js';
 
 const SOIL = '#64405c';
-// What the ground feels while a boss falls apart, in seconds after the last blow. The bodies in actors/boss act to the same clock.
-const FALL = {
-  airship: [[.05,'rip'],[1.3,'thud'],[1.62,'dust']], tower: [[.45,'dust'],[.85,'thud'],[2.2,'party']],
-  kite: [[.1,'rip'],[.35,'rip'],[2.6,'dust']], double: [[.35,'dust'],[1.05,'thud'],[1.75,'dust'],[2.1,'party']],
-};
 
 export function makeFx({ scene }) {
   const pools = batches(scene), { batch } = pools;

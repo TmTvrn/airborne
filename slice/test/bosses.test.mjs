@@ -5,6 +5,7 @@ import { V } from '../src/core/math.js';
 import { KIND } from '../src/core/config.js';
 import { makeActor } from '../src/actors/index.js';
 import { makeTroupe } from '../src/actors/troupe.js';
+import { FALL } from '../src/fx/fall.js';
 
 const BOSSES = Object.keys(KIND).filter((k) => KIND[k].boss);
 const boss = (kind, more = {}) => ({ id: 7, kind, boss: true, p: V(30, KIND[kind].fly ? 11 : 2, 4), v: V(), a: 0.13, d: 30, yaw: -0.13, y: 2, s: 'in', wind: 0, flash: 0, pull: 0, timer: 0, t: 1, seed: 1, phase: 1, parts: null, ...more });
@@ -47,4 +48,9 @@ test('a beaten boss takes its time, stays for a win and leaves an endless night'
   assert.equal(troupe.wrecks.length, 1);
   troupe.on({ type: 'start' });
   assert.equal(scene.children.length, 0);
+});
+
+test('every boss falls apart to a clock of its own that ends before it is cleared away', () => {
+  assert.deepEqual(Object.keys(FALL).sort(), [...BOSSES].sort());
+  for (const beats of Object.values(FALL)) assert.ok(beats.every(([at], i) => at < 3.2 && (!i || at > beats[i - 1][0])));
 });

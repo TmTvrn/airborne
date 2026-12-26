@@ -2,6 +2,7 @@
 // a pitch sweep with filtered noise. All shots reuse the same few buffers.
 import { makeRandom } from '../core/math.js';
 import { about } from '../actors/about.js';
+import { FALL } from '../fx/fall.js';
 
 // delay, seconds, start/end Hz, body gain, noise gain, noise cutoff Hz
 const bank = {
@@ -18,6 +19,8 @@ const bank = {
   gulp: [[0,.17,145,465,.18,.07,700]],
   ouch: [[0,.24,250,59,.31,.25,940],[.072,.18,133,44,.16,.16,1600]],
 };
+const CRASH = { rip: ['pop'], dust: ['land'], thud: ['land','boom'], party: ['ready','pop'] };
+
 export function bake(layers, rate, rand) {
   const samples = new Float32Array(Math.ceil(rate*Math.max(...layers.map(([d,s])=>d+s))));
   for (const [delay, seconds, start, end, gain, noise, cutoff] of layers) {
@@ -89,8 +92,8 @@ export function makeSound() {
       // A part of a boss comes off: a crack, and something rolling away.
       case 'partGone': play('boom',e.part?.p ?? p); play('pop',e.part?.p ?? p,.12); play('pop',p,.21); break;
       case 'phase': play('cannon',p); play('land',p,.16); break;
-      // Falls apart in the rhythm of its body, see fx.
-      case 'bossDown': [.05,.3,.62].forEach((t)=>play('pop',p,t)); play('land',p,1.05); play('boom',p,1.1); play('ready',null,2.2); break;
+      // Falls apart in the rhythm of its body.
+      case 'bossDown': for (const [at,what] of FALL[e.foe?.kind] ?? []) for (const name of CRASH[what]) play(name,p,at); break;
       case 'gone':
         if (e.by !== 'bomb') play(about(e.foe.kind).size>2 ? 'boom' : 'pop',p,e.by==='snipe' ? .065 : 0);
         break;
