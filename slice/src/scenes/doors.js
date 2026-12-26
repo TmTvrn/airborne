@@ -5,11 +5,12 @@ import { all, bob, eyes, hands, head, hump, lean, line, mouth, press, span, stuf
 /** Dinner is served. Where is dinner? */
 const buffet = {
   place: 'glade', seconds: 3.6, cast: { boss: 'captain', a: ['runner', 0.4] }, props: ['plate'],
-  shots: [{ at: 0, eye: [23, 3.6, 1], to: [38, 3, 0], fov: 32, open: 1.5 }, { at: 2.0, eye: [26, 4.6, 0.4], to: [38, 3.2, 0], fov: 30, open: 1.6 }],
+  shots: [{ at: 0, eye: [23, 3.6, 1], to: [38, 3, 0], fov: 32, open: 1.5 }, { at: 2.0, eye: [18, 3.8, 0], to: [41, 5.4, 0], fov: 39, open: 0.8 }],
   act(s, t) {
     const gone = t >= 1.75, jump = line(t, 1.3, 1.75);
     s.prop('plate').at(37, 0.1, 0, { size: 1.05 });
-    s.who('boss').at(39, 3.6, gone ? -0.7 : 0, {}, all(gone ? all(eyes(1.4), head(-0.3, 0.3), mouth(t > 2.5 ? 0.1 : 0.9), hands(0.1)) : all(hands(0.5, 0.35, -1), mouth(0.5))));
+    s.who('boss').at(37.6, 3.6, gone ? -0.7 - 1.9 * span(t, 2.7, 3.0) : 0, {}, all(gone ? all(eyes(1.4), head(-0.3, 0.3), mouth(t > 2.5 ? 0.1 : 0.9), hands(0.1)) : all(hands(0.5, 0.35, -1), mouth(0.5))));
+    if (t > 2.0) s.hero.at(46, -2).act({ tip: [6.2, 6.6, -4.4], bend: [5, 5.8, -1.4], belly: ['runner'], stuff: 0.3, laugh: 0.4 + 0.4 * abs(sin(t * 12)), lids: t > 2.95 ? 0.05 : 0.7, eyes: [t > 2.95 ? -0.35 : 0, -0.3], look: [0, 0] });
     // The dish is honoured. Then the dish is not there any more, only its leaf hair comes down.
     if (!gone) s.who('a').at(37, 0, 0, { y: 0.3 + 0.35 * abs(sin(t * 8)) * (jump ? 0 : 1) + 9 * jump * jump, s: jump ? 'fall' : 'in', size: 0.8 }, jump ? press(-0.35 * jump) : all(stuffed(0.7), hands(0.3, 0.7), eyes(0.35)));
   },
@@ -40,7 +41,7 @@ const lights = {
     s.light(out ? { sky: 0.02, dip: 0.12 } : { sun: [0xffb24d, 2.6 * (0.94 + 0.06 * sin(t * 23))], from: [-30, 10, -14], sky: 0.1, dip: 0.62 });
     s.who('a').at(36, -0.6, 0, {}, all(hands(0.5, 0.05, 1), t > 1.7 ? all(eyes(1.4), head(t > 2.1 ? 0.75 : 0, -0.3), tremble(0.08)) : head(0, 0.1)));
     s.prop('candle').at(35, 2.0, 0.35, { size: 0.9 }).parts.flame.scale.setScalar(out ? 0.001 : 1).y *= fire;
-    s.who('b').at(46 - 5.5 * near, 2.6, -0.15, { d: t * 3, y: 0.2 * abs(sin(t * 5)) }, t > 2.2 ? all(mouth(1), (p) => { p.head.rotation.z -= 0.15; }) : null);
+    s.who('b').at(58 - 17.5 * near, 2.6, -0.15, { d: t * 3, y: 0.2 * abs(sin(t * 5)) }, t > 2.2 ? mouth(1) : null);
   },
   cues: [[0.3, 'tick'], [0.9, 'step', { gain: 0.6 }], [1.3, 'step', { gain: 0.8 }], [1.7, 'step'], [2.0, 'gasp'], [2.5, 'spritz', { gain: 3, rate: 0.5 }], [2.75, 'runner:yelp'], [3.1, 'brute:huff']],
   tune: 'lantern 0.24 G4 Bb4 D5 . G2 . G2 . C#5 . . . G2',
@@ -99,12 +100,12 @@ const tennis = {
 /** Soft. Light. Harmless. */
 const bless = {
   place: 'heart', seconds: 4, cast: { a: ['runner', 0.4] }, props: ['feather'],
-  shots: [{ at: 0, eye: [26.5, 6, -1], to: [40, 5.8, 0.6], fov: 34, focus: [41, 6.6, 0], open: 1.4 }],
+  shots: [{ at: 0, eye: [23.5, 5.4, 1.6], to: [40, 5.2, 2.2], fov: 36, focus: [41, 6.6, 0], open: 1.4 }],
   act(s, t) {
     const itch = line(t, 0.8, 2.3), blow = t > 2.4, u = line(t, 2.4, 2.75), tickle = sin(t * 13);
     s.hero.at(43, 0).act({ tip: blow ? [8.6 - 2 * line(t, 2.9, 3.4), 4.8, -3.6] : [6.2 - 1.3 * itch, 5 + 1.6 * itch, -4.4], bend: [5, 5.6 + 0.5 * itch, -1.4], laugh: blow ? 0.8 : 0.1, lids: blow ? (t < 3.0 ? 1 : 0.05) : 0.25 + 0.65 * itch, eyes: [-0.15, blow ? 0.1 : -0.35], look: [0, blow ? -0.25 : 0.25 * itch], heave: blow ? 0.6 * Math.exp(-(t - 2.4) * 4) : 0.25 * itch, also: (p) => { p.ears.forEach((x) => { x.rotation.z += blow ? 1.1 * Math.exp(-(t - 2.4) * 3) : -0.3 * itch; }); } });
-    if (u < 1) s.who('a').at(36.5 - 24 * u, 6.6 - 3 * u, -1.0, { y: 1.8 + 4 * u, s: blow ? 'fall' : 'in', roll: u * 5 }, all(hands(0.68 + 0.05 * tickle, 0.05), blow ? null : eyes(0.5)));
-    s.prop('feather').at(36.4 - 16 * u, 4.4 + 3 * u, 5.9 - 4 * u, { pitch: -0.2, roll: 0.9 + 0.12 * tickle + u * 4, size: 0.75 });
+    if (u < 1) s.who('a').at(36.5 - 24 * u, 6.5 - 3 * u, -1.0, { y: 6 * u, s: blow ? 'fall' : 'in', roll: u * 5 }, all(hands(0.68 + 0.05 * tickle, 0.05), blow ? null : eyes(0.5)));
+    s.prop('feather').at(36.4 - 16 * u, 2.9 + 5 * u, 5.8 - 4 * u, { roll: -0.45 + 0.12 * tickle + u * 4, size: 0.75 });
   },
   cues: [[0.3, 'runner:call', { gain: 0.6 }], [0.7, 'spritz', { gain: 2 }], [1.1, 'spritz', { gain: 2 }], [1.4, 'heave', { gain: 0.4, rate: 1.4 }], [1.9, 'heave', { gain: 0.6, rate: 1.7 }], [2.4, 'sneeze'], [2.5, 'runner:yelp'], [3.3, 'gasp']],
   tune: 'heart 0.2 C5 D5 C5 D5 E5 F5 E5 F5 G5 A5 G#5 A5 C3 . . . . . C4',
