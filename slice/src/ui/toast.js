@@ -5,7 +5,7 @@ import { badge } from './badges.js';
 export const toastHtml = '<div class="toast patch" hidden></div>';
 export const toastStyle = `
 #ui .toast { position:absolute; z-index:5; right:1.2em; bottom:10.4em; display:flex; align-items:center; gap:.8em; max-width:25em; padding:.7em 1.3em .7em .8em; pointer-events:none; animation:pop .4s cubic-bezier(.3,1.6,.5,1) }
-#ui .toast.menu { right:auto; left:1.2em; bottom:3.6em; max-width:22em }
+#ui .toast.menu { right:auto; left:1.2em; bottom:4em; max-width:21em; font-size:.86em }
 #ui .toast svg { width:3.4em; flex:none; overflow:visible }
 #ui .toast .leaf { width:2.4em }
 #ui .toast div { display:grid; gap:.16em }

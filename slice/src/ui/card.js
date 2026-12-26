@@ -1,7 +1,7 @@
 // The card before a level: what it is, what there is to earn, what to take along.
 import { LEVELS, MODES } from '../sim/levels.js';
 import { SNACKS } from '../sim/kit.js';
-import { PLACES, dayOf, record, slots } from '../app/campaign.js';
+import { PLACES, dayOf, record, slots, tempted } from '../app/campaign.js';
 import { crown, footer, hint, leaf, minor, button, put, thousands } from './parts.js';
 import { jars } from './jars.js';
 
@@ -68,7 +68,7 @@ export const card = {
       for (const b of el.querySelectorAll('.modes button')) { b.classList.toggle('on', b.dataset.id === s.mode); b.setAttribute('aria-pressed', b.dataset.id === s.mode); }
       put($('.mood'), MOOD[s.mode]); put($('.actions .main span'), feast ? 'Dig in' : 'Break in');
       const room = slots(s), pics = jars();
-      put(el.querySelectorAll('.label')[1], s.packed.length ? 'In the bib' : s.owned.length ? 'The bib is empty. The pantry is not' : 'The bib is empty');
+      put(el.querySelectorAll('.label')[1], s.packed.length ? 'In the bib' : s.owned.length ? 'The bib is empty. The pantry is not' : tempted(s) ? `The bib is empty, and you have ${thousands(s.crumbs)} crumbs` : 'The bib is empty');
       // Full pockets first, then the holes that could still be filled. All of them lead to the pantry.
       $('.bib').innerHTML = Array.from({ length: room }, (_, i) => SNACKS.find((x) => x.id === s.packed[i])).map((x) => `<button type="button" class="pocket${x ? '' : ' none'}" data-do="pantry" title="${x?.line ?? ''}">${x ? `<img src="${pics[x.id]}" alt=""><span>${x.name}</span>` : '<span>Room for a snack</span>'}</button>`).join('');
     }

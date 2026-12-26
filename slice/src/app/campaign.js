@@ -97,6 +97,8 @@ export function buy(state, id) {
   // Somebody who just bought a snack wants to eat it.
   return next.packed.length < slots(next) ? { ...next, packed: [...next.packed, id] } : next;
 }
+/** Is there a jar that could be had right now? */
+export const tempted = (state) => SNACKS.some((s) => !state.owned.includes(s.id) && s.price <= state.crumbs);
 /** Takes a snack along or puts it back. With a full bib the one packed first makes room. */
 export function pack(state, id) {
   if (!state.owned.includes(id)) return state;

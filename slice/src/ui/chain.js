@@ -39,15 +39,15 @@ export const chainStyle = `
 #hud .chain.torn .word b { color:#ff8a7a; animation:none; position:relative; clip-path:polygon(0 0,52% 0,44% 40%,55% 62%,47% 100%,0 100%) }
 #hud .chain.torn .word { position:relative; animation:tearLeft .8s ease-in both }
 #hud .chain.torn .word::after { content:attr(data-word); position:absolute; right:0; top:0; font:inherit; font:900 var(--size,1.3em)/1 Georgia,serif; color:#ff8a7a; clip-path:polygon(52% 0,100% 0,100% 100%,47% 100%,55% 62%,44% 40%); animation:tearRight .8s ease-in both }
-#hud .chain.spent { animation:letgo .5s ease-in both }
+#hud .chain.spent { animation:letgo 1.3s ease-in both }
 @keyframes thump { 30% { transform:scale(1.25) rotate(-3deg) } }
 @keyframes leap { 30% { transform:scale(1.5) rotate(-6deg); color:#fff } }
 @keyframes swagger { from { rotate:-1.6deg } to { rotate:1.6deg } }
 @keyframes tearLeft { 20% { transform:translateX(-.35em) } 100% { transform:translate(-.7em,2.2em) rotate(-14deg); opacity:.2 } }
 @keyframes tearRight { 20% { transform:translateX(.7em) } 100% { transform:translate(1.6em,1.4em) rotate(30deg); opacity:.2 } }
-@keyframes letgo { 40% { opacity:1 } 100% { opacity:0; transform:translateY(-.4em) } }`;
+@keyframes letgo { 75% { opacity:1 } 100% { opacity:0; transform:translateY(-.4em) } }`;
 
-const TEAR = 0.8, FADE = 0.5; // seconds a broken one is still seen
+const TEAR = 0.8, FADE = 1.3; // seconds a broken one is still seen
 export function makeChain(hud) {
   const el = hud.querySelector('.chain'), word = el.querySelector('.word'), much = el.querySelector('.much'), time = el.querySelector('.time i'), signs = Object.fromEntries([...el.querySelectorAll('svg')].map((s) => [s.dataset.verb, s])), streak = makeStreak();
   let before = 0, ending = 0, hit = false;

@@ -1,6 +1,6 @@
 // The map: one branch, twelve stops, one nose that cannot wait.
 import { LEVELS } from '../sim/levels.js';
-import { PLACES, ahead, feastOpen, isOpen, leaves, record } from '../app/campaign.js';
+import { PLACES, ahead, feastOpen, isOpen, leaves, record, tempted } from '../app/campaign.js';
 import { twos } from '../sim/world.js';
 import { HOST, critters } from './critters.js';
 import { DEPTH, HIGH, STOPS, WIDE, branch, paintFar, paintNear } from './panorama.js';
@@ -53,6 +53,8 @@ export const map = {
 #ui .map .line { grid-column:1/-1; font:italic 600 1em/1.3 Georgia,serif; color:#f0d9ea }
 #ui .map nav { position:absolute; right:2.4em; top:5.2em; display:grid; gap:.5em; justify-items:end }
 #ui .map nav button { font-size:.86em; min-width:11.4em; padding-block:.5em }
+#ui .map nav .tempting::after { content:''; position:absolute; right:-.3em; top:-.3em; width:.95em; height:.95em; border-radius:50%; background:radial-gradient(circle at 35% 30%,#fff0c4,#f0b25c 55%,#c4703a); box-shadow:0 0 0 .14em #2a1526; animation:tempt 1.2s ease-in-out infinite alternate }
+@keyframes tempt { to { transform:scale(1.25) translateY(-.12em) } }
 #ui .map.under header, #ui .map.under nav, #ui .map.under .pick, #ui .map.under footer { display:none }`,
 
   make(el, { go, state, viewport, sound }) {
@@ -99,6 +101,7 @@ export const map = {
         if (rec.crown) b.querySelector('.tag').insertAdjacentHTML('beforeend', crown);
       });
       put($('.n-leaves'), `${leaves(s)} / ${LEVELS.length * 3}`); put($('.n-crumbs'), thousands(s.crumbs));
+      $('[data-do=pantry]').classList.toggle('tempting', tempted(s));
       for (const what of ['feast', 'daily']) {
         const b = $(`[data-do=${what}]`), open = feastOpen(s);
         b.classList.toggle('shut', !open); b.title = open ? '' : 'Opens after level 6';
