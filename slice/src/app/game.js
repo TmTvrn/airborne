@@ -11,7 +11,7 @@ import { remark } from '../ui/remarks.js';
 import * as campaign from './campaign.js';
 import { deedOf, earned, steam } from './deeds.js';
 import { makePractice } from './practice.js';
-import { shell } from './shell.js';
+import { screen, shell } from './shell.js';
 import { makeStreak } from './streak.js';
 import { count } from './tally.js';
 
@@ -136,7 +136,7 @@ export function makeGame({ root, view, sound, save, makeUi, quality, input: hand
     learn(id) { state = campaign.learn(state, id); save.write(state); if (!id) ui.refresh(); },
     told() { const then = told; told = null; then?.(); },
     // settings
-    set(name, value) { keep(campaign.setSetting(state, name, value)); if (name === 'fullscreen') fullscreen(value); if (name === 'quality') quality.apply(); if (name === 'master' || name === 'effects') noise('count'); },
+    set(name, value) { keep(campaign.setSetting(state, name, value)); if (name === 'fullscreen') screen.set(value); if (name === 'quality') quality.apply(); if (name === 'master' || name === 'effects') noise('count'); },
     bind: (action, slot, code) => keep(campaign.bind(state, action, slot, code)),
     unbind: () => keep(campaign.setSetting(state, 'keys', campaign.KEYS)),
     mute() { keep(campaign.setSetting(state, 'muted', !state.settings.muted)); if (!sound.volumes) sound.toggle(); if (playing()) ui.say(state.settings.muted ? 'Sound off' : 'Sound on', 0.8); },
@@ -156,11 +156,9 @@ export function makeGame({ root, view, sound, save, makeUi, quality, input: hand
     show(stack, top() === 'pause' ? held : undefined);
   }
   function tell(id, then) { told = then; keep(campaign.see(state, id)); world = makeWorld({ seed: 1 }); show(['story'], id); }
-  function fullscreen(on) {
-    if (on === !!document.fullscreenElement) return;
-    (on ? document.documentElement.requestFullscreen?.() : document.exitFullscreen?.())?.catch?.(() => {});
-  }
-  document.addEventListener('fullscreenchange', () => keep(campaign.setSetting(state, 'fullscreen', !!document.fullscreenElement)));
+  // The window knows best: it remembers by itself, and F11 works everywhere.
+  const fullscreen = (on) => keep(campaign.setSetting(state, 'fullscreen', on));
+  screen.watch(fullscreen);
   /** For the pause card: what is still open and what is safe. */
   function goals() {
     if (!run || run.feast) return '';
@@ -219,10 +217,11 @@ export function makeGame({ root, view, sound, save, makeUi, quality, input: hand
 
   addEventListener('blur', () => go.pause());
   document.addEventListener('visibilitychange', () => { if (document.hidden) go.pause(); });
-  addEventListener('pointerdown', () => { sound.wake(); if (state.settings.fullscreen && !document.fullscreenElement) fullscreen(true); });
+  addEventListener('pointerdown', () => { sound.wake(); if (state.settings.fullscreen) screen.set(true); });
   addEventListener('keydown', () => sound.wake());
   addEventListener('pagehide', () => bank());
   hear();
+  if (shell.here) { fullscreen(screen.full); sound.wake(); }
   // The shell may have missed something, for example an evening without a connection.
   for (const id of state.deeds) shell.deed(steam(id));
 

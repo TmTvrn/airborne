@@ -1,0 +1,21 @@
+{
+  "name": "airborne",
+  "productName": "Airborne",
+  "version": "0.9.0",
+  "description": "You are the uninvited guest.",
+  "author": "TmTvrn",
+  "private": true,
+  "type": "module",
+  "main": "main.js",
+  "scripts": {
+    "start": "node ../build.mjs index && electron .",
+    "test": "node --test test/*.test.mjs",
+    "walk": "node ../build.mjs index && node walk.mjs",
+    "package": "node pack.mjs",
+    "package:all": "node pack.mjs all"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "^45.8.2"
+  }
+}

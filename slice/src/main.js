@@ -17,7 +17,7 @@ const settings = () => game.settings(), pad = makePad(), view = makeView(canvas)
 const input = makeInput({ canvas, pad, settings, playing: () => game.playing(), onPause: () => game.go.pause(), onMute: () => game.go.mute() });
 const quality = makeQuality(view, () => (still ? 'high' : settings().quality));
 // Pictures and tests start fresh every time and leave nothing behind.
-game = makeGame({ root, view, sound: makeSound(), save: makeSave(still ? null : undefined), makeUi, quality, input, pad, ask, still });
+game = makeGame({ root, view, sound: makeSound(), save: makeSave(still ? [] : undefined), makeUi, quality, input, pad, ask, still });
 addEventListener('resize', quality.apply);
 quality.apply();
 if (ask.has('watch')) game.watch();

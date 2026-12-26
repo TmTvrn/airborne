@@ -9,7 +9,7 @@ import { shell } from '../app/shell.js';
 
 export const title = {
   name: 'title', base: true, solid: true,
-  html: `${scenery()}<div class="menu">${logo()}<div class="actions">${button('start', 'Break in', 'data-first')}<div class="row">${minor('branch', 'The branch')}${minor('help', 'How to play')}${minor('settings', 'Settings')}${minor('credits', 'Credits')}${shell.here ? minor('quit', 'Leave') : ''}</div></div></div>`,
+  html: `${scenery()}<div class="menu">${logo()}<div class="actions">${button('start', 'Break in', 'data-first')}<div class="row">${minor('branch', 'The branch')}${minor('help', 'How to play')}${minor('settings', 'Settings')}${minor('credits', 'Credits')}${shell.here ? minor('quit', 'Go home') : ''}</div></div></div>`,
   style: `
 #ui .title .actions { gap:1.25em }
 #ui .title .row { display:flex; gap:.7em }
