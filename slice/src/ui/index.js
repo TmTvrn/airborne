@@ -47,6 +47,8 @@ export function makeUi({ root, go, state, sound, goals, coach, moment }) {
 
   /** Whoever is still hammering the mouse or Escape from the fight does not get to choose by accident. */
   const hasty = () => HASTY.includes(top()) && performance.now() - opened < 450;
+  /** One key for once more, wherever the focus is. */
+  const hurry = () => { const b = top() === 'results' && box.results.querySelector('[data-do=again]'); if (b) act(b); };
   function act(b, e) {
     const name = b.dataset.do ?? 'set';
     if (hasty()) return;
@@ -65,6 +67,7 @@ export function makeUi({ root, go, state, sound, goals, coach, moment }) {
     if (!top() || top() === 'play' || e.defaultPrevented) return;
     if (WAY[e.code]) { e.preventDefault(); hover = false; nav.step(WAY[e.code]); }
     if (e.code === 'Escape' && !e.repeat) { e.stopImmediatePropagation(); nav.back(); }
+    if (e.code === 'KeyR' && !e.repeat) hurry();
     if (e.code === 'Enter' && e.repeat) e.preventDefault();
   });
   addEventListener('resize', () => { Object.assign(viewport, { width: innerWidth, height: innerHeight, ratio: devicePixelRatio }); if (made.map.fit && stack.includes('map')) made.map.fit(); });
@@ -104,6 +107,7 @@ export function makeUi({ root, go, state, sound, goals, coach, moment }) {
       if (read.used) hover = false;
       if (read.move) nav.step(read.move);
       if (read.pressed.has('ok')) nav.press();
+      if (read.pressed.has('x')) hurry();
       if (read.pressed.has('back') || (read.pressed.has('pause') && top() === 'pause')) { sound('back'); nav.back(); }
     },
     get busy() { return !!made.settings.busy; },

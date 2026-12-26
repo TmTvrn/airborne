@@ -10,6 +10,7 @@ import { leaf } from '../ui/parts.js';
 import { remark } from '../ui/remarks.js';
 import * as campaign from './campaign.js';
 import { deedOf, earned, steam } from './deeds.js';
+import { makeHighlight } from './highlight.js';
 import { makePractice } from './practice.js';
 import { screen, shell } from './shell.js';
 import { makeStreak } from './streak.js';
@@ -56,7 +57,7 @@ export function makeGame({ root, view, sound, save, makeUi, quality, input: hand
     if (!still) sew(Infinity);
     world = makeWorld(asked);
     world.start();
-    run = { id: asked.level, asked, day: opts.day ?? null, feast, first: opts.first ?? opts.from ?? 0, mark: null, open: [], blame: {}, since: structuredClone(world.stats), score: world.score };
+    run = { id: asked.level, asked, highlight: makeHighlight(), day: opts.day ?? null, feast, first: opts.first ?? opts.from ?? 0, mark: null, open: [], blame: {}, since: structuredClone(world.stats), score: world.score };
     // Some goals are earned on the way ("eat 15"), others can only be lost ("no more than one hit").
     run.limits = feast ? [] : world.level.goals.filter((g, i) => i && g.test(world.stats, world));
     run.open = feast ? [] : world.level.goals.filter((g, i) => i && !campaign.record(state, asked.level).leaves[i] && !g.test(world.stats, world));
@@ -87,12 +88,12 @@ export function makeGame({ root, view, sound, save, makeUi, quality, input: hand
     bank(world.state); keep({ ...next, tally: state.tally }); applaud(world.state);
     after = { next: campaign.nextOf(id), story: gain.story };
     const words = remark({ won, boss: !!level.boss, mode: world.mode, health: world.health, feast, courses, stats }, (world.t * 7.13) % 1);
-    show(['play', 'results'], { won, feast, level, stats, gain, courses, score: world.score, leaves: campaign.record(state, id).leaves, next: after.next, mark: won || !run.mark?.act ? null : { name: level.acts[run.mark.act]?.name }, remark: words, lost: won || feast ? '' : verdict() });
+    show(['play', 'results'], { won, feast, level, stats, gain, courses, score: world.score, leaves: campaign.record(state, id).leaves, next: after.next, mark: won || !run.mark?.act ? null : { name: level.acts[run.mark.act]?.name }, remark: words, moment: run.highlight.best, lost: won || feast ? '' : verdict() });
   }
   /** How far it went and whose fault it was. The one useful sentence after a defeat. */
   function verdict() {
-    const { acts } = world.level, worst = Object.entries(run.blame).sort((a, b) => b[1] - a[1])[0];
-    return `Got as far as “${acts[world.act]?.name}”, ${world.act + 1} of ${acts.length}.${worst ? ` Mostly the ${worst[0]}’s fault.` : ''}`;
+    const { acts } = world.level, worst = Object.entries(run.blame).sort((a, b) => b[1] - a[1])[0]?.[0], the = Object.values(KIND).some((k) => k.boss && k.name === worst) ? '' : 'the ';
+    return `Got as far as “${acts[world.act]?.name}”, ${world.act + 1} of ${acts.length}.${worst ? ` Mostly ${the}${worst}’s fault.` : ''}`;
   }
   const again = () => play(run.id, { ...run.asked, seed: undefined, day: run.day, from: run.first });
   function branch(id, jump = true) { bank(); applaud(); world = makeWorld({ seed: 1 }); run = null; show(['map'], { id, jump }); }
@@ -130,7 +131,7 @@ export function makeGame({ root, view, sound, save, makeUi, quality, input: hand
     toggle() { if (top() === 'pause') { noise('back'); go.resume(); } else go.pause(); },
     pause(on = true) { if (practice && on) return leave(); if (on && playing() && world.state === 'play') open('pause', held = { title: run.feast ? 'Midnight Feast' : `${world.level.name} · ${world.level.acts[world.act].name}`, mark: !!run.mark?.act }); else if (!on && top() === 'pause') go.resume(); },
     after: {
-      next() { if (after.story) tell(after.story, () => (after.next ? branch(after.next.id) : show(['title', 'credits']))); else if (after.next) { branch(after.next.id); go.look(after.next.id); } else branch(); },
+      next() { if (after.story) tell(after.story, () => (after.next ? branch(after.next.id) : show(['title', 'credits']))); else if (after.next) { branch(after.next.id); go.look(after.next.id); } else branch(run.id); },
       again, mark: () => play(run.id, { ...run.asked, seed: undefined, from: run.mark, first: run.first }), branch: () => branch(run.feast ? undefined : run.id),
     },
     take(id) { (world.pick ?? world.take)?.call(world, id); noise('buy'); show(['play']); },
@@ -175,7 +176,7 @@ export function makeGame({ root, view, sound, save, makeUi, quality, input: hand
   const ui = makeUi({ root, go, state: () => state, sound: noise, goals, moment, coach: () => practice?.line ?? null });
 
   function pass(e, see) {
-    streak.on(e); practice?.on(e);
+    streak.on(e); practice?.on(e); run?.highlight.on(e, world);
     // Everybody who draws starts afresh with the stage that comes back. The play screen reads the rest from the world.
     if (e.type === 'restore') { for (const x of [view, place, sound]) x.on({ type: 'start' }, world); return; }
     if (e.type === 'checkpoint') run.mark = structuredClone(world.saved);
@@ -195,7 +196,7 @@ export function makeGame({ root, view, sound, save, makeUi, quality, input: hand
     for (const e of world.events.splice(0)) pass(e, see);
     if (world.offer && world.offer !== asked && playing()) serve(asked = world.offer);
     if (practice) { practice.draw(dt); if (practice.finished) { applaud(); leave(); } return; }
-    if ((look += dt) > 0.4 && world.state === 'play') { look = 0; applaud(); run.open = run.open.filter((g) => { if (!g.test(world.stats, world)) return true; ui.earn(g.text); noise('leaf'); return false; }); }
+    if ((look += dt) > 0.4 && world.state === 'play') { run.highlight.watch(world, look); look = 0; applaud(); run.open = run.open.filter((g) => { if (!g.test(world.stats, world)) return true; ui.earn(g.text); noise('leaf'); return false; }); }
     if (over > 0 && (over -= dt) <= 0) settle();
   }
   /** `see` off: everything moves, only the clearing is not drawn. Tools use it to hurry. */

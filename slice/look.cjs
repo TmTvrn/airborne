@@ -27,7 +27,7 @@ const { chromium } = require('playwright'), fs = require('fs'), path = require('
   if (what === 'smoke') { const p = await open(page('index.html') + '?still&seed=2', 960, 540); await p.evaluate(() => { for (const s of [2, 12, 12, 12]) window.game.watch(s); }); console.log('smoke', await p.evaluate(() => { const i = window.game.view.renderer.info.render; return `${window.game.world.state} act ${window.game.world.act + 1}, ${window.game.world.foes.length} enemies, ${i.calls} draws, ${i.triangles} triangles`; })); }
   if (what === 'game') await shoot(+rest[0] ? 'rim' : null, rest[0], rest[1]);
   if (what === 'level') await shoot(rest[0], rest[1] ?? 0, rest[2]);
-  if (what === 'screen') { const p = await open(page('index.html') + '?still&seed=2', W, H); await p.evaluate(([name, data, done]) => { if (done) window.game.progress(+done); window.game.screen(name, data ? JSON.parse(data) : undefined); window.game.wait(name === 'results' ? 4 : 2); }, rest);await p.screenshot({ path: out, timeout: 80000, animations: 'disabled' }); }
+  if (what === 'screen') { const p = await open(page('index.html') + '?still&seed=2', W, H); await p.evaluate(([name, data, done]) => { if (done) window.game.progress(+done); window.game.screen(name, data ? JSON.parse(data) : undefined); window.game.wait(name === 'results' ? 5 : 2); }, rest);await p.screenshot({ path: out, timeout: 80000, animations: 'disabled' }); }
   if (what === 'film') {
     const [level, moments, code] = rest, p = await open(page('index.html') + '?still&seed=2', W, H);
     await p.evaluate(([id, c]) => { window.game.play(id); if (c) (0, eval)(c); }, [level, code]);

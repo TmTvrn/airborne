@@ -1,4 +1,4 @@
-// What it came to: the score counts up, the leaves land one by one, and somebody has something to say.
+// What it came to: the numbers arrive in a rhythm, the best moment is told, the leaves land one by one.
 import { crown, crumb, footer, hint, leaf, minor, button, put, thousands } from './parts.js';
 import { jars } from './jars.js';
 import { SNACKS } from '../sim/kit.js';
@@ -15,74 +15,108 @@ const portrait = (won) => `<svg class="ribbon" viewBox="-105 -77 210 155" fill="
       <path d="M-9 6Q0 -7 9 6Q11 34 24 29L29 46Q-12 60 -9 6Z" fill="#784658"/><circle cx="3" cy="15" r="6" fill="#dfb56e"/><circle cx="10" cy="34" r="6" fill="#dfb56e"/>
     </g></svg>`;
 
-const ease = (u) => 1 - (1 - Math.min(1, Math.max(0, u))) ** 3;
+const ease = (u) => 1 - (1 - Math.min(1, Math.max(0, u))) ** 3, clock = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+// The order things arrive in, in seconds. Three small knocks, a long roll, a stamp, then the leaves one after the other.
+// All of it has its place from the start, so nothing moves away under a finger, and every button works meanwhile.
+const KNOCKS = [0.3, 0.48, 0.66], ROLL = [0.9, 2.1], AFTER = 2.2, STORY = 2.45, LEAVES = 2.85, APART = 0.42;
+
+/** One line about yourself: how this evening compares with your best one. */
+function compare({ won, feast, score, gain }) {
+  const { before } = gain, far = thousands(Math.abs(score - before));
+  if (!before) return won || feast ? 'The first number to beat. It is yours' : 'No best yet. Get in once and it counts';
+  if (score > before) return won || feast ? `${far} better than you have ever been` : `${far} above your best. If only you had stayed in`;
+  return score > before * 0.9 ? `Only ${far} short of your best, ${thousands(before)}` : `Your best is ${thousands(before)}`;
+}
 
 export const result = {
   name: 'results', over: 'play',
   html: `<div class="menu"><div class="face"></div><h2></h2><p class="remark"></p>
-    <div class="total"><b class="score">0</b><span class="new">New best</span></div>
+    <div class="total"><b class="score">0</b><span class="new">New best</span><p class="versus"></p></div>
     <div class="sum"><span><b class="chain"></b>Best chain</span><span><b class="ate"></b>Swallowed</span><span><b class="hits"></b>Hits taken</span><span><b class="crumbs"></b><em>${crumb}Crumbs</em></span></div>
-    <ul class="goals"></ul><p class="opened"></p><div class="actions"></div></div>${footer(hint('ok', 'Choose'), hint('back', 'To the branch', 'back'))}`,
+    <p class="moment"><small></small><span></span></p>
+    <ul class="goals"></ul><p class="opened"></p><div class="actions"></div></div>${footer(hint('ok', 'Choose'), hint('x', 'Again', 'again'), hint('back', 'To the branch', 'back'))}`,
   style: `
 #ui .results { background:radial-gradient(ellipse at 50% 45%,#210e29c9,#210e2966 75%) }
-#ui .results .menu { width:33em; grid-template-columns:minmax(0,1fr); gap:.72em; justify-items:center; padding:1.4em 2.2em 1.6em!important; margin-top:2.6em }
-#ui .ribbon { width:9.4em; margin:-4.6em 0 -.8em; filter:drop-shadow(0 .18em .15em #190e20aa) }
+#ui .results .menu { width:36em; grid-template-columns:minmax(0,1fr); gap:.62em; justify-items:center; padding:1.2em 2.2em 1.5em!important; margin-top:2.4em }
+#ui .ribbon { width:8.6em; margin:-4.4em 0 -.9em; filter:drop-shadow(0 .18em .15em #190e20aa) }
+#ui .results h2 { font-size:2.2em }
 #ui .results .remark { font:italic 600 1.08em/1.32 var(--head); color:#f7dcea; text-align:center; max-width:25em }
 #ui .results .total { position:relative; display:grid; justify-items:center; line-height:1 }
-#ui .results .score { font:900 3.5em/1.05 var(--head); color:#ffe2a4; text-shadow:0 .05em #6b2c2c; font-variant-numeric:tabular-nums }
-#ui .results .new { position:absolute; left:100%; top:52%; white-space:nowrap; margin-left:.7em; padding:.28em .7em; border-radius:.9em 1.1em .8em 1em; font:900 .82em/1 var(--head); color:#231329; background:linear-gradient(#ffedb8,#efb36c); transform:rotate(-7deg) scale(0); transition:transform .3s cubic-bezier(.3,1.7,.5,1) }
+#ui .results .score { font:900 3.4em/1.05 var(--head); color:#ffe2a4; text-shadow:0 .05em #6b2c2c; font-variant-numeric:tabular-nums }
+#ui .results .score.land { animation:settle .34s ease-out }
+@keyframes settle { 30% { transform:scale(1.16) rotate(-1.5deg); color:#fff6dc } }
+#ui .results .versus { margin-top:.25em; font-size:.92em; line-height:1.2; color:#e5c5dd }
+#ui .results .late { opacity:0 }
+#ui .results .come { animation:come .3s cubic-bezier(.3,1.5,.5,1) both }
+@keyframes come { from { opacity:0; transform:translateY(.5em) } }
+#ui .results .new { position:absolute; left:100%; top:1.7em; white-space:nowrap; margin-left:.7em; padding:.28em .7em; border-radius:.9em 1.1em .8em 1em; font:900 .82em/1 var(--head); color:#231329; background:linear-gradient(#ffedb8,#efb36c); transform:rotate(-7deg) scale(0); transition:transform .3s cubic-bezier(.3,1.7,.5,1) }
 #ui .results .new.on { transform:rotate(-7deg) scale(1) }
 #ui .sum { display:flex; gap:1.9em; text-align:center; font-size:.86em; color:#e5c5dd }
-#ui .sum b { display:block; font:900 1.75em/1.25 var(--head); color:var(--thread); font-variant-numeric:tabular-nums }
-#ui .sum em { font-style:normal; display:flex; gap:.3em; align-items:center }
+#ui .sum span { min-width:5.4em }
+#ui .sum b { display:block; font:900 1.75em/1.2 var(--head); color:var(--thread); font-variant-numeric:tabular-nums }
+#ui .sum b.land { animation:settle .28s ease-out }
+#ui .sum em { font-style:normal; display:flex; gap:.3em; align-items:center; justify-content:center }
 #ui .sum .crumb { width:1em }
+/* The moment is a ribbon somebody has embroidered in a hurry. */
+#ui .results .moment { display:flex; gap:.8em; align-items:center; width:100%; padding:.6em 1em; border-radius:.5em .8em .6em .7em; color:#3b1a28; background:var(--weave),linear-gradient(#fff6dc,#f0d6ab); box-shadow:0 .16em .3em #12061a88,inset 0 0 0 .2em #fff6dc,inset 0 0 0 .26em #b9763f; font:italic 600 1.08em/1.25 var(--head); text-wrap:balance }
+#ui .results .moment small { flex:none; font:900 .78em/1 var(--text); color:#9a4a3a }
 #ui .results .goals { width:100% }
 #ui .results .goals .leaf { transition:none }
 #ui .results .goals li.wait .leaf.on .face, #ui .results .goals li.wait .leaf.on .vein { opacity:0 }
 #ui .results .goals li.land .leaf { animation:land .52s cubic-bezier(.3,.6,.4,1) both }
 #ui .results .goals li.fresh { color:#ffe9b8 }
 @keyframes land { 0% { transform:translate(9em,-15em) rotate(260deg) scale(3.4); opacity:0 } 25% { opacity:1 } 45% { transform:translate(4em,-6em) rotate(120deg) scale(2.6) } 80% { transform:scale(1.5,.8) } 100% { transform:none } }
-#ui .results .opened { font-size:.92em; color:var(--thread) }
+#ui .results .opened { font-size:.92em; color:var(--thread); text-align:center }
 #ui .results .opened .crown { width:1.4em; vertical-align:-.2em; margin-right:.4em }
-#ui .results .actions { margin-top:.35em; display:flex; flex-wrap:wrap; justify-content:center; gap:.8em .9em; align-items:center }
+#ui .results .actions { margin-top:.3em; display:flex; flex-wrap:wrap; justify-content:center; gap:.8em .9em; align-items:center }
 #ui .results .actions button { white-space:nowrap }
 #ui .results .actions .row { flex-basis:100% }
-#ui .results .actions .main { font-size:1.4em; min-width:8em }
-#ui .results .actions .minor { min-width:7.4em }
+#ui .results .actions .main { font-size:1.4em; min-width:8em; padding:.5em 1.8em }
+#ui .results .actions .main small { display:block; font:700 .54em/1.25 var(--text); text-shadow:none }
+#ui .results .actions .minor { min-width:6.4em }
 #ui .results .opened:empty { display:none }`,
 
   make(el, { go, sound }) {
-    const $ = (s) => el.querySelector(s);
-    let run = null, t = 0, landed = 0, ticks = 0;
+    const $ = (s) => el.querySelector(s), again = (node, name) => { node.classList.remove(name); void node.offsetWidth; node.classList.add(name); };
+    let run = null, t = 0, ticks = 0, cues = [];
+    /** What stands on the big button, and where it leads. */
+    function onward({ won, feast, next, mark, level }) {
+      if (won && !feast) return button('next', next ? `Next<small>${next.n} · ${next.name}</small>` : level.door ? 'Back to the branch' : 'The end', 'data-first') + minor('again', 'Again') + (level.door ? '' : minor('branch', 'Branch'));
+      if (mark) return button('mark', `Back to “${mark.name}”`, 'data-first') + '<i class="row"></i>' + minor('again', 'From the start') + minor('branch', 'Branch');
+      return button('again', 'Again', 'data-first') + minor('branch', 'Branch');
+    }
     function show(data) {
-      run = data; t = 0; landed = 0; ticks = 0;
-      const { won, gain, level, feast } = run;
-      $('.face').innerHTML = portrait(won || feast);
+      run = data; t = ticks = 0;
+      const { won, gain, level, feast, stats, moment } = run, happy = won || feast;
+      $('.face').innerHTML = portrait(happy);
       put($('h2'), feast ? 'That will do' : won ? (level.boss ? 'Down it comes' : 'Stuffed!') : 'Carried out');
-      put($('.remark'), run.remark);
-      $('.new').classList.remove('on');
+      put($('.remark'), run.remark); put($('.versus'), compare(run));
+      put($('.moment small'), moment ? clock(moment.t) : ''); put($('.moment span'), moment?.text ?? ''); $('.moment').hidden = !moment;
+      $('.new').classList.remove('on'); $('.score').classList.remove('land');
       $('.goals').hidden = !!feast || !won;
       $('.goals').innerHTML = feast ? '' : level.goals.map((g, i) => `<li class="${gain.leaves.includes(i) ? 'wait fresh' : ''}">${leaf(run.leaves[i])}<span>${g.text}</span></li>`).join('');
-      $('.opened').innerHTML = feast ? `${run.courses} course${run.courses === 1 ? '' : 's'}` : gain.crown ? `${crown}A crown, for being unreasonable` : won ? '' : run.lost;
-      // Next stands first after a win. After a loss the way back in does.
-      $('.actions').innerHTML = won && !feast ? button('next', run.next ? 'Next' : 'The end', 'data-first') + minor('again', 'Again') + minor('branch', 'Branch')
-        : run.mark ? button('mark', `Back to “${run.mark.name}”`, 'data-first') + '<i class="row"></i>' + minor('again', 'From the start') + minor('branch', 'Branch')
-          : button('again', 'Again', 'data-first') + minor('branch', 'Branch');
+      $('.opened').innerHTML = [feast ? `${run.courses} course${run.courses === 1 ? '' : 's'}` : '', gain.crown ? `${crown}A crown, for being unreasonable` : '', gain.door ? `A crooked door has come open: “${gain.door.name}”` : '', happy ? '' : run.lost].filter(Boolean).join('<br>');
+      $('.actions').innerHTML = onward(run);
+      const arrive = (node, text) => () => { if (text !== undefined) { put(node, text); again(node, 'land'); } else { node.classList.remove('late'); again(node, 'come'); } sound('count'); };
+      for (const s of ['.versus', '.moment', '.opened']) { $(s).classList.remove('come'); $(s).classList.add('late'); }
+      for (const s of ['.chain', '.ate', '.hits', '.crumbs']) put($(s), '·');
+      cues = [
+        ...[['.chain', stats.bestChain], ['.ate', stats.eaten], ['.hits', stats.hits]].map(([s, n], i) => [KNOCKS[i], arrive($(s), String(n ?? 0))]),
+        [ROLL[1], () => { again($('.score'), 'land'); sound('press'); }],
+        [AFTER, () => { arrive($('.crumbs'), thousands(gain.crumbs))(); arrive($('.versus'))(); if (happy && gain.best && run.score > 0) $('.new').classList.add('on'); }],
+        [STORY, () => { arrive($('.moment'))(); $('.opened').classList.remove('late'); again($('.opened'), 'come'); }],
+        ...gain.leaves.map((leafIndex, k) => [LEAVES + k * APART, () => { $('.goals').children[leafIndex]?.classList.replace('wait', 'land'); sound('leaf'); }]),
+      ];
       draw(0);
     }
     function draw(dt) {
       if (!run) return;
       t += dt;
-      const { stats, gain } = run, u = ease((t - 0.35) / 1.5);
+      while (cues.length && t >= cues[0][0]) cues.shift()[1]();
+      const u = ease((t - ROLL[0]) / (ROLL[1] - ROLL[0]));
       put($('.score'), thousands(run.score * u));
-      put($('.chain'), String(Math.round((stats.bestChain ?? 0) * ease((t - 0.5) / 0.9)))); put($('.ate'), String(Math.round((stats.eaten ?? 0) * ease((t - 0.65) / 0.9))));
-      put($('.hits'), String(Math.round((stats.hits ?? 0) * ease((t - 0.8) / 0.6)))); put($('.crumbs'), thousands(gain.crumbs * ease((t - 0.95) / 1)));
-      if (u > 0 && u < 0.995 && t > ticks) { ticks = t + 0.055; sound('count'); }
-      if (u >= 0.995 && gain.best && run.score > 0) $('.new').classList.add('on');
-      while (landed < gain.leaves.length && t > 1.95 + landed * 0.5) {
-        const row = $('.goals').children[gain.leaves[landed++]];
-        row?.classList.replace('wait', 'land'); sound('leaf');
-      }
+      // The roll starts as a drum and ends as single drops.
+      if (u > 0 && u < 0.995 && t > ticks) { ticks = t + 0.045 + u * 0.09; sound('count'); }
     }
     return { enter: show, draw, refresh() {}, act(name) { if (name in go.after) { go.after[name](); return true; } } };
   },

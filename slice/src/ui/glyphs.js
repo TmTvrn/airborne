@@ -5,7 +5,7 @@ const PADS = {
   xbox: { ok: 'A', back: 'B', x: 'X', y: 'Y', pause: '☰', acid: 'RT', goop: 'LT', focus: 'RB', suck: 'LB', move: '✥', aim: 'Stick', side: '◂▸' },
   sony: { ok: '✕', back: '○', x: '□', y: '△', pause: 'Options', acid: 'R2', goop: 'L2', focus: 'R1', suck: 'L1', move: '✥', aim: 'Stick', side: '◂▸' },
 };
-const KEYS = { ok: 'Enter', back: 'Esc', x: 'X', y: 'C', move: 'Arrows', aim: 'Mouse', side: '← →' };
+const KEYS = { ok: 'Enter', back: 'Esc', x: 'R', y: 'C', move: 'Arrows', aim: 'Mouse', side: '← →' };
 
 export function glyph(name, device, keys) {
   if (device !== 'keys') return PADS[device]?.[name] ?? name;
