@@ -15,3 +15,11 @@ Watched as a Steam reviewer and as a stop-motion animator would: twelve levels w
 | 9 | Light | **Lights Out cuts holes into the picture.** Foes in the dark are pure black. | They keep a deep blue shape and their fur. Goop light still makes the difference. | ![](review-stage/9-dark.jpg) |
 | 10 | Sound | **Boing asks for the beat and has none.** The ball bounces, the band is almost silent. | Every landing plays the next bar of a march, oom on the floor and pah on the way up, and the band steps back for it. Loudness of 60 seconds went from -20.1 to -17.3, effects now sit level with the warnings. Measured, not heard. | ![](review-stage/10-boing.jpg) (before) |
 
+## Speed afterwards
+
+Measured on a machine shared with other jobs (load 8 to 12 on four cores), so times are upper bounds; draws, triangles and shader counts are exact.
+
+- First 90 seconds of all twelve levels, human pilot: at most 105 draws and 620 000 triangles, no shader compiled during play. Median 2.6 to 6 ms of script. The slow single frames moved about between runs and could not be told apart from the load.
+- 48 foes, a boss and a Return at once (heart, 28 passes, the quicker time of each frame counts): 95 of 100 frames under **8.5 ms**, median 5.4. Fewer passes: glade 8.8, storm 9.4, lantern 8.3. **The goal of 8 ms is not proven**; it needs one run on a quiet machine: `node bench/speed.cjs crowd`. Before these changes the same crowd in heart took 11.5 ms (9 passes, similar load).
+- What helped: shadows are drawn about forty times a second and wait while the puppets change their pose, calm foes in a crowd move their limbs in turns, no sound is made in advance during a crowd. At most 128 draws and 1.04 million triangles.
+- Twelve level changes: geometries, shaders, nodes and listeners stay the same from the second round on.
