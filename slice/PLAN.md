@@ -1,5 +1,7 @@
 # The slice: one plan for everybody
 
+> **The slice is finished and merged. The plan for the whole game is [GAME.md](GAME.md).**
+
 **Goal:** a polished vertical slice of Airborne in 3D that makes people laugh and then lean in. About two and a half minutes: title, four waves with quiet moments between them, a finale, results, again. Desktop with mouse and keyboard.
 
 **Not now:** phones, touch, accessibility work, more levels. The old 2D game in `src/` stays as it is.
