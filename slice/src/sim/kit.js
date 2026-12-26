@@ -12,7 +12,7 @@ export const SNACKS = [
   { id: 'dough', shelf: 'belly', name: 'Rising Dough', line: 'Two passengers are enough for a Return.', price: 60 },
   { id: 'mint', shelf: 'belly', name: 'Cold Mint', line: 'The vacuum swallows stones and nets too. They taste of acid.', price: 90 },
   { id: 'bib', shelf: 'belly', name: 'Clean Bib', line: 'With somebody in the belly, a hit costs you your passengers, not a heart.', price: 120 },
-  { id: 'soda', shelf: 'belly', name: 'Warm Soda', line: 'A Return that knocks over twelve gives you a heart back.', price: 160 },
+  { id: 'soda', shelf: 'belly', name: 'Warm Soda', line: 'Once in every act: a Return that knocks over twelve gives you a heart back.', price: 160 },
 ];
 export const SHELVES = [
   { id: 'nose', name: 'For the nose' },

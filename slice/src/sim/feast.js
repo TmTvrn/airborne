@@ -26,6 +26,7 @@ const DISHES = [
 ];
 const HELPINGS = 3, SECONDS = 9; // a course comes in three helpings, one entry lands at least every few seconds of each
 
+export const LATE = 20; // from here on hearts come back only after every fourth course, ten courses later not at all, and everybody hurries
 const BY = 10; // every tenth course has a guest of honor
 export function course(n, seed = 1) {
   if (n % BY === BY - 1) { const i = floor(n / BY); return { name: 'A guest of honor', boss: GUESTS[i % GUESTS.length], hp: min(1.6, 0.55 + i * 0.12), menu: { course: `Course ${n + 1}`, dish: 'A guest of honor', hint: 'It has not been invited either.' }, list: [] }; }
@@ -45,4 +46,4 @@ export function course(n, seed = 1) {
   return { name, menu: { course: `Course ${n + 1}`, dish: name, hint: n % 5 === 4 ? 'The kitchen is getting impatient.' : 'Compliments of the forest.' }, list };
 }
 /** How much less patient the kitchen is by now, on top of the difficulty. */
-export const hurry = (n) => ({ warn: max(0.6, 1 - n * 0.016), speed: min(1.6, 1 + n * 0.02) });
+export const hurry = (n) => ({ warn: max(0.6, 1 - n * 0.016), speed: min(2.4, 1 + n * 0.02 + max(0, n - LATE) * 0.05) });

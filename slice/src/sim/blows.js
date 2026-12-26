@@ -18,7 +18,7 @@ export function makeBlows(g) {
     const verb = VERB[by]; if (!verb || w.state !== 'play') return;
     const c = w.chain; c.n += c.verb && c.verb !== verb && c.t > 0 ? 2 : 1; c.t = 1; c.verb = verb;
     const points = Math.round((POINTS[foe.kind] ?? 100) * min(5, 1 + c.n / 10));
-    w.score += points; w.stats.verbs[verb]++; w.stats.bestChain = max(w.stats.bestChain, c.n);
+    w.score += points; w.crumbs = crumbsOf(w.score); w.stats.verbs[verb]++; w.stats.bestChain = max(w.stats.bestChain, c.n);
     tell('chain', { n: c.n, verb, points, foe, p: foe.p.clone() });
   }
   function endChain() { w.chain.n = 0; w.chain.t = 0; w.chain.verb = null; }

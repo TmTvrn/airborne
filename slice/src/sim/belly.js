@@ -47,7 +47,7 @@ export function makeBelly(g) {
     });
     tell('return', { p: p.clone(), n: riders.length, burst: true });
   }
-  function count(foe) { w.returnHits++; w.stats.returned++; w.stats.bestReturn = max(w.stats.bestReturn, w.returnHits); if (w.returnHits === 12 && w.has('soda')) { w.health = min(w.maxHealth, w.health + 1); tell('heal', { foe }); } }
+  function count(foe) { w.returnHits++; w.stats.returned++; w.stats.bestReturn = max(w.stats.bestReturn, w.returnHits); if (w.returnHits === 12 && w.has('soda') && w.sodaAct !== w.act) { w.sodaAct = w.act; w.health = min(w.maxHealth, w.health + 1); tell('heal', { foe }); } }
 
   function roll(dt) {
     for (const x of w.passengers) {

@@ -6,11 +6,11 @@
 //   'hush'   the clock still runs, but nobody hurries the next entry along: a chosen silence.
 import { APPROACH, FAR, HALF, KIND } from '../core/config.js';
 import { clamp, floor, max, min, mix } from '../core/math.js';
-import { course, hurry } from './feast.js';
+import { course, hurry, LATE } from './feast.js';
 import { SNACKS } from './kit.js';
 
-/** What a score is worth in the pantry, won or lost: about one snack for every level. */
-export const crumbsOf = (score) => floor(score / 900);
+/** What a score is worth in the pantry, won or lost. With the leaves it is about two snacks for every place, and the whole pantry after two and a half evenings. */
+export const crumbsOf = (score) => floor(score / 2700);
 
 const BREATH = 3.4; // quiet seconds between two acts
 export const ROOM = 36; // so many on stage are still readable. Everybody else waits behind the gallery
@@ -94,7 +94,7 @@ export function makeScript(g) {
   w.pick = (id) => { if (w.offer?.includes(id)) { w.kit.push(id); w.offer = null; } };
   function finish() {
     if (w.endless) w.boss = null;
-    if (w.endless || (w.act + 1 < g.acts.length && !w.boss)) { w.rest = BREATH; gust = null; if (w.endless ? w.act % 2 : g.mode.heal) w.health = min(w.maxHealth, w.health + 1); tell('breath', { act: w.act }); if (w.endless && w.act % 2) w.offer = tray(); return; }
+    if (w.endless || (w.act + 1 < g.acts.length && !w.boss)) { w.rest = BREATH; gust = null; if (w.endless ? w.act < LATE * 1.5 && w.act % (w.act < LATE ? 2 : 4) === 1 : g.mode.heal) w.health = min(w.maxHealth, w.health + 1); tell('breath', { act: w.act }); if (w.endless && w.act % 2) w.offer = tray(); return; }
     w.state = 'won'; w.stats.time = w.t; w.crumbs = crumbsOf(w.score);
     w.goals = w.level.goals.filter((x) => x.test(w.stats, w)).map((x) => x.id);
     for (const id of w.goals) tell('goal', { id }); tell('won');
