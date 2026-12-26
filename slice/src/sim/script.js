@@ -4,7 +4,7 @@
 //   'clear'  the clock waits here until at most `how many` are left. Teaches without a stopwatch.
 //   'gust'   wind: options { dir: -1 left | 1 right, time }. Announced one second ahead.
 //   'hush'   the clock still runs, but nobody hurries the next entry along: a chosen silence.
-import { APPROACH, FAR, HALF } from '../core/config.js';
+import { APPROACH, FAR, HALF, KIND } from '../core/config.js';
 import { clamp, floor, max, min, mix } from '../core/math.js';
 import { course, hurry } from './feast.js';
 import { SNACKS } from './kit.js';
@@ -12,7 +12,8 @@ import { SNACKS } from './kit.js';
 /** What a score is worth in the pantry, won or lost: about one snack for every level. */
 export const crumbsOf = (score) => floor(score / 900);
 
-const BREATH = 4; // quiet seconds between two acts
+const BREATH = 3.4; // quiet seconds between two acts
+export const ROOM = 36; // so many on stage are still readable. Everybody else waits behind the gallery
 const EDGE = 0.85, BLOW = 9; // how far out an angle of 1 is · strength of a gust
 export function makeScript(g) {
   const { w, rnd, seed } = g, { tell } = w, patience = { ...g.mode }; let gust = null, act = null;
@@ -69,6 +70,7 @@ export function makeScript(g) {
     while (due() && w.actT >= due()[0]) {
       const [at, what, n, o] = due();
       if (what === 'clear' && others() > (n ?? 0)) { w.actT = at; return; }
+      if (KIND[what] || what === 'rush' || what === 'bomb') { const now = others(); if (now && now + n * g.mode.crowd > ROOM) { w.actT = at; return; } }
       w.next++; call(what, n, o);
     }
     if (w.boss && !w.boss.foe.dead) { if (!due()) { w.next = 0; w.actT = -(act.again ?? 0); } return; }

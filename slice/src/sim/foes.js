@@ -7,10 +7,12 @@ import { V, abs, atan2, clamp, cos, ease, hypot, max, min, mix, sin } from '../c
 import { approach, convoy } from './convoy.js';
 import { LEAST } from './blows.js';
 
+const ELBOW = 5.6; // room a big one takes, side by side
 const NEAR = 10, FRONT = 28; // where small ones stop to hit · where a squad waits for the whistle
 export function makeFoes(g) {
   const { w, rnd } = g, { tell } = w, q = V(); let ids = 0;
   const small = (e) => KIND[e.kind].small, flies = (e) => !!KIND[e.kind].fly, here = (e) => !e.dead && e.t >= 0;
+  const broad = (e) => KIND[e.kind].size > 2.5 && !flies(e) && !e.boss;
   const edible = (e) => small(e) || (e.kind === 'digger' && (e.s !== 'under' || e.up > 0.3));
   const place = (e) => e.p.set(cos(e.a) * e.d, e.y, sin(e.a) * e.d);
 
@@ -54,6 +56,15 @@ export function makeFoes(g) {
       e.a = clamp(e.a + (dz >= 0 ? 1 : -1) * 9.5 * go / e.d, -HALF, HALF); if (dx < 0) e.d -= go * 3; return true;
     }
     return false;
+  }
+  // Big ones keep an elbow's width between them. Three behind each other are one unreadable heap.
+  function elbow(e, go) {
+    let push = 0;
+    for (const o of w.foes) {
+      if (o === e || !broad(o) || !here(o) || abs(o.d - e.d) > 5) continue; const side = (e.a - o.a) * e.d;
+      if (abs(side) < ELBOW) push += (side || e.id - o.id) > 0 ? 1 : -1;
+    }
+    if (push) e.a = clamp(e.a + clamp(push, -1, 1) * 2.6 * go / e.d, -HALF, HALF);
   }
   function strike(e, dt) {
     if (e.wind < 0) { e.wind = min(0, e.wind + dt); return; } // the little jump back after a blow
@@ -172,7 +183,7 @@ export function makeFoes(g) {
       else if (e.s === 'fall') fall(e, dt);
       else if (e.panic > 0) { e.panic = max(0, e.panic - dt); if (e.d < FAR) e.d += go * 7; e.s = 'in'; e.wind = 0; }
       else if (e.daze > 0 && !flies(e)) { e.daze = max(0, e.daze - dt); e.wind = 0; if (e.s === 'tell') e.s = 'in'; }
-      else ACT[e.kind]?.(e, dt, go);
+      else { ACT[e.kind]?.(e, dt, go); if (broad(e) && e.s !== 'drop') elbow(e, go); }
       place(e); if (e.boss) g.bossUpdate(e, dt);
     }
     if (dt > 0) e.v.copy(e.p).sub(e.old).divideScalar(dt); e.old.copy(e.p); e.yaw = -e.a;
