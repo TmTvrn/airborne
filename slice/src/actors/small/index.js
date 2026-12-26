@@ -5,6 +5,8 @@ import { SIZE, RED, AMBER, FAR } from '../../core/config.js';
 import { V, PI, sin, cos, abs, clamp, hypot } from '../../core/math.js';
 import { mold } from './puppets.js';
 import { paint } from './workshop.js';
+import { throwCoarse } from '../../skin/shadow.js';
+import { struckLight } from '../struck.js';
 
 const sides=[-1,1], tau=2*PI;
 const beat=(t,start,len) => sin(PI*clamp((t-start)/len))**2;
@@ -13,7 +15,8 @@ const sole=-2/SIZE, NONE=habit({},0);
 export function makeSmall({kind}) {
   const {near,far,joints}=mold(kind);
   const boss=kind==='captain', blue=kind==='glider', green=!boss&&!blue;
-  const material=paint().clone(), root=new T.SkinnedMesh(near,material);
+  const material=paint().clone(); material.userData={};
+  const root=new T.SkinnedMesh(near,material);
   // A veil of transmitted light through the thin seed and wing membranes.
   // Blending the base colour here keeps the tiny bead eyes dark against moss.
   material.fog=false;
@@ -38,9 +41,10 @@ export function makeSmall({kind}) {
       if (membrane) outgoingLight += diffuseColor.rgb * (.57+.28*rim);
       #include <opaque_fragment>
     `);
+    struckLight(shader, material);
     distanceLight(shader, green?{glow:.34,rim:1,from:26}:{rim:1.1,from:26});
   };
-  root.name=kind; root.castShadow=true;
+  root.name=kind; throwCoarse(root);
   root.boundingSphere=new T.Sphere(V(),kind==='floater'?5:3.2);
   const b={}, inverse=new T.Quaternion();
   for (const [name,{parent}] of joints) {
@@ -94,8 +98,8 @@ export function makeSmall({kind}) {
     b.mouth.position.x=.006*yelp;
     b.mouth.scale.set(1,1+2.4*yelp+1.1*wind,1);
     const blink=panic?1:Math.max(.065,1-.62*daze-1.25*beat(q%3.4,2.48,.21));
-    material.emissive.set(e.flash?'#ffeacf':jab?RED:AMBER);
-    material.emissiveIntensity=e.flash*.74+jab*.65+wind*.24;
+    material.emissive.set(jab?RED:AMBER);
+    material.emissiveIntensity=jab*.65+wind*.24;
     target=.4*tilt-.11*legs+e.flash*.6+.13*kick*Number(panic);
     if(b.pack) b.pack.scale.setScalar(e.kind==='runner'&&!drop?1:.0001);
     if(boss) b.cape.rotation.z=.105+.38*running+.176*swing+.79*e.pull;

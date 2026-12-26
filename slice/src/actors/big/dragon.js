@@ -166,7 +166,6 @@ export function dragon({kind}) {
       p.thorns.scale.setScalar(1+w*.071+.035*w*sin(25*t));
       p.load.scale.y *= 1-.21*w;
       p.pod.scale.y /= 1-.21*w;
-      paint.emissive.setRGB(hit*.89,hit*.72,hit*.57);
       drag = -.18*sin(a)-brace*.49-hit*.52;
       tilt = .36*sin(t*2.15-.86)+.26*flinch;
       p.tail.rotation.z = .13*sin(a-2.05)-.19*brace+.22*flinch;

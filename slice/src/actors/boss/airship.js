@@ -202,7 +202,7 @@ export function airship({ kind }) {
       const local = p.body.matrix.clone().invert();
 
       for (let i = 0; i < 7; i++) {
-        const part = balls[i], dead = part ? part.dead : stageNow > 1, m = part ? mind.of(part) : { age: 9, hit: 0, open: 0 };
+        const part = balls[i], dead = part ? part.dead : stageNow > 1, m = part ? mind.of(part) : { age: 9, hit: 0, open: 0, snap: 0 };
         const [z, y] = ANCHORS[i], ball = p['balloon' + i], base = a.set(0.2, 1.3, z * 0.74).clone();
         if (part?.p) inside(root, part.p, at).applyMatrix4(local); else at.set(0, y, z);
         const r = part ? part.r / root.scale.x * 1.06 : 1.7;
@@ -215,7 +215,7 @@ export function airship({ kind }) {
         ball.scale.set(1, breath, 1).multiplyScalar(live ? r * (1 - 0.86 * fly) * (1 - 0.12 * knock) : 0.0001);
         if (knock && live) ball.scale.y *= 1 - 0.2 * knock;
         const near = part && !dead ? m.open : 0;
-        tone('balloon' + i, near * (0.1 + 0.08 * sin(t * 5 + i)) * (w ? 1 + 2 * w : 1), 0, knock * 0.55);
+        tone('balloon' + i, near * (0.1 + 0.08 * sin(t * 5 + i)) * (w ? 1 + 2 * w : 1), 0, m.snap);
         const rope = p['rope' + i], knot = at.clone().add(b.set(0, -1.2 * r * (1 - fly), 0));
         const socks = p['rag' + i];
         if (live) { stretch(rope, base, knot); socks.scale.setScalar(0.0001); }
@@ -234,7 +234,7 @@ export function airship({ kind }) {
         const part = doors[i], hatch = p['hatch' + i], n = max(3, doors.length || 3);
         hatch.scale.setScalar(i < n ? 1 : 0.0001);
         if (i >= n) continue;
-        const m = part ? mind.of(part) : { age: -1, hit: 0, open: 0 }, dead = !!part?.dead, broke = dead ? clamp(m.age * 5) : 0;
+        const m = part ? mind.of(part) : { age: -1, hit: 0, open: 0, snap: 0 }, dead = !!part?.dead, broke = dead ? clamp(m.age * 5) : 0;
         if (part?.p) hatch.position.copy(inside(root, part.p, at).applyMatrix4(local)); else hatch.position.set(...hatchAt(i, n));
         if (part) hatch.scale.setScalar(part.r / root.scale.x / 0.98);
         const open = dead ? 0.42 : m.open, rattle = !dead && part && !open && stageNow === 2 ? 0.05 * max(0, sin(t * 1.7 + i * 2)) * sin(t * 40) : 0;
@@ -243,9 +243,9 @@ export function airship({ kind }) {
         p['gun' + i].scale.setScalar(dead ? 0.0001 : max(0.0001, clamp(open * 1.6)));
         p['gun' + i].position.x = 0.85 - 1.15 * aim + 0.5 * max(0, -(e.timer ?? 0)) * open + 0.05 * w * sin(t * 55);
         p['bulb' + i].scale.setScalar(0.72 + 0.5 * w * open + 0.08 * sin(t * 14) + 0.3 * m.hit);
-        tone('bulb' + i, dead ? 0 : open * (0.7 + 1.1 * w + 0.3 * sin(t * 12)), 0, m.hit);
-        tone('gun' + i, dead ? 0 : open * (0.12 + 0.3 * w), 0, m.hit * 0.5);
-        tone('hatch' + i, dead ? 0 : open * 0.25, dead ? 0.8 : 0, m.hit * 0.3); tone('door' + i, 0, dead ? 0.7 : 0);
+        tone('bulb' + i, dead ? 0 : open * (0.7 + 1.1 * w + 0.3 * sin(t * 12)), 0, m.snap);
+        tone('gun' + i, dead ? 0 : open * (0.12 + 0.3 * w), 0, m.snap * 0.7);
+        tone('hatch' + i, dead ? 0 : open * 0.25, dead ? 0.8 : 0, m.snap * 0.5); tone('door' + i, 0, dead ? 0.7 : 0);
         show('wreck' + i, dead ? broke : 0);
         p['flag' + i].rotation.set(0.5 * sin(t * 5 + i), 0, 0.2 * sin(t * 3)); show('flag' + i, clamp((m.age - 0.8) * 4));
         play(p, 'gunner' + i, t, dead ? 'sulk' : 'duck', i, clamp(dead ? 1 : open * 2) || 0.0001);
@@ -298,7 +298,6 @@ export function airship({ kind }) {
       }
       show('white', going ? stage(down, 1.9, 2.3) : 0); p.white.rotation.set(0.35 * sin(t * 4) * stage(down, 2.2, 2.6), 0, 0);
       p.bow.rotation.set(0.05 * sin(t * 2) + 1.3 * stage(down, 1.4, 1.7), 0, 0);
-      rig.paint.emissive.setScalar(e.flash * 0.22);
     },
     tick(dt, e) { mind.tick(dt, e.parts ?? []); },
   };

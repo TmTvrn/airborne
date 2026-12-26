@@ -131,12 +131,12 @@ export function kite({ kind }) {
         p['horn' + s].rotation.set(s * 0.15 * sin(t * 3), 0, 0.1 * sin(t * 2.6 + s) - 0.35 * w);
         p['whisker' + s].rotation.set(0.2 * sin(t * 4 + s), s * 0.25 * sin(t * 3), 0.35 * sin(t * 5 + s));
       }
-      tone('head', 0.22 * w, 0, e.flash * 0.35);
+      tone('head', 0.22 * w);
 
       let scaleOf = 1;
       prev.copy(p.head.position).add(at.set(0.55, 0.15, 0));
       for (let i = 0; i < LENGTH; i++) {
-        const part = parts[i], n = '_' + i, j = (k) => p[k + n], m = part ? mind.of(part) : { age: -1, open: 0, hit: 0 }, dead = !!part?.dead || going;
+        const part = parts[i], n = '_' + i, j = (k) => p[k + n], m = part ? mind.of(part) : { age: -1, open: 0, hit: 0, snap: 0 }, dead = !!part?.dead || going;
         const wave = 0.5 * sin(t * 2.2 - i * 0.8), age = part?.dead ? m.age : going ? 9 : -1;
         if (part?.p) inside(root, part.p, here); else here.set(3.2 + 2.7 * i, 0.6 * sin(t * 1.6 - i * 0.9), 1.6 * sin(t * 1.1 - i * 0.7));
         if (dead) { // cut loose: tumbles up, unfolds, swings away on the wind like a paper bag
@@ -166,11 +166,10 @@ export function kite({ kind }) {
           at.copy(prevDir).multiplyScalar(-side.dot(prevDir)).add(side).normalize();
           j('knot').position.copy(here).addScaledVector(at, 1.36 * scaleOf); j('knot').quaternion.setFromUnitVectors(FRONT, at); j('knot').scale.setScalar(1.25 * scaleOf);
         }
-        j('core').scale.setScalar(0.55 + 0.5 * hot); tone('core' + n, hot * (0.9 + 0.7 * sin(t * 13) ** 2) - 0.22 * (1 - hot), 0, m.hit * 0.8); tone('bow' + n, hot * (0.55 + 0.55 * sin(t * 13) ** 2), 0, m.hit * 0.8); tone('piece' + n, hot * 0.16, dead ? 0.3 : 0, m.hit * 0.5); for (const s of sides) tone('wing' + s + n, hot * 0.1, dead ? 0.3 : 0, m.hit * 0.4);
+        j('core').scale.setScalar(0.55 + 0.5 * hot); tone('core' + n, hot * (0.9 + 0.7 * sin(t * 13) ** 2) - 0.22 * (1 - hot), 0, m.snap); tone('bow' + n, hot * (0.55 + 0.55 * sin(t * 13) ** 2), 0, m.snap); tone('piece' + n, hot * 0.16, dead ? 0.3 : 0, m.snap * 0.7); for (const s of sides) tone('wing' + s + n, hot * 0.1, dead ? 0.3 : 0, m.snap * 0.5);
       }
       p.tail.position.copy(prev); p.tail.quaternion.copy(ease[max(0, lastOf(parts))].q); p.tail.rotateY(0.3 * sin(t * 2.6)); p.tail.rotateZ(0.3 * sin(t * 3.3));
       if (going) { p.tail.position.copy(p.head.position); p.tail.position.x += 0.5; }
-      rig.paint.emissive.setScalar(0);
     },
     tick(dt, e) { mind.tick(dt, e.parts ?? []); },
   };

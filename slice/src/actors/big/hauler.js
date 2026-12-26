@@ -141,7 +141,6 @@ export function hauler() {
       p.sling.rotation.z = -p.body.rotation.z;
       p.sling.rotation.x = -.83*p.body.rotation.x;
       target = .19*sin(t*3.2)+.1*cos(a)-.24*hit;
-      paint.emissive.setRGB(hit*.89,hit*.72,hit*.57);
     },
     tick(dt) {
       p.sling.rotation.z = slack*swing(dt,target)-p.body.rotation.z;

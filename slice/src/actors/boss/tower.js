@@ -151,7 +151,7 @@ export function tower({ kind }) {
   const storeys = (e) => (e.parts ?? []).filter((x) => !/bomb/i.test(String(x.id)));
 
   function heavyPose(i, e, t, y, lean, lowest, gone, down) {
-    const c = crew[i], k = i % 2 ? -1 : 1, part = storeys(e)[i], m = part ? mind.of(part) : { age: -1, open: 0, hit: 0 };
+    const c = crew[i], k = i % 2 ? -1 : 1, part = storeys(e)[i], m = part ? mind.of(part) : { age: -1, open: 0, hit: 0, snap: 0 };
     const w = e.s === 'tell' ? max(0, e.wind) : 0;
     if (gone) { // rolls off to the side like a barrel, sits up, runs
       const u = m.age, out = 1 - (1 - clamp(u / 0.9)) ** 2;
@@ -187,9 +187,9 @@ export function tower({ kind }) {
       foot.rotation.set(0, s * 0.35 * raised, -1.45 * raised + 0.12 * raised * sin(t * 25)); foot.scale.setScalar(1 + 0.45 * raised);
       const hx = x * 0.95, hy = HIP + 0.35 - 0.5 * squash - lift - 0.3, dx = hx - fx;
       leg.position.set(fx, 0.3 + lift, foot.position.z); leg.rotation.set(-s * 0.7 * raised, 0, -atan2(dx, max(0.2, hy))); leg.scale.set(1, max(0.3, hypot(dx, hy)), 1);
-      if (x < 0) { tone('sole' + id + '_' + i, raised * (0.8 + 0.7 * sin(t * 13) ** 2)); tone('foot' + id + '_' + i, raised * 0.22, 0, raised ? m.hit : 0); }
+      if (x < 0) { tone('sole' + id + '_' + i, raised * (0.8 + 0.7 * sin(t * 13) ** 2)); tone('foot' + id + '_' + i, raised * 0.22, 0, raised ? m.snap : 0); }
     }
-    for (const j of ['body', 'neck']) tone(j + '_' + i, 0, gone ? 0.35 : 0, m.hit * 0.4);
+    for (const j of ['body', 'neck']) tone(j + '_' + i, 0, gone ? 0.35 : 0, m.snap * 0.6);
   }
   const sideOf = (e) => e.foot ?? (floor(((e.id ?? 0) + (e.steps ?? 0))) % 2 ? 1 : -1);
 
@@ -215,7 +215,7 @@ export function tower({ kind }) {
         y += TALL; n++; shift(TALL, n);
       }
       const alone = first < 0, base = (high[4]?.y ?? y) * (1 - stage(down, 0.3, 0.75)), flat = going ? stage(down, 0.35, 0.6) : 0;
-      const last = list[4] ? mind.of(list[4]) : { open: 0, hit: 0 };
+      const last = list[4] ? mind.of(list[4]) : { open: 0, hit: 0, snap: 0 };
       p.flock.position.set(lean.x, FLOOR + base, lean.z); p.flock.rotation.set(lean.roll, 0, lean.pitch);
       p.flock.scale.set(1, 1 - 0.0 * flat, 1);
       for (let i = 0; i < 3; i++) {
@@ -234,7 +234,7 @@ export function tower({ kind }) {
         }
         p[g + 'head'].rotation.set(0.15 * sin(t * 2 + i), 0.4 * sin(t * 1.1 + i * 2), cover ? 0.35 : -0.25 + 0.3 * joy);
         p[g + 'mouth'].scale.y = cover ? 0.4 : 1.3 + 1.2 * w + joy;
-        tone(g, 0, 0, last.hit * 0.4); tone(g + 'head', 0, 0, last.hit * 0.4);
+        tone(g, 0, 0, last.snap * 0.6); tone(g + 'head', 0, 0, last.snap * 0.6);
       }
       p.board.scale.setScalar(going ? max(0.0001, 1 - stage(down, 0.5, 0.7)) : 1);
       // The bomb: swells with the last phase and with every threat, shrinks again, embarrassed.
@@ -252,12 +252,11 @@ export function tower({ kind }) {
       p.hot.scale.setScalar(w || (going && down < 2.1) ? 1 + 0.06 * sin(t * 25) + 0.08 * w : 0.0001);
       p.thorns.scale.setScalar(going ? 1 - 0.28 * stage(down, 2.1, 2.3) : 1);
       p.upthorns.scale.copy(p.thorns.scale);
-      tone('pod', w * 0.3 * (alone ? 1.4 : 0.6) + (going && down < 2.1 ? 0.35 * sin(down * 14) ** 2 : 0), 0, max(e.flash * 0.25, 0)); tone('cap', w * 0.3, 0, e.flash * 0.25);
+      tone('pod', w * 0.3 * (alone ? 1.4 : 0.6) + (going && down < 2.1 ? 0.35 * sin(down * 14) ** 2 : 0)); tone('cap', w * 0.3);
       p.lid.rotation.z = -2.1 * pop + 0.25 * sin(max(0, down - 2.4) * 16) * max(0, 1 - (down - 2.4) * 2) * pop;
       p.flowers.scale.setScalar(max(0.0001, pop * (1 + 0.25 * sin(max(0, down - 2.3) * 14) * max(0, 1 - (down - 2.3) * 1.6)))); p.flowers.rotation.set(0.08 * sin(t * 3), 0, 0.08 * sin(t * 2.3));
       play(p, 'chief', t, going ? (down < 2.2 ? 'duck' : 'sulk') : w ? 'point' : e.flash > 0.3 ? 'panic' : alone ? 'panic' : 'cheer', 0, 1.35);
       p.match.rotation.z = 0.2 * sin(t * 5); tone('match', 0.8 + 0.5 * sin(t * 31));
-      rig.paint.emissive.setScalar(0);
     },
     tick(dt, e) {
       const list = storeys(e);

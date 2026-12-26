@@ -2,6 +2,7 @@
 // each in the color of the one behind it, with two fists and a nose pressed against the wool.
 import * as T from 'three';
 import { V, UP, clamp, cos, exp, sin } from '../core/math.js';
+import { throwCoarse } from '../skin/shadow.js';
 import { about } from '../actors/about.js';
 import { HIDE, PLAIN } from './cloth.js';
 
@@ -26,7 +27,7 @@ export function makeBelly(parent, { joint }, cloth) {
   const mesh = new T.InstancedMesh(model.group.children[0].geometry, cloth, spots.length);
   mesh.name = 'Belly';
   mesh.frustumCulled = false;
-  mesh.castShadow = mesh.receiveShadow = true;
+  mesh.receiveShadow = true; throwCoarse(mesh);
   parent.add(mesh);
   const stamp = new T.Object3D(), tint = new T.Color(), size = spots.map(() => 0), who = spots.map(() => null), out = V();
   const twist = new T.Quaternion();

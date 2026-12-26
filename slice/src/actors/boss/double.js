@@ -223,10 +223,10 @@ export function double({ kind }) {
         const lump = w ? max(0, 1 - abs(w * (RINGS + 1) - i) * 0.6) : suck ? max(0, sin(t * 14 + i * 0.9)) * 0.6 : 0;
         n.scale.setScalar(1); n.scale.y = n.scale.z = (1 + 0.16 * lump) / (i ? 1 : 1); if (i) { const before = p['ring' + (i - 1)].scale.y; n.scale.y /= before; n.scale.z /= before; }
         n.position.x = i ? -LINK * (1 + 0.1 * kick - 0.13 * w) * (0.45 + 0.55 * rings) : -0.2;
-        tone('ring' + i, 0.3 * lump + 0.5 * full * max(0, sin(t * 16 + i * 0.9)), 0, hit * 0.2);
+        tone('ring' + i, 0.3 * lump + 0.5 * full * max(0, sin(t * 16 + i * 0.9)));
       }
       p.bell.scale.setScalar(1 + 0.22 * w + 0.05 * w * sin(t * 45) + (0.15 + 0.1 * full) * suck * sin(t * 30) + 0.35 * full - 0.3 * hic);
-      show('charge', w ? 0.35 + 0.95 * w : 0); tone('charge', 0.5 + 0.8 * w + 0.35 * sin(t * 25)); tone('bell', 0.4 * w, 0, hit * 0.2);
+      show('charge', w ? 0.35 + 0.95 * w : 0); tone('charge', 0.5 + 0.8 * w + 0.35 * sin(t * 25)); tone('bell', 0.4 * w);
 
       // Inside.
       const speed = naked && !going ? 6.5 + 7 * full : 3, seen = now >= 2 || going;
@@ -251,13 +251,11 @@ export function double({ kind }) {
         inside(root, part.p, at); port.position.copy(at.applyMatrix4(local)); port.scale.setScalar(nose ? 0.0001 : part.r / root.scale.x / 0.92);
         const open = part.dead ? 0 : m.open;
         p['shutter' + i].rotation.z = -2.2 * open; show('shutter' + i, part.dead ? 0 : 1); show('nailed' + i, part.dead ? 1 : 0);
-        show('lamp' + i, part.dead ? 0 : 0.35 + 0.75 * open + 0.08 * open * sin(t * 16)); tone('lamp' + i, open * (0.9 + 0.7 * sin(t * 12) ** 2), 0, m.hit); tone('port' + i, open * 0.3, part.dead ? 0.8 : 0, m.hit * 0.4);
+        show('lamp' + i, part.dead ? 0 : 0.35 + 0.75 * open + 0.08 * open * sin(t * 16)); tone('lamp' + i, open * (0.9 + 0.7 * sin(t * 12) ** 2), 0, m.snap); tone('port' + i, open * 0.3, part.dead ? 0.8 : 0, m.snap * 0.6);
       }
       // What they were guarding all along.
       const serve = going ? stage(down, 2.0, 2.45) : 0; show('cake', serve * 1.15);
       p.cake.position.set(-1.2, FLOOR + 2.2 + 1.9 * serve + 0.12 * sin(t * 3), -0.3); p.cake.rotation.y = t * 0.7; tone('flame', 1.1 + 0.4 * sin(t * 23));
-      for (const name of ['mask', 'coat', 'hide', 'frame', 'skull']) tone(name, 0, 0, hit * 0.3);
-      rig.paint.emissive.setScalar(0);
     },
     tick(dt, e) {
       mind.tick(dt, e.parts ?? []);

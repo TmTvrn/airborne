@@ -146,7 +146,6 @@ export function netter({ kind }) {
       p.net.rotation.set(t*.8,0,.4*w);
       p.knots.scale.setScalar(1+.12*sin(t*26)*w);
       hats();
-      paint.emissive.setRGB(hit*.7,hit*.8,hit*.7);
     },
     tick(dt) {
       p.body.rotation.x += .4*sway(dt,bank);

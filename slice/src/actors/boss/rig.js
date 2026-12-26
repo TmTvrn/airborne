@@ -1,4 +1,4 @@
-// What the four bosses share: one skinned draw whose joints can each glow, go sooty or flash,
+// What the four bosses share: one skinned draw whose joints can each glow, go sooty or light up when they are struck,
 // and the small memory of which part was open, hit or lost a moment ago.
 //
 // What the bodies read from a foe: p, yaw, v, phase 1..3, s 'tell' with wind 0..1, timer < 0 right after a blow, flash, and
@@ -18,9 +18,9 @@ import { puppet } from '../big/loom.js';
 
 const amber = new T.Color(AMBER).toArray(), UP = new T.Vector3(0, 1, 0);
 
-/** The puppet of loom.js plus tone(joint, glow, soot, white): light and dirt for one joint instead of the whole sheet. */
+/** The puppet of loom.js plus tone(joint, glow, soot, struck): light and dirt for one joint instead of the whole sheet. */
 export function bossRig(kind, build) {
-  const rig = puppet(kind, build), names = Object.keys(rig.parts), index = new Map(names.map((n, i) => [n, i]));
+  const rig = puppet(kind, build, 'vTone.g'), names = Object.keys(rig.parts), index = new Map(names.map((n, i) => [n, i]));
   // Joints may share a name on purpose (the crew), so rows are found through the skeleton, not by counting names.
   const bones = rig.root.getObjectByProperty('isSkinnedMesh', true).skeleton.bones;
   bones.forEach((b, i) => { if (rig.parts[b.name] === b) index.set(b.name, i); });
@@ -37,13 +37,12 @@ export function bossRig(kind, build) {
       .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.05,.035,.06) + .22 * vec3(dot(diffuseColor.rgb, vec3(.33))), vTone.a);')
       // After the tone curve, which would bleach a bright amber into cream just when it has to be amber.
       .replace('#include <tonemapping_fragment>', `#include <tonemapping_fragment>
-        float glow = max(vTone.r, max(vTone.g, vTone.b));
-        if (glow > .001) { float form = dot(gl_FragColor.rgb, vec3(.33)); gl_FragColor.rgb = mix(gl_FragColor.rgb, vTone.rgb / glow * (.62 + .6 * form), clamp(glow, 0., 1.) * .88); }`);
+        float glow = vTone.r;
+        if (glow > .001) { float form = dot(gl_FragColor.rgb, vec3(.33)); gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(${amber.map((x) => x.toFixed(4))}) * (.62 + .6 * form), clamp(glow, 0., 1.) * .88); }`);
   };
-  function tone(name, glow = 0, soot = 0, white = 0) {
+  function tone(name, glow = 0, soot = 0, struck = 0) {
     const i = index.get(name) * 4;
-    for (let k = 0; k < 3; k++) data[i + k] = amber[k] * glow + white;
-    data[i + 3] = soot;
+    data[i] = glow; data[i + 1] = struck; data[i + 3] = soot;
     sheet.needsUpdate = true;
   }
   const dispose = rig.dispose;
@@ -57,7 +56,7 @@ export function memory() {
   return {
     of(part) {
       let m = seen.get(part.id);
-      if (!m) seen.set(part.id, m = { age: part.dead ? 9 : -1, open: part.open ?? 0, hp: part.hp, hit: 0 });
+      if (!m) seen.set(part.id, m = { age: part.dead ? 9 : -1, open: part.open ?? 0, hp: part.hp, hit: 0, snap: 0, calm: 1 });
       if (part.dead && m.age < 0) m.age = 0;
       if (!part.dead) m.age = -1;
       return m;
@@ -66,7 +65,9 @@ export function memory() {
       for (const part of parts) {
         const m = this.of(part);
         if (m.age >= 0) m.age += dt;
-        if (part.hp < m.hp) m.hit = 1;
+        m.snap = Math.max(0, m.snap - dt * 15); m.calm += dt;
+        // Acid lands all the time. The joints flinch with every drop, the light comes at most three times a second.
+        if (part.hp < m.hp) { m.hit = 1; if (m.calm > 0.33) { m.snap = 1; m.calm = 0; } }
         m.hp = part.hp;
         m.hit = Math.max(0, m.hit - dt * 5);
         m.open += ((part.open ?? 0) - m.open) * clamp(dt * 11);

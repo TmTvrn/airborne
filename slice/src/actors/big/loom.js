@@ -8,6 +8,7 @@ export const sides = [-1, 1], tau = 2 * Math.PI;
 const { sin, cos, abs, pow } = Math;
 const V = (a) => new T.Vector3(...a);
 const axisZ = new T.Vector3(0,0,1);
+import { struckLight } from '../struck.js';
 import { cloth, sky, WOOL, LEAF, BARK, GLASS } from './patina.js';
 export { WOOL, LEAF, BARK, GLASS, WING, CORD, HIDE, FELT } from './patina.js';
 function random(seed) {
@@ -118,9 +119,10 @@ export function prepare(kind,build) {
   return library.get(kind);
 }
 
-export function puppet(kind, build) {
+/** `struckJoint`: a shader expression for how hard a single joint has just been struck. */
+export function puppet(kind, build, struckJoint) {
   const { rig, g, skins } = prepare(kind,build), root = new T.Group(), parts = {}, list = [];
-  const paint = fabric.clone(), body = new T.SkinnedMesh(g,paint);
+  const paint = fabric.clone(), body = new T.SkinnedMesh(g,paint); paint.userData = {};
   // Scatter some of the dyed light through the thin pulp. Keep the
   // eyes black and give warning tips a readable core in shadow.
   const flying = KIND[kind]?.fly || KIND[kind]?.boss || kind==='piper'; // seen from far away, all of them
@@ -136,9 +138,10 @@ export function puppet(kind, build) {
       outgoingLight += sqrt(diffuseColor.rgb) * roughnessFactor * fuzz*fuzz * .16;
       #include <opaque_fragment>
     `);
+    struckLight(shader, paint, struckJoint);
     distanceLight(shader, flying ? { rim: 1.15, from: 30 } : { glow: .7, rim: .7 });
   };
-  body.castShadow = body.receiveShadow = true;
+  body.receiveShadow = true;
   wear(body, skins, KIND[kind]?.boss);
   body.frustumCulled = false;
   for (const { name, parent, x, y, z } of rig) {

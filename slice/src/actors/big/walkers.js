@@ -149,7 +149,7 @@ export function walker({kind}) {
       p.neck.rotation.z += daze*.2*cos(t*8)+fist*.16*sin(t*29);
       p.neck.rotation.y += fist*.5*sin(t*24);
       p.neck.scale.y = 1-.07*hit;
-      paint.emissive.setRGB(hit*.88+stomp*.3,hit*.64+stomp*.13,hit*.32);
+      paint.emissive.setRGB(stomp*.3,stomp*.13,0);
       if (!pack) {
         p.rider.scale.setScalar(e.crew ? 1.23 : .0001);
         for (const s of sides) p['cape'+s].rotation.z = .24*sin(t*6+s*.4)+.57*w-.39*recoil+.32*flinch;

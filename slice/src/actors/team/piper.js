@@ -167,7 +167,6 @@ export function piper({ kind }) {
         }
       }
       tails = .1+.35*pulse+.3*panic*sin(t*18)+(walk ? .2*sin(cycle*tau*2) : 0)+.4*hit;
-      paint.emissive.setRGB(hit*.7,hit*.75,hit*.85);
     },
     tick(dt) { sides.forEach((s,i)=>{ p['tail'+s].rotation.z = swing[i](dt,tails*(1+.2*i)); }); },
   };

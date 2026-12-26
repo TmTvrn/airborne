@@ -127,7 +127,6 @@ export function ram() {
       p.shot.scale.setScalar(e.s==='tell' ? .4+.78*w+.08*sin(30*t):.0001);
       p.shot.rotation.x=t*3;
       drag=.52*kick+.34*land+.12*sin(6*t)-.29*w;
-      paint.emissive.setRGB(hit*.88,hit*.64,hit*.32);
       for(const s of sides){
         const blink=max(0,cos(1.86*t+.052*s))**96;
         p['iris'+s].scale.y=max(.06,1-.95*blink-.58*w-.6*hit+.27*fold);

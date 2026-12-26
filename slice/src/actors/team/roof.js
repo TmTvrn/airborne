@@ -127,7 +127,6 @@ export function roof({ kind }) {
           else stand(p,n,s,x,FLOOR+SOLE-y+.2*up,knock,.5*up);
         }
       });
-      paint.emissive.setRGB(hit*.8,hit*.7,hit*.45);
     },
     tick(dt,e) {
       p.stalk.rotation.z = wag(dt,tail);

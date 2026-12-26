@@ -2,6 +2,7 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { V, UP, makeRandom } from '../core/math.js';
+import { addShadow, throwCoarse } from '../skin/shadow.js';
 import { felt } from './felt.js';
 import { LEAF, HIDE, PLAIN } from './cloth.js';
 
@@ -10,6 +11,7 @@ export const suede = '#cf9263',
   clay = '#ae562d',
   umber = '#633829',
   bone = '#efd2a3';
+const FOLD = 0.3; // how much of the coat one point of its shadow stands for
 export function workshop(cloth) {
   const rnd = makeRandom(27);
   function joint(parent, x = 0, y = 0, z = 0) {
@@ -48,9 +50,9 @@ export function workshop(cloth) {
     }
     function finish() {
       if (pieces.length) {
-        const m = new T.Mesh(mergeGeometries(pieces), cloth);
+        const m = new T.Mesh(addShadow(mergeGeometries(pieces), FOLD), cloth);
         m.receiveShadow = true;
-        m.castShadow = true;
+        throwCoarse(m);
         group.add(m);
       }
       return group;

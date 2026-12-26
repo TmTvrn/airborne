@@ -7,6 +7,7 @@ import { makeActor, ACTORS } from './index.js';
 import { grown } from './distance.js';
 import { follow, remember } from './farewell.js';
 import { about } from './about.js';
+import { makeStruck } from './struck.js';
 import { makeAntics } from './antics.js';
 
 const HOMEWARD = 12, HEAVY = 4, SPARE = 10; // on their way home at once · big ones among them · kept per kind
@@ -22,6 +23,7 @@ export function makeTroupe({ scene, renderer }) {
     body.kind = kind;
     body.worn = !!foe;
     body.full ??= body.root.scale.x;
+    body.struck ??= makeStruck(body.root);
     body.root.scale.setScalar(body.full);
     body.root.rotation.set(0, 0, 0);
     scene.add(body.root);
@@ -29,7 +31,7 @@ export function makeTroupe({ scene, renderer }) {
   }
   function give(body) {
     scene.remove(body.root);
-    dye(body, 0);
+    dye(body, 0); body.struck.rest();
     const rack = wardrobe.get(body.kind) ?? [];
     wardrobe.set(body.kind, rack);
     // Stand-ins grow parts as they need them and bosses remember every scar, so both are worn once.
@@ -48,7 +50,8 @@ export function makeTroupe({ scene, renderer }) {
   }
   const tint = new T.Color();
 
-  function sendHome(body, foe, by) {
+  function sendHome(body, foe, by, from) {
+    body.struck.hit(foe, from);
     const heavy = about(foe.kind).size > 2.2;
     if (home.length >= HOMEWARD) give(home.shift().body);
     if (heavy && home.filter((f) => f.heavy).length >= HEAVY) {
@@ -87,6 +90,7 @@ export function makeTroupe({ scene, renderer }) {
       b.pose(e, time);
       b.tick(dt, e);
       antics.play(e, b, time);
+      b.struck.watch(e, w.nose.tip); b.struck.apply(dt);
       enter(b.root, e);
     }
     for (const [id, b] of bodies) {
@@ -97,7 +101,7 @@ export function makeTroupe({ scene, renderer }) {
       // A glider that crashed into the nose, or anybody that close, would only be in the way.
       if (bye?.type === 'strip') leaves.push({ body: b, from: bye.foe.p.clone(), foe: { ...bye.foe, roof: 0.4, leafOnly: true, flash: 0 }, age: 0 });
       else if (bye?.foe.boss) fell(b, bye.foe);
-      else if (bye && bye.by !== 'crash' && bye.foe.p.x > 6) sendHome(b, bye.foe, bye.by);
+      else if (bye && bye.by !== 'crash' && bye.foe.p.x > 6) sendHome(b, bye.foe, bye.by, w.nose.tip);
       else give(b);
     }
     parting.clear();
@@ -108,7 +112,7 @@ export function makeTroupe({ scene, renderer }) {
       if (!follow(f, dt, f.body.root, f.body.full)) { give(f.body); home.splice(i, 1); continue; }
       if (f.soot) dye(f.body, 0.9 - 0.3 * clamp(f.age - 1), SOOT); else dye(f.body, clamp(f.age * 6) * 0.86);
       f.body.pose(f.ghost, time);
-      f.body.tick(dt, f.ghost);
+      f.body.tick(dt, f.ghost); f.body.struck.apply(dt);
     }
   }
   // A boss does not run home. It takes three seconds to fall apart, and `down` tells its body how far along it is.

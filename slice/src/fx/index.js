@@ -55,6 +55,16 @@ export function makeFx({ scene }) {
       if (i%3 === 0) b.color = '#996680';
     }
   }
+  // A blow beats dust out of the felt and tears off a few leaves. Acid drops land all the time, so it is rationed.
+  const dusted = new WeakMap();
+  function beaten(foe, t) {
+    if (!foe?.p || t-(dusted.get(foe) ?? -1) < .16) return;
+    dusted.set(foe,t);
+    const { size, color } = about(foe.kind), wide = Math.min(size,3), from = active;
+    pop(foe.p,'#ead9cf',2+Math.round(wide),3.5,.2+.07*wide,false,wide*.3);
+    for (let i = from; i < active; i++) { bits[i].v.x -= 4; bits[i].life *= .7; } // towards you, where it can be seen
+    pop(foe.p,color,1+Math.round(wide*1.4),8,.2+.07*wide,false,wide*.4);
+  }
   function on(e, w) {
     wind.on(e);
     blast.on(e, w);
@@ -67,7 +77,7 @@ export function makeFx({ scene }) {
       case 'land':
         if (e.foe.kind === 'ram') thud(p, 2.15, 32, 10);
         break;
-      case 'hit': pop(p, YOU, 3, 6, .22, true); break;
+      case 'hit': pop(p, YOU, 3, 6, .22, true); beaten(e.foe, w.t); break;
       case 'lob': pop(p, YOU, 6, 5, .25, true); break;
       case 'drip': pop(p, YOU, 2, 4, .16, true); break;
       case 'splash':

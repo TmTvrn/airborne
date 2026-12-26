@@ -187,7 +187,6 @@ export function digger({ kind }) {
       lag = -.22+1.35*w+.09*sin(t*4);
       p.tool.rotation.set(.12,0,-lag);
       p.load.scale.setScalar(w ? .55+.75*w+.05*sin(t*34) : .0001);
-      paint.emissive.setRGB(hit*.75,hit*.7,hit*.8);
     },
     tick(dt) { p.tool.rotation.z = -sag(dt,lag); },
   };

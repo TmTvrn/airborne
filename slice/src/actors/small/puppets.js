@@ -1,15 +1,17 @@
 import { KIND } from '../../core/config.js';
 import { PI, sin, cos, makeRandom } from '../../core/math.js';
+import { addShadow } from '../../skin/shadow.js';
 import { workshop, GLASS, LEAF, SAIL } from './workshop.js';
 
 const bark='#80502c', thread='#e7b17d', pod='#edbe75', ink='#1b1220';
-const sides=[-1,1];
+const sides=[-1,1], FOLD=.26; // how much of a puppet one point of its shadow stands for
 const molds = new Map();
 
 export function mold(kind) {
   if (!molds.has(kind)) {
     const joints = new Map();
-    const near=cut(kind,false,joints), far=cut(kind,true,joints);
+    const near=cut(kind,false,joints), far=addShadow(cut(kind,true,joints),FOLD);
+    addShadow(near,FOLD);
     molds.set(kind,{near,far,joints});
   }
   return molds.get(kind);
