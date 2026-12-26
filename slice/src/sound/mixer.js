@@ -8,7 +8,7 @@ import { BANK, RATE, bake, baking } from './bank.js';
 export const ROOM = { warn: 2, ui: 3, voice: 2, crowd: 1, blow: 2, small: 2, step: 1, tune: 2 };
 const YIELD = 0.09; // whoever has said the first part of it may be cut off by the next one of its sort
 // The first settings of the faders, before the wishes of the player. One warning is louder than everything else together.
-export const DESK = { master: 1.5, music: 1.15, effects: 1, fx: 0.52, warn: 1.15, ui: 0.8 };
+export const DESK = { master: 1.95, music: 1.15, effects: 1, fx: 0.52, warn: 1.15, ui: 0.8 };
 export function makeMixer() {
   const rnd = makeRandom(182), baked = new Map(), buffers = new Map(), active = new Set(), loops = new Map(), last = new Map(), taken = new Map();
   const wish = { master: 0.8, music: 0.7, effects: 0.8 }, duck = { until: 0, music: 1, fx: 1, on: false };
