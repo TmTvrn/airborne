@@ -13,7 +13,7 @@ const Y = 0.62, HOT = '#ffdc86', FURY = '#ff9a88', INK = '#1c0a26';
 /** From here on it is too late for anything slow, and the ring turns red. */
 export const LATE = 0.75;
 
-/** Where a foe hurts from, and how: [{ p, r, fill, line, still }]. Bosses strike with a part of a large body, so that part gets the clock.
+/** Where a foe hurts from, and how: [{ p, r, fill, line, still, flag }]. Bosses strike with a part of a large body, so that part gets the clock.
     Empty for a dragon of seven that lines up as a whole: it has a road, see flight.js. */
 export function sources(e) {
   const part = (test) => e.parts?.find((x) => !x.dead && test(x))?.p ?? e.p, size = about(e.kind).size;
@@ -25,7 +25,9 @@ export function sources(e) {
     case 'hauler': return [{ p: e.p, r: 4, fill: true, still: true }];
     case 'brute': if (e.stop <= 13) return [{ p: e.p, r: 5.2, fill: true }];
   }
-  return [{ p: e.p, r: about(e.kind).small ? 2.2 : size * 1.55 }];
+  // Right in front of you the nose itself hides the small ones, so they get a wider ring and a pennant that looks over it.
+  if (about(e.kind).small || e.kind === 'digger') return [e.d < 17 ? { p: e.p, r: 3.1, flag: true } : { p: e.p, r: 2.2 }];
+  return [{ p: e.p, r: size * 1.55 }];
 }
 
 export function makeOmens(vertex, color) {
@@ -55,12 +57,22 @@ export function makeOmens(vertex, color) {
       vertex(dx * (d + size * 1.6) - dz * s * size, Y, dz * (d + size * 1.6) + dx * s * size, alpha); vertex(dx * (d + size * 0.6), Y, dz * (d + size * 0.6), alpha);
     }
   }
-  function clock(e, { p, r, fill, line, still }, t) {
+  /** A pennant over somebody's head, point down. It fills from the point up and hops when it is late. */
+  function pennant({ x, y, z }, u, late, t) {
+    const foot = y + 3.1 + (late ? 0.35 * Math.abs(sin(t * 17)) : 0), tall = 1.9, wide = 0.95;
+    const wedge = (from, to, grow, alpha) => {
+      const h = (v) => foot + v * tall, q = (v) => v * wide + grow;
+      vertex(x, h(from) - grow, z - q(from), alpha); vertex(x, h(from) - grow, z + q(from), alpha); vertex(x, h(to) + grow, z + q(to), alpha); vertex(x, h(to) + grow, z - q(to), alpha);
+    };
+    color.set(INK); wedge(0, 1, 0.16, 0.75); color.set(late ? RED : AMBER); wedge(0, u, 0, 1);
+  }
+  function clock(e, { p, r, fill, line, still, flag }, t) {
     const u = min(1, e.wind), late = u > LATE, { x, z } = p, d = hypot(x, z) || 1, dx = x / d, dz = z / d, w = weight(x, z);
     const beat = late ? 0.75 + 0.25 * sin(t * 34) : 1;
     color.set(INK); ring(x, z, r + 0.14 * w, 0.72 * w, 1, 0.42); // a dark bed, or the ring would drown in the lamplight
     color.set(late ? RED : AMBER); ring(x, z, r, 0.42 * w, u, beat);
     if (fill) { color.set(late ? RED : AMBER); disc(x, z, r * u, 0.42 * beat); }
+    if (flag) pennant(p, u, late, t);
     if (still) return;
     if (line) { // a longshot leaves no time to look where it comes from
       const h = 0.1 + 0.16 * u; color.set(late ? RED : AMBER);
