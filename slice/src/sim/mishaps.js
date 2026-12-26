@@ -73,7 +73,7 @@ export function makeMishaps(g) {
   /** On somebody's back. It ends with a jump, or with the back. */
   function ride(e) {
     const o = e.ride; e.a = clamp(o.a + e.seat * 1.1 / o.d, -HALF, HALF); e.d = o.d; e.y = o.y + 4.6;
-    if (!o.dead && o.d > 16 && !(o.sunk > 0)) return; e.ride = null; e.s = 'fall'; e.vy = o.dead ? 9 : 5; if (o.dead) e.daze = 1.2;
+    if (!o.dead && o.d > 16 && !(o.sunk > 0)) return; e.ride = null; e.s = 'fall'; e.vy = o.dead ? 6 : 4; if (o.dead) e.daze = 1.2;
   }
 
   /** Wind under every leaf at once. Nobody asked for that, least of all the ones below. */

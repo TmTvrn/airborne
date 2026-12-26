@@ -5,6 +5,8 @@ import { LATE } from './blows.js';
 import { V, atan2, clamp, exp, hypot, max, min } from '../core/math.js';
 
 const ground = new T.Plane(V(0, 1, 0), 0), wall = new T.Plane(V(1, 0, 0), -38);
+const PARRY = 12; // whatever is this close when a full ball leaves the nose is blown away with it
+const DRAG = 0.28; // seconds a diving glider stands the vacuum
 const BROAD = 1.8; // a ball takes along what it passes in the air, a full one more than a small one
 const BURP = 23; // how far a burp reaches
 export const OVER_TIME = 0.8, SLIP_TIME = 1.7; // held past full: seconds until the ball is as big as it gets · until it slips out of the nose after that
@@ -39,10 +41,16 @@ export function makeNose(g) {
   function release() {
     const c = n.charge, over = min(1, n.over); n.charge = 0; n.over = 0; if (c < 0.12) return;
     const T0 = 0.42 + n.tip.distanceTo(n.land) / 38, v = n.land.clone().sub(n.tip).divideScalar(T0); v.y += 15 * T0; if (n.locked) v.addScaledVector(V(n.locked.v.x, 0, n.locked.v.z), 0.9);
+    if (c >= 1) parry();
     const riders = c >= 1 ? g.unload() : null;
     if (w.plug > 0 && c >= 1) { w.plug = 0; w.stats.sneezed++; tell('unplug', { p: n.tip.clone(), blown: true }); }
     w.shots.push({ p: n.tip.clone(), v, g: 30, r: (riders ? 2.8 : 0.75 + c * 0.95) * (1 + 0.3 * over), big: c, over, riders, t: 0, until: T0, home: n.locked?.boss && (riders || n.borrowed) ? n.locked : null, borrowed: c >= 1 && n.borrowed ? 1 : 0 }); if (c >= 1) n.borrowed = 0; n.fired = 0; n.last = c; n.kick = 0.5 + c; w.shake = max(w.shake, c * 0.4);
     tell('lob', { p: n.tip.clone(), big: c, over, riders }); if (riders) tell('return', { p: n.tip.clone(), n: riders.length, burst: false });
+  }
+  /** A full ball leaves with a bang. Stones, nets and bombs that are nearly here do not like that. */
+  function parry() {
+    const near = w.throws.filter((x) => !x.dead && !x.back && !x.goop && x.p.distanceTo(n.tip) < PARRY); if (!near.length) return;
+    for (const x of near) { x.hp = 1; g.swat(x); } tell('parry', { p: n.tip.clone(), n: near.length });
   }
   /** Keep holding and it grows, trembles, and in the end has its own idea. nose.over 0..1 growing, 1..2 trembling. */
   function hold(dt) {
@@ -94,6 +102,7 @@ export function makeNose(g) {
       if (!on) { if (e.pull) letGo(e); continue; }
       if (e.pull) continue;
       q.copy(e.p).sub(n.tip); const far = q.length(), along = q.normalize().dot(n.aim);
+      if (e.s === 'dive' && e.kind === 'glider') { if (far < 26 && along > 0.75 && (e.drag = (e.drag ?? 0) + dt) > DRAG) { tell('tumble', { foe: e, p: e.p.clone() }); g.kill(e, 'vacuum'); } continue; } // wings are made of paper
       if (e.roof > 0) { if (far < 26 && along > least) { least = along; leaf = e; } continue; }
       if (!g.edible(e) || e.s === 'under' || e.safe > 0 || (far >= 8 && !(far < PULL && along > 0.72))) continue;
       if (e.ward) { e.ward = 0; e.safe = 0.35; tell('ward', { foe: e, on: false }); continue; }

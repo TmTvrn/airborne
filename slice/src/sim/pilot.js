@@ -48,7 +48,7 @@ export function makePilot({ skill = 'ace', seed = 5, without = null } = {}) {
     const urgent = foes.some((e) => (e.s === 'tell' && e.wind > 0.3 && e.d < 14) || (small(e) && e.d < 13) || e.s === 'dive') || throws.some((x) => x.p.x < 26);
     if (parts.length) duel(w, parts, offer, { acid, breath, ready, urgent });
     for (const x of throws) if (x.goop && breath) offer(98, 'vacuum', x);
-    for (const x of throws) { const time = x.p.x / max(4, -x.v.x); if (!x.back && time < 1.5) { if (acid) offer(100 - time * 10, 'acid', x); else if (breath && w.has('mint') && !x.bomb) offer(90, 'vacuum', x); } }
+    for (const x of throws) { const time = x.p.x / max(4, -x.v.x); if (!x.back && time < 1.5) { if (acid) offer(100 - time * 10, 'acid', x); else if (breath && w.has('mint') && !x.bomb) offer(90, 'vacuum', x); else if (can('goop') && !x.goop && !n.borrowed) offer(94 - time * 5, 'goop', x); } }
     for (const e of foes) {
       if (e.gold) { if (breath && e.p.distanceTo(n.tip) < 19) offer(urgent ? 40 : 72, 'vacuum', e); else if (acid && e.d < REACH - 2) offer(urgent ? 20 : 42, 'acid', e); continue; }
       if (e.leaving || e.pull) continue;
@@ -59,7 +59,7 @@ export function makePilot({ skill = 'ace', seed = 5, without = null } = {}) {
         if (can('goop') && e.d > 13) offer(20 + crowd(e, foes, 6) * 5 - e.d * 0.2, 'goop', e, ready ? 1 : 0.55);
         if (can('goop') && !breath && e.d <= 13) offer(50 + danger, 'goop', e, 0.3);
         if (acid && e.d < REACH - 4) offer(e.squad?.state === 'march' && e.kind === 'captain' ? 46 : 14, 'acid', e);
-      } else if (e.kind === 'glider') { if (acid && e.d < REACH + 2) offer(95, 'acid', e); else if (!urgent && can('longshot') && !n.reload && n.wet >= SIP && e.s === 'warn') offer(40, 'longshot', e); else if (e.s === 'dive') offer(70, 'look', e); }
+      } else if (e.kind === 'glider') { if (acid && e.d < REACH + 2) offer(95, 'acid', e); else if (!urgent && can('longshot') && !n.reload && n.wet >= SIP && e.s === 'warn') offer(40, 'longshot', e); else if (e.s === 'dive') offer(breath ? 93 : 70, breath ? 'vacuum' : 'look', e); }
       else if (e.kind === 'roof') { if (breath && e.d < 32) offer(e.p.distanceTo(n.tip) < 25 ? 55 + danger : 20, 'vacuum', e); if (can('goop')) offer(30 + danger + (breath ? 0 : 20), 'goop', e); }
       else if (e.kind === 'digger') { if (e.s === 'under') { if (can('goop') && e.d < 34) offer(44, 'goop', e, 0.4); } else { if (breath && e.d < VACUUM + 2) offer(66 + danger, 'vacuum', e); if (acid) offer(52 + danger, 'acid', e); } }
       else if (flies(e) || e.kind === 'piper') {
@@ -117,7 +117,8 @@ export function makePilot({ skill = 'ace', seed = 5, without = null } = {}) {
     const at = q.copy(plan.at.p).project(camera), k = 1 - exp(-dt * me.hand), x = clamp(at.x + off.x, -1, 1), y = clamp(at.y + off.y, -1, 1);
     input.x += (x - input.x) * k; input.y += (y - input.y) * k;
     const ready = hold <= 0, close = hypot((x - input.x) * 800, (y - input.y) * 450) < 60;
-    input.goop = plan.verb === 'goop' && (n.charge > 0 || ready) && !(n.charge >= plan.charge && close);
+    const parry = plan.verb === 'goop' && w.throws.includes(plan.at), late = parry && plan.at.p.distanceTo(n.tip) > 10; // a full ball is worth keeping until the stone is close
+    input.goop = plan.verb === 'goop' && (n.charge > 0 || ready) && !(n.charge >= plan.charge && (parry ? !late : close));
     if (plan.verb === 'acid') input.acid = ready && (close || n.spray);
     if (burping && !input.goop) { input.acid = true; input.suck = input.focus = false; } // with the Angry Fizz an empty tank is a weapon
     if (plan.verb === 'vacuum') input.suck = ready || n.suck > 0.5;
