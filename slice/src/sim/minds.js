@@ -22,8 +22,9 @@ export const MINDS = {
   },
   bless(w, eyes, me, rnd, mem) {
     const foes = eyes.foes.filter((e) => e.d < 46), near = foes.filter((e) => e.d < 17).length; mem.limit ??= RIPE + 0.08;
+    const flying = eyes.throws.find((x) => !x.back && !x.held && x.p.x < 34); if (flying && !(w.rules.sneeze > RIPE - 0.1)) return { at: flying.p, now: true, suck: true };
     const x = best(foes, (e) => foes.filter((o) => abs(o.a - e.a) < 0.4).length * 4 - e.d * 0.6 + (e.s === 'tell' ? 14 * e.wind : 0)), dive = foes.some((e) => e.s === 'dive' && e.d < 26), busy = w.rules.sneeze > 0;
-    if (!busy && mem.was) mem.limit = RIPE + 0.07 + rnd(-1, 1) * me.react * 0.5; mem.was = busy; // nobody lets go at the same moment twice
+    if (!busy && mem.was) mem.limit = RIPE + 0.07 + rnd(-1, 1) * me.react * 0.7; mem.was = busy; // nobody lets go at the same moment twice
     return { at: x?.p ?? on(0, 26), now: true, suck: w.rules.sneeze < (dive && w.rules.sneeze > 0.35 ? 0 : mem.limit) && (busy || near > 0 || foes.length > 5) && !(mem.rest > w.t) };
   },
   boing(w, eyes, me, rnd, mem) {
@@ -37,7 +38,7 @@ export const MINDS = {
     const n = w.nose, flying = incoming(eyes); if (flying && !(n.charge > 0)) return { at: flying.p, acid: true };
     const foes = eyes.foes.filter((e) => !(e.fuse > 0) && !flies(e) && e.s !== 'under'), links = (e) => { const seen = new Set([e]), todo = [e]; for (let x; (x = todo.pop());) for (const o of foes) if (!seen.has(o) && flat(o, x) < 6) { seen.add(o); todo.push(o); } return seen.size; };
     const air = eyes.foes.filter((e) => flies(e) && !(e.fuse > 0) && e.d < 36), close = foes.filter((e) => e.d < 15);
-    if (n.charge > 0 || close.length) { if (!(n.charge > 0) && mem.swept > w.t) return { at: on(0, 24) }; const a = close.length ? close.reduce((s, e) => s + e.a, 0) / close.length : mem.a ?? 0; mem.a = a; mem.swept = w.t + 0.5; return { at: on(a, 25), goop: n.charge < 1 }; }
+    if (n.charge > 0 || close.length) { if (!(n.charge > 0) && mem.swept > w.t) return { at: on(0, 24) }; const a = close.length ? close.reduce((s, e) => s + e.a, 0) / close.length : mem.a ?? 0; mem.a = a; mem.swept = w.t + 0.5; return { at: on(a, 21), goop: n.charge < 0.8 }; }
     if (w.rules.meter.value >= 1 && !w.rules.blast && !eyes.foes.some((e) => e.fuse > 0)) {
       const x = best(foes.filter((e) => e.d > 15), (e) => links(e) * 3 - e.d * 0.1), n = x ? links(x) : 0, patient = w.rules.meter.value < 2.5 ? 8 : 5;
       if (x && (n >= min(patient, foes.length) || x.d < 19)) return { at: x.p, acid: x.d < 35, focus: x.d >= 35 && w.nose.focus < 1 }; if (!foes.length && air.length) return { at: air[0].p, acid: true };
@@ -45,8 +46,8 @@ export const MINDS = {
     const x = best(foes, (e) => foes.filter((o) => flat(o, e) < 13).length * 2 - abs(e.d - 28) * 0.3); if (x && foes.length > 3) { mem.a = x.a; return { at: x.p, goop: n.charge < 1 }; } return { at: x?.p ?? air[0]?.p ?? on(0, 26) };
   },
   tennis(w, eyes, me, rnd, mem) {
-    const n = w.nose, it = w.boss?.foe, ball = w.throws.find((x) => x.goop && !x.dead); if (ball && ball.t > me.react) return { at: ball.p, now: true, suck: ball.p.distanceTo(n.tip) < 25 };
-    if (n.borrowed || n.charge > 0) { if (!mem.side) { mem.side = (it?.a ?? 0) > 0 ? -1 : 1; if (rnd() < me.forget * 2) mem.side *= -1; mem.d = rnd(28, 38); mem.wide = 0.56 - me.react * 0.3; } return { at: on(mem.side * mem.wide, mem.d), goop: true, let: n.charge >= 1 }; } mem.side = 0;
+    const n = w.nose, it = w.boss?.foe, ball = w.throws.find((x) => x.goop && !x.dead), stone = eyes.throws.find((x) => !x.goop && !x.back); if (stone && !(ball && ball.p.x < stone.p.x - 3)) return { at: stone.p, acid: true }; if (ball && ball.t > me.react) { mem.nerve ??= 9 + rnd(-1, 1) * me.react * 26; return { at: ball.p, now: true, suck: ball.p.distanceTo(n.tip) < max(7, mem.nerve) + ball.v.length() * me.react * 0.6 }; } mem.nerve = undefined;
+    if (n.borrowed || n.charge > 0) { if (!mem.side) { mem.side = (it?.a ?? 0) > 0 ? -1 : 1; if (rnd() < me.forget * 2) mem.side *= -1; mem.d = rnd(28, 38); mem.wide = 0.56 - me.react * 0.3; mem.fake = rnd() < 0.9 - me.react; } if (mem.fake && n.charge < 1) return { at: on(-mem.side * mem.wide, mem.d), now: true, goop: true }; return { at: on(mem.side * mem.wide, mem.d), now: n.charge < 1, goop: true, let: n.charge >= 1 }; } mem.side = 0;
     const flying = incoming(eyes) ?? best(eyes.foes.filter((e) => e.d < 34), (e) => -e.d); if (!flying) return { at: it ? it.p : on(0, 30) }; return { at: flying.p, acid: flying.d === undefined || flying.d > 17 || flies(flying), suck: flying.d <= 17 && !flies(flying) };
   },
 };

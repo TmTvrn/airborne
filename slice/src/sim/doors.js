@@ -16,7 +16,7 @@
 //   What the fields hold is written at the top of the twist. (byKind, sips, reach and throat are for the rules alone.)
 // Whoever draws nothing of all this still shows a complete game: everybody on stage is an ordinary foe, the ball of Boing also is a shot,
 // the ball in Match Point a throw, hearts are hearts, and acts are acts.
-// w.stats.feat counts what a door is about, w.stats.peak is the best single one, slips and hellos belong to the cake.
+// w.stats.feat counts what a door is about, w.stats.peak is the best single one, slips and hellos belong to the cake, smashes to Match Point.
 import { ACTS as APPETITE } from './twists/appetite.js';
 import { ACTS as BLESS } from './twists/bless.js';
 import { ACTS as BOING } from './twists/boing.js';
@@ -41,7 +41,7 @@ export const DOORS = [
   { id: 'fuse', twist: 'fuse', after: 'music', n: 7, name: 'Pass It On', place: 'storm', acts: FUSE, line: 'Everybody has brought a bomb. It said so on the invitation.', rule: 'Goop herds them, one drop of acid lights one, and it spreads. Three matches.', idea: 'Herd first, light later. Never next to your nose.',
     goals: [done('Use up all the bombs'), goal('domino', 'Set off 30 with one match', (s) => s.peak >= 30), goal('eyebrows', 'Take no more than one hit. Keep your eyebrows', (s) => s.hits <= 1)] },
   { id: 'tennis', twist: 'tennis', after: 'loom', n: 8, name: 'Match Point', place: 'storm', boss: 'double', match: 'tennis', acts: TENNIS.map(({ name, list }) => ({ name, list })), line: 'The wooden you has found a net. And a headband.', rule: 'Breathe the ball in, send it back where it is not.', idea: 'Left, right, left. It has to run all the way.',
-    goals: [done('Win three sets'), goal('love', 'Drop no more than one point', (s) => s.hits <= 1), goal('rally', 'Win a rally of 8', (s) => s.peak >= 8)] },
+    goals: [done('Win three sets'), goal('love', 'Drop no more than one point', (s) => s.hits <= 1), goal('smash', 'Play 8 smashes: breathe in at the very last moment', (s) => s.smashes >= 8)] },
   { id: 'bless', twist: 'bless', after: 'parade', n: 10, name: 'Bless You', place: 'heart', acts: BLESS, line: 'Somebody has dropped the pepper mill. It was not an accident.', rule: 'Hold to breathe in, let go to sneeze. Too late, and it goes off by itself.', idea: 'The best sneeze is the one you nearly could not hold.',
     goals: [done('Clear the kitchen, and the nose'), goal('ripe', 'Sneeze 14 times in the very last moment', (s) => s.feat >= 14), goal('gesundheit', 'Blow away 22 at once', (s) => s.peak >= 22)] },
   { id: 'cake', twist: 'cake', after: 'kitchen', n: 11, name: 'Mind the Smallest One', place: 'heart', acts: CAKE, line: 'It is his birthday. Nobody has told him about the war.', rule: 'All four verbs work. None of them may touch the one with the cake.', idea: 'Next to him nobody fights. That goes for you too.',

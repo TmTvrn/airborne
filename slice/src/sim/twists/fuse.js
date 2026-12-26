@@ -1,17 +1,18 @@
 // Pass It On. Today they have all brought a bomb, every single one, and nobody has told them that this is a bad idea.
+// Whatever falls out of the sky goes off as well, and that costs no match at all.
 // Your goop does no harm, it only sweeps them together. Acid does one thing: it lights a fuse, and that costs a match. Whoever is lit runs to his friends.
 // One goes off, the next catches fire, and so on. Three matches, and a good chain gives you one back. Herd first, light later. And never next to your nose.
 //
 // w.rules.meter  the matches       w.rules.blast  { n: how many so far in this chain, left 1..0 until it is over, p }, or null
-// foe.fuse       > 0 seconds left  foe.max 0..1 how far it has burnt is 1 - fuse / long
+// foe.fuse       > 0 seconds left  foe.long  seconds it had at first
 import { FAR, HALF, KIND } from '../../core/config.js';
 import { V, atan2, clamp, hypot, max, min } from '../../core/math.js';
 
 const MATCHES = 3, STRIKE = 0.45, BACK = 4.2; // how many · seconds between two of them · seconds until one grows back
 const LONG = 1.7, CATCH = 0.16; // seconds a lit one runs · a fuse that catches fire from a neighbour is much shorter
-const REACH_SMALL = 6.2, REACH_BIG = 9.5, SELF = 12; // how far a bang carries · closer than this it is yours too
+const REACH_SMALL = 6.2, REACH_BIG = 9.5, SELF = 12, SAFE = 19; // how far a bang carries · closer than this it is yours too · where a sweep puts them at least
 const HOLD = 1.1, GOOD = 7, GREAT = 16; // seconds a chain waits for the next bang · a chain of this many gives a match back, or all of them
-export const RULES = { name: 'Pass It On', line: 'Everybody has a bomb. Goop herds them, one drop of acid lights one.', verbs: { vacuum: false }, how: { acid: 'Lights a fuse', goop: 'Sweeps them together', longshot: 'Lights one far away' }, meter: { name: 'Matches', value: MATCHES, max: MATCHES } };
+export const RULES = { name: 'Pass It On', line: 'Everybody has a bomb. Goop herds them, one drop of acid lights one.', verbs: { vacuum: false }, how: { acid: 'Lights a fuse', goop: 'Sweeps them together', longshot: 'Lights one far away' }, byKind: true, meter: { name: 'Matches', value: MATCHES, max: MATCHES } };
 
 export const ACTS = [
   { name: 'One spark', list: [
@@ -58,15 +59,15 @@ export function make(g) {
       e.a = clamp(atan2(e.p.z, e.p.x), -HALF, HALF); e.d = min(FAR, hypot(e.p.x, e.p.z)); return true;
     },
     harm(e, n, by) {
-      if (e.boss || e.gold) return undefined; if (by === 'mishap' || by === 'fall') return by === 'fall' ? undefined : true;
-      if (by === 'bomb') { if (!(e.fuse > 0)) light(e, CATCH); return true; }
+      if (e.boss || e.gold || (g.flies(e) && by !== 'bomb')) return undefined; // what flies falls down as always, and it is the falling that counts
+      if (by === 'bomb' || by === 'mishap' || by === 'fall') { if (!(e.fuse > 0)) light(e, CATCH); return true; }
       return by === 'acid' || by === 'snipe' ? strike(e) : true;
     },
-    /** Goop is a broom: everybody around is dragged to its middle, the big ones too. */
+    /** Goop is a broom: everybody around is dragged to its middle, the big ones too, and never closer to you than where you may light them. */
     splash(p, r, c) {
       let n = 0; for (const e of w.foes) if (g.here(e) && !e.boss && !g.flies(e) && !e.gold) {
         if (e.kind === 'digger' && e.s === 'under') { if (hypot(e.p.x - p.x, e.p.z - p.z) < r) g.flip(e); continue; }
-        const dx = p.x - e.p.x, dz = p.z - e.p.z, far = hypot(dx, dz), k = KIND[e.kind].size > 2 ? 0.55 : 0.8; if (far > r * 1.25 + 7 * c) continue; e.tug = { x: dx * k, z: dz * k, t: 0.4 }; e.wind = 0; e.daze = max(e.daze, 0.5 + 0.8 * c); if (e.squad?.state === 'march') e.squad.state = 'lost'; n++;
+        const near = hypot(p.x, p.z), out = max(1, SAFE / max(near, 1)), dx = p.x * out - e.p.x, dz = p.z * out - e.p.z, far = hypot(dx, dz), k = KIND[e.kind].size > 2 ? 0.55 : 0.8; if (min(far, hypot(p.x - e.p.x, p.z - e.p.z)) > r + 4 + 9 * c) continue; e.tug = { x: dx * k, z: dz * k, t: 0.4 }; e.wind = 0; e.daze = max(e.daze, 0.5 + 0.8 * c); if (e.squad?.state === 'march') e.squad.state = 'lost'; n++;
       }
       if (n) tell('sweep', { p: p.clone(), n }); return true;
     },

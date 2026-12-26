@@ -38,7 +38,7 @@ import { makeScript } from './script.js';
 import { makeStraggler } from './straggler.js';
 export { makePilot } from './pilot.js';
 
-const stats = () => ({ eaten: 0, splat: 0, hits: 0, inARow: 0, topTime: 0, mishaps: 0, golden: 0, bonus: Object.fromEntries(Object.keys(BONUS).map((id) => [id, 0])), sniped: 0, intercepts: 0, returned: 0, bestReturn: 0, bestChain: 0, swatted: 0, nets: 0, borrowed: 0, sneezed: 0, stripped: 0, flipped: 0, critic: 0, heavies: 0, filled: 0, dried: 0, hitsInTune: 0, bossShots: 0, feat: 0, peak: 0, slips: 0, hellos: 0, partsGone: 0, time: 0, verbs: { acid: 0, goop: 0, vacuum: 0, longshot: 0, return: 0, bomb: 0 } });
+const stats = () => ({ eaten: 0, splat: 0, hits: 0, inARow: 0, topTime: 0, mishaps: 0, golden: 0, bonus: Object.fromEntries(Object.keys(BONUS).map((id) => [id, 0])), sniped: 0, intercepts: 0, returned: 0, bestReturn: 0, bestChain: 0, swatted: 0, nets: 0, borrowed: 0, sneezed: 0, stripped: 0, flipped: 0, critic: 0, heavies: 0, filled: 0, dried: 0, hitsInTune: 0, bossShots: 0, feat: 0, peak: 0, slips: 0, hellos: 0, smashes: 0, partsGone: 0, time: 0, verbs: { acid: 0, goop: 0, vacuum: 0, longshot: 0, return: 0, bomb: 0 } });
 
 /** `from` is an act number, or the `saved` of an earlier world to keep its score too. */
 export function makeWorld({ seed = 1, level = 'rim', kit = [], mode = 'proper', endless = false, from = 0, acts = levelOf(level).acts } = {}) {
