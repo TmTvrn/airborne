@@ -65,6 +65,12 @@ export function makeSound() {
     bossIn: () => { mixer.duck(0.05, 0.8, 3.1); play('bossIn'); play('oooh', { after: 2.2 }); },
     partGone: (e) => { const p = e.part?.p ?? e.p ?? e.foe?.p; play('crack', { p }); say(e.foe?.kind, 'yelp', p, 0.1); play('gasp', { after: 0.15 }); },
     phase: (e) => { mixer.duck(0.15, 1, 1.5); play('phase'); say(e.foe?.kind, 'huff', e.foe?.p, 0.5); },
+    argue: (e) => { say('kite', 'call', e.foe?.p); say('brute', 'call', e.foe?.p, 0.25); say('captain', 'call', e.foe?.p, 0.5); }, voted: (e) => { play('swat', { p: e.foe?.p }); say('runner', 'call', e.foe?.p, 0.1); },
+    foot: (e) => play('land', { p: e.foe?.p, gain: 0.5, rate: 1.2 }), stagger: (e) => { play('thump', { p: e.p, rate: 0.8 }); say('tower', 'yelp', e.p, 0.1); play('oooh', { after: 0.2 }); },
+    tangle: (e) => { play('rip', { p: e.p }); say('kite', 'yelp', e.p, 0.1); }, veer: (e) => play('gustIn', { p: e.p, rate: 1.5, gain: 0.6 }), overboard: (e) => { play('drop', { p: e.foe?.p }); say('captain', 'huff', e.foe?.p, 0.2); },
+    deflate: (e) => { play('unplug', { p: e.p, rate: 0.6 }); play('party', { p: e.p, after: 0.3 }); }, choke: (e) => { play('sneeze', { p: e.p, rate: 1.25 }); play('oooh', { after: 0.4 }); },
+    // The other you sounds like you, a little too high.
+    mimic: () => play('heave', { rate: 1.3 }), glare: (e) => play('snipe', { p: e.from, rate: 0.8 }), misfire: (e) => { play('boom', { p: e.p, rate: 1.2 }); play('unplug', { p: e.p, after: 0.1 }); }, sniff: (e) => play('gustIn', { p: e.foe?.p, rate: 0.8 }), slurp: (e) => play('gulp', { p: e.p, rate: 1.2 }), swallowed: (e) => { play('gulp', { p: e.p, rate: 1.35 }); say(e.who?.kind ?? 'runner', 'yelp', e.p); },
     // Falls apart in the rhythm of its body.
     bossDown: (e) => { mixer.duck(0.05, 1, 3); for (const [at, what] of FALL[e.foe?.kind] ?? []) for (const name of CRASH[what]) play(name, { p: e.foe.p, after: at }); },
     ui: (e) => { if (BANK[e.what]?.bus === 'ui') play(e.what); },

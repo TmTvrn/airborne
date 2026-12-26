@@ -2,7 +2,7 @@
 // it is sucked together at the nose while you strain, trails behind the ball in ribbons, bursts into a fountain,
 // and then everyone bowls across the clearing on a string of their own dye that leaves a blot at every bounce.
 import * as T from 'three';
-import { BONE, YOU } from '../core/config.js';
+import { BONE, RED, YOU } from '../core/config.js';
 import { about } from '../actors/about.js';
 import { V, UP, PI, clamp, cos, makeRandom, max, min, sin, sqrt } from '../core/math.js';
 import { jelly } from './forms.js';
@@ -17,7 +17,9 @@ export function makeTreat(batch, seed) {
   // Dye in goop looks deeper than cloth, so every color gets a little more juice.
   const dye = (kind) => { if (!colors.has(kind)) { const c = new T.Color(about(kind).color), h = {}; c.getHSL(h); colors.set(kind, '#' + c.setHSL(h.h, min(1, h.s * 1.15), clamp(h.l, 0.36, 0.66)).getHexString()); } return colors.get(kind); };
 
-  function stain(at, r, color) { const b = blots[blot++ % BLOTS]; b.p.set(at.x, 0.09 + (blot % 7) * 0.012, at.z); b.r = r; b.age = 0; b.color = color; b.turn = blot * 2.4; }
+  // On the floor the dye has soaked in: never as bright as goop that still counts.
+  const soaked = new Map(), shade = (c) => { if (!soaked.has(c)) soaked.set(c, '#' + new T.Color(c).multiplyScalar(0.5).getHexString()); return soaked.get(c); };
+  function stain(at, r, color) { const b = blots[blot++ % BLOTS]; b.p.set(at.x, 0.09 + (blot % 7) * 0.012, at.z); b.r = r; b.age = 0; b.color = shade(color); b.turn = blot * 2.4; }
   function throwBlob(at, color, speed, lift, r) { const b = blobs[blob++ % BLOBS], a = rnd(2 * PI), v = speed * rnd(0.35, 1); b.p.copy(at); b.v.set(cos(a) * v, lift * rnd(0.55, 1.1), sin(a) * v); b.age = 0; b.life = rnd(0.7, 1.25); b.r = r * (0.35 + 1.5 * rnd() ** 3); b.color = color; }
 
   function trail(id, at, color, width, dt) {
@@ -65,8 +67,10 @@ export function makeTreat(batch, seed) {
     for (let i = 0; i < 24; i++) { const a = i / 24 * 2 * PI - w.t * 0.9, r = 9.4 * (0.5 + 0.5 * force) + 0.35 * sin(w.t * 9 + i), s = (0.2 + 0.16 * (i % 2)) * force; goo(p.set(n.land.x + cos(a) * r, max(0.35, n.land.y < 1.2 ? 0.35 : n.land.y), n.land.z + sin(a) * r), s, s, s, dye(list[Math.floor(i / 24 * many)])); }
   }
 
+  // What you took from the other one still tastes of it.
+  function loan(w) { const n = w.nose; if (!n.borrowed) return; for (let i = 0; i < 5; i++) { const a = w.t * 5 + i * 1.257; goo(p.set(n.tip.x + 0.4, n.tip.y + cos(a) * 1.9, n.tip.z + sin(a) * 1.9), 0.3, 0.3, 0.3, '#e0a02a'); } }
   function draw(w, dt) {
-    strain(w); for (const t of trails) t.live = false;
+    strain(w); loan(w); for (const t of trails) t.live = false;
     let flying = false;
     for (const s of w.shots) if (s.riders && !s.dead) {
       flying = true; dir.copy(s.v).normalize(); side.crossVectors(dir, UP).normalize(); up.crossVectors(side, dir);
@@ -95,5 +99,13 @@ export function makeTreat(batch, seed) {
     const hush = w.belly?.ready && w.nose.charge ? 0.24 * w.nose.charge ** 2 : flying ? 0.34 : 0;
     dark += (hush - dark) * min(1, dt * (hush > dark ? 9 : 16)); glare = max(0, glare - dt * 3.4);
   }
-  return { on, draw, /** What the picture's exposure is multiplied with. */ get light() { return 1 - dark + 0.38 * glare * glare; } };
+  /** Goop that is not yours: the color has gone off, and red thorns say that it hurts. Breathe it in and it is lunch. */
+  function stolen(s, t) {
+    const r = s.r * 0.82, wob = 0.1 * sin(t * 19); goo(s.p, r * (1 + wob), r * (1 - wob), r * (1 + wob), '#e0a02a');
+    for (let i = 0; i < 12; i++) { const y = (i + 0.5) / 6 - 1, k = sqrt(1 - y * y), a = i * 2.4 + t * 4; dir.set(cos(a) * k, y, sin(a) * k); goo(p.copy(s.p).addScaledVector(dir, r * 1.05), 0.2, 0.55, 0.2, i % 3 ? RED : '#ffd071', dir); }
+    dir.copy(s.v).normalize(); for (let i = 1; i < 4; i++) goo(p.copy(s.p).addScaledVector(dir, -r * (0.8 + i * 0.55)), r * (0.42 - 0.1 * i), r * 0.5, r * (0.42 - 0.1 * i), '#c98a1e', dir);
+  }
+  /** Somebody it has swallowed and sends back: thorns outside, their own color behind. */
+  function rider(s, t) { dir.copy(s.v).normalize(); const color = dye(s.rider); for (let i = 1; i < 6; i++) goo(p.copy(s.p).addScaledVector(dir, -0.5 - i * 0.75), 0.62 - 0.1 * i, 0.7, 0.62 - 0.1 * i, color, dir, t); }
+  return { on, draw, stolen, rider, /** What the picture's exposure is multiplied with. */ get light() { return 1 - dark + 0.38 * glare * glare; } };
 }

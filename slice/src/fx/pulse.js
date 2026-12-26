@@ -1,4 +1,4 @@
-import { CAMERA, YOU } from '../core/config.js';
+import { CAMERA, RED, YOU } from '../core/config.js';
 import { V, UP, PI, cos, sin } from '../core/math.js';
 
 // Share the wind vertex buffer. One shot at a time as recovery outlasts the flash.
@@ -6,14 +6,15 @@ export function pulse(vertex, color) {
   const from = V(), end = V(), camera = V(...CAMERA.at);
   const axis = V(), side = V(), lift = V(), center = V(), radial = V(), point = V();
   const core = '#fffcc0', life = .22;
-  let puff = 1, power = 0, age = life, hit = false, far = false;
+  let tint = YOU, puff = 1, power = 0, age = life, hit = false, far = false;
   function on(e) {
     if (e.type === 'start') { age = life; puff = 1; }
     if (e.type === 'lob' || e.type === 'spray' || e.type === 'snipe') {
       puff = 0;
       power = e.type === 'spray' ? .26 : e.type === 'lob' ? .5+.5*e.big : 1;
     }
-    if (e.type !== 'snipe') return;
+    if (e.type !== 'snipe' && e.type !== 'glare') return;
+    tint = e.type === 'snipe' ? YOU : RED;
     from.copy(e.from);
     end.copy(e.p);
     hit = !!e.foe;
@@ -93,7 +94,7 @@ export function pulse(vertex, color) {
     const u = age/life, fade = 1-u*u;
     age += dt;
     frame(point.subVectors(end,from),from);
-    color.set(YOU);
+    color.set(tint);
     // A short train of broken pressure rings races along the bolt.
     for (let i=0;i<3;i++) {
       const progress = u*1.48 + i*.22;
@@ -112,7 +113,7 @@ export function pulse(vertex, color) {
     if (hit) {
       const r = (far ? 6 : 3.8)*(1-(1-u)**3);
       arc(end,0,2*PI,1+r,.54*fade,fade,32);
-      color.set(YOU);
+      color.set(tint);
       for (let i = 0; i < 9; i++) {
         arc(end,i*2*PI/9,.08,1.8+r,(i%2 ? 2 : 3.6)*fade,fade,1);
       }

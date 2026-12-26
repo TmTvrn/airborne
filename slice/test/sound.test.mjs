@@ -76,7 +76,7 @@ const p = { x: 30, y: 2, z: 5, clone() { return this; } };
 
 test('every event of the rules is heard, mute is silent, and a crowd never gets out of hand', (t) => {
   const s = studio(t), sound = makeSound(), foe = { id: 1, kind: 'brute', p, t: 1 }; sound.wake(); sound.on({ type: 'screen', name: 'play' });
-  for (const type of ['act', 'breath', 'checkpoint', 'goal', 'won', 'lost', 'lob', 'splash', 'drip', 'dry', 'burp', 'sip', 'snipe', 'gulp', 'hit', 'gone', 'shed', 'snip', 'swat', 'boom', 'dive', 'toss', 'drop', 'land', 'stomp', 'whistle', 'charge', 'lostStep', 'exposed', 'strip', 'digup', 'digdown', 'flip', 'tune', 'silence', 'ward', 'ouch', 'spill', 'heal', 'plug', 'unplug', 'gust', 'feast', 'return', 'passenger', 'home', 'chain', 'bossIn', 'partGone', 'phase', 'bossDown']) {
+  for (const type of ['act', 'breath', 'checkpoint', 'goal', 'won', 'lost', 'lob', 'splash', 'drip', 'dry', 'burp', 'sip', 'snipe', 'gulp', 'hit', 'gone', 'shed', 'snip', 'swat', 'boom', 'dive', 'toss', 'drop', 'land', 'stomp', 'whistle', 'charge', 'lostStep', 'exposed', 'strip', 'digup', 'digdown', 'flip', 'tune', 'silence', 'ward', 'ouch', 'spill', 'heal', 'plug', 'unplug', 'gust', 'feast', 'return', 'passenger', 'home', 'chain', 'bossIn', 'partGone', 'phase', 'bossDown', 'argue', 'voted', 'foot', 'stagger', 'tangle', 'veer', 'overboard', 'deflate', 'choke', 'mimic', 'glare', 'misfire', 'sniff', 'slurp', 'swallowed']) {
     const before = s.heard.length; s.ctx.currentTime += 3; s.heard.forEach((x) => x.onended?.());
     sound.on({ type, foe: type === 'bossDown' ? { ...foe, kind: 'tower' } : foe, p, by: 'goop', n: 10, big: 1, ward: 1 }, world()); assert.ok(s.heard.length > before, type);
   }

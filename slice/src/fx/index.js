@@ -98,6 +98,13 @@ export function makeFx({ scene }) {
         pop(e.part?.p ?? p,'#f3e4c4',16,13,.5); pop(e.part?.p ?? p,about(e.foe?.kind).color,12,10,.42); pop(e.part?.p ?? p,'#8a5a3a',12,12,.4);
         break;
       case 'phase': pop(p,'#f3e4c4',24,15,.5,false,3); pop(p,'#8a5a3a',14,13,.5,false,3); break;
+      case 'choke': pop(p, '#e0a02a', 34, 17, .55, true, 1); pop(p, BONE, 12, 10, .3); break;
+      case 'misfire': pop(p, '#ff9a4a', 20, 16, .4); pop(p, BONE, 10, 10, .3); break;
+      case 'deflate': pop(p, '#ffc7d9', 18, 14, .32); pop(p, '#fff0a8', 18, 12, .32); break;
+      case 'stagger': thud(p, 3, 30, 12); break;
+      case 'tangle': pop(p, '#f3e4c4', 18, 12, .45); pop(p, about(e.foe?.kind).color, 10, 10, .4); break;
+      case 'foot': thud(p, 2, 14, 7); break;
+      case 'overboard': pop(p, '#8a5a3a', 14, 10, .45); break;
       case 'ouch': pop(p, '#cc8553', 14, 9, .38); break;
     }
   }
@@ -157,6 +164,16 @@ export function makeFx({ scene }) {
       seed(dir,.1+.04*size,.3+.1*size,.05,BONE,null,a);
     }
   }
+  // The other you breathes in. Whatever is loose goes the wrong way.
+  function breathing(e, t) {
+    const nose = e.parts?.find((x) => x.id === 'nose');
+    if (!nose) return;
+    for (let i = 0; i < 26; i++) {
+      const u = (i*.618+t*1.5)%1, a = i*i*1.7+u*3, r = 7*(1-u)**1.4+.3, s = .32*e.inhale*sin(PI*u);
+      dir.set(nose.p.x-7*(1-u)**1.5-.8,nose.p.y+cos(a)*r*.6,nose.p.z+sin(a)*r);
+      seed(dir,s*.5,s*1.6,s*.4,i%3 ? BONE : '#ecae91',null,a);
+    }
+  }
   // Under ground all that shows is what it pushes up.
   function furrow(e, dt) {
     e.crumbs = (e.crumbs ?? 0)-dt;
@@ -197,6 +214,8 @@ export function makeFx({ scene }) {
         overboard[pieces.get(s)](s.p,r,r,r,null,dir.set(sin(s.t*3.1),cos(s.t*3.1),.3).normalize(),s.t*4);
         continue;
       }
+      if (s.goop) { treat.stolen(s,w.t); continue; }
+      if (s.rider) treat.rider(s,w.t);
       const r = s.bomb ? 2.2 : 1.1;
       dir.set(sin(s.t*5),cos(s.t*5),.38).normalize();
       pod(s.p,r,r,r,null,dir,s.t*7);
@@ -205,6 +224,7 @@ export function makeFx({ scene }) {
       if (e.t < 0 || e.dead) continue;
       if (e.ward) shielded(e,w.t);
       if (e.s === 'under' && !e.pull) furrow(e,dt);
+      if (e.inhale > .1) breathing(e,w.t);
     }
     goo.draw(w);
     parting(home,w.t,dt);

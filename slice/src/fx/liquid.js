@@ -28,7 +28,7 @@ export function liquid(batch) {
     }
     const k = 1.26 + .16 * sin(21*t) + .12 * Math.min(1, v.length()/40);
     const width = r / sqrt(k);
-    ball(s.p, width, r*k, width, '#abd30e', dir);
+    ball(s.p, width, r*k, width, s.borrowed ? '#f0b321' : '#abd30e', dir);
     // Small air pockets creep around the outside as the lump rolls.
     for (let i = 0; i < 9; i++) {
       const a = 2.4*i + t*4, y = .19*i - .76, w = sqrt(1-y*y)*width*.95;
