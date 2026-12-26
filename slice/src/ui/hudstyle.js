@@ -30,6 +30,8 @@ export const hudStyle = `${sightStyle}${chainStyle}${bossStyle}${headingStyle}
 @keyframes alarm { 0% { transform:scale(.9) } 45% { transform:scale(1.07) rotate(-.7deg) } }
 @keyframes press { 0%,55%,100% { transform:none } 70%,85% { transform:translateY(.13em); box-shadow:0 .03em #6d3a24 } }
 #hud .gust { top:1.25em; left:16.4em; display:flex; gap:.5em; align-items:center }
+/* A boss needs the top of the picture for its name. */
+#hud:has(.boss:not([hidden])) .gust { top:8.9em; left:1.25em }
 #hud .return { display:none; margin:0 0 .55em; align-items:center; justify-content:space-between; gap:.7em; white-space:nowrap }
 #hud .return kbd { font-size:.8em }
 #hud .return b { color:var(--lime); font:900 1.08em/1 Georgia,serif }
