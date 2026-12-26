@@ -3,10 +3,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { RANK, READ, makeNotices } from '../src/app/notices.js';
 import { threat } from '../src/app/threats.js';
-import { STAGES, VERBS, factor, makeStreak, stageOf } from '../src/app/streak.js';
+import { STAGES, VERBS, makeStreak, stageOf } from '../src/app/streak.js';
 import { GAP, LESSONS, makeLessons } from '../src/app/lessons.js';
 import { STEPS, makePractice } from '../src/app/practice.js';
 import { BOSSES } from '../src/sim/boss/index.js';
+import { STAGES as RULES, TOP } from '../src/sim/chain.js';
 import { makeWorld } from '../src/sim/world.js';
 
 const DT = 1 / 30, danger = (id) => ({ id, kind: 'danger', text: id }), lesson = { id: 'suck', kind: 'lesson', text: 'suck' };
@@ -77,7 +78,8 @@ test('never two lessons within ten seconds, whoever walks in', () => {
 test('the chain has six words, each harder to earn, and remembers which verbs are in it', () => {
   assert.equal(STAGES.length, 6); assert.equal(stageOf(2), -1); assert.equal(stageOf(1000), 5);
   STAGES.forEach((s, i) => { assert.equal(stageOf(s.from), i); if (i) assert.ok(s.from > STAGES[i - 1].from); });
-  assert.equal(factor(100), 5);
+  // The word on the screen and the multiplier of the rules rise together.
+  for (let n = 3; n <= TOP; n++) assert.equal(stageOf(n), RULES.filter((from) => n >= from).length);
   const s = makeStreak(); s.on({ type: 'chain', n: 1, verb: 'acid' }); s.on({ type: 'chain', n: 3, verb: 'goop' });
   assert.deepEqual([...s.used], ['acid', 'goop']); assert.ok([...s.used].every((v) => VERBS.includes(v)));
   s.on({ type: 'chain', n: 1, verb: 'bomb' }); assert.deepEqual([...s.used], ['bomb']);

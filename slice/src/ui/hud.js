@@ -3,6 +3,7 @@
 import { PLACES } from '../app/campaign.js';
 import { makeNotices } from '../app/notices.js';
 import { threat } from '../app/threats.js';
+import { bonusHtml, makeBonus } from './bonus.js';
 import { bossHtml, makeBossBar } from './bossbar.js';
 import { chainHtml, makeChain } from './chain.js';
 import { face } from './faces.js';
@@ -23,7 +24,7 @@ export const hud = `<div id="hud" hidden>
   <div class="gust patch" hidden><svg viewBox="0 0 60 30"><path d="M4 11H38q9 0 8 -6M4 18H48q8 0 6 7M10 25H30" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></svg><span>Wind</span></div>
   ${sight}<div class="dot" hidden><svg viewBox="-22 -22 44 44" fill="none" stroke-linecap="round"><circle class="rail" r="17"/><circle class="arc" r="17" pathLength="1" stroke-dasharray="0 1" transform="rotate(-90)"/></svg><i></i></div>
   <div class="tally"><div class="score"></div><div class="wave"></div></div>
-  ${chainHtml}${bossHtml}${headingHtml}
+  ${chainHtml}${bossHtml}${headingHtml}${bonusHtml}
   <div class="charge patch"><p class="return"><b>Give them back</b><kbd data-g="goop"></kbd></p><div class="belly">${'<i></i>'.repeat(6)}</div>${meter('goop', 'Goop')}</div>
   <div class="notice patch" hidden></div><div class="course" hidden></div>
 </div>`;
@@ -33,7 +34,7 @@ export { hudStyle };
 export function makeHud(root, { key, lessons, coach }) {
   const box = root.querySelector('#hud'), $ = (s) => box.querySelector(s);
   const hp = $('#hp'), note = $('.notice'), hurt = $('.hurt'), acid = $('#wet'), goop = $('#goop'), seats = [...box.querySelectorAll('.belly i')], charge = $('.charge'), gust = $('.gust'), dot = $('.dot'), arc = $('.dot .arc'), menu = $('.course');
-  const aim = makeSight(box), notices = makeNotices(), chain = makeChain(box), boss = makeBossBar(box), heading = makeHeading(box);
+  const aim = makeSight(box), notices = makeNotices(), chain = makeChain(box), bonus = makeBonus(box), boss = makeBossBar(box), heading = makeHeading(box);
   let shown = 0, served = 0, blows = 1, plate = '', written = '', hearty = 0, told = false;
   const again = (el, name) => { el.classList.remove(name); void el.offsetWidth; el.classList.add(name); };
   const say = notices.say;
@@ -44,7 +45,7 @@ export function makeHud(root, { key, lessons, coach }) {
     menu.hidden = false; served = SERVED; again(menu, 'in');
   }
   function begin(w) {
-    notices.clear(); chain.on({ type: 'start' }); boss.clear(); heading.clear(); plate = written = ''; served = hearty = 0; told = false; note.hidden = menu.hidden = true; shown = w.score ?? 0;
+    notices.clear(); chain.on({ type: 'start' }); bonus.clear(); boss.clear(); heading.clear(); plate = written = ''; served = hearty = 0; told = false; note.hidden = menu.hidden = true; shown = w.score ?? 0;
     if (w.practice) heading.show({ name: 'Practice corner', line: 'Everybody on this stage is paid.' });
     else if (!w.endless && !w.level.boss) heading.show({ over: w.act ? `${w.level.name}, ${w.act + 1} of ${w.level.acts.length}` : PLACES.find((p) => p.id === w.level.place).name, name: w.act ? w.level.acts[w.act].name : w.level.name, line: w.act ? '' : w.level.line });
   }
@@ -85,7 +86,7 @@ export function makeHud(root, { key, lessons, coach }) {
     // The score runs after the real one, so that a big one is seen arriving.
     shown += (real - shown) * Math.min(1, dt * 9);
     put($('.tally .score'), thousands(Math.abs(real - shown) < 1 ? real : shown));
-    put($('.wave'), w.practice ? 'Practice' : w.endless ? `Course ${(w.course ?? w.act) + 1}` : `${w.act + 1} of ${w.level?.acts?.length ?? 1}`);
+    put($('.wave'), w.endless ? `Course ${(w.course ?? w.act) + 1}` : '');
   }
   /** How full, where the eyes are: a thin ring around the pointer, only while it has something to say. */
   function pointer(w, camera, pointed) {
@@ -109,7 +110,7 @@ export function makeHud(root, { key, lessons, coach }) {
   return {
     say,
     on(e, w) {
-      lessons.on(e, w); chain.on(e);
+      lessons.on(e, w); chain.on(e); bonus.on(e);
       switch (e.type) {
         case 'start': begin(w); break;
         case 'act': if (e.menu) serve(e.menu); break;
@@ -128,7 +129,7 @@ export function makeHud(root, { key, lessons, coach }) {
     draw(w, dt, camera, pointed) {
       if (served > 0 && (served -= dt) <= 0) menu.hidden = true;
       const n = w.nose;
-      health(w); numbers(w, dt); pointer(w, camera, pointed); belly(w); chain.draw(w, dt); boss.draw(w, dt); words(w, dt);
+      health(w); numbers(w, dt); pointer(w, camera, pointed); belly(w); chain.draw(w, dt); bonus.draw(dt, camera); boss.draw(w, dt, camera); words(w, dt);
       acid.parentElement.classList.toggle('dry', n.dry || w.plug > 0); goop.parentElement.classList.toggle('full', n.charge === 1);
       acid.style.transform = `scaleX(${n.wet})`; goop.style.transform = `scaleX(${n.charge})`;
       hurt.style.opacity = w.hurt * 0.8;

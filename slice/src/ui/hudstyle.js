@@ -1,11 +1,12 @@
 // How the play screen is sewn. The words are in hud.js.
+import { bonusStyle } from './bonus.js';
 import { bossStyle } from './bossbar.js';
 import { chainStyle } from './chain.js';
 import { headingStyle } from './heading.js';
 import { sightStyle } from './sight.js';
 
-export const hudStyle = `${sightStyle}${chainStyle}${bossStyle}${headingStyle}
-#hud { font:700 max(.95em,14px)/1.1 var(--head); text-shadow:0 .1em .12em #16051b }
+export const hudStyle = `${sightStyle}${chainStyle}${bossStyle}${headingStyle}${bonusStyle}
+#hud { font:800 max(.95em,14px)/1.1 var(--text); text-shadow:0 .1em .12em #16051b }
 #hud.held { visibility:hidden }
 #hud.held * { animation-play-state:paused!important }
 #hud .patch { position:absolute }
@@ -14,11 +15,12 @@ export const hudStyle = `${sightStyle}${chainStyle}${bossStyle}${headingStyle}
 #hud .tally { position:absolute; top:1em; right:1.4em; text-align:right }
 #hud .tally::before { content:''; position:absolute; z-index:-1; inset:-3.5em -4em -2.5em -6em; background:radial-gradient(closest-side at 62% 44%,#1b0822b0,#1b082266 55%,#1b082200) }
 #hud .score { font:900 1.9em/1 var(--head); color:#ffe9c0; font-variant-numeric:tabular-nums; text-shadow:0 .06em 0 #4a1c2c,0 0 .5em #1b0822 }
+#hud .wave:empty { display:none }
 #hud .wave { margin-top:.35em; font-size:.92em; color:#f3dcee }
 /* One sentence at a time, on cloth that nothing shines through. */
 #hud .notice { left:46%; bottom:1.25em; translate:-50% 0; width:max-content; max-width:28em; text-align:center; text-wrap:balance; line-height:1.3; padding:.5em 1.3em; font-size:1.12em; background:var(--weave),linear-gradient(165deg,#593154,#351932 62%,#241525); --line:#c7935f; border-color:var(--line); box-shadow:0 .12em 0 #1c0923,0 .3em .9em #12061a }
 #hud .notice.in { animation:rise .22s cubic-bezier(.3,1.6,.5,1) }
-#hud .notice[data-kind=flavor] { font-style:italic; color:#f7e3ef }
+#hud .notice[data-kind=flavor] { font-family:var(--head); font-style:italic; font-weight:600; color:#f7e3ef }
 #hud .notice[data-kind=care] { color:var(--amber); --line:var(--amber) }
 #hud .notice[data-kind=danger] { font-size:1.3em; color:#fff3dc; --line:var(--red); background:var(--weave),linear-gradient(#94304a,#54162f) }
 #hud .notice[data-kind=danger].in { animation:alarm .32s ease-out }
