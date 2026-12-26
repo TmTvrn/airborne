@@ -9,7 +9,7 @@ export const toastStyle = `
 #ui .toast.menu { right:auto; bottom:auto; left:52%; top:.5em; translate:-50% 0; max-width:21em; font-size:.8em; padding-block:.45em; animation-name:drop }
 #ui .card:not([hidden]) ~ .toast.menu { left:27% }
 #ui .pause:not([hidden]) ~ .toast.menu { left:1.2em; top:1.2em; translate:none }
-#ui .photo:not([hidden]) ~ .toast { display:none }
+#ui .photo:not([hidden]) ~ .toast, #ui .film:not([hidden]) ~ .toast { display:none }
 #ui .results:not([hidden]) ~ .toast.menu, #ui .shelf:not([hidden]) ~ .toast.menu { top:auto; bottom:1.4em; left:1.2em; translate:none; animation-name:pop }
 #ui .toast.menu svg { width:2.8em }
 #ui .toast svg { width:3.4em; flex:none; overflow:visible }

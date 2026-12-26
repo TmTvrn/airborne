@@ -26,6 +26,7 @@ const MILDER = { ferocious: 'proper', proper: 'gentle' }; // offered after being
 const HELD = ['help', 'cabinet', 'photo']; // screens that want to know what is held, not only what was pressed
 const OWN = ['cabinet', 'photo']; // screens that draw a picture of their own instead of the clearing
 const MOMENT = 1 / 12; // how far a photographer lets the evening go on at a time: one pose of the puppets
+const IRIS = 0.8; // seconds after a film in which the clearing still gets its time, so that the iris opens behind the results
 const LINGER = { won: 2.1, lost: 1.5 }; // seconds to enjoy or regret it before the results come
 
 export function makeGame({ root, view, sound, save, makeUi, quality, input: hands, pad, ask, still }) {
@@ -234,7 +235,7 @@ export function makeGame({ root, view, sound, save, makeUi, quality, input: hand
     if (e.type === 'won' || e.type === 'lost') over = LINGER[e.type];
     for (const x of see || e.type === 'start' ? [view, place, ui, sound] : [ui]) x.on(e, world);
   }
-  let look = 0, asked = null;
+  let look = 0, asked = null, iris = 0;
   /** Three snacks between two courses. Meanwhile the feast moves on, it wanders through the whole tree. */
   function serve(list) { open('offer', { list: (list.list ?? list).map((x) => x.id ?? x), kit: world.kit }); moveTo(PLACES[++nights % PLACES.length]); }
   /** `see` off keeps effects from piling up while a tool plays ahead without drawing. */
@@ -258,9 +259,10 @@ export function makeGame({ root, view, sound, save, makeUi, quality, input: hand
     if (playing()) step(dt);
     // A full picture on top means the clearing is not visible. The view uses that time to sew.
     const covered = world.state === 'title', shake = world.shake;
+    iris = top() === 'film' ? IRIS : iris - dt;
     world.shake = shake * state.settings.shake;
     if (covered && see && !still) sew();
-    if (see && !OWN.includes(top())) view.draw(world, playing() || top() === 'film' ? dt : 0);
+    if (see && !OWN.includes(top())) view.draw(world, playing() || iris > 0 ? dt : 0);
     world.shake = shake;
     if (covered && !still && top() === 'title' && !ui.prepare()) place.ahead();
     if (move && !playing() && (move.wait -= dt) <= 0) { place.prepare(move.id, view.camera); move = null; }

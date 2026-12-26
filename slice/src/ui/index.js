@@ -136,7 +136,7 @@ export function makeUi({ root, go, state, sound, goals, coach, moment, reminder,
     on(e, w) { play.on(e, w); },
     draw(w, dt, camera, pointed) {
       const now = top(), under = base();
-      toast.draw(dt, now === 'play');
+      if (now !== 'film') toast.draw(dt, now === 'play'); // nobody talks during the film
       if (now === 'play') play.draw(w, dt, camera, pointed);
       else { made[now]?.draw?.(dt); if (under !== now) made[under]?.draw?.(dt, now === 'card'); }
     },

@@ -11,7 +11,7 @@ const FEAST = {
   feast: { name: 'Midnight Feast', order: 'No end in sight', line: 'Courses keep coming until you cannot. Every second one, you may pick a snack.' },
   daily: { name: 'Dish of the Day', order: 'Dish of the Day', line: 'The same for everybody, until midnight. Six hearts, no snacks from home, one score to be unreasonable about.' },
 };
-const MOOD = { gentle: 'Eight hearts, more warning. They are just as angry.', proper: 'Six hearts. The way they would like it.', ferocious: 'Four hearts, bigger crowds, no manners. There is a crown in it.' };
+const MOOD = { gentle: 'Eight hearts, more warning. They are just as angry.', proper: 'Six hearts. The way they would like it.', ferocious: 'Five hearts, everybody sooner, no manners. There is a crown in it.' };
 
 export const card = {
   name: 'card', over: 'map',
