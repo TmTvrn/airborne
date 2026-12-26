@@ -1,0 +1,88 @@
+// Plays by itself: for the title, for tests, and to measure balance (tools/balance.mjs).
+//
+// An honest player. It knows only what is inside the picture, needs time to notice things, moves the pointer with a hand,
+// misses a little, overlooks things and does one thing at a time. It steers the same `input` as a person.
+import { KIND, REACH } from '../core/config.js';
+import { V, abs, clamp, cos, exp, hypot, makeRandom, max, sin } from '../core/math.js';
+import { SIP } from './longshot.js';
+
+export const SKILL = {
+  ace: { react: 0.13, error: 5, hand: 15, forget: 0, plan: 0.12 },
+  human: { react: 0.28, error: 24, hand: 9, forget: 1 / 8, plan: 0.3 },
+  clumsy: { react: 0.5, error: 48, hand: 6, forget: 1 / 5, plan: 0.55 },
+};
+const small = (e) => !!KIND[e.kind].small, flies = (e) => !!KIND[e.kind].fly, heavy = (e) => KIND[e.kind].size > 2 && !flies(e);
+const VACUUM = 18, RISK = 0.45; // up to here small ones are worth breathing in · how much warning must be left to finish something else
+
+/** `without` forbids one verb, to see whether a level would miss it. */
+export function makePilot({ skill = 'ace', seed = 5, without = null } = {}) {
+  const me = SKILL[skill], rnd = makeRandom(seed), q = V(), seen = new Map();
+  let plan = null, think = 0, off = { x: 0, y: 0 }, wobble = 0;
+  const can = (verb) => without !== verb;
+
+  /** What I am aware of: in the picture, long enough, and not overlooked. */
+  function notice(list, camera, now) {
+    return list.filter((x) => {
+      if (x.t < 0 || x.dead) return false;
+      q.copy(x.p).project(camera); if (abs(q.x) > 1 || abs(q.y) > 1) return false;
+      let m = seen.get(x); if (!m) seen.set(x, m = { t: now, again: 0, blind: false });
+      if (now > m.again) { m.again = now + 1.6; m.blind = rnd() < me.forget; }
+      return !m.blind && now - m.t >= me.react;
+    });
+  }
+  const crowd = (e, all, r) => { let n = 0; for (const o of all) if (!flies(o) && hypot(o.p.x - e.p.x, o.p.z - e.p.z) < r) n += heavy(o) ? 2 : 1; return n; };
+
+  /** Everything worth doing right now, each with how much it matters. */
+  function choose(w, foes, throws) {
+    const n = w.nose, acid = can('acid') && !n.dry && n.wet > 0.05 && !(w.plug > 0), breath = can('vacuum') && !(w.plug > 0), ready = w.belly.ready;
+    let best = null; const offer = (value, verb, at, charge = 1) => { if (value > (best?.value ?? 0)) best = { value, verb, at, charge }; };
+    const urgent = foes.some((e) => (e.s === 'tell' && e.wind > 0.3 && e.d < 14) || (small(e) && e.d < 13) || e.s === 'dive') || throws.some((x) => x.p.x < 26);
+    for (const x of throws) { const time = x.p.x / max(4, -x.v.x); if (!x.back && time < 1.5) { if (acid) offer(100 - time * 10, 'acid', x); else if (breath && w.has('mint') && !x.bomb) offer(90, 'vacuum', x); } }
+    for (const e of foes) {
+      if (e.leaving || e.pull) continue;
+      const left = e.s === 'tell' ? 1 - e.wind : 1, danger = e.s === 'tell' ? 24 * e.wind : 0;
+      if (small(e) && !e.sail) {
+        const near = foes.filter((o) => small(o) && o.d < VACUUM + 3 && abs(o.a - e.a) < 0.35).length;
+        if (e.d < VACUUM) { if (breath) offer(62 + near * 3 + danger + (n.suck > 0.3 ? 8 : 0), 'vacuum', e); else if (acid) offer(48 + danger, 'acid', e); }
+        if (can('goop') && e.d > 13) offer(20 + crowd(e, foes, 6) * 5 - e.d * 0.2, 'goop', e, ready ? 1 : 0.55);
+        if (can('goop') && !breath && e.d <= 13) offer(50 + danger, 'goop', e, 0.3);
+        if (acid && e.d < REACH - 4) offer(e.squad?.state === 'march' && e.kind === 'captain' ? 46 : 14, 'acid', e);
+      } else if (e.kind === 'glider') { if (acid && e.d < REACH + 2) offer(95, 'acid', e); else if (!urgent && can('longshot') && !n.reload && n.wet >= SIP && e.s === 'warn') offer(40, 'longshot', e); else if (e.s === 'dive') offer(70, 'look', e); }
+      else if (e.kind === 'roof') { if (breath && e.d < 32) offer(e.p.distanceTo(n.tip) < 25 ? 55 + danger : 20, 'vacuum', e); if (can('goop')) offer(30 + danger + (breath ? 0 : 20), 'goop', e); }
+      else if (e.kind === 'digger') { if (e.s === 'under') { if (can('goop') && e.d < 34) offer(44, 'goop', e, 0.4); } else { if (breath && e.d < VACUUM + 2) offer(66 + danger, 'vacuum', e); if (acid) offer(52 + danger, 'acid', e); } }
+      else if (flies(e) || e.kind === 'piper') {
+        const loaded = e.load === 'bomb' || e.load === 'ram', worth = e.kind === 'piper' ? 44 : loaded ? 50 : 26;
+        if (e.d > REACH && !urgent && can('longshot') && !n.reload && n.wet >= SIP && !n.dry && !(w.plug > 0)) offer(worth, 'longshot', e);
+        else if (acid && e.d < REACH + 1) offer(e.sail ? 30 : 34 + (loaded ? 14 : 0) + danger, 'acid', e);
+        else if (e.kind === 'piper' && can('goop') && !can('longshot')) offer(35, 'goop', e);
+      } else if (heavy(e) && can('goop')) offer(38 + danger * 0.5 + crowd(e, foes, 7) * 2 + (ready ? 14 : 0) - e.d * 0.2 - (left < RISK ? 4 : 0), 'goop', e);
+      else if (heavy(e) && acid) offer(20 + danger * 0.4, 'acid', e);
+    }
+    if (w.plug > 0 && can('goop')) offer(120, 'goop', foes.filter((e) => !flies(e)).sort((a, b) => a.d - b.d)[0] ?? { p: V(26, 1, 0), dummy: true });
+    return best;
+  }
+
+  return (w, input, camera, dt) => {
+    const n = w.nose, foes = notice(w.foes, camera, w.t), throws = notice(w.throws, camera, w.t);
+    think -= dt; wobble -= dt;
+    if (wobble <= 0) { wobble = 0.35; const r = me.error * (rnd() + rnd()), a = rnd(6.3); off = { x: cos(a) * r / 800, y: sin(a) * r / 450 }; }
+    const over = !plan || plan.at.dead || (plan.at.pull && plan.verb !== 'vacuum');
+    const busy = plan && !over && ((plan.verb === 'goop' && n.charge > 0) || (plan.verb === 'longshot' && n.focus > 0));
+    if ((think <= 0 && !busy) || over) {
+      const next = choose(w, foes, throws);
+      // Goop already in the nose has to go somewhere, so it goes to the nearest thing on the ground.
+      if (n.charge > 0 && next?.verb !== 'goop') { const e = foes.filter((o) => !flies(o)).sort((a, b) => a.d - b.d)[0]; plan = e ? { verb: 'goop', at: e, charge: 0.12 } : next; } else plan = next;
+      think = me.plan;
+    }
+    input.acid = input.suck = input.focus = false;
+    if (!plan) { input.goop = false; const lane = w.foes.find((e) => e.s === 'warn' && e.wind > 0.3), at = V(cos(lane?.a ?? 0) * 40, lane ? 14 : 5, sin(lane?.a ?? 0) * 40).project(camera), k = 1 - exp(-dt * 4); input.x += (at.x - input.x) * k; input.y += (at.y - input.y) * k; return; }
+    const at = q.copy(plan.at.p).project(camera), k = 1 - exp(-dt * me.hand), x = clamp(at.x + off.x, -1, 1), y = clamp(at.y + off.y, -1, 1);
+    input.x += (x - input.x) * k; input.y += (y - input.y) * k;
+    const close = hypot((x - input.x) * 800, (y - input.y) * 450) < 60;
+    input.goop = plan.verb === 'goop' && !(n.charge >= plan.charge && close);
+    if (plan.verb === 'acid') input.acid = close || n.spray;
+    if (plan.verb === 'vacuum') input.suck = true;
+    if (plan.verb === 'longshot') { input.focus = !(n.focus >= 1 && close); if (!input.focus) think = 0; }
+    if (plan.verb === 'goop' && !input.goop && n.charge > 0) think = 0;
+  };
+}

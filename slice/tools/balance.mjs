@@ -1,0 +1,50 @@
+// Plays levels without a screen and prints how they went.
+//   node tools/balance.mjs [level|all] [mode] [--seeds 8] [--without vacuum] [--acts] [--kit dough,mint] [--check]
+//   --acts    where the hits happen, act by act          --check   compare with the target table of GAME.md, exit 1 when one misses
+import * as T from 'three';
+import { CAMERA } from '../src/core/config.js';
+import { frameCamera } from '../src/core/framing.js';
+import { LEVELS } from '../src/sim/levels.js';
+import { makePilot, SKILL } from '../src/sim/pilot.js';
+import { makeWorld } from '../src/sim/world.js';
+
+const args = process.argv.slice(2), value = (name, or) => (args.includes(name) ? args[args.indexOf(name) + 1] : or);
+const named = args.filter((x, i) => !x.startsWith('--') && !(args[i - 1]?.startsWith('--') && !['--acts', '--check'].includes(args[i - 1])));
+const [which = 'all', mode = 'proper'] = named, seeds = Number(value('--seeds', 8)), without = value('--without', null), kit = value('--kit', '').split(',').filter(Boolean);
+const camera = new T.PerspectiveCamera(CAMERA.fov, 16 / 9, 0.5, 260); camera.position.set(...CAMERA.at); camera.lookAt(...CAMERA.to); camera.updateMatrixWorld(); frameCamera(camera, 16 / 9);
+
+export function play({ level, skill, seed, mode = 'proper', without = null, kit = [], limit = 600 }) {
+  const w = makeWorld({ level, seed, mode, kit }), pilot = makePilot({ skill, seed: seed * 7 + 1, without }), input = { x: 0, y: 0 }, by = {}, acts = {}, plugs = { n: 0 }; let gulps = 0, most = 0;
+  w.start();
+  for (let i = 0; i < limit * 60 && w.state === 'play'; i++) {
+    pilot(w, input, camera, 1 / 60); w.step(1 / 60, input, camera); most = Math.max(most, w.foes.length);
+    for (const e of w.events.splice(0)) { if (e.type === 'ouch') { const k = e.by.kind ?? (e.by.bomb ? 'bomb' : '?'); by[k] = (by[k] ?? 0) + 1; acts[w.act + 1] = (acts[w.act + 1] ?? 0) + 1; } if (e.type === 'plug') plugs.n++; }
+  }
+  return { w, by, acts, plugs: plugs.n, most, won: w.state === 'won', stuck: w.state === 'play' };
+}
+const sum = (list, f) => list.reduce((s, x) => s + f(x), 0), mean = (list, f) => sum(list, f) / list.length;
+const merge = (list) => { const o = {}; for (const x of list) for (const k in x) o[k] = (o[k] ?? 0) + x[k]; return o; };
+const show = (o) => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(' · ');
+
+// [least, most] share of wins by place
+export const TARGET = {
+  proper: { rim: { ace: [1, 1], human: [1, 1], clumsy: [.85, 1] }, early: { ace: [1, 1], human: [.75, .95], clumsy: [.3, 1] }, storm: { ace: [.95, 1], human: [.6, .8] }, heart: { ace: [.9, 1], human: [.45, .7] } },
+  gentle: { any: { human: [.95, 1] } }, ferocious: { any: { ace: [.6, .9] } },
+};
+const aim = (l) => (TARGET[mode].any ?? (l.id === 'rim' ? TARGET[mode].rim : TARGET[mode][l.place] ?? TARGET[mode].early));
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  let missed = 0;
+  for (const l of LEVELS.filter((l) => (which === 'all' ? true : which === 'normal' ? !l.boss : which.split(',').includes(l.id)))) {
+    console.log(`\n${l.n} ${l.id} · ${mode}${without ? ' · without ' + without : ''}${kit.length ? ' · ' + kit : ''}`);
+    for (const skill of Object.keys(SKILL)) {
+      const runs = Array.from({ length: seeds }, (_, i) => play({ level: l.id, skill, seed: i + 1, mode, without, kit })), rate = mean(runs, (r) => r.won), goal = aim(l)[skill];
+      const off = goal && (rate < goal[0] - 1e-9 || rate > goal[1] + 1e-9); if (off) missed++;
+      const verbs = merge(runs.map((r) => r.w.stats.verbs));
+      console.log(`  ${skill.padEnd(7)} ${String(Math.round(rate * 100)).padStart(3)} % ${off ? '✗' : goal ? '✓' : ' '} hits ${mean(runs, (r) => r.w.stats.hits).toFixed(1)}  ${Math.round(mean(runs, (r) => r.w.t))} s  chain ${Math.round(mean(runs, (r) => r.w.stats.bestChain))}  score ${Math.round(mean(runs, (r) => r.w.score))}  crumbs ${Math.round(mean(runs, (r) => r.w.crumbs))}  returned ${mean(runs, (r) => r.w.stats.returned).toFixed(1)}  most ${Math.max(...runs.map((r) => r.most))}${runs.some((r) => r.stuck) ? '  STUCK' : ''}`);
+      console.log(`          by ${show(merge(runs.map((r) => r.by)))}${sum(runs, (r) => r.plugs) ? ` · nets ${sum(runs, (r) => r.plugs)}` : ''}\n          verbs ${show(verbs)}`);
+      if (args.includes('--acts')) console.log(`          hits in act ${show(merge(runs.map((r) => r.acts)))} · lost in act ${show(merge(runs.filter((r) => !r.won).map((r) => ({ [r.w.act + 1]: 1 }))))}\n          goals ${show(merge(runs.map((r) => Object.fromEntries(r.w.goals.map((x) => [x, 1])))))}`);
+    }
+  }
+  if (args.includes('--check') && missed) { console.log(`\n${missed} outside the table`); process.exit(1); }
+}

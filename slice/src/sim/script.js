@@ -1,0 +1,69 @@
+// The evening's program: who comes when, the quiet moments, the wind, checkpoints and goals.
+//
+// An act's list is [second, what, how many, options]. Next to foes it knows three stage directions:
+//   'clear'  the clock waits here until at most `how many` are left. Teaches without a stopwatch.
+//   'gust'   wind: options { dir: -1 left | 1 right, time }. Announced one second ahead.
+//   'hush'   the clock still runs, but nobody hurries the next entry along: a chosen silence.
+import { APPROACH, FAR, HALF } from '../core/config.js';
+import { clamp, floor, max, min, mix } from '../core/math.js';
+import { BREATH } from './acts.js';
+
+const EDGE = 0.85, BLOW = 9; // how far out an angle of 1 is · strength of a gust
+export function makeScript(g) {
+  const { w, rnd, acts } = g, { tell } = w; let gust = null;
+  const wide = HALF * EDGE, spot = (a) => clamp(a, -1.1, 1.1) * wide;
+
+  function call(what, n = 1, o = {}) {
+    const { a, spread = 0.8, form, gap, ...more } = o, many = n > 1 || what === 'rush' || what === 'runner' ? max(1, Math.round(n * g.mode.crowd)) : n;
+    if (what === 'gust') { gust = { dir: o.dir ?? (rnd() < 0.5 ? -1 : 1), time: o.time ?? 4, t: -1 }; tell('gust', { dir: gust.dir, time: gust.time }); return; }
+    if (what === 'hush' || what === 'clear') return;
+    if (what === 'rush') return g.rush(many, a === undefined ? rnd(-HALF, HALF) * 0.6 : spot(a), form);
+    const kind = what === 'bomb' ? 'dragon' : what, flight = kind === 'dragon' || kind === 'hauler';
+    for (let i = 0; i < many; i++) {
+      const u = many > 1 ? i / (many - 1) - 0.5 : 0;
+      if (a !== undefined) { // a chosen place on the arc, the others fan out around it
+        const at = { a: spot(a + u * spread), ...more };
+        if (flight) g.spawn(kind, { d: APPROACH + (gap ?? 2) * i, s: 'approach', load: what === 'bomb' ? 'bomb' : null, ...at });
+        else if (kind === 'glider') g.spawn(kind, { t: -i * (gap ?? 0.8), d: APPROACH, s: 'approach', ...at });
+        else g.spawn(kind, { d: FAR + i * (gap ?? 2), ...at });
+      } else if (flight) g.spawn(kind, { a: many > 1 ? mix(-.56, .62, i / (many - 1)) + rnd(-.04, .04) : rnd(-.51, .61), d: APPROACH + 2 * i, s: 'approach', load: what === 'bomb' ? 'bomb' : null });
+      else {
+        const at = many > 1 ? mix(-HALF, HALF, (i + .5) / many) * .8 + rnd(-.05, .05) : rnd(-HALF, HALF) * .6;
+        g.spawn(kind, kind === 'glider' ? { a: at, t: -i * .8, d: APPROACH, s: 'approach' } : { a: at, d: FAR + i * 3, ...more });
+      }
+    }
+  }
+
+  function wind(dt) {
+    if (!gust) { w.gust = max(0, w.gust - dt * 2); w.wind.z *= max(0, 1 - dt * 4); return; }
+    gust.t += dt; w.gust = clamp(gust.t + 1);
+    w.wind.z = gust.t > 0 ? gust.dir * BLOW * min(1, gust.t * 3) : 0;
+    if (gust.t >= gust.time) gust = null;
+  }
+
+  const open = () => { const act = acts[w.act]; w.actT = w.next = 0; tell('act', { act: w.act, name: act.name, menu: act.menu }); };
+  /** An act that has begun can be started again: score and numbers of that moment are kept. */
+  function save() { w.checkpoint = w.act; w.saved = { act: w.act, score: w.score, stats: structuredClone(w.stats) }; if (w.act) tell('checkpoint', { act: w.act }); }
+
+  function script(dt) {
+    wind(dt);
+    if (w.rest > 0) { w.rest -= dt; if (w.rest <= 0) { w.act++; open(); save(); } return; }
+    w.actT += dt; const { list } = acts[w.act], due = () => list[w.next];
+    while (due() && w.actT >= due()[0]) {
+      const [at, what, n, o] = due();
+      if (what === 'clear' && w.foes.length > (n ?? 0)) { w.actT = at; return; }
+      w.next++; call(what, n, o);
+    }
+    if (w.foes.length) return;
+    if (due()) { if (!(w.next && list[w.next - 1][1] === 'hush')) w.actT = max(w.actT, due()[0] - 0.5); } // never an empty stage unless it is meant
+    else if (w.throws.length === 0) finish();
+  }
+  function finish() {
+    if (w.act + 1 < acts.length) { w.rest = BREATH; gust = null; if (g.mode.heal) w.health = min(w.maxHealth, w.health + 1); tell('breath', { act: w.act }); return; }
+    w.state = 'won'; w.stats.time = w.t; w.crumbs = floor(w.score / 150);
+    w.goals = w.level.goals.filter((x) => x.test(w.stats, w)).map((x) => x.id);
+    for (const id of w.goals) tell('goal', { id }); tell('won');
+  }
+  const reset = () => { gust = null; w.wind.x = w.wind.z = w.gust = 0; };
+  Object.assign(g, { call, script, open, save, reset });
+}

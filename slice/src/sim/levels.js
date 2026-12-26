@@ -37,9 +37,9 @@ export const LEVELS = [
 ].map((l, i) => ({ boss: null, wind: false, acts: ACTS, ...l, n: i + 1 }));
 export const levelOf = (id) => LEVELS.find((l) => l.id === id) ?? LEVELS[0];
 
-/** Difficulty changes time and number, never the rules. `warn` stretches every warning, `crowd` every squad. */
+/** Difficulty changes time and number, never the rules. `heal` gives one heart back between acts. `warn` stretches every warning, `crowd` every squad. */
 export const MODES = {
-  gentle: { id: 'gentle', name: 'Gentle', health: 8, warn: 1.35, speed: 0.86, crowd: 0.8 },
-  proper: { id: 'proper', name: 'Proper', health: 6, warn: 1, speed: 1, crowd: 1 },
-  ferocious: { id: 'ferocious', name: 'Ferocious', health: 4, warn: 0.82, speed: 1.12, crowd: 1.3 },
+  gentle: { id: 'gentle', name: 'Gentle', health: 8, heal: true, warn: 1.35, speed: 0.86, crowd: 0.8 },
+  proper: { id: 'proper', name: 'Proper', health: 6, heal: true, warn: 1, speed: 1, crowd: 1 },
+  ferocious: { id: 'ferocious', name: 'Ferocious', health: 4, heal: false, warn: 0.82, speed: 1.12, crowd: 1.3 },
 };

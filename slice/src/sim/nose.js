@@ -1,0 +1,114 @@
+// The four verbs, all through one nose: where it points, and what comes out or goes in.
+import * as T from 'three';
+import { HALF, KIND, REACH } from '../core/config.js';
+import { V, atan2, clamp, exp, hypot, max, min } from '../core/math.js';
+
+const ground = new T.Plane(V(0, 1, 0), 0), wall = new T.Plane(V(1, 0, 0), -38);
+const STREAM = 78, PLUG = 3, RIP = 0.7;
+export const CHARGE = 0.95, TANK = 0.2, REFILL = 0.42, PULL = 20; // seconds to charge · acid per second out and in · how far the vacuum reaches
+
+export function makeNose(g) {
+  const { w, rnd } = g, { tell } = w, n = w.nose, q = V(), scr = V(), ray = new T.Raycaster();
+
+  function takeAim(input, camera, width, height) {
+    ray.setFromCamera(input, camera); n.locked = null; const far = input.focus || n.focus; let best = far ? clamp(height * .044, 22, 52) : 48;
+    for (const e of w.foes) { if (!g.here(e) || (e.s === 'under' && n.charge === 0)) continue; scr.copy(e.p).project(camera); const d = hypot((scr.x - input.x) * width / 2, (scr.y - input.y) * height / 2); if (d < best && scr.z < 1) { best = d; n.locked = e; } }
+    const hit = ray.ray.intersectPlane(ground, V()), e = n.locked;
+    if (e) n.target.copy(e.p).addScaledVector(e.v, n.charge > 0 || far ? 0 : n.tip.distanceTo(e.p) / STREAM);
+    else if (hit && hit.x > 2 && hypot(hit.x, hit.z) < 72) { const d = hypot(hit.x, hit.z); n.target.copy(hit).multiplyScalar(max(1, 7 / d)).setY(0.6); }
+    else if (ray.ray.intersectPlane(wall, q)) n.target.set(max(6, q.x), clamp(q.y, 0, 40), clamp(q.z, -70, 70));
+    n.land.copy(n.target); if (e ? !g.flies(e) : n.target.y < 1) n.land.y = 0.2;
+  }
+  function moveNose(dt) {
+    n.kick *= exp(-dt * 7); n.fired += dt; q.copy(n.target).sub(scr.set(0, 6.5, 0)).normalize(); n.aim.lerp(q, 1 - exp(-dt * 16)).normalize();
+    n.base.set(-0.3 - n.kick, 6.4 + n.aim.y * 0.6, 0); const len = 9.2 - n.charge * 1.5 - n.kick * 1.4;
+    n.tip.copy(n.base).addScaledVector(n.aim, len); n.tip.y = max(1.2, n.tip.y); n.bend.copy(n.base).addScaledVector(n.aim, len * 0.5); n.bend.y -= 2.4 - n.kick * 2; n.bend.x += 1;
+    for (const s of n.gulps) s.u -= dt / 0.5; n.gulps = n.gulps.filter((s) => s.u > -0.05);
+  }
+
+  // --- Goop, and the Return when the belly is ready ---
+  function release() {
+    const c = n.charge; n.charge = 0; if (c < 0.12) return;
+    const T0 = 0.38 + n.tip.distanceTo(n.land) / 46, v = n.land.clone().sub(n.tip).divideScalar(T0); v.y += 15 * T0; if (n.locked) v.addScaledVector(V(n.locked.v.x, 0, n.locked.v.z), 0.9);
+    const riders = c >= 1 ? g.unload() : null;
+    if (w.plug > 0 && c >= 1) { w.plug = 0; w.stats.sneezed++; tell('unplug', { p: n.tip.clone(), blown: true }); }
+    w.shots.push({ p: n.tip.clone(), v, g: 30, r: riders ? 2.8 : 0.75 + c * 0.95, big: c, riders, t: 0 }); n.fired = 0; n.last = c; n.kick = 0.5 + c; w.shake = max(w.shake, c * 0.4);
+    tell('lob', { p: n.tip.clone(), big: c, riders }); if (riders) tell('return', { p: n.tip.clone(), n: riders.length, burst: false });
+  }
+  function burst(s) {
+    if (s.riders) return g.burst(s.p, s.riders);
+    g.splash(s.p, s.big);
+    const again = (big, vx, vz) => w.shots.push({ p: s.p.clone().setY(max(0.8, s.p.y)), v: V(vx, 12, vz), g: 30, r: 0.75 + big * 0.95, big, t: 0, child: true });
+    if (s.child) return;
+    if (w.has('dumpling')) { const k = max(3, hypot(s.v.x, s.v.z)); again(max(0.15, s.big * 0.6), s.v.x / k * 11, s.v.z / k * 11); }
+    if (w.has('popcorn') && s.big >= 1) for (const a of [-1, 0, 1]) again(0.35, 9, a * 9);
+  }
+
+  // --- Acid ---
+  function spray(on, dt, idle) {
+    n.spray = on; n.cool -= dt;
+    if (!on) { if (idle) { n.wet = min(1, n.wet + dt * REFILL); if (n.wet > 0.45) n.dry = false; } return; }
+    n.wet -= dt * TANK;
+    if (n.wet <= 0) { n.wet = 0; n.dry = true; w.stats.dried++; tell('dry'); if (w.has('fizz')) burp(); }
+    if (n.cool > 0) return;
+    n.cool = 0.055; tell('spray'); const twin = w.has('noodle');
+    for (const side of twin ? [-1, 1] : [0]) {
+      const v = n.target.clone().sub(n.tip).normalize().multiplyScalar(STREAM); v.x += rnd(-1, 1); v.y += rnd(-1, 1); v.z += rnd(-1, 1) + side * 4.5;
+      w.shots.push({ p: n.tip.clone(), v, g: 0, r: twin ? 0.55 : 0.36, big: 0, t: 0, life: ((twin ? REACH - 5 : REACH) - 8) / STREAM });
+    }
+  }
+  function burp() {
+    tell('burp', { p: n.tip.clone() }); w.shake = 0.8;
+    for (const e of [...w.foes]) if (g.here(e) && !g.flies(e) && e.d < 19) { g.harm(e, 2, 'fizz'); if (!e.dead) e.d = min(40, e.d + 4); }
+    for (const x of w.throws) if (!x.bomb && x.p.x < 19) x.dead = true;
+  }
+  /** A net sits on the nose: no acid, no vacuum, no longshot, until time or a full goop ball helps. */
+  function plug(x) { if (w.mercy > 0 || w.plug > 0) return; w.plug = PLUG; w.mercy = 0.8; w.shake = 0.7; n.focus = 0; tell('plug', { by: x.by, p: x.p.clone() }); }
+
+  // --- Vacuum ---
+  function letGo(e) { e.pull = 0; e.a = clamp(atan2(e.p.z, e.p.x), -HALF, HALF); e.d = hypot(e.p.x, e.p.z); e.y = max(2, e.p.y); e.s = 'fall'; e.vy = 0; if (e.kind === 'floater') e.kind = 'runner'; }
+  function inhale(on, dt) {
+    if (on && n.suck === 0) tell('inhale'); n.suck = clamp(n.suck + (on ? dt * 6 : -dt * 7)); let leaf = null, least = 0.8;
+    for (const e of w.foes) {
+      if (!g.here(e)) continue;
+      if (!on) { if (e.pull) letGo(e); continue; }
+      if (e.pull) continue;
+      q.copy(e.p).sub(n.tip); const far = q.length(), along = q.normalize().dot(n.aim);
+      if (e.roof > 0) { if (far < 26 && along > least) { least = along; leaf = e; } continue; }
+      if (!g.edible(e) || e.s === 'under' || e.safe > 0 || (far >= 8 && !(far < PULL && along > 0.72))) continue;
+      if (e.ward) { e.ward = 0; e.safe = 0.35; tell('ward', { foe: e, on: false }); continue; }
+      e.pull = 0.01; e.held = 0; e.from = far + 1; e.s = 'in'; e.wind = 0; e.sail = false; tell('grab', { foe: e });
+    }
+    if (leaf) { leaf.roof = max(0.001, leaf.roof - dt / RIP); leaf.torn = 0.15; if (leaf.roof <= 0.001) g.strip(leaf); }
+    if (on && w.has('mint')) for (const x of w.throws) if (!x.bomb && !x.dead && !x.back) { q.copy(x.p).sub(n.tip); const far = q.length(); if (far < 5 || (far < 13 && q.normalize().dot(n.aim) > 0.6)) { x.dead = true; if (x.net) w.stats.nets++; n.wet = min(1, n.wet + 0.1); tell('sip', { p: x.p.clone() }); } }
+  }
+  /** One frame on the way into the nose. */
+  function carry(e, dt) {
+    q.copy(n.tip).sub(e.p); const far = q.length(); e.held += dt; e.pull = clamp(1 - far / e.from, 0.01); e.p.addScaledVector(q.normalize(), min(far, dt * (7 + e.held * 30 + 60 / (far + 2))));
+    if (far >= 1.8) return;
+    e.dead = true; g.swallow(e.kind); n.wet = min(1, n.wet + 0.12); n.kick = max(n.kick, 0.18); w.stats.eaten++; g.score(e, 'vacuum'); tell('gulp', { foe: e });
+  }
+
+  // --- Drops and balls in the air ---
+  function shots(dt) {
+    for (const s of w.shots) {
+      s.t += dt; if (!s.big && s.t > s.life) { s.v.multiplyScalar(1 - dt * 3); s.g = 95; }
+      if (s.big && !s.child) s.v.z += w.wind.z * dt * 0.9;
+      s.v.y -= s.g * dt; s.p.addScaledVector(s.v, dt);
+      for (const e of [...w.foes]) {
+        if (!g.here(e) || s.dead || e.pull) continue;
+        if (!s.big && e.s === 'under') continue;
+        const sail = e.sail && s.p.distanceTo(q.set(e.p.x, e.p.y + 5, e.p.z)) < 2.6 + s.r, body = s.p.distanceTo(e.p) < KIND[e.kind].size + s.r + 0.35;
+        if (!sail && !body) continue; s.dead = true;
+        if (s.big) burst(s); else if (sail && !body) { if (e.ward) g.harm(e, 1, 'acid'); else { e.s = 'fall'; e.snipped = true; e.vy = -8; e.sail = false; tell('snip', { foe: e }); } } else g.harm(e, sting(e), 'acid');
+      }
+      for (const x of w.throws) if (!s.dead && !x.dead && !x.back && s.p.distanceTo(x.p) < x.r + s.r) { g.swat(x); if (!s.big) s.dead = true; }
+      if (!s.dead && s.p.y < 0.3) { s.dead = true; if (s.big) { s.p.setY(0.2); burst(s); } else tell('drip', { p: s.p.clone() }); }
+      if (s.t > 2.6) s.dead = true;
+    }
+  }
+  // Acid cuts what flies. On the ground small ones hold up their arms and need three drops, and armor hardly notices.
+  const sting = (e) => (g.flies(e) || e.kind === 'digger' || e.kind === 'piper' ? 1 : g.small(e) ? 0.34 : 0.22);
+
+  Object.assign(g, { takeAim, moveNose, release, spray, plug, inhale, carry, shots });
+}
