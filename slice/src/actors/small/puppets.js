@@ -17,8 +17,9 @@ export function mold(kind) {
 
 function cut(kind,far,joints) {
   const captain=kind==='captain', blue=kind==='glider', green=!captain&&!blue;
-  const wool=green?'#8ea83e':KIND[kind].color, dark=captain?'#ad175f':blue?'#183990':'#495e1c';
-  const trim=captain?'#ff85b5':blue?'#7ba3ff':'#b5be5d';
+  // Green, but never the green of goop: cool and deep in the coat, so that a pale face and a pale rim carry the figure.
+  const wool=green?'#4c8a3e':KIND[kind].color, dark=captain?'#ad175f':blue?'#183990':'#1b4a2e';
+  const trim=captain?'#ff85b5':blue?'#7ba3ff':'#8fb457';
   const rand=makeRandom(72);
   const {part,grid,oval,cord,blade,finish}=workshop(far);
   function hinge(name,parent='body') {
@@ -54,7 +55,7 @@ function cut(kind,far,joints) {
     oval([0,-.43,0],[.102,.105,.1],dark,5,3);
     hinge('elbow'+s,'arm'+s);
     cord([[0,0,0],[0,-.44,0]],[.103,.071],wool);
-    wind(-.421,.087,green?'#c3ac65':dark);
+    wind(-.421,.087,green?'#d8b765':dark);
     hinge('hand'+s,'elbow'+s);
     oval([0,0,0],[.122,.132,.131],wool,6,4);
     if(!far) for(let i=-1;i<=1;i++) {
@@ -80,7 +81,7 @@ function cut(kind,far,joints) {
   }
 
   hinge('head');
-  const face=blue?'#f1e5d9':green?'#d3d280':wool;
+  const face=blue?'#f1e5d9':green?'#f0ebaa':wool;
   const w=captain?.506:blue?.395:.375, h=captain?.441:.332;
   oval([-.052,0,0],[w*1.15,h,w],face,16,10,undefined,true);
   // Feather forelocks stream back from the crown. Short pink fibres roughen

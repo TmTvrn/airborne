@@ -33,11 +33,11 @@ export function makeSmall({kind}) {
       // transmits through its clear cells while dark veins block light.
       bool wool = vMapUv.y < 0.5;
       float rim = pow(1.-saturate(dot(normal,geometryViewDir)), 3.);
-      if (wool) outgoingLight += vOpen*(diffuseColor.rgb*${green?'0.23':'0.13'} + sqrt(diffuseColor.rgb)*rim*.44);
+      if (wool) outgoingLight += vOpen*(diffuseColor.rgb*.13 + ${green?'vec3(.80,.95,1.)*rim*.62':'sqrt(diffuseColor.rgb)*rim*.44'});
       if (membrane) outgoingLight += diffuseColor.rgb * (.57+.28*rim);
       #include <opaque_fragment>
     `);
-    distanceLight(shader);
+    distanceLight(shader, green?.34:1);
   };
   root.name=kind; root.castShadow=true;
   root.boundingSphere=new T.Sphere(V(),kind==='floater'?5:3.2);

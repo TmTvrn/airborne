@@ -31,6 +31,7 @@ export function contacts(batch) {
     if (o.kind && h < 3) {
       const r = radius * (1 - h / 3);
       const long = o.kind === 'brute' || o.kind === 'packer';
+      if (o.stuck) point.y = .4; // feet in goop press on its surface
       near(point, r * (long ? 1.54 : 1.12), 1, r * (long ? 1.19 : .87), null, null, o.yaw);
     }
   }

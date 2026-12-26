@@ -8,7 +8,7 @@ export function liquid(batch) {
   const drop = batch('drops', 640, new T.IcosahedronGeometry(1, 1), jelly());
   const ball = batch('goop', 24, new T.SphereGeometry(1, 20, 14), jelly());
   const gel = jelly();
-  gel.vertexColors = true;
+  Object.assign(gel,{ vertexColors: true, transparent: true, depthWrite: false });
   const pool = batch('puddles', 24, puddle(), gel);
   const aim = batch('landing', 1, new T.TorusGeometry(.97,.033,6,64).rotateX(-PI/2), jelly());
 
@@ -53,9 +53,9 @@ export function liquid(batch) {
       const angle = s.p.x + 2*s.p.z;
       pool(s.p, s.r, height*(1-.72*fade), s.r, tint, null, angle);
       for (let i = 0; i < 11; i++) {
-        const a = angle + i*2.4, d = s.r*(i%3 ? .91 : .48);
+        const a = angle + i*2.4, d = s.r*(.9+.05*cos(i*5)); // pearls sit on the lip and leave the middle clear
         const b = (.18+.14*sin(1.6*i)) * (1-.85*fade);
-        p.set(s.p.x+d*cos(a), s.p.y+height*.58, s.p.z+d*sin(a));
+        p.set(s.p.x+d*cos(a), s.p.y+height*.7, s.p.z+d*sin(a));
         drop(p, b*1.3, b*(1+.21*sin(w.t*6+i)), b, YOU);
       }
     }

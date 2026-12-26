@@ -64,30 +64,31 @@ export function jelly(dyed = false) {
   return mat;
 }
 
+// A skin of goop, not a cushion: thin and dark in the middle where feet and warnings have to read, with one thick bright lip.
 export function puddle() {
   // One center vertex prevents a ring of coincident, differently lit points.
-  // The body settles in small waves while a raised edge catches the key.
-  const p = [0,.54,0], c = [...new T.Color('#658807')], index = [], n = 56;
-  for (const [r, y, tint] of [[.22,.43,'#638908'], [.44,.56,'#79a30b'], [.58,.42,'#63860c'],
-    [.76,.49,'#7eab12'], [.87,.57,'#8ec112'], [.94,.86,YOU], [1,.32,'#9bc609'], [1.01,-.9,'#568206']]) {
+  // The body settles in small waves while a raised edge catches the key. The fourth number is how much it covers.
+  const p = [0,.24,0], c = [...new T.Color('#3f7408'),.46], index = [], n = 56;
+  for (const [r, y, tint, cover] of [[.22,.20,'#3d7008',.47], [.44,.26,'#4d8509',.52], [.62,.22,'#50890a',.56],
+    [.78,.30,'#6fa70a',.66], [.87,.48,'#96cb12',.88], [.94,.92,YOU,1], [1,.32,'#a9d810',1], [1.01,-.9,'#3c5e08',1]]) {
     const color = new T.Color(tint);
     const start = p.length / 3;
     for (let i = 0; i < n; i++) {
       const a = i * 2 * PI / n;
       const wobble = .034 * sin(7*a) + .025 * cos(11*a) + .078 * sin(4*a) ** 8;
-      const wave = .08 * sin(4*a + r*14) + .09 * cos(7*a - 8*r);
+      const wave = r < .8 ? .04 * sin(4*a + r*14) : .08 * sin(4*a + r*14) + .09 * cos(7*a - 8*r);
       const radius = r * (1 + wobble);
       const j = start + i, k = start + (i+1) % n;
       p.push(cos(a)*radius, y*(1+wobble*2) + wave, sin(a)*radius);
       const gleam = 1 + .78 * wave;
-      c.push(color.r * gleam, color.g * gleam, color.b * gleam);
+      c.push(color.r * gleam, color.g * gleam, color.b * gleam, cover);
       if (start === 1) index.push(0, k, j);
       else index.push(j-n, k, j, j-n, k-n, k);
     }
   }
   const geo = new T.BufferGeometry();
   geo.setAttribute('position', new T.Float32BufferAttribute(p, 3));
-  geo.setAttribute('color', new T.Float32BufferAttribute(c, 3));
+  geo.setAttribute('color', new T.Float32BufferAttribute(c, 4));
   geo.setIndex(index);
   geo.computeVertexNormals();
   return geo;
