@@ -2,6 +2,7 @@
 import * as T from 'three';
 import { CAMERA } from './core/config.js';
 import { frameCamera } from './core/framing.js';
+import { nearestFirst } from './core/order.js';
 import { twos } from './sim/world.js';
 import { ACTORS, WARMUP } from './actors/index.js';
 import { makeTroupe } from './actors/troupe.js';
@@ -14,7 +15,7 @@ export function makeView(canvas) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(CAMERA.fov, 1, 0.5, 260), ctx = { scene, renderer }, place = makePlace(ctx), hero = makeHero(ctx), fx = makeFx(ctx), troupe = makeTroupe(ctx); scene.add(hero.root);
   const scenes = makeScenes({ renderer, scene, hero, place, troupe });
-  studio(renderer, scene);
+  studio(renderer, scene); nearestFirst(scene, hero.root);
   // Shadows are drawn some forty times a second, never in a picture in which the puppets take a new pose: those have enough to do.
   // The soft patches under the feet follow every picture, so nobody comes off the ground in between.
   renderer.shadowMap.autoUpdate = false; let since = 1, posed = -1;

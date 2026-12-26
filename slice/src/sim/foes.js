@@ -103,7 +103,7 @@ export function makeFoes(g) {
         e.wind = clamp((26 - e.d) / 9); e.s = e.wind > 0 ? 'tell' : 'in'; if (e.d >= 17) return;
         const p = V(e.p.x, e.p.y - 3, e.p.z), T0 = 1.15; e.drops = 0; e.load = null; e.s = 'in'; e.wind = 0;
         w.due.push({ at: w.t + T0, by: e });
-        w.throws.push(g.bomb(p, V(-p.x / T0, (6 - p.y) / T0 + 13 * T0, -p.z / T0), 26)); tell('drop', { foe: e, what: 'bomb' }); return;
+        w.throws.push(Object.assign(g.bomb(p, V(-p.x / T0, (6 - p.y) / T0 + 13 * T0, -p.z / T0), 26), { by: e })); tell('drop', { foe: e, what: 'bomb' }); return;
       }
       e.timer -= go; if (e.timer < 0) { e.timer = 0.62; e.drops--; spawn('floater', { a: clamp(e.a + rnd(-0.07, 0.07), -HALF, HALF), d: e.d + 1, y: e.y - 4 }); tell('drop', { foe: e, what: 'floater' }); }
     },

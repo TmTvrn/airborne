@@ -1,16 +1,18 @@
 // Four settings for the picture. `auto` starts high and gives something up only when frames stay late for a while.
 const STEPS = {
-  high: { ratio: 1.75, shadow: 2048 },
-  medium: { ratio: 1.15, shadow: 1024 },
-  low: { ratio: 0.8, shadow: 512 },
+  high: { ratio: 1.75, shadow: 2048, pixels: 5.2e6 },
+  medium: { ratio: 1.15, shadow: 1024, pixels: 1.6e6 },
+  low: { ratio: 0.8, shadow: 512, pixels: 1e6 },
 };
+/** Every pixel costs the same, however large the screen is. So `auto` counts pixels, and a 4K screen does not pay four times the price. Whoever picks a quality by hand gets it in full. */
+export const sharpness = (name, auto, w, h, device) => Math.min(device, STEPS[name].ratio, auto ? Math.sqrt(STEPS[name].pixels / (w * h)) : Infinity);
 const ORDER = ['high', 'medium', 'low'];
 
 export function makeQuality(view, wish) {
   let now = '', slow = 0, step = 0;
   function apply() {
-    const name = wish() === 'auto' ? ORDER[step] : wish(), { ratio, shadow } = STEPS[name];
-    view.size(innerWidth, innerHeight, Math.min(devicePixelRatio, ratio));
+    const auto = wish() === 'auto', name = auto ? ORDER[step] : wish(), { shadow } = STEPS[name];
+    view.size(innerWidth, innerHeight, sharpness(name, auto, innerWidth, innerHeight, devicePixelRatio));
     if (name === now) return;
     now = name;
     view.scene.userData.place?.quality(name);
