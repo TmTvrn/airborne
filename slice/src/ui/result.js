@@ -44,7 +44,9 @@ export const result = {
 @keyframes land { 0% { transform:translate(9em,-15em) rotate(260deg) scale(3.4); opacity:0 } 25% { opacity:1 } 45% { transform:translate(4em,-6em) rotate(120deg) scale(2.6) } 80% { transform:scale(1.5,.8) } 100% { transform:none } }
 #ui .results .opened { font-size:.92em; color:var(--thread) }
 #ui .results .opened .crown { width:1.4em; vertical-align:-.2em; margin-right:.4em }
-#ui .results .actions { margin-top:.35em; display:flex; gap:.9em; align-items:center }
+#ui .results .actions { margin-top:.35em; display:flex; flex-wrap:wrap; justify-content:center; gap:.8em .9em; align-items:center }
+#ui .results .actions button { white-space:nowrap }
+#ui .results .actions .row { flex-basis:100% }
 #ui .results .actions .main { font-size:1.4em; min-width:8em }
 #ui .results .actions .minor { min-width:7.4em }
 #ui .results .opened:empty { display:none }`,
@@ -64,7 +66,7 @@ export const result = {
       $('.opened').innerHTML = feast ? `${run.courses} course${run.courses === 1 ? '' : 's'}` : gain.crown ? `${crown}A crown, for being unreasonable` : '';
       // Next stands first after a win. After a loss the way back in does.
       $('.actions').innerHTML = won && !feast ? button('next', run.next ? 'Next' : 'The end', 'data-first') + minor('again', 'Again') + minor('branch', 'Branch')
-        : run.mark ? button('mark', `Back to “${run.mark.name}”`, 'data-first') + minor('again', 'From the start') + minor('branch', 'Branch')
+        : run.mark ? button('mark', `Back to “${run.mark.name}”`, 'data-first') + '<i class="row"></i>' + minor('again', 'From the start') + minor('branch', 'Branch')
           : button('again', 'Again', 'data-first') + minor('branch', 'Branch');
       draw(0);
     }

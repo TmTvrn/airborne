@@ -76,7 +76,7 @@ export function makeGame({ view, sound, save, makeUi, quality, input: hands, pad
     },
     // during and after a level
     resume: () => show(['play']),
-    pause(on = true) { if (on && playing() && world.state === 'play') open('pause', { title: run.feast ? 'Midnight Feast' : `${world.level.name}, ${world.level.acts[world.act].name}`, mark: !!run.mark?.act }); else if (!on && top() === 'pause') go.resume(); },
+    pause(on = true) { if (on && playing() && world.state === 'play') open('pause', { title: run.feast ? 'Midnight Feast' : `${world.level.name} · ${world.level.acts[world.act].name}`, mark: !!run.mark?.act }); else if (!on && top() === 'pause') go.resume(); },
     after: {
       next() { if (after.story) tell(after.story, () => (after.next ? branch(after.next.id) : show(['title', 'credits']))); else if (after.next) { branch(after.next.id); open('card', { id: after.next.id }); } else branch(); },
       again, mark: () => play(run.id, { ...run.asked, seed: undefined, from: run.mark, first: run.first }), branch: () => branch(run.feast ? undefined : run.id),

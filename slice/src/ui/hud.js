@@ -51,7 +51,7 @@ export const hudStyle = `${sightStyle}
 #hud .wave { margin-top:.35em; font-size:.92em; color:#f3dcee }
 #hud .chain { position:absolute; top:4.6em; right:1.4em; text-align:right; transform-origin:100% 0 }
 #hud .chain b { font:900 2.1em/1 Georgia,serif; color:var(--thread); display:inline-block }
-#hud .chain span { font-size:.86em; margin-left:.4em }
+#hud .chain span { font-size:.9em; margin-left:.4em; text-shadow:0 0 .3em #1c0b1f,0 0 .5em #1c0b1f,0 .1em .2em #1c0b1f }
 #hud .chain > i { display:block; height:.34em; width:7em; margin:.3em 0 0 auto; background:#1c0b1f99; border-radius:1em; overflow:hidden }
 #hud .chain > i i { display:block; height:100%; background:var(--thread); transform-origin:right }
 #hud .chain.up b { animation:thump .22s ease-out }
