@@ -79,7 +79,7 @@ export function pooled(most) {
     shader.fragmentShader = `uniform vec3 uPools[${most}]; uniform int uCount; varying vec2 vSpot; flat varying int vMine;\n` + shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
       for (int i = 0; i < uCount; i++) if (i != vMine) {
         float q = distance(vSpot, uPools[i].xy) / uPools[i].z;
-        if (q < .84 && i < vMine || q < .9 && vColor.a > .7) discard;
+        if (q < .77 && i < vMine || q < (i < vMine ? .9 : .8) && vColor.a > .7) discard;
       }`);
   };
   mat.customProgramCacheKey = () => 'pooled'+most;
