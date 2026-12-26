@@ -2,7 +2,7 @@
 //   node look.cjs smoke                                    plays with the real page, fails on any page error
 //   node look.cjs game out/a.png 25 "optional code"        level 1 after 25 seconds of the pilot (0: the title)
 //   node look.cjs level out/a.png tower 25 "optional code" any level after some seconds of the pilot
-//   node look.cjs screen out/a.png map '"loom"' 7          any screen: title map card pantry story help settings pause results offer credits,
+//   node look.cjs screen out/a.png map '"loom"' 7          any screen: title map card pantry story help settings pause results offer credits, cabinet photo,
 //                                                          with its data as JSON, as if the first 7 levels were done
 //   node look.cjs film out/f.png rim 3,8,14 "code"         the same evening at several moments: out/f-3.png, out/f-8.png ... ("" for the code: an ace plays)
 //   node look.cjs words rim 120 clumsy                     no picture: what the play screen says and when, and whether two of its texts ever touch

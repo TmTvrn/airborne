@@ -7,6 +7,13 @@ export const shell = {
   /** An achievement, by the name Steam knows it. Asking twice for the same one does no harm. */
   deed: (name) => host?.deed(name),
   quit: () => host?.quit(),
+  /** Keeps a photograph and answers where, or an empty word. A browser has its own folder for that. */
+  async album(blob) {
+    if (host?.keepPicture) return (await host.keepPicture(new Uint8Array(await blob.arrayBuffer()))) ? 'your pictures, under Airborne' : '';
+    const a = page.createElement('a'), url = URL.createObjectURL(blob), at = new Date(); at.setMinutes(at.getMinutes() - at.getTimezoneOffset());
+    a.href = url; a.download = `Airborne ${at.toISOString().slice(0, 19).replace('T', ' ').replaceAll(':', '.')}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 9000);
+    return 'your downloads';
+  },
   /** The save file, looking like the browser's own storage. */
   store: host ? { getItem: host.readSave, setItem: host.writeSave } : null,
 };

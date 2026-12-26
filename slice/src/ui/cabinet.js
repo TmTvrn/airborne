@@ -82,7 +82,7 @@ export const cabinet = {
       turn(by) { const i = (EXHIBITS.indexOf(now) + by + EXHIBITS.length) % EXHIBITS.length; return seats[i]; },
       /** The controller: the right stick turns, the triggers come closer. */
       pad({ look, down, dt }) { if (look.x || look.y) glass.turn(look.x * 3.4 * dt, look.y * 1.5 * dt); if (down.acid) glass.zoom(1 + 1.2 * dt); if (down.goop) glass.zoom(1 - 1.2 * dt); },
-      key(code) { const by = { Equal: 1.15, NumpadAdd: 1.15, Minus: 1 / 1.15, NumpadSubtract: 1 / 1.15 }[code]; if (by) glass.zoom(by); },
+      key(code) { const by = { Equal: 1.15, NumpadAdd: 1.15, Minus: 1 / 1.15, NumpadSubtract: 1 / 1.15 }[code]; if (by) glass.zoom(by); return !!by; },
       draw(dt) { if (wish && (wait -= dt) <= 0) { glass.show(wish, knows(wish)); wish = null; } glass.draw(dt, SHIFT); },
       act(name, b) {
         if (name === 'seat') { fetch(b.dataset.id); return true; }

@@ -6,6 +6,7 @@ import { KIND } from '../core/config.js';
 import { SNACKS } from '../sim/kit.js';
 import { ACTORS, WARMUP } from '../actors/index.js';
 import { makePilot, makeWorld } from '../sim/world.js';
+import { makeDarkroom } from '../ui/darkroom.js';
 import { makeVitrine } from '../ui/vitrine.js';
 import { leaf } from '../ui/parts.js';
 import { remark } from '../ui/remarks.js';
@@ -22,14 +23,15 @@ import { makeStreak } from './streak.js';
 import { count, noGuests } from './tally.js';
 
 const MILDER = { ferocious: 'proper', proper: 'gentle' }; // offered after being carried out twice
-const HELD = ['help', 'cabinet']; // screens that want to know what is held, not only what was pressed
+const HELD = ['help', 'cabinet', 'photo']; // screens that want to know what is held, not only what was pressed
+const OWN = ['cabinet', 'photo']; // screens that draw a picture of their own instead of the clearing
+const MOMENT = 1 / 12; // how far a photographer lets the evening go on at a time: one pose of the puppets
 const LINGER = { won: 2.1, lost: 1.5 }; // seconds to enjoy or regret it before the results come
 
 export function makeGame({ root, view, sound, save, makeUi, quality, input: hands, pad, ask, still }) {
   let state = save.load(), world = makeWorld({ seed: 1 }), stack = [], run = null, over = 0, pilot = null, after = null, told = null;
   // The practice corner borrows the stage. The evening it interrupted waits here: { world, run, stack }.
   let practice = null, aside = null;
-  const theatre = view.scene.play ? view.scene : { has: () => false }; // the films arrive together with src/scenes
   const streak = makeStreak(), falls = makeFalls();
   const top = () => stack.at(-1), playing = () => top() === 'play';
   const place = view.scene.userData.place;
@@ -59,12 +61,12 @@ export function makeGame({ root, view, sound, save, makeUi, quality, input: hand
 
   /** Shows whichever of these films is wanted, one after the other, then goes on. Without any it goes on at once. */
   function films(ids, then) {
-    const [id, ...rest] = wanted(state, ids, theatre.has);
+    const [id, ...rest] = wanted(state, ids, view.scene.has);
     if (!id) return then();
-    keep(campaign.watched(state, id)); show(['film'], id); theatre.play(id, { onEnd: () => films(rest, then) });
+    keep(campaign.watched(state, id)); show(['film'], id); view.scene.play(id, { onEnd: () => films(rest, then) });
   }
   /** Sews what an evening is going to show, while its card covers the clearing. */
-  const rehearse = (id) => { const l = campaign.eveningOf(id); for (const film of wanted(state, [...overture(id), ...ending(l, true), ...ending(l, false)], theatre.has)) theatre.prepare(film); };
+  const rehearse = (id) => { const l = campaign.eveningOf(id); for (const film of wanted(state, [...overture(id), ...ending(l, true), ...ending(l, false)], view.scene.has)) view.scene.prepare(film); };
   const premiere = (id, opts) => films(overture(id), () => play(id, opts));
 
   /** Starts a level at once. opts: { kit, mode, seed, from (a saved checkpoint or an act), endless, day, gift } */
@@ -142,7 +144,7 @@ export function makeGame({ root, view, sound, save, makeUi, quality, input: hand
     pantry: () => open('pantry'),
     begin({ id }) { if (id === 'daily') play('rim', { day: campaign.dayOf(new Date()), mode: 'proper', kit: [] }); else if (id === 'feast') play('rim', { endless: true }); else premiere(id); },
     /** Enough of the film. */
-    skip: () => theatre.skip(),
+    skip: () => view.scene.skip(),
     mode: (id) => keep(campaign.setMode(state, id)),
     pack: (id) => keep(campaign.pack(state, id)),
     snack(id) {
@@ -154,6 +156,14 @@ export function makeGame({ root, view, sound, save, makeUi, quality, input: hand
     practice() {
       aside = { world, run, stack, data: held }; run = null; streak.on({ type: 'start' }); sound.wake(); if (!still) sew(Infinity);
       practice = makePractice({ level: aside.run ? world.level.id : 'rim', kit: [] }); world = practice.world; world.start(); over = 0; show(['play']);
+    },
+    photo: () => open('photo', null),
+    album: (picture) => { noise('leaf'); return shell.album(picture); },
+    /** The evening goes on by one pose, and this really happens. False when there is nothing left to go on with. */
+    moment() {
+      if (world.state !== 'play') return false;
+      hands.release(); for (let i = 0; i < 5 && world.state === 'play'; i++) step(MOMENT / 5);
+      view.draw(world, MOMENT); return world.state === 'play';
     },
     /** The key for it opens and closes the card. */
     toggle() { if (top() === 'pause') { noise('back'); go.resume(); } else go.pause(); },
@@ -206,7 +216,7 @@ export function makeGame({ root, view, sound, save, makeUi, quality, input: hand
       return `<li class="${!had[i] && limit && !fits ? 'off' : ''}">${leaf(had[i] || (fits && !limit))}<span>${g.text}${had[i] ? '' : ` <small>${far(g)}</small>`}</span></li>`;
     }).join('');
   }
-  const ui = makeUi({ root, go, state: () => state, sound: noise, goals, moment, vitrine: () => makeVitrine(view), reminder: () => (run && !run.feast ? reminder(world.level.goals.filter((g, i) => i && !campaign.record(state, run.id).leaves[i]), world.stats) : ''), coach: () => practice?.line ?? null });
+  const ui = makeUi({ root, go, state: () => state, sound: noise, goals, moment, vitrine: () => makeVitrine(view), darkroom: () => makeDarkroom(view), reminder: () => (run && !run.feast ? reminder(world.level.goals.filter((g, i) => i && !campaign.record(state, run.id).leaves[i]), world.stats) : ''), coach: () => practice?.line ?? null });
 
   /** Who came and how they went, for the cabinet. Somebody swallowed is not sent home as well. */
   function greet(e) {
@@ -250,7 +260,7 @@ export function makeGame({ root, view, sound, save, makeUi, quality, input: hand
     const covered = world.state === 'title', shake = world.shake;
     world.shake = shake * state.settings.shake;
     if (covered && see && !still) sew();
-    if (see) view.draw(world, playing() || top() === 'film' ? dt : 0);
+    if (see && !OWN.includes(top())) view.draw(world, playing() || top() === 'film' ? dt : 0);
     world.shake = shake;
     if (covered && !still && top() === 'title' && !ui.prepare()) place.ahead();
     if (move && !playing() && (move.wait -= dt) <= 0) { place.prepare(move.id, view.camera); move = null; }

@@ -41,14 +41,13 @@ export const title = {
 export const pause = {
   name: 'pause', over: 'play',
   html: `<div class="menu"><h2>Everybody holds still</h2><p class="hint"></p><ul class="goals"></ul>
-    <div class="actions">${button('resume', 'Carry on', 'data-first')}${minor('mark', 'From the last quiet moment')}<div class="pair">${minor('again', 'Start over')}${minor('settings', 'Settings')}${minor('help', 'How to play')}${minor('practice', 'Practice corner')}${minor('branch', 'To the branch')}</div></div></div>${footer(hint('ok', 'Choose'), hint('back', 'Carry on', 'back'))}`,
+    <div class="actions">${button('resume', 'Carry on', 'data-first')}${minor('mark', 'From the last quiet moment')}<div class="pair">${minor('again', 'Start over')}${minor('settings', 'Settings')}${minor('help', 'How to play')}${minor('practice', 'Practice corner')}${minor('photo', 'Take a picture')}${minor('branch', 'To the branch')}</div></div></div>${footer(hint('ok', 'Choose'), hint('back', 'Carry on', 'back'))}`,
   style: `
 #ui .pause .menu { gap:.95em; width:29em; grid-template-columns:minmax(0,1fr); padding:1.7em 2.4em 1.9em!important }
 #ui .pause .actions { gap:.8em; margin-top:.2em }
 #ui .pause .main { font-size:1.4em; min-width:12em }
 #ui .pause .pair { display:grid; grid-template-columns:1fr 1fr; gap:.65em }
 #ui .pause .minor { min-width:12em }
-#ui .pause .pair button:last-child { grid-column:1/-1; justify-self:center }
 #ui .goals .off { opacity:.55; text-decoration:line-through }
 #ui .goals small { margin-left:.35em; font-size:.92em; font-weight:800; color:var(--thread); white-space:nowrap }
 #ui .pause .goals { width:100% }

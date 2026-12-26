@@ -1,9 +1,10 @@
 // Airborne in a window of its own. This file only wires: what may happen in the window is in fence.js,
-// where the save lives in shelf.js, where the window stood in place.js, and everything about Steam in steam.js.
+// where the save lives in shelf.js, where photographs go in album.js, where the window stood in place.js, and everything about Steam in steam.js.
 import { dirname, join } from 'node:path';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { BrowserWindow, Menu, app, ipcMain, protocol, screen, session } from 'electron';
+import { makeAlbum } from './album.js';
 import { ORIGIN, SCHEME, fence, lock, serve } from './fence.js';
 import { makePlace } from './place.js';
 import { makeShelf } from './shelf.js';
@@ -63,6 +64,8 @@ async function open() {
   on('fullscreen', (e, wish) => full(wish === true));
   on('deed', (e, name) => steam.deed(name));
   on('quit', () => app.quit());
+  const album = makeAlbum(process.env.AIRBORNE_HOME ? join(home, 'pictures') : join(app.getPath('pictures'), 'Airborne'));
+  ipcMain.handle('picture', (e, bytes) => (ours(e) ? album.add(bytes) : null));
 
   // The graphics driver may fall over. The save is on the shelf, so the game simply starts again, but not forever.
   let falls = 0;

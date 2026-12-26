@@ -9,6 +9,8 @@ contextBridge.exposeInMainWorld('airborneShell', {
   onFullscreen: (tell) => { ipcRenderer.on('fullscreen', (_, on) => tell(on)); },
   deed: (name) => ipcRenderer.send('deed', String(name)),
   quit: () => ipcRenderer.send('quit'),
+  /** A finished photograph, as bytes. Answers the name of the file, or null. */
+  keepPicture: (bytes) => ipcRenderer.invoke('picture', bytes),
   // Looks like localStorage. It waits for the disk, so nothing is lost when the window closes right after.
   readSave: (slot) => saves[slot] ?? null,
   writeSave(slot, text) { saves[slot] = text; if (!ipcRenderer.sendSync('save', slot, text)) throw new Error('The disk said no'); },

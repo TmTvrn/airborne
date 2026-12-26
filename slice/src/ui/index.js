@@ -9,6 +9,7 @@ import { help, pause, settings, title } from './menus.js';
 import { makeNav } from './nav.js';
 import { pantry } from './pantry.js';
 import { offer, result } from './result.js';
+import { photo } from './photo.js';
 import { story } from './story.js';
 import { shelf } from './shelf.js';
 import { makeToast, toastHtml, toastStyle } from './toast.js';
@@ -18,7 +19,7 @@ import { paintTitle } from './scenery.js';
 import { style } from './style.js';
 
 const HASTY = ['results', 'offer'];
-const SCREENS = [title, map, card, pantry, story, help, settings, pause, result, offer, credits, shelf, cabinet, film];
+const SCREENS = [title, map, card, pantry, story, help, settings, pause, result, offer, credits, shelf, cabinet, photo, film];
 // One gold for every leaf that was earned.
 const dyes = '<svg width="0" height="0" style="position:absolute"><linearGradient id="gold" x2=".4" y2="1"><stop stop-color="#fff0b8"/><stop offset=".5" stop-color="#f2b052"/><stop offset="1" stop-color="#c25a35"/></linearGradient></svg>';
 
@@ -34,17 +35,18 @@ export function curtain(root) {
  * reminder () => one open goal and how far it is, for the quiet between two fights
  * coach    () => the line of the practice corner, or null      moment  () => what trophies are measured by, see app/deeds.js
  * vitrine  () => the turntable for the cabinet, see vitrine.js
+ * darkroom () => the camera for the photo mode, see darkroom.js
  * go       everything a button can ask for, see app/game.js
  * state    () => progress and settings        sound  (what) => a small noise for a small thing
  */
-export function makeUi({ root, go, state, sound, goals, coach, moment, reminder, vitrine }) {
+export function makeUi({ root, go, state, sound, goals, coach, moment, reminder, vitrine, darkroom }) {
 
   root.id = 'ui';
   root.innerHTML = `<style>${style}${hudStyle}${toastStyle}${SCREENS.map((s) => s.style ?? '').join('')}</style>${dyes}${hud}${SCREENS.map((s) => `<section class="${s.name}" hidden>${s.html}</section>`).join('')}${toastHtml}`;
   const viewport = { width: innerWidth, height: innerHeight, ratio: devicePixelRatio }, keys = () => state().settings.keys;
   const box = Object.fromEntries(SCREENS.map((s) => [s.name, root.querySelector(`section.${s.name}`)]));
   const play = makeHud(root, { key: (name) => glyph(name, device, keys()), coach, reminder, known: () => state().taught, lessons: makeLessons({ known: () => state().taught, learn: go.learn }) }), toast = makeToast(root), plate = root.querySelector('#hud');
-  const made = Object.fromEntries(SCREENS.map((s) => [s.name, s.make(box[s.name], { go, state, sound, goals, moment, viewport, keys, vitrine })])), rest = {};
+  const made = Object.fromEntries(SCREENS.map((s) => [s.name, s.make(box[s.name], { go, state, sound, goals, moment, viewport, keys, vitrine, darkroom })])), rest = {};
   let stack = [], device = 'keys', hover = false, opened = 0;
   const top = () => stack.at(-1), base = () => [...stack].reverse().find((n) => SCREENS.find((s) => s.name === n)?.base || n === 'play');
   const nav = makeNav({ screen: () => box[top()] ?? root, sound, onBack: () => (hasty() ? null : made[top()]?.back ? made[top()].back() : go.back()) });
@@ -75,9 +77,9 @@ export function makeUi({ root, go, state, sound, goals, coach, moment, reminder,
     if (!top() || top() === 'play' || e.defaultPrevented) return;
     // In a film every key means the same.
     if (made[top()]?.press) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) made[top()].press(); return; }
+    if (made[top()]?.key?.(e.code)) return;
     if (WAY[e.code]) { e.preventDefault(); hover = false; root.classList.add('keyed'); nav.step(WAY[e.code]); }
     if (e.code === 'Escape' && !e.repeat) { e.stopImmediatePropagation(); nav.back(); }
-    made[top()]?.key?.(e.code);
     if (e.code === 'KeyQ' || e.code === 'KeyE') turn(e.code === 'KeyE' ? 1 : -1);
     if (e.code === 'KeyR' && !e.repeat) hurry();
     if (e.code === 'KeyG' && !e.repeat) accept();
@@ -97,7 +99,7 @@ export function makeUi({ root, go, state, sound, goals, coach, moment, reminder,
       stack = [...next];
       const now = top(), under = base();
       // Under a pause the play screen holds its breath, so that a menu card goes on where it was.
-      plate.hidden = !stack.includes('play'); plate.classList.toggle('held', now !== 'play');
+      plate.hidden = !stack.includes('play') || now === 'photo'; plate.classList.toggle('held', now !== 'play');
       for (const [name, el] of Object.entries(box)) {
         el.hidden = name !== now && name !== under;
         el.classList.toggle('under', name === under && name !== now);

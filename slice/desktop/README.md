@@ -16,6 +16,7 @@ npm run package:all     Windows, Linux with the Steam Deck, macOS
 | `main.js` | the window, its keys, starting and quitting |
 | `fence.js` | what the page may load: only itself |
 | `shelf.js` | the save files |
+| `album.js` | the photographs, in a folder of the game among the pictures |
 | `place.js` | where the window was |
 | `steam.js` | the only file that knows about Steam |
 | `preload.cjs` | `window.airborneShell`, read by `src/app/shell.js` |

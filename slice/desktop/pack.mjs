@@ -12,7 +12,7 @@ import { packager } from '@electron/packager';
 import { icns, ico } from './icons.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url)), out = join(here, 'out'), stage = join(out, 'stage');
-const CARGO = ['main.js', 'preload.cjs', 'fence.js', 'place.js', 'shelf.js', 'steam.js', 'icons/512.png'];
+const CARGO = ['main.js', 'album.js', 'preload.cjs', 'fence.js', 'place.js', 'shelf.js', 'steam.js', 'icons/512.png'];
 // One Mac app for both kinds of processor can only be joined on a Mac. Elsewhere there are two.
 const ARCH = { win32: 'x64', linux: 'x64', darwin: process.platform === 'darwin' ? 'universal' : ['arm64', 'x64'] };
 const wish = process.argv[2] ?? process.platform, platforms = wish === 'all' ? Object.keys(ARCH) : [wish];
