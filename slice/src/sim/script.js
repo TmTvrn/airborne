@@ -33,7 +33,7 @@ export function makeScript(g) {
     if (what === 'rush') {
       const feint = o.feint ?? (turn && !o.audience ? 1 : 0), { swap, flock, plot } = w.level; if (!swap || o.audience || n < 6 || turns.rush % swap) return { ...o, feint };
       const side = (o.a ?? 0) > 0 ? -1 : 1, more = plot[(turns.rush / swap) % plot.length]; call('glider', flock, { a: side * 0.6, spread: 0.7 });
-      if (more !== 'gust') call(more, 1, { a: -side * 0.3 }); else if (!gust) call('gust', 1, { dir: -side, time: 6 });
+      if (more && more !== 'gust') call(more, 1, { a: -side * 0.3 }); else if (more && !gust) call('gust', 1, { dir: -side, time: 6 });
       return { ...o, feint, fewer: SWAPPED }; // six of them stay at home, and somebody with wings comes from the other side
     }
     if (what === 'netter') return turn && !o.grand ? { ...o, stop: 46 } : o;
