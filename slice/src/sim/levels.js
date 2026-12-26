@@ -43,6 +43,9 @@ export const LEVELS = [
 ].map((l, i) => ({ boss: null, wind: false, acts: PROGRAM[l.id] ?? ACTS, ...l, n: i + 1 }));
 export const levelOf = (id) => LEVELS.find((l) => l.id === id) ?? LEVELS[0];
 
+/** The further in, the less patient they are. Multiplied with the difficulty. */
+export const HEAT = { glade: { warn: 1, speed: 1 }, lantern: { warn: 0.94, speed: 1.05 }, storm: { warn: 0.86, speed: 1.12 }, heart: { warn: 0.88, speed: 1.08 } };
+
 /** Difficulty changes time and number, never the rules. `heal` gives one heart back between acts. `warn` stretches every warning, `crowd` every squad. */
 export const MODES = {
   gentle: { id: 'gentle', name: 'Gentle', health: 8, heal: true, warn: 1.35, speed: 0.86, crowd: 0.8 },

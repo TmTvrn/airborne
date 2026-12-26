@@ -21,7 +21,7 @@ import { V, max, makeRandom } from '../core/math.js';
 import { makeBelly } from './belly.js';
 import { CHAIN_TIME, makeBlows } from './blows.js';
 import { makeFoes } from './foes.js';
-import { levelOf, MODES } from './levels.js';
+import { HEAT, levelOf, MODES } from './levels.js';
 import { makeLongshot } from './longshot.js';
 import { CHARGE, makeNose } from './nose.js';
 import { makeScript } from './script.js';
@@ -45,7 +45,7 @@ export function makeWorld({ seed = 1, level = 'rim', kit = [], mode = 'proper', 
     belly: { list: [], max: 6, ready: false }, chain: { n: 0, t: 0, verb: null },
   });
   rest();
-  const g = { w, rnd: makeRandom(seed), mode: rules, acts };
+  const heat = HEAT[w.level.place], g = { w, rnd: makeRandom(seed), mode: { ...rules, warn: rules.warn * heat.warn, speed: rules.speed * heat.speed }, acts };
   makeBlows(g); makeBelly(g); makeNose(g); makeFoes(g); makeScript(g);
   const longshot = makeLongshot(g), n = w.nose;
 

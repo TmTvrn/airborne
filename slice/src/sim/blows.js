@@ -47,7 +47,12 @@ export function makeBlows(g) {
     if (w.state !== 'play') return;
     if (w.mercy > 0) { tell('swat', { p: p.clone(), mercy: true }); return; }
     w.hurt = 1; w.shake = 1; w.stop = 0.07; w.mercy = MERCY; w.calm = w.t + BREATHER; endChain();
-    for (const e of w.foes) if (g.here(e) && g.small(e) && !e.pull && !g.flies(e) && e.d < 15) { e.panic = max(e.panic, 0.6); e.wind = 0; } // they frighten themselves
+    // The roar: small ones jump back, and whoever is winding up on the ground loses the thread. Only what already flies still comes.
+    for (const e of w.foes) {
+      if (!g.here(e) || e.pull || g.flies(e) || e.boss) continue;
+      if (g.small(e) && e.d < 15) e.panic = max(e.panic, 0.6);
+      if (e.s === 'tell') { e.wind = 0; e.timer = 0; e.s = 'aim'; if (e.slot?.by === e) e.slot.at = 0; }
+    }
     if (w.has('bib') && w.belly.list.length) { const lost = w.belly.list.splice(0); w.belly.ready = false; tell('spill', { p: p.clone(), lost, by }); return; }
     w.stats.hits++; if (w.foes.some((e) => e.kind === 'piper' && e.playing && !e.dead)) w.stats.hitsInTune++;
     tell('ouch', { p: p.clone(), by });

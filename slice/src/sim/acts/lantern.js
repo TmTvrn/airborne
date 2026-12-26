@@ -19,12 +19,12 @@ export const ROOFS = [
   ] },
   { name: 'Rain from above', list: [
     [0.6, 'bomb', 1, { a: -0.3 }], [1, 'roof', 2, { a: -0.35, spread: 0.5 }], [7, 'bomb', 1, { a: 0.4 }], [7.4, 'roof', 2, { a: 0.4, spread: 0.5 }], [13, 'clear', 5], // a bomb does not care about leaves
-    [14, 'glider', 3, { a: 0, spread: 1.5, gap: 1 }], [16, 'rush', 12, { a: -0.5 }], [17, 'roof', 2, { a: 0.5, spread: 0.4 }], [20, 'packer', 2, { a: 0, spread: 1 }],
+    [14, 'glider', 3, { a: 0, spread: 1.5, gap: 1 }], [16, 'rush', 12, { a: -0.5 }], [17, 'roof', 2, { a: 0.5, spread: 0.4 }], [20, 'packer', 1, { a: 0 }], [21, 'rush', 11, { a: 0.1 }],
   ] },
   { name: 'The whole street', list: [
-    [0.8, 'hush'], [2.2, 'roof', 5, { a: 0, spread: 1.7, gap: 0 }], [7, 'packer', 2, { a: 0, spread: 1.4 }], [8, 'dragon', 2, { a: 0, spread: 1 }], [13, 'clear', 7],
-    [14, 'brute', 2, { a: -0.5, spread: 0.4 }], [14.4, 'packer', 2, { a: -0.5, spread: 0.3 }], [16, 'roof', 2, { a: 0.4, spread: 0.6 }], [20, 'glider', 2, { a: 0.4, spread: 0.7, gap: 1.2 }], [24, 'clear', 7],
-    [25, 'roof', 3, { a: 0, spread: 1.2 }], [26, 'rush', 13, { a: 0, form: 'row' }], [30, 'brute', 2, { a: 0.1, spread: 0.6 }], [31, 'bomb', 1, { a: 0.1 }], [32, 'glider', 3, { a: 0, spread: 1.4, gap: 1.6 }], [35, 'packer', 2, { a: 0, spread: 1.2 }],
+    [0.8, 'hush'], [2.2, 'roof', 5, { a: 0, spread: 1.7, gap: 0 }], [7, 'rush', 10, { a: -0.5 }], [8, 'rush', 10, { a: 0.5 }], [8.5, 'dragon', 2, { a: 0, spread: 1 }], [13, 'clear', 7],
+    [14, 'brute', 2, { a: -0.5, spread: 0.4 }], [14.4, 'packer', 1, { a: -0.5 }], [16, 'roof', 2, { a: 0.4, spread: 0.6 }], [20, 'glider', 2, { a: 0.4, spread: 0.7, gap: 1.2 }], [24, 'clear', 7],
+    [25, 'roof', 3, { a: 0, spread: 1.2 }], [26, 'rush', 13, { a: 0, form: 'row' }], [30, 'brute', 2, { a: 0.1, spread: 0.6 }], [31, 'bomb', 1, { a: 0.1 }], [31.5, 'packer', 1, { a: 0.1 }], [33, 'rush', 11, { a: -0.7 }], [34, 'rush', 11, { a: 0.7 }], [35, 'roof', 2, { a: 0, spread: 0.6 }],
   ] },
 ];
 
@@ -46,10 +46,10 @@ export const CELLAR = [
   ] },
   { name: 'The heavy furniture', list: [
     [0.6, 'brute', 2, { a: 0.4, spread: 0.4 }], [1, 'packer', 1, { a: 0.4 }], [3, 'digger', 2, { a: -0.4, spread: 0.7 }], [9, 'roof', 2, { a: -0.3, spread: 0.7 }], [14, 'clear', 5],
-    [15, 'brute', 1, { a: -0.5 }], [15.3, 'packer', 2, { a: -0.5, spread: 0.3 }], [16, 'digger', 3, { a: 0.2, spread: 1.2 }], [21, 'bomb', 1, { a: -0.5 }], [23, 'glider', 2, { a: 0.4, spread: 0.6, gap: 1.2 }],
+    [15, 'brute', 1, { a: -0.5 }], [15.3, 'packer', 2, { a: -0.5, spread: 0.3 }], [16, 'digger', 3, { a: 0.2, spread: 1.2 }], [18, 'rush', 11, { a: 0.5 }], [21, 'bomb', 1, { a: -0.5 }], [23, 'glider', 2, { a: 0.4, spread: 0.6, gap: 1.2 }],
   ] },
   { name: 'Everybody downstairs', list: [
     [0.6, 'digger', 2, { a: 0, spread: 1.3 }], [3, 'glider', 2, { a: 0, spread: 1.3, gap: 2 }], [8, 'rush', 12, { a: 0.5 }], [11, 'hauler', 1, { a: -0.4 }], [15, 'clear', 5],
-    [16, 'hush'], [19, 'digger', 5, { a: 0, spread: 1.7, gap: 1 }], [21, 'dragon', 2, { a: 0, spread: 1.4 }], [23, 'brute', 2, { a: 0, spread: 1 }], [24, 'packer', 1, { a: 0.3 }], [27, 'rush', 13, { a: -0.3 }], [31, 'glider', 3, { a: 0.1, spread: 1.4, gap: 1 }],
+    [16, 'hush'], [19, 'digger', 5, { a: 0, spread: 1.7, gap: 1 }], [21, 'dragon', 2, { a: 0, spread: 1.4 }], [22, 'rush', 11, { a: 0.6 }], [23, 'brute', 2, { a: 0, spread: 1 }], [24, 'packer', 1, { a: 0.3 }], [27, 'rush', 13, { a: -0.3 }], [31, 'glider', 3, { a: 0.1, spread: 1.4, gap: 1 }],
   ] },
 ];

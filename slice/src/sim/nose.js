@@ -4,7 +4,7 @@ import { HALF, KIND, REACH } from '../core/config.js';
 import { V, atan2, clamp, exp, hypot, max, min } from '../core/math.js';
 
 const ground = new T.Plane(V(0, 1, 0), 0), wall = new T.Plane(V(1, 0, 0), -38);
-const STREAM = 78, PLUG = 3, RIP = 0.7;
+const STREAM = 78, PLUG = 3, RIP = 0.7, THROAT = 4; // of the vacuum: how many fit in at once
 export const CHARGE = 0.95, TANK = 0.2, REFILL = 0.3, PULL = 20; // seconds to charge · acid per second out and in · how far the vacuum reaches
 
 export function makeNose(g) {
@@ -68,8 +68,8 @@ export function makeNose(g) {
   // --- Vacuum ---
   function letGo(e) { e.pull = 0; e.a = clamp(atan2(e.p.z, e.p.x), -HALF, HALF); e.d = hypot(e.p.x, e.p.z); e.y = max(2, e.p.y); e.s = 'fall'; e.vy = 0; if (e.kind === 'floater') e.kind = 'runner'; }
   function inhale(on, dt) {
-    if (on && n.suck === 0) tell('inhale'); n.suck = clamp(n.suck + (on ? dt * 6 : -dt * 7)); let leaf = null, least = 0.8;
-    for (const e of w.foes) {
+    if (on && n.suck === 0) tell('inhale'); n.suck = clamp(n.suck + (on ? dt * 6 : -dt * 7)); let leaf = null, least = 0.8, room = THROAT - w.foes.filter((e) => e.pull > 0).length;
+    for (const e of on ? [...w.foes].sort((a, b) => a.d - b.d) : w.foes) {
       if (!g.here(e)) continue;
       if (!on) { if (e.pull) letGo(e); continue; }
       if (e.pull) continue;
@@ -77,6 +77,7 @@ export function makeNose(g) {
       if (e.roof > 0) { if (far < 26 && along > least) { least = along; leaf = e; } continue; }
       if (!g.edible(e) || e.s === 'under' || e.safe > 0 || (far >= 8 && !(far < PULL && along > 0.72))) continue;
       if (e.ward) { e.ward = 0; e.safe = 0.35; tell('ward', { foe: e, on: false }); continue; }
+      if (room-- <= 0) break;
       e.pull = 0.01; e.held = 0; e.from = far + 1; e.s = 'in'; e.wind = 0; e.sail = false; tell('grab', { foe: e });
     }
     if (leaf) { leaf.roof = max(0.001, leaf.roof - dt / RIP); leaf.torn = 0.15; if (leaf.roof <= 0.001) g.strip(leaf); }

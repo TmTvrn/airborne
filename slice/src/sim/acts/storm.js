@@ -12,8 +12,8 @@ export const MUSIC = [
     [17, 'piper', 1, { a: -0.5 }], [18, 'brute', 2, { a: -0.45, spread: 0.4 }], [18.5, 'packer', 1, { a: -0.45 }], [21, 'rush', 12, { a: 0.5, form: 'snake' }], [24, 'gust', 1, { dir: -1, time: 5 }], [25, 'dragon', 2, { a: 0.3, spread: 0.8 }], [26, 'piper', 1, { a: 0.4 }],
   ] },
   { name: 'Behind the big ones', list: [
-    [0.6, 'brute', 3, { a: 0, spread: 1.1 }], [1, 'piper', 1, { a: 0 }], [3, 'packer', 2, { a: 0, spread: 1.1 }], [10, 'glider', 2, { a: 0, spread: 1.5, gap: 1.5 }], [14, 'clear', 6],
-    [15, 'hauler', 2, { a: 0, spread: 1.3, gap: 9 }], [16, 'piper', 2, { a: 0, spread: 1.6 }], [19, 'rush', 14, { a: 0, form: 'row' }], [20, 'packer', 2, { a: 0, spread: 1.2 }], [23, 'glider', 2, { a: 0, spread: 1.2, gap: 1.8 }],
+    [0.6, 'brute', 3, { a: 0, spread: 1.1 }], [1, 'piper', 1, { a: 0 }], [3, 'packer', 1, { a: 0 }], [10, 'glider', 2, { a: 0, spread: 1.5, gap: 1.5 }], [14, 'clear', 6],
+    [15, 'hauler', 2, { a: 0, spread: 1.3, gap: 9 }], [16, 'piper', 2, { a: 0, spread: 1.6 }], [19, 'rush', 14, { a: 0, form: 'row' }], [22, 'packer', 1, { a: 0.2 }], [24, 'glider', 2, { a: 0, spread: 1.2, gap: 1.8 }],
   ] },
   { name: 'The bridge', list: [
     [0.5, 'hush'], [3.5, 'piper', 1, { a: 0.7 }], [5, 'clear'], // one voice, far to the right, nobody else. Take your time

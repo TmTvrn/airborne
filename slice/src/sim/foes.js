@@ -7,7 +7,7 @@ import { V, abs, atan2, clamp, cos, ease, hypot, max, min, mix, sin } from '../c
 import { approach, convoy } from './convoy.js';
 import { LEAST } from './blows.js';
 
-const NEAR = 10, FRONT = 33; // where small ones stop to hit · where a squad waits for the whistle
+const NEAR = 10, FRONT = 28; // where small ones stop to hit · where a squad waits for the whistle
 export function makeFoes(g) {
   const { w, rnd } = g, { tell } = w, q = V(); let ids = 0;
   const small = (e) => KIND[e.kind].small, flies = (e) => !!KIND[e.kind].fly, here = (e) => !e.dead && e.t >= 0;
@@ -81,7 +81,7 @@ export function makeFoes(g) {
       const s = e.squad; e.s = 'in'; e.wind = 0;
       if (s?.state === 'march') { e.d = max(e.hold, e.d - go * 7); return; }
       if (dodge(e, go)) return;
-      around(e, go); e.d -= go * (s?.state === 'charge' && e.d < FRONT + 6 ? 9.5 : 5);
+      around(e, go); e.d -= go * (s?.state === 'charge' && e.d < FRONT + 12 ? 11 : 5);
     },
     // Brings the squad up to a line, takes a breath, whistles. Without a captain nobody knows when to run.
     captain(e, dt, go) {

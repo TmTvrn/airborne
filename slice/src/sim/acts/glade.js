@@ -28,27 +28,27 @@ export const RIM = [
 export const PARCEL = [
   { name: 'One parcel', list: [
     [1.5, 'hauler', 1, { a: 0.05 }], [1.6, 'clear'], // nothing else on stage. What happens if you let it through is a lesson too
-    [2.5, 'hauler', 1, { a: -0.6 }], [6.5, 'hauler', 1, { a: 0.6 }], [8, 'clear'],
+    [2.5, 'hauler', 1, { a: -0.6 }], [5.5, 'hauler', 1, { a: 0.6 }], [6, 'rush', 7, { a: 0 }], [8, 'clear'],
     [9, 'rush', 9, { a: 0, form: 'row' }], [10, 'hauler', 1, { a: 0 }],
   ] },
   { name: 'Handle with care', list: [
     [1, 'bomb', 1, { a: 0 }], [1.1, 'clear'],
     [2, 'rush', 9, { a: -0.45 }], [2.6, 'bomb', 1, { a: -0.45 }], // the bomb flies over its own people. It should fall there
     [9, 'brute', 2, { a: 0.5, spread: 0.3 }], [9.5, 'bomb', 1, { a: 0.5 }], [15, 'clear', 4],
-    [16, 'bomb', 2, { a: 0, spread: 1.2 }], [18, 'rush', 11, { a: 0 }],
+    [16, 'bomb', 2, { a: 0, spread: 1.2 }], [18, 'rush', 9, { a: -0.6 }], [19, 'rush', 9, { a: 0.6 }], [20, 'rush', 9, { a: 0 }],
   ] },
   { name: 'By air mail', list: [
     [0.8, 'glider', 1, { a: 0.2 }], [1, 'clear'], [2, 'glider', 2, { a: 0, spread: 1.1, gap: 2.4 }], [6, 'clear'],
-    [7, 'hush'], [9, 'hauler', 1, { a: -0.2 }], [10.5, 'glider', 1, { a: 0.5 }], [15, 'packer', 1, { a: -0.4 }], [17, 'clear', 4],
+    [7, 'hush'], [9, 'hauler', 1, { a: -0.2 }], [10.5, 'glider', 1, { a: 0.5 }], [13, 'brute', 1, { a: 0.4 }], [15, 'packer', 1, { a: -0.4 }], [17, 'clear', 4],
     [18, 'dragon', 2, { a: 0, spread: 1.4 }], [18.5, 'rush', 8, { a: 0.5 }], [19, 'hauler', 1, { a: 0 }], [22, 'glider', 2, { a: 0, spread: 1.4, gap: 2 }],
   ] },
   { name: 'Signature required', list: [
     [0.8, 'brute', 1, { a: 0.3 }], [1, 'packer', 1, { a: 0.35 }], [3, 'hauler', 1, { a: -0.7 }], [4, 'glider', 1, { a: -0.2 }], [6, 'rush', 11, { a: -0.5, form: 'snake' }], [10, 'clear', 6],
     [11, 'hauler', 2, { a: 0, spread: 1.4, gap: 14 }], [14, 'floater', 11, { a: 0, spread: 1.4, d: 40, y: 20, gap: 0.8 }], [20, 'clear', 5],
-    [21, 'brute', 1, { a: -0.4 }], [21.4, 'packer', 1, { a: -0.4 }], [23, 'bomb', 1, { a: -0.4 }], [24, 'rush', 9, { a: 0.4 }], [27, 'glider', 2, { a: 0.2, spread: 1, gap: 2 }],
+    [21, 'brute', 1, { a: -0.4 }], [21.4, 'packer', 1, { a: -0.4 }], [23, 'bomb', 1, { a: -0.4 }], [24, 'rush', 10, { a: 0.7, form: 'row' }], [25, 'rush', 10, { a: 0.1, form: 'row' }], [29, 'glider', 1, { a: 0.4 }], [31, 'rush', 9, { a: -0.2 }], [32, 'rush', 9, { a: 0.6 }],
   ] },
   { name: 'Everything must go', list: [
-    [0.6, 'hauler', 1, { a: -0.75 }], [3.6, 'hauler', 1, { a: 0 }], [6.6, 'hauler', 1, { a: 0.75 }], [7, 'rush', 9, { a: -0.2 }], [12, 'brute', 2, { a: 0.4, spread: 0.5 }], [16, 'glider', 2, { a: -0.3, spread: 0.8, gap: 2 }], [20, 'clear', 5],
-    [21, 'hush'], [24, 'bomb', 3, { a: 0, spread: 1.4, gap: 5 }], [25, 'rush', 12, { a: 0, form: 'row' }], [28, 'hauler', 2, { a: 0, spread: 1, gap: 10 }], [31, 'packer', 2, { a: 0, spread: 1.4 }], [33, 'rush', 12, { a: 0.4 }],
+    [0.6, 'hauler', 1, { a: -0.75 }], [3.6, 'hauler', 1, { a: 0 }], [6.6, 'hauler', 1, { a: 0.75 }], [7, 'rush', 9, { a: -0.2 }], [11, 'packer', 1, { a: 0 }], [12, 'brute', 2, { a: 0.4, spread: 0.5 }], [16, 'glider', 2, { a: -0.3, spread: 0.8, gap: 2 }], [20, 'clear', 5],
+    [21, 'hush'], [24, 'bomb', 3, { a: 0, spread: 1.4, gap: 5 }], [25, 'rush', 12, { a: -0.5, form: 'row' }], [26, 'rush', 12, { a: 0.5, form: 'row' }], [29, 'hauler', 2, { a: 0, spread: 1, gap: 12 }], [32, 'packer', 1, { a: 0 }], [33, 'rush', 10, { a: 0.7 }], [34, 'rush', 10, { a: 0 }], [35, 'rush', 10, { a: -0.7 }],
   ] },
 ];
