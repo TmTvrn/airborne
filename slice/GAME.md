@@ -76,7 +76,7 @@ About 2.5 to 3.5 minutes each. Every level has **one idea**, taught safely in it
 
 **Leaves:** every level has three: finish it, one skill goal, one funny goal. **Crumbs:** score turns into crumbs. **The pantry:** crumbs buy snacks, three shelves with four each, and two of the bought ones can be packed for a level (three after place 3). Snacks change how you play instead of adding percent: `src/sim/kit.js`.
 
-**Difficulty**, changeable at any time: *Gentle* (8 hearts, slower warnings), *Proper* (6 hearts), *Ferocious* (4 hearts, denser, faster). Same leaves everywhere, a little crown for Ferocious.
+**Difficulty**, changeable at any time: *Gentle* (8 hearts, slower warnings), *Proper* (6 hearts), *Ferocious* (5 hearts, denser, faster). Same leaves everywhere, a little crown for Ferocious.
 
 **Losing** costs nothing but the attempt: again at once, or from the last checkpoint with the score of that checkpoint.
 

@@ -52,5 +52,5 @@ export const HEAT = { glade: { warn: 1, speed: 1 }, lantern: { warn: 0.9, speed:
 export const MODES = {
   gentle: { id: 'gentle', name: 'Gentle', health: 8, heal: true, warn: 1.35, speed: 0.86, crowd: 0.8 },
   proper: { id: 'proper', name: 'Proper', health: 6, heal: true, warn: 1, speed: 1, crowd: 1 },
-  ferocious: { id: 'ferocious', name: 'Ferocious', health: 4, heal: true, warn: 1.1, speed: 1.15, crowd: 1, sly: true, haste: 1.3, rest: 0.15 },
+  ferocious: { id: 'ferocious', name: 'Ferocious', health: 5, heal: true, warn: 1.1, speed: 1.15, crowd: 1, sly: true, haste: 1.3, rest: 0.15 },
 };

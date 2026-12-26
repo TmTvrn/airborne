@@ -1,6 +1,8 @@
 // Plays levels without a screen and prints how they went.
 //   node tools/balance.mjs [level|all|doors] [mode] [--seeds 8] [--without vacuum] [--acts] [--kit dough,mint] [--check]
 //   --table   the rows of docs/balance.md, every difficulty and every missing verb
+//   --curve   one short line per level: every attempt from the start, and `4x`: won within four attempts, each from the last checkpoint, as people play
+//             --only proper,ferocious picks the difficulties
 //   --field   who stands where: angle by distance, seconds per foe        --pairs   what they did to each other by accident
 //   --first   the first seed, 1 unless told otherwise. Tune on low ones, report on high ones
 //   --acts    where the hits happen, act by act          --check   compare with the target table of GAME.md, exit 1 when one misses
@@ -13,13 +15,13 @@ import { makePilot, SKILL } from '../src/sim/pilot.js';
 import { makeWorld } from '../src/sim/world.js';
 
 const args = process.argv.slice(2), value = (name, or) => (args.includes(name) ? args[args.indexOf(name) + 1] : or);
-const named = args.filter((x, i) => !x.startsWith('--') && !(args[i - 1]?.startsWith('--') && !['--acts', '--check', '--table', '--field', '--pairs'].includes(args[i - 1])));
+const named = args.filter((x, i) => !x.startsWith('--') && !(args[i - 1]?.startsWith('--') && !['--acts', '--check', '--table', '--field', '--pairs', '--curve'].includes(args[i - 1])));
 const [which = 'all', mode = 'proper'] = named, seeds = Number(value('--seeds', 8)), first = Number(value('--first', 1)), without = value('--without', null), kit = value('--kit', '').split(',').filter(Boolean);
 const camera = new T.PerspectiveCamera(CAMERA.fov, 16 / 9, 0.5, 260); camera.position.set(...CAMERA.at); camera.lookAt(...CAMERA.to); camera.updateMatrixWorld(); frameCamera(camera, 16 / 9);
 
 const ANGLES = [-1.1, -0.6, -0.3, 0, 0.3, 0.6], DISTANCES = [0, 14, 22, 32, 44, 60];
-export function play({ level, skill, seed, mode = 'proper', without = null, kit = [], endless = false, limit = 600 }) {
-  const w = makeWorld({ level, seed, mode, kit, endless }), pilot = makePilot({ skill, seed: seed * 7 + 1, without }), input = { x: 0, y: 0 }, by = {}, acts = {}, plugs = { n: 0 }, marks = [0], pairs = {}, field = ANGLES.map(() => DISTANCES.map(() => 0)); let most = 0, height = 0;
+export function play({ level, skill, seed, mode = 'proper', without = null, kit = [], endless = false, from = 0, defeats = 0, gift = null, limit = 600 }) {
+  const w = makeWorld({ level, seed, mode, kit, endless, from, defeats, gift }), pilot = makePilot({ skill, seed: seed * 7 + 1, without }), input = { x: 0, y: 0 }, by = {}, acts = {}, plugs = { n: 0 }, marks = [0], pairs = {}, field = ANGLES.map(() => DISTANCES.map(() => 0)); let most = 0, height = 0;
   w.start();
   for (let i = 0; i < limit * 60 && w.state === 'play'; i++) {
     pilot(w, input, camera, 1 / 60); w.step(1 / 60, input, camera); most = Math.max(most, w.foes.length); height += w.chain.times;
@@ -29,6 +31,15 @@ export function play({ level, skill, seed, mode = 'proper', without = null, kit 
       if (e.type === 'ward' && e.on) { const k = `piper > ${e.foe.kind} (tune)`; pairs[k] = (pairs[k] ?? 0) + 1; } if (e.type === 'phase') marks.push(w.t); }
   }
   return { w, by, acts, pairs, field, times: height / (w.t * 60), plugs: plugs.n, marks, most, won: w.state === 'won', stuck: w.state === 'play' };
+}
+/** How people really play: whoever loses goes on from the last checkpoint, on another evening. `gifts` takes what the game offers after two defeats in the same place. */
+export function persist({ seed, tries = 4, gifts = false, ...how }) {
+  let from = 0, fell = 0, gift = null;
+  for (let n = 1; n <= tries; n++) {
+    const r = play({ ...how, seed: seed + n * 1000, from, defeats: fell, gift }); if (r.won) return { won: true, n };
+    fell = r.w.saved.act === (from.act ?? from) ? fell + 1 : 1; from = structuredClone(r.w.saved); gift = gifts ? r.w.gift?.id ?? null : null;
+  }
+  return { won: false, n: tries };
 }
 const sum = (list, f) => list.reduce((s, x) => s + f(x), 0), mean = (list, f) => sum(list, f) / list.length;
 const merge = (list) => { const o = {}; for (const x of list) for (const k in x) o[k] = (o[k] ?? 0) + x[k]; return o; };
@@ -59,7 +70,18 @@ function row(l) {
   return `| ${l.n} ${l.id} | ${won(ace)} / ${won(human)} / ${won(clumsy)} | ${hits(ace)} / ${hits(human)} / ${hits(clumsy)} | ${Math.round(mean(done.length ? done : human, (r) => r.w.t))} s | ${middle(human, (r) => r.w.stats.bestChain)} | ${all ? by.slice(0, 2).map(([k, n]) => `${k} ${Math.round(100 * n / all)}`).join(', ') : ''} | ${leaf} | ${Math.round(mean(done.length ? done : human, (r) => r.w.crumbs))} | ${won(many('human', { mode: 'gentle' }, few))} | ${won(many('ace', { mode: 'ferocious' }, few))} / ${won(many('human', { mode: 'ferocious' }, few))} | ${lacking} |`;
 }
 
-if (import.meta.url === `file://${process.argv[1]}` && args.includes('--table')) for (const l of chosen()) console.log(row(l));
+/** Everything the shape of the campaign depends on, in one line. */
+function curve(l) {
+  const only = value('--only', 'proper,ferocious').split(','), list = (how, f = play) => Array.from({ length: seeds }, (_, i) => f({ level: l.id, seed: first + i, ...how }));
+  const won = (runs) => String(Math.round(mean(runs, (r) => r.won) * 100)).padStart(3), hits = (runs) => mean(runs, (r) => r.w.stats.hits).toFixed(1), near = (runs) => { const all = sum(runs, (r) => sum(r.field, (row) => sum(row, Number))); return Math.round(100 * sum(runs, (r) => sum(r.field, (row) => row[0] + row[1])) / all); };
+  let out = `${String(l.n).padStart(2)} ${l.id.padEnd(9)}`;
+  for (const m of only) for (const skill of m === 'proper' ? ['ace', 'human', 'clumsy'] : m === 'gentle' ? ['human', 'clumsy'] : ['ace', 'human']) {
+    const runs = list({ skill, mode: m }); out += ` ${m[0]}·${skill[0]} ${won(runs)} (${hits(runs)})`; if (skill !== 'ace') out += ` 4x ${won(list({ skill, mode: m }, persist))}`; if (m === 'proper' && skill === 'human') out += ` near ${near(runs)} %`;
+  }
+  return out;
+}
+if (import.meta.url === `file://${process.argv[1]}` && args.includes('--curve')) for (const l of chosen()) console.log(curve(l));
+else if (import.meta.url === `file://${process.argv[1]}` && args.includes('--table')) for (const l of chosen()) console.log(row(l));
 else if (import.meta.url === `file://${process.argv[1]}`) {
   let missed = 0;
   for (const l of chosen()) {
