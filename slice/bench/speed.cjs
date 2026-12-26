@@ -63,7 +63,7 @@ const inPage = {
     }
     window.cards.on = true; const before = window.crowded?.place === place && window.crowded.seen; if (before) seen.forEach((x, i) => { if (before[i].ms < x.ms) Object.assign(x, before[i]); }); window.crowded = { place, seen };
     const s = seen.slice(20).sort((a, b) => a.ms - b.ms), say = (x) => Object.entries(x).map(([k, v]) => `${k} ${+v.toFixed(1)}`).join(', ');
-    return `${place}: ${draws} draws, ${tris} triangles and ${shade} for shadows, ${s.filter((x) => x.ms > 8).length} of ${s.length} over 8 ms\n   median ${say(s[s.length >> 1])}\n   worst  ${say(s.at(-1))}`;
+    return `${place}: ${draws} draws, ${tris} triangles and ${shade} for shadows, ${s.filter((x) => x.ms > 8).length} of ${s.length} over 8 ms\n   95 of 100 under ${s[Math.floor(s.length * .95)].ms.toFixed(1)} ms\n   median ${say(s[s.length >> 1])}\n   worst  ${say(s.at(-1))}`;
   },
   leak(ids) {
     const g = window.game, r = g.view.renderer, out = [], count = () => { let nodes = 0; g.view.scene.traverse(() => nodes++); return { geometries: r.info.memory.geometries, textures: r.info.memory.textures, programs: r.info.programs.length, nodes, listeners: window.listeners }; };
@@ -82,7 +82,7 @@ const inPage = {
       await c.send('Performance.enable', { timeDomain: 'threadTicks' });
       for (const place of places) {
         const best = []; for (let k = 0; k < 3; k++) { await p.evaluate(inPage.fill, place); for (let i = 0; i < 240; i++) { const from = await clock(); await p.evaluate(inPage.frame, i); const ms = await clock() - from; best[i] = Math.min(best[i] ?? 1e9, ms); } }
-        const s = best.slice(20).sort((a, b) => a - b); console.log(`${place}: processor time per frame, median ${s[110].toFixed(1)}, p99 ${s[217].toFixed(1)}, worst ${s.at(-1).toFixed(1)} ms (frame ${best.indexOf(s.at(-1))}), ${s.filter((x) => x > 8).length} of ${s.length} over 8`);
+        const s = best.slice(20).sort((a, b) => a - b); console.log(`${place}: processor time per frame, median ${s[110].toFixed(1)}, p95 ${s[209].toFixed(1)}, p99 ${s[217].toFixed(1)}, worst ${s.at(-1).toFixed(1)} ms (frame ${best.indexOf(s.at(-1))}), ${s.filter((x) => x > 8).length} of ${s.length} over 8`);
       }
     } else if (what === 'leak') { const ids = ['rim', 'roofs', 'music', 'parade', 'rim', 'roofs', 'music', 'parade', 'rim', 'roofs', 'music', 'parade']; for (const [id, n] of await p.evaluate(inPage.leak, ids)) console.log(id.padEnd(8), JSON.stringify(n)); }
     else for (const id of what.split(',')) { await p.evaluate(inPage.run, [id, 8, skill]); for (let i = 0; i < 2; i++) await p.evaluate(inPage.run, [id, +seconds, skill]); const { top, ...sum } = await p.evaluate(inPage.run, [id, +seconds, skill]); console.log(JSON.stringify(sum)); for (const x of top) console.log('   ', JSON.stringify(x)); }

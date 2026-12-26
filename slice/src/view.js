@@ -13,12 +13,16 @@ export function makeView(canvas) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(CAMERA.fov, 1, 0.5, 260), ctx = { scene, renderer }, place = makePlace(ctx), hero = makeHero(ctx), fx = makeFx(ctx), troupe = makeTroupe(ctx); scene.add(hero.root);
   studio(renderer, scene);
+  // Shadows are drawn some forty times a second, never in a picture in which the puppets take a new pose: those have enough to do.
+  // The soft patches under the feet follow every picture, so nobody comes off the ground in between.
+  renderer.shadowMap.autoUpdate = false; let since = 1, posed = -1;
+  function shadows(time, dt) { since += dt; const busy = time !== posed; posed = time; if (since < (busy ? 0.045 : 0.022)) return; since = 0; renderer.shadowMap.needsUpdate = true; }
   let titleDrawn = false;
   // Every effect goes over the graphics card once as well. The first net or the first Return must not cost a frame.
   function rehearse() {
     const shy = []; scene.traverse((o) => { if (o.isMesh && !o.visible) shy.push(o); });
     for (const o of shy) { o.visible = true; if (o.isInstancedMesh && !o.count) { o.count = 1; o.userData.shy = true; } }
-    troupe.parade(camera);
+    renderer.shadowMap.needsUpdate = true; troupe.parade(camera);
     for (const o of shy) { o.visible = false; if (o.userData.shy) { o.count = 0; delete o.userData.shy; } }
   }
   // Sewing takes time. One small job per frame while a menu covers the clearing, never in play.
@@ -51,7 +55,7 @@ export function makeView(canvas) {
       still(); const j = w.shake ** 2 * 0.7, r = () => (Math.random() * 2 - 1) * j; if (j > 0.001) { camera.position.add({ x: r(), y: r(), z: r() }); camera.updateMatrixWorld(); }
       // Exposure belongs to the place. Effects only dip or lift it for the length of a breath.
       const daylight = renderer.toneMappingExposure; renderer.toneMappingExposure = daylight * fx.light;
-      renderer.render(scene, camera);
+      shadows(time, dt); renderer.render(scene, camera);
       renderer.toneMappingExposure = daylight;
     },
   };

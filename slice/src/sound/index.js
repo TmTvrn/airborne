@@ -189,7 +189,7 @@ export function makeSound() {
       // and a full clearing needs its frames for itself: quiet moments are for baking.
       const now = performance.now(), gap = now - before, share = live ? clamp(gap * 0.12, 2, 25) * clamp(1.2 - w.foes.length / 30, 0.15) : clamp(gap * 0.3, 2, 25); before = now;
       mixer.tick(); music.tick(share);
-      if (music.now || !mixer.ctx) mixer.ahead(share / 2);
+      if ((music.now || !mixer.ctx) && !(live && w.foes.length > 24)) mixer.ahead(share / 2);
     },
   };
 }
