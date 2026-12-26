@@ -1,6 +1,7 @@
 // Plays levels without a screen and prints how they went.
 //   node tools/balance.mjs [level|all|doors] [mode] [--seeds 8] [--without vacuum] [--acts] [--kit dough,mint] [--check]
 //   --table   the rows of docs/balance.md, every difficulty and every missing verb
+//   --tries   won within four attempts with checkpoints, every difficulty: the second table of docs/balance.md
 //   --curve   one short line per level: every attempt from the start, and `4x`: won within four attempts, each from the last checkpoint, as people play
 //             --only proper,ferocious picks the difficulties
 //   --walls   from every checkpoint with full hearts: how often the next one is reached. One act far below the others is a wall. --skill clumsy by default
@@ -16,7 +17,7 @@ import { makePilot, SKILL } from '../src/sim/pilot.js';
 import { makeWorld } from '../src/sim/world.js';
 
 const args = process.argv.slice(2), value = (name, or) => (args.includes(name) ? args[args.indexOf(name) + 1] : or);
-const named = args.filter((x, i) => !x.startsWith('--') && !(args[i - 1]?.startsWith('--') && !['--acts', '--check', '--table', '--field', '--pairs', '--curve', '--walls'].includes(args[i - 1])));
+const named = args.filter((x, i) => !x.startsWith('--') && !(args[i - 1]?.startsWith('--') && !['--acts', '--check', '--table', '--field', '--pairs', '--curve', '--walls', '--tries'].includes(args[i - 1])));
 const [which = 'all', mode = 'proper'] = named, seeds = Number(value('--seeds', 8)), first = Number(value('--first', 1)), without = value('--without', null), kit = value('--kit', '').split(',').filter(Boolean);
 const camera = new T.PerspectiveCamera(CAMERA.fov, 16 / 9, 0.5, 260); camera.position.set(...CAMERA.at); camera.lookAt(...CAMERA.to); camera.updateMatrixWorld(); frameCamera(camera, 16 / 9);
 
@@ -53,12 +54,13 @@ function map(runs) {
   console.log(`          side ${ANGLES.map((_, a) => String(Math.round(100 * sum(DISTANCES, (_x) => at(a, DISTANCES.indexOf(_x))) / all)).padStart(4)).join('')}`);
 }
 
-// [least, most] share of wins by place
+// [least, most] share of single attempts from the start that are won. The human of Proper goes down a gentle slope and gets a breath after every boss.
+const SLOPE = { rim: 1, parcel: .95, airship: .88, roofs: .92, cellar: .86, tower: .8, music: .84, loom: .76, kite: .68, parade: .72, kitchen: .62, double: .52 }, LOOSE = .15;
 export const TARGET = {
-  proper: { rim: { ace: [1, 1], human: [1, 1], clumsy: [.85, 1] }, early: { ace: [1, 1], human: [.75, .95], clumsy: [.3, 1] }, storm: { ace: [.95, 1], human: [.6, .8] }, heart: { ace: [.9, 1], human: [.45, .7] } },
-  gentle: { any: { human: [.95, 1] } }, ferocious: { any: { ace: [.6, .9] } },
+  proper: (l) => ({ ace: [.9, 1], human: l.door ? [.75, 1] : [SLOPE[l.id] - LOOSE, SLOPE[l.id] + LOOSE], clumsy: l.n <= 6 ? [.3, 1] : [0, 1] }),
+  gentle: () => ({ human: [.95, 1] }), ferocious: (l) => (l.door ? {} : { ace: [.65, .9], human: [.05, .35] }),
 };
-const aim = (l) => (TARGET[mode].any ?? (l.id === 'rim' ? TARGET[mode].rim : TARGET[mode][l.place] ?? TARGET[mode].early));
+const aim = (l) => TARGET[mode](l);
 
 const chosen = () => (which === 'doors' ? DOORS : [...LEVELS, ...DOORS.filter((l) => which.split(',').includes(l.id))]).filter((l) => (which === 'all' || which === 'doors' ? true : which === 'normal' ? !l.boss : which === 'bosses' ? l.boss : which.split(',').includes(l.id)));
 /** One line of docs/balance.md: how Proper goes, the other two difficulties, and what an ace misses without each verb. */
@@ -81,6 +83,11 @@ function curve(l) {
   }
   return out;
 }
+/** Won within four attempts, as people play. */
+function tries(l) {
+  const rate = (mode, skill) => `${Math.round(100 * mean(Array.from({ length: seeds }, (_, i) => persist({ level: l.id, seed: first + i, mode, skill })), (r) => r.won))}`;
+  return `| ${l.n} ${l.id} | ${rate('gentle', 'human')} / ${rate('gentle', 'clumsy')} | ${rate('proper', 'human')} / ${rate('proper', 'clumsy')} | ${rate('ferocious', 'ace')} / ${rate('ferocious', 'human')} |`;
+}
 function walls(l) {
   l.acts.forEach((act, from) => {
     const runs = Array.from({ length: seeds }, (_, i) => play({ level: l.id, skill: value('--skill', 'clumsy'), seed: first + i, mode, from, one: true }));
@@ -89,6 +96,7 @@ function walls(l) {
 }
 if (import.meta.url === `file://${process.argv[1]}` && args.includes('--walls')) for (const l of chosen()) walls(l);
 else if (import.meta.url === `file://${process.argv[1]}` && args.includes('--curve')) for (const l of chosen()) console.log(curve(l));
+else if (import.meta.url === `file://${process.argv[1]}` && args.includes('--tries')) for (const l of chosen()) console.log(tries(l));
 else if (import.meta.url === `file://${process.argv[1]}` && args.includes('--table')) for (const l of chosen()) console.log(row(l));
 else if (import.meta.url === `file://${process.argv[1]}`) {
   let missed = 0;

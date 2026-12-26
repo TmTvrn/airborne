@@ -23,7 +23,7 @@ export const PHASES = [
 ];
 const SPOTS = [[5, 4.2, -3], [5, 4.2, 3], [4.6, 7.4, -3.2], [4.6, 7.4, 3.2]];
 const PLAN = [['goop', 'look', 'goop', 'snipe'], ['inhale', 'goop', 'snipe', 'goop'], ['goop', 'snipe', 'inhale', 'goop', 'return']];
-const REST = [1.7, 0.9, 1.1], LOOK = [2.8, 2.4, 0], BREATHE = 3.2, DEEP = 7, BIG = 2.2;
+const REST = [1.6, 1.35, 1], LOOK = [2.8, 2.4, 0], BREATHE = 3.2, DEEP = 7, BIG = 2.2;
 
 export function make(g, { at, part, spill }) {
   const { w, rnd } = g, { tell } = w, nose = (e) => e.parts.find((x) => x.id === 'nose'), ports = (e) => e.parts.filter((x) => x.id !== 'nose');
