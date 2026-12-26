@@ -19,6 +19,16 @@ export const KIND = {
   hauler: { name: 'Hauler', color: '#ffe3a2', hp: 18, size: 3.5, fly: true },
   ram: { name: 'Ram', color: '#ce7442', hp: 16, size: 2.75 },
   dragon: { name: 'Dragon', color: '#2fe0d0', hp: 20, size: 3.5, fly: true }, // carries a basket of floaters or a bomb
+  // One new team player per place. They answer to a verb first and to force second.
+  roof: { name: 'Leaf Roof', color: '#e9e2c0', hp: 10, size: 3 }, // four runners under one leaf, acid runs off
+  digger: { name: 'Digger', color: '#c3c7dc', hp: 4, size: 1.9 }, // travels under ground, throws dirt
+  piper: { name: 'Piper', color: '#bfe6ff', hp: 6, size: 2.2 }, // plays for the others from far back
+  netter: { name: 'Netter', color: '#7ff0c0', hp: 9, size: 2.8, fly: true }, // two on a loom, one net, your nose
+  // Bosses carry their own health in parts. `size` is only the body around them.
+  airship: { name: 'The Good Ship Enough', color: '#f3ead6', hp: 100, size: 7, fly: true, boss: true },
+  tower: { name: 'Everyone on Top', color: '#ffd23c', hp: 100, size: 5, boss: true },
+  kite: { name: 'The Long Argument', color: '#2fe0d0', hp: 100, size: 3, fly: true, boss: true },
+  double: { name: 'You, But Better', color: '#b98a5a', hp: 100, size: 5, boss: true },
 };
 export const SMALL = Object.keys(KIND).filter((k) => KIND[k].small);
 

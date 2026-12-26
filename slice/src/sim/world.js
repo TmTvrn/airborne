@@ -14,16 +14,19 @@ import { APPROACH, FAR, HALF, HEALTH, KIND, MOST, REACH } from '../core/config.j
 import { V, abs, atan2, clamp, cos, exp, floor, hypot, makeRandom, max, min, mix, ease, sin } from '../core/math.js';
 import { approach, convoy } from './convoy.js';
 import { longshot, SIP } from './longshot.js';
-import { ACTS, BREATH } from './acts.js';
+import { BREATH } from './acts.js';
+import { levelOf, MODES } from './levels.js';
 
 const small = (e) => KIND[e.kind].small, flies = (e) => !!KIND[e.kind].fly, here = (e) => !e.dead && e.t >= 0;
 const ground = new T.Plane(V(0, 1, 0), 0);
 
-const stats = () => ({ eaten: 0, melted: 0, hits: 0, sniped: 0, intercepts: 0 });
-export function makeWorld({ seed = 1, acts = ACTS } = {}) {
+const stats = () => ({ eaten: 0, splat: 0, hits: 0, sniped: 0, intercepts: 0, returned: 0, bestReturn: 0, bestChain: 0, swatted: 0, nets: 0, sneezed: 0, stripped: 0, flipped: 0, critic: 0, heavies: 0, filled: 0, dried: 0, hitsInTune: 0, bossShots: 0, time: 0, verbs: { acid: 0, goop: 0, vacuum: 0, longshot: 0, return: 0, bomb: 0 } });
+export function makeWorld({ seed = 1, level = 'rim', kit = [], mode = 'proper', endless = false, from = 0, acts = levelOf(level).acts } = {}) {
   const rnd = makeRandom(seed), q = V(), scr = V(), ray = new T.Raycaster();
   let ids = 0;
   const w = {
+    level: levelOf(level), mode: MODES[mode] ? mode : 'proper', kit: [...kit], maxHealth: HEALTH, endless, checkpoint: from,
+    belly: { list: [], max: 6, ready: false }, chain: { n: 0, t: 0, verb: null }, score: 0, crumbs: 0, boss: null, wind: { x: 0, z: 0 }, gust: 0, plug: 0,
     t: 0, state: 'title', act: 0, actT: 0, next: 0, rest: 0, health: HEALTH, shake: 0, stop: 0, hurt: 0,
     foes: [], shots: [], throws: [], splats: [], events: [], stats: stats(),
     nose: { base: V(0, 6.4), bend: V(4, 4), tip: V(8, 6), aim: V(1, 0, 0), target: V(30, 6), land: V(), locked: null, charge: 0, focus: 0, reload: 0, last: 0, fired: 1, kick: 0, suck: 0, wet: 1, dry: false, spray: false, gulps: [], cool: 0 },
@@ -32,7 +35,7 @@ export function makeWorld({ seed = 1, acts = ACTS } = {}) {
 
   function spawn(kind, o = {}) {
     if (w.foes.length >= MOST) return null;
-    const e = { id: ++ids, kind, hp: KIND[kind].hp, a: rnd(-HALF, HALF) * 0.85, d: FAR, y: 2, t: 0, s: 'in', timer: 0, wind: 0, flash: 0, pull: 0, sail: kind === 'floater', load: null, crew: kind === 'brute', leaving: false, stuck: false, seed: rnd(9), p: V(), old: V(), v: V(), yaw: 0, ...o };
+    const e = { id: ++ids, kind, hp: KIND[kind].hp, a: rnd(-HALF, HALF) * 0.85, d: FAR, y: 2, t: 0, s: 'in', timer: 0, wind: 0, flash: 0, pull: 0, ward: 0, up: 0, roof: kind === 'roof' ? 1 : 0, parts: null, boss: false, phase: 0, sail: kind === 'floater', load: null, crew: kind === 'brute', leaving: false, stuck: false, seed: rnd(9), p: V(), old: V(), v: V(), yaw: 0, ...o };
     if (kind === 'dragon') { e.load ??= 'basket'; e.y = rnd(12, 17); e.drops = e.load === 'bomb' ? 1 : 5; e.timer = rnd(1.6, 2.4); }
     if (kind === 'hauler') { e.load = 'ram'; e.y = 14; }
     if (kind === 'glider') e.y = rnd(15, 21);
@@ -65,7 +68,7 @@ export function makeWorld({ seed = 1, acts = ACTS } = {}) {
   }
 
   function kill(e, by) {
-    if (e.dead) return; e.dead = true; w.stats.melted++; tell('gone', { foe: e, by });
+    if (e.dead) return; e.dead = true; w.stats.splat++; tell('gone', { foe: e, by });
     if (e.load === 'bomb') w.throws.push({ p: V(e.p.x, e.p.y - 4, e.p.z), v: V(), g: 26, t: 0, bomb: true });
     if (e.crew) spawn('captain', { a: e.a, d: e.d - 1, y: 6, s: 'fall', vy: 6, rush: true });
     if (KIND[e.kind].size > 2) { w.stop = max(w.stop, 0.05); w.shake = max(w.shake, 0.35); }
@@ -117,6 +120,7 @@ export function makeWorld({ seed = 1, acts = ACTS } = {}) {
     },
   };
   ACT.captain = ACT.runner;
+  for (const kind of Object.keys(KIND)) ACT[kind] ??= (e, dt) => { if (e.d > 20) e.d -= dt * 4; };
 
   function live(e, dt) {
     e.t += dt; e.flash = max(0, e.flash - dt * 7);
