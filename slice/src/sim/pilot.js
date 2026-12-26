@@ -17,7 +17,7 @@ const VACUUM = 18, RISK = 0.45; // up to here small ones are worth breathing in 
 /** `without` forbids one verb, to see whether a level would miss it. */
 export function makePilot({ skill = 'ace', seed = 5, without = null } = {}) {
   const me = SKILL[skill], rnd = makeRandom(seed), q = V(), seen = new Map();
-  let plan = null, think = 0, hold = 0, off = { x: 0, y: 0 }, wobble = 0;
+  let plan = null, think = 0, hold = 0, off = { x: 0, y: 0 }, wobble = 0, burping = false;
   const can = (verb) => without !== verb;
 
   /** What I am aware of: in the picture, long enough, and not overlooked. */
@@ -98,7 +98,7 @@ export function makePilot({ skill = 'ace', seed = 5, without = null } = {}) {
 
   const steer = (w, input, camera, dt) => {
     const n = w.nose, foes = notice(w.foes.filter((e) => !e.boss), camera, w.t), throws = notice(w.throws, camera, w.t), parts = spots(w, camera);
-    think -= dt; wobble -= dt;
+    think -= dt; wobble -= dt; if (n.wet > 0.8 || n.dry) burping = false; else if (w.has('fizz') && w.foes.filter((e) => !flies(e) && e.d < 23).length > (n.wet > 0.3 ? 4 : 1)) burping = true;
     if (wobble <= 0) { wobble = 0.35; const r = me.error * (rnd() + rnd()), a = rnd(6.3); off = { x: cos(a) * r / 800, y: sin(a) * r / 450 }; }
     const over = !plan || plan.at.dead || (plan.at.pull && plan.verb !== 'vacuum');
     const busy = plan && !over && !(plan.verb === 'goop' && throws.some((x) => x.goop)) && ((plan.verb === 'goop' && n.charge > 0) || (plan.verb === 'longshot' && n.focus > 0));
@@ -118,6 +118,7 @@ export function makePilot({ skill = 'ace', seed = 5, without = null } = {}) {
     const ready = hold <= 0, close = hypot((x - input.x) * 800, (y - input.y) * 450) < 60;
     input.goop = plan.verb === 'goop' && (n.charge > 0 || ready) && !(n.charge >= plan.charge && close);
     if (plan.verb === 'acid') input.acid = ready && (close || n.spray);
+    if (burping && !input.goop) { input.acid = true; input.suck = input.focus = false; } // with the Angry Fizz an empty tank is a weapon
     if (plan.verb === 'vacuum') input.suck = ready || n.suck > 0.5;
     if (plan.verb === 'longshot') { input.focus = ready && !(n.focus >= 1 && close); if (!input.focus && ready) think = 0; }
     if (plan.verb === 'goop' && !input.goop && n.charge > 0) think = 0;

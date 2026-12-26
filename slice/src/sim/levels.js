@@ -30,7 +30,7 @@ export const LEVELS = [
     goals: [done('Unstack them'), goal('steady', 'Take no more than two hits', (s) => s.hits <= 2), goal('variety', 'Reach a chain of 150', (s) => s.bestChain >= 150)] },
   { id: 'music', name: 'Shut the Band Up', place: 'storm', pace: 1.8, wind: true, line: 'It is catchy. That is the problem.', idea: 'Stop the music far away, and lean into the wind.',
     goals: [done('Get some quiet'), goal('critic', 'Longshot 13 pipers', (s) => s.critic >= 13), goal('eared', 'Take no more than two hits while a piper is playing', (s) => s.hitsInTune <= 2)] },
-  { id: 'loom', name: 'A Stitch in Time', place: 'storm', pace: 1.6, wind: true, line: 'They have knitted you something. It is not a present.', idea: 'Swat the net. If it gets you, a full goop blows it out.',
+  { id: 'loom', name: 'A Stitch in Time', place: 'storm', pace: 1.85, wind: true, line: 'They have knitted you something. It is not a present.', idea: 'Swat the net. If it gets you, a full goop blows it out.',
     goals: [done('Get out of the wool'), goal('moth', 'Swat 11 nets out of the air', (s) => s.nets >= 11), goal('sneeze', 'Blow out 2 nets with goop. Bless you', (s) => s.sneezed >= 2)] },
   { id: 'kite', name: 'The Long Argument', place: 'storm', boss: 'kite', wind: true, line: 'Seven crews, one dragon, no agreement.', idea: 'A knot glows before its part attacks. Cut it.',
     goals: [done('End the argument'), goal('calm', 'Take no more than two hits', (s) => s.hits <= 2), goal('sniper', 'Hit it with 6 longshots', (s) => s.bossShots >= 6)] },
@@ -44,11 +44,11 @@ export const LEVELS = [
 export const levelOf = (id) => LEVELS.find((l) => l.id === id) ?? LEVELS[0];
 
 /** The further in, the less patient they are. Multiplied with the difficulty. A level's own `pace` is how fast its clock runs. */
-export const HEAT = { glade: { warn: 1, speed: 1 }, lantern: { warn: 0.9, speed: 1.15 }, storm: { warn: 0.8, speed: 1.25 }, heart: { warn: 0.84, speed: 1.18 } };
+export const HEAT = { glade: { warn: 1, speed: 1 }, lantern: { warn: 0.9, speed: 1.15 }, storm: { warn: 0.8, speed: 1.25 }, heart: { warn: 0.86, speed: 1.15 } };
 
 /** Difficulty changes time and number, never the rules. `heal`: one heart back between acts. `warn` stretches every warning, `crowd` every squad. */
 export const MODES = {
   gentle: { id: 'gentle', name: 'Gentle', health: 8, heal: true, warn: 1.35, speed: 0.86, crowd: 0.8 },
   proper: { id: 'proper', name: 'Proper', health: 6, heal: true, warn: 1, speed: 1, crowd: 1 },
-  ferocious: { id: 'ferocious', name: 'Ferocious', health: 4, heal: true, warn: 0.8, speed: 1.15, crowd: 1.3 },
+  ferocious: { id: 'ferocious', name: 'Ferocious', health: 4, heal: true, warn: 0.82, speed: 1.12, crowd: 1.25 },
 };

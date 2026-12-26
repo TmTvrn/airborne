@@ -14,6 +14,7 @@ export const crumbsOf = (score) => floor(score / 900);
 
 const BREATH = 3.4; // quiet seconds between two acts
 export const ROOM = 36; // so many on stage are still readable. Everybody else waits behind the gallery
+const FLOCK = 1.7; // seconds between two gliders of one flock: long enough to turn from one to the next
 const EDGE = 0.85, BLOW = 9; // how far out an angle of 1 is · strength of a gust
 export function makeScript(g) {
   const { w, rnd, seed } = g, { tell } = w, patience = { ...g.mode }; let gust = null, act = null;
@@ -30,12 +31,12 @@ export function makeScript(g) {
       if (a !== undefined) { // a chosen place on the arc, the others fan out around it
         const at = { a: spot(a + u * spread), ...more };
         if (flight) g.spawn(kind, { d: APPROACH + (gap ?? 2) * i, s: 'approach', load: what === 'bomb' ? 'bomb' : null, ...at });
-        else if (kind === 'glider') g.spawn(kind, { t: -i * (gap ?? 0.8), d: APPROACH, s: 'approach', ...at });
+        else if (kind === 'glider') g.spawn(kind, { t: -i * max(FLOCK, gap ?? 0), d: APPROACH, s: 'approach', ...at });
         else g.spawn(kind, { d: FAR + i * (gap ?? 2), ...at });
       } else if (flight) g.spawn(kind, { a: many > 1 ? mix(-.56, .62, i / (many - 1)) + rnd(-.04, .04) : rnd(-.51, .61), d: APPROACH + 2 * i, s: 'approach', load: what === 'bomb' ? 'bomb' : null });
       else {
         const at = many > 1 ? mix(-HALF, HALF, (i + .5) / many) * .8 + rnd(-.05, .05) : rnd(-HALF, HALF) * .6;
-        g.spawn(kind, kind === 'glider' ? { a: at, t: -i * .8, d: APPROACH, s: 'approach' } : { a: at, d: FAR + i * 3, ...more });
+        g.spawn(kind, kind === 'glider' ? { a: at, t: -i * FLOCK, d: APPROACH, s: 'approach' } : { a: at, d: FAR + i * 3, ...more });
       }
     }
   }

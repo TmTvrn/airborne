@@ -26,7 +26,7 @@ export function make(g, { part, spill, stop }) {
   const { w, rnd } = g, { tell } = w, q = V(), knots = (e) => e.parts.slice(0, 7), alive = (e) => knots(e).filter((x) => !x.dead), gone = (e) => 7 - alive(e).length;
 
   function enter(e, phase) {
-    if (!e.parts.length) { e.parts = Array.from({ length: 7 }, (_, i) => part(e, 'k' + i, 2.1, 60)); e.y = 24; e.parts.forEach((x, i) => x.p.set(e.d + LINK * (i + 1), e.y, 0)); e.parts.push(part(e, 'head', 3, 99, { counts: false, idle: true })); }
+    if (!e.parts.length) { e.parts = Array.from({ length: 7 }, (_, i) => part(e, 'k' + i, 2.1, 68)); e.y = 24; e.parts.forEach((x, i) => x.p.set(e.d + LINK * (i + 1), e.y, 0)); e.parts.push(part(e, 'head', 3, 99, { counts: false, idle: true })); }
     const cut = [0, UNTIL[0], UNTIL[1]][phase - 1]; for (let i = 6; gone(e) < cut; i--) e.parts[i].dead = true; // an evening that starts at a checkpoint
     for (const x of alive(e)) x.hp = x.max *= [1, 1.15, 1.6][phase - 1]; // whoever is left holds on tighter
     e.mode = 'roam'; e.rest = 1.5; e.votes = 0; e.want = e.rival = null; e.clock ??= rnd(9); w.lanes = [];

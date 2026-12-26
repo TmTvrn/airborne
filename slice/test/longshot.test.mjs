@@ -91,7 +91,7 @@ test('a missed Hauler warns, drops one Ram, then leaves while the cannon advance
   assert.ok(ram.landed > 0 && ram.d < 34);
   assert.equal(ram.y, 2);
   assert.equal(w.events.find(e=>e.type==='land').foe, ram);
-  step(240);
+  step(190); // rolls up faster than it used to, then stops to aim
   assert.equal(ram.d, 21);
   assert.equal(ram.s, 'tell');
   assert.equal(w.throws.length, 0);
@@ -113,7 +113,7 @@ test('the marked glider can be shot on approach but the staggered one is still h
   assert.ok(first.s === 'warn' && first.dead && first.d > FAR);
   assert.equal(w.stats.sniped, 1);
   assert.equal(w.stats.intercepts, 0);
-  step(120);
+  step(170); // a flock keeps 1.7 seconds between its gliders
   assert.equal(second.s, 'dive');
   assert.equal(w.events.filter(e=>e.type==='dive').length, 1);
 });

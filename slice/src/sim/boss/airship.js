@@ -15,9 +15,9 @@ export const PHASES = [
   { name: 'All aboard', line: 'Seven balloons. Somebody counted.', cap: 12, again: 6, list: [
     [6, 'rush', 7, { a: -0.55 }], [14, 'floater', 6, { a: 0.4, spread: 0.7, d: 28, y: 13, gap: 0.6 }], [21, 'rush', 8, { a: 0.6, form: 'row' }], [27, 'clear', 4]] },
   { name: 'All hands on the flaps', line: 'Lower than planned. They open the windows.', cap: 12, again: 2, list: [
-    [3, 'floater', 6, { a: -0.5, spread: 0.6, d: 27, y: 12, gap: 0.5 }], [11, 'rush', 8, { a: 0.6 }], [16, 'glider', 1, { a: -0.6 }], [21, 'rush', 7, { a: -0.4, form: 'row' }], [25, 'bomb', 1, { a: 0.6 }], [30, 'clear', 4]] },
+    [3, 'floater', 6, { a: -0.5, spread: 0.6, d: 27, y: 12, gap: 0.5 }], [9, 'rush', 8, { a: 0.6 }], [16, 'glider', 1, { a: -0.6 }], [21, 'rush', 7, { a: -0.4, form: 'row' }], [25, 'bomb', 1, { a: 0.6 }], [30, 'clear', 4]] },
   { name: 'Women, children and trousers first', line: 'The mayor has given his trousers. Do not laugh.', cap: 13, again: 1, list: [
-    [5, 'rush', 8, { a: 0.55, form: 'row' }], [11, 'bomb', 1, { a: -0.6 }], [16, 'glider', 2, { a: 0, spread: 1.4, gap: 3 }], [22, 'rush', 8, { a: -0.55 }], [29, 'clear', 4]] },
+    [4, 'rush', 9, { a: 0.55, form: 'row' }], [8, 'brute', 1, { a: -0.3 }], [11, 'bomb', 1, { a: -0.6 }], [16, 'glider', 2, { a: 0, spread: 1.4, gap: 3 }], [22, 'rush', 8, { a: -0.55 }], [29, 'clear', 4]] },
 ];
 // forward, up, side in world units. Measured from the body, so the ring sits on the balloon.
 const BALLOONS = [[0, 8.8, -7.7], [0, 8.3, 0], [0, 8.8, 7.7], [0, 14.8, -10.7], [0, 15.4, -3.7], [0, 15.1, 3.7], [0, 14.5, 10.7]];
@@ -28,9 +28,9 @@ export function make(g, { at, part, spill, stop }) {
 
   function enter(e, phase) {
     e.clock ??= rnd(6); e.volley = null; e.shots = 0; e.party = 4; e.aboard = HANDS; e.climb = 0; e.sag = 0; e.grip = 0; e.want = null;
-    const old = e.parts.length ? e.parts : [...BALLOONS.map((_, i) => part(e, 'b' + i, 2.8, 42)), ...HATCH.map((_, i) => part(e, 'h' + i, 1.9, 175, { idle: true, counts: false, goo: 0 }))];
+    const old = e.parts.length ? e.parts : [...BALLOONS.map((_, i) => part(e, 'b' + i, 2.8, 52)), ...HATCH.map((_, i) => part(e, 'h' + i, 1.9, 205, { idle: true, counts: false, goo: 0 }))];
     old.forEach((x) => { const mine = x.id[0] === (phase === 1 ? 'b' : phase === 2 ? 'h' : '-'); x.counts = mine; x.idle = !mine; if (!mine && (x.id[0] === 'b' ? phase > 1 : phase > 2)) { x.dead = true; x.open = 0; } });
-    e.parts = phase < 3 ? old : [...old, part(e, 'johns', 2.7, 235), part(e, 'rail', 2.6, HANDS, { counts: false })];
+    e.parts = phase < 3 ? old : [...old, part(e, 'johns', 2.7, 285), part(e, 'rail', 2.6, HANDS, { counts: false })];
     if (phase === 1) e.y = 11;
   }
   function pose(e) {
@@ -59,7 +59,7 @@ export function make(g, { at, part, spill, stop }) {
   function pods(e, dt) {
     if ((e.party -= dt) <= 0) { e.party = 9; tell('drop', { foe: e, what: 'party' }); for (const s of [-6, -3, 0, 3, 6]) { const p = at(e, 3, -3, s); g.spawn('floater', { a: Math.atan2(p.z, p.x), d: Math.hypot(p.x, p.z), y: p.y, t: -Math.abs(s) * 0.05 }); } }
     e.volley = e.shots % 4 === 3 ? 'ballast' : 'pods';
-    if (!g.windUp(e, dt, 4, 1.7, 1.7)) return;
+    if (!g.windUp(e, dt, 4.4, 1.7, 1.7)) return;
     if (e.volley === 'ballast') { w.throws.push(Object.assign(bomb(e), { by: e })); tell('drop', { foe: e, what: 'bomb' }); }
     else for (const s of e.shots < 3 ? [0] : [-4, 4]) g.toss(e, at(e, 3, 0, s), V(0, 6.4, s * 0.5), 20);
     e.shots++; e.timer = -0.6;
@@ -83,7 +83,7 @@ export function make(g, { at, part, spill, stop }) {
     if ((e.climb += dt) > (e.aboard ? 4 : UP)) { e.climb = 0; e.aboard = e.aboard ? min(HANDS, e.aboard + 1) : HANDS; } // up the rope again, one by one or all in a row
     e.volley = 'chairs'; if (!e.aboard) { e.wind = 0; e.s = 'in'; return; }
     if (!g.windUp(e, dt, 2.4, 1.7, 1.5)) return;
-    const n = Math.ceil(e.aboard / 3); for (let i = 0; i < n; i++) g.toss(e, at(e, 2, 2.5, (i - (n - 1) / 2) * 4), V(0, 6.4, (i - (n - 1) / 2) * 2.5), 18, true);
+    const n = Math.ceil(e.aboard / 3); for (let i = 0; i < n; i++) g.toss(e, at(e, 2, 2.5, (i - (n - 1) / 2) * 4), V(0, 6.4, (i - (n - 1) / 2) * 2.5), 16, true);
     e.shots++; e.timer = -0.6;
   }
   /** One of the crew less. They hold on to each other, which is how five of them end up in one nose. */

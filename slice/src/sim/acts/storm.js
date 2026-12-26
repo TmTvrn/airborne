@@ -55,6 +55,6 @@ export const LOOM = [
   ] },
   { name: 'It is a cardigan', list: [
     [0.6, 'netter', 3, { a: 0, spread: 1.6 }], [2, 'digger', 4, { a: 0, spread: 1.2 }], [5, 'glider', 2, { a: 0, spread: 1.4, gap: 1.8 }], [9, 'rush', 18, { a: -0.4 }], [9.5, 'rush', 16, { a: 0.5 }], [10, 'gust', 1, { dir: 1, time: 5 }], [16, 'clear', 8],
-    [17, 'hush'], [20, 'brute', 4, { a: 0, spread: 1.4 }], [20.5, 'packer', 1, { a: 0 }], [21, 'rush', 16, { a: 0.7 }], [22, 'netter', 3, { a: 0, spread: 0.8 }], [25, 'piper', 1, { a: 0.5 }], [28, 'rush', 19, { a: 0, form: 'row' }], [33, 'glider', 1, { a: -0.1 }], [35, 'bomb', 3, { a: 0, spread: 1.2, gap: 6 }], [36, 'netter', 1, { a: 0 }], [38, 'packer', 3, { a: 0, spread: 1.3 }], [40, 'glider', 2, { a: 0.2, spread: 1, gap: 2.4 }], [41, 'brute', 4, { a: 0, spread: 1 }], [43, 'roof', 3, { a: 0.2, spread: 1.2 }],
+    [17, 'hush'], [20, 'brute', 4, { a: 0, spread: 1.4 }], [20.5, 'packer', 1, { a: 0 }], [21, 'rush', 16, { a: 0.7 }], [22, 'netter', 3, { a: 0, spread: 0.8 }], [25, 'piper', 1, { a: 0.5 }], [28, 'rush', 19, { a: 0, form: 'row' }], [33, 'glider', 1, { a: -0.1 }], [35, 'bomb', 3, { a: 0, spread: 1.2, gap: 6 }], [36, 'netter', 1, { a: 0 }], [38, 'packer', 3, { a: 0, spread: 1.3 }], [40, 'glider', 2, { a: 0.2, spread: 1, gap: 2.4 }], [41, 'brute', 4, { a: 0, spread: 1 }], [43, 'roof', 4, { a: 0.2, spread: 1.2 }], [44, 'packer', 4, { a: 0, spread: 1.2 }], [46, 'bomb', 2, { a: 0, spread: 1, gap: 7 }],
   ] },
 ];

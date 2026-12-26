@@ -15,18 +15,19 @@ export const PHASES = [
   { name: 'Left, right, left', line: 'They have to agree on a foot first.', cap: 14, again: 2, list: [
     [4, 'floater', 6, { a: 0.5, spread: 0.6, d: 27, y: 12, gap: 0.6 }], [10, 'rush', 9, { a: -0.6 }], [15, 'digger', 2, { a: 0.5, spread: 0.6 }], [21, 'dragon', 2, { a: 0, spread: 1.6 }], [28, 'clear', 4]] },
   { name: 'The third one lost a bet', line: 'Up there somebody has bombs. Up there.', cap: 15, again: 1, list: [
-    [3, 'rush', 9, { a: 0.6, form: 'row' }], [7, 'glider', 1, { a: -0.6 }], [11, 'floater', 7, { a: -0.5, spread: 0.6, d: 27, y: 12, gap: 0.5 }], [17, 'roof', 3, { a: 0.4, spread: 0.9 }], [22, 'bomb', 1, { a: 0.5 }], [27, 'clear', 4]] },
+    [3, 'rush', 9, { a: 0.6, form: 'row' }], [7, 'glider', 1, { a: -0.6 }], [11, 'floater', 7, { a: -0.5, spread: 0.6, d: 27, y: 12, gap: 0.5 }], [17, 'roof', 3, { a: 0.4, spread: 0.9 }], [22, 'bomb', 1, { a: 0.5 }], [24, 'glider', 2, { a: 0, spread: 1.3, gap: 2.6 }], [28, 'clear', 4]] },
   { name: 'Three volunteers', line: 'Nobody else wanted to carry it.', cap: 14, again: 1, list: [
-    [3, 'floater', 7, { a: 0.5, spread: 0.6, d: 26, y: 12, gap: 0.5 }], [8, 'rush', 9, { a: -0.55 }], [13, 'glider', 1, { a: 0.6 }], [17, 'digger', 3, { a: 0, spread: 1.4 }], [22, 'glider', 2, { a: 0, spread: 1.6, gap: 3 }], [28, 'clear', 4]] },
+    [3, 'floater', 7, { a: 0.5, spread: 0.6, d: 26, y: 12, gap: 0.5 }], [8, 'rush', 9, { a: -0.55 }], [13, 'glider', 2, { a: 0.5, spread: 0.5, gap: 2.6 }], [15, 'rush', 9, { a: 0.4, form: 'row' }], [17, 'digger', 3, { a: 0, spread: 1.4 }], [22, 'glider', 2, { a: 0, spread: 1.6, gap: 3 }], [28, 'clear', 4]] },
 ];
-const TALL = 4.3, STAGGER = 22, CLOSE = 12; // height of one of them · damage in one step that makes the pile stagger, and up close, where the stomp would hit
+const RIPEN = 0.026; // how much the bomb swells on every step, so it is ripe at the same spot however fast they run
+const TALL = 4.3, STAGGER = 22, CLOSE = 10; // height of one of them · damage in one step that makes the pile stagger, and up close, where the stomp would hit
 
 export function make(g, { at, part, spill, stop }) {
   const { w, rnd } = g, { tell } = w;
   const low = (e) => e.parts.find((x) => !x.dead && x.id !== 'bomb');
 
   function enter(e, phase) {
-    if (!e.parts.length) e.parts = [...[0, 1, 2, 3].map((i) => part(e, 's' + i, 2.7, i < 2 ? 195 : 210)), part(e, 'wings', 2.6, 90), part(e, 'bomb', 3.4, 320)];
+    if (!e.parts.length) e.parts = [...[0, 1, 2, 3].map((i) => part(e, 's' + i, 2.7, i < 2 ? 215 : 235)), part(e, 'wings', 2.6, 90), part(e, 'bomb', 3.4, 370)];
     const mine = phase === 1 ? ['s0', 's1'] : phase === 2 ? ['s2', 's3'] : ['bomb'];
     for (const x of e.parts) { x.counts = mine.includes(x.id); x.idle = !x.counts; if (/^s/.test(x.id) && +x.id[1] < (phase - 1) * 2) { x.dead = true; x.open = 0; } }
     e.y = 2; e.steps = 0; e.foot = 1; e.swell = 0; e.lift = 0; e.pair = 0; e.volley = 'stomp'; e.gap = 1; if (phase === 3) { e.d = max(e.d, 46); e.gap = 1.4; }
@@ -67,7 +68,7 @@ export function make(g, { at, part, spill, stop }) {
   function run(e, dt, go) {
     if ((e.gap -= dt) > 0) { e.s = 'in'; e.wind = 0; e.swell = max(0, e.swell - dt * 2); e.d = min(50, e.d + go * 14); return; } // back to the start, on tiptoe
     e.volley = 'run'; e.a = clamp(e.a + 0.32 * Math.cos(w.t * 1.1 + e.seed) * go, -0.45, 0.45);
-    if (e.d > 24) { e.s = 'in'; e.wind = 0; e.timer = 0; e.d -= go * (8 + 0.8 * min(6, e.steps)); e.swell = min(0.8, e.swell + dt * 0.18); return; }
+    if (e.d > 24) { e.s = 'in'; e.wind = 0; e.timer = 0; const step = go * (8 + 0.8 * min(6, e.steps)); e.d -= step; e.swell = min(0.8, e.swell + step * RIPEN); return; }
     if (g.windUp(e, dt, 0, 1.5, 0)) { tell('boom', { p: e.p.clone().setY(8) }); w.shake = 1; g.hurtYou(e.p, e); e.gap = 2.6; e.d += 4; e.timer = -0.6; e.swell = 0; return; }
     if (e.s === 'tell') { e.d = max(12, e.d - go * 6); e.swell = min(1, e.swell + dt * 0.3); }
   }

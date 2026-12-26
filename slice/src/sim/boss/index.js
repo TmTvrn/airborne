@@ -72,7 +72,7 @@ export function makeBoss(g) {
   }
   /** The last blow. The ground shakes, everybody sits down, gets up and goes home. */
   function fall(e) {
-    w.boss.hp = 0; w.stop = max(w.stop, 0.16); g.kill(e, 'end'); w.shake = 1; w.score += 5000; tell('bossDown', { foe: e, p: e.p.clone() });
+    w.boss.hp = 0; w.stop = max(w.stop, 0.16); g.kill(e, 'end'); w.shake = 1; w.score += 20000; tell('bossDown', { foe: e, p: e.p.clone() });
     for (const x of w.throws) x.dead = true;
     for (const o of [...w.foes]) if (!o.dead && o !== e) { o.load = null; o.crew = false; g.kill(o, 'thud'); }
     ending = FALL;

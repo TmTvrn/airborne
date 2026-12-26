@@ -4,6 +4,7 @@ import { V, clamp } from '../core/math.js';
 export const FOCUS_TIME = .68;
 export const RECOVERY = 1.65;
 export const SIP = .25;
+const SKEWER = 3; // how far from the line the Long Skewer still catches somebody
 
 // A compressed pulse crosses the air in one step. The normal acid stream
 // still falls off at the green arc. Up close the jet has yet to cohere.
@@ -11,16 +12,16 @@ export function makeLongshot(g) {
   const { w } = g, n = w.nose;
   function hit(foe) {
     const far = foe.d >= REACH, carried = foe.load === 'ram', piper = foe.kind === 'piper';
-    g.harm(foe, far ? 20 : 6, 'snipe');
+    g.harm(foe, far ? (foe.boss ? 20 : 30) : 6, 'snipe'); // whoever is far away goes down, only bosses take several
     if (!foe.dead || !far) return;
     w.stats.sniped++;
     if (carried) w.stats.intercepts++;
     if (piper) w.stats.critic++;
   }
-  /** With the Long Skewer: everybody close to the line behind the first one. */
+  /** With the Long Skewer: everybody close to the line, in front of the first one and behind. */
   function behind(from, foe) {
     const dir = foe.p.clone().sub(from).normalize(), q = V();
-    return w.foes.filter((e) => { if (e === foe || e.boss || !g.here(e) || e.s === 'under') return false; q.copy(e.p).sub(from); const u = q.dot(dir); return u > 4 && q.addScaledVector(dir, -u).length() < KIND[e.kind].size + 1.6; });
+    return w.foes.filter((e) => { if (e === foe || e.boss || !g.here(e) || e.s === 'under') return false; q.copy(e.p).sub(from); const u = q.dot(dir); return u > 4 && q.addScaledVector(dir, -u).length() < KIND[e.kind].size + SKEWER; });
   }
   return function longshot(input, dt) {
     n.reload = Math.max(0, n.reload - dt);
@@ -46,7 +47,7 @@ export function makeLongshot(g) {
     n.fired = 0;
     w.shake = Math.max(w.shake, .24);
     w.tell('snipe', { from, p, foe, far: !!foe && foe.d >= REACH });
-    if (foe) { const more = w.has('skewer') ? behind(from, foe) : []; hit(foe); more.forEach(hit); }
+    if (foe) { const more = w.has('skewer') ? behind(from, foe) : []; hit(foe); more.forEach(hit); if (more.length) { n.reload = RECOVERY * .35; n.wet = Math.min(1, n.wet + SIP); } } // two on one skewer cost nothing
     return true;
   };
 }

@@ -4,6 +4,7 @@ import { HALF, KIND, REACH } from '../core/config.js';
 import { V, atan2, clamp, exp, hypot, max, min } from '../core/math.js';
 
 const ground = new T.Plane(V(0, 1, 0), 0), wall = new T.Plane(V(1, 0, 0), -38);
+const BURP = 23; // how far a burp reaches
 const STREAM = 78, PLUG = 3, RIP = 0.7, THROAT = 4; // of the vacuum: how many fit in at once
 export const CHARGE = 0.95, TANK = 0.2, REFILL = 0.3, PULL = 20; // seconds to charge · acid per second out and in · how far the vacuum reaches
 
@@ -37,7 +38,7 @@ export function makeNose(g) {
     const T0 = 0.42 + n.tip.distanceTo(n.land) / 38, v = n.land.clone().sub(n.tip).divideScalar(T0); v.y += 15 * T0; if (n.locked) v.addScaledVector(V(n.locked.v.x, 0, n.locked.v.z), 0.9);
     const riders = c >= 1 ? g.unload() : null;
     if (w.plug > 0 && c >= 1) { w.plug = 0; w.stats.sneezed++; tell('unplug', { p: n.tip.clone(), blown: true }); }
-    w.shots.push({ p: n.tip.clone(), v, g: 30, r: riders ? 2.8 : 0.75 + c * 0.95, big: c, riders, t: 0, borrowed: c >= 1 && n.borrowed ? 1 : 0 }); if (c >= 1) n.borrowed = 0; n.fired = 0; n.last = c; n.kick = 0.5 + c; w.shake = max(w.shake, c * 0.4);
+    w.shots.push({ p: n.tip.clone(), v, g: 30, r: riders ? 2.8 : 0.75 + c * 0.95, big: c, riders, t: 0, until: T0, home: n.locked?.boss && (riders || n.borrowed) ? n.locked : null, borrowed: c >= 1 && n.borrowed ? 1 : 0 }); if (c >= 1) n.borrowed = 0; n.fired = 0; n.last = c; n.kick = 0.5 + c; w.shake = max(w.shake, c * 0.4);
     tell('lob', { p: n.tip.clone(), big: c, riders }); if (riders) tell('return', { p: n.tip.clone(), n: riders.length, burst: false });
   }
   function burst(s) {
@@ -65,8 +66,9 @@ export function makeNose(g) {
   }
   function burp() {
     tell('burp', { p: n.tip.clone() }); w.shake = 0.8;
-    for (const e of [...w.foes]) if (g.here(e) && !g.flies(e) && e.d < 19) { g.harm(e, 2, 'fizz'); if (!e.dead) e.d = min(40, e.d + 4); }
-    for (const x of w.throws) if (!x.bomb && x.p.x < 19) x.dead = true;
+    for (const e of [...w.foes]) if (g.here(e) && !g.flies(e) && e.d < BURP) { g.harm(e, 6, 'fizz'); if (!e.dead) e.d = min(40, e.d + 5); }
+    for (const x of w.throws) if (!x.bomb && x.p.x < BURP) x.dead = true;
+    n.wet = 0.5; n.dry = false;
   }
   /** A net sits on the nose: no acid, no vacuum, no longshot, until time or a full goop ball helps. */
   function plug(x) { if (w.mercy > 0 || w.plug > 0) return; w.plug = PLUG; w.mercy = 0.8; w.shake = 0.7; n.focus = 0; tell('plug', { by: x.by, p: x.p.clone() }); }
@@ -89,7 +91,7 @@ export function makeNose(g) {
       grab(e);
     }
     if (leaf) { leaf.roof = max(0.001, leaf.roof - dt / RIP); leaf.torn = 0.15; if (leaf.roof <= 0.001) g.strip(leaf); }
-    if (on && w.has('mint')) for (const x of w.throws) if (!x.bomb && !x.dead && !x.back) { q.copy(x.p).sub(n.tip); const far = q.length(); if (far < 5 || (far < 13 && q.normalize().dot(n.aim) > 0.6)) { x.dead = true; if (x.net) w.stats.nets++; n.wet = min(1, n.wet + 0.1); tell('sip', { p: x.p.clone() }); } }
+    if (on && w.has('mint')) for (const x of w.throws) if (!x.bomb && !x.goop && !x.dead && !x.back) { q.copy(x.p).sub(n.tip); const far = q.length(); if (far < 5 || (far < 13 && q.normalize().dot(n.aim) > 0.6)) { x.dead = true; if (x.net) w.stats.nets++; n.wet = min(1, n.wet + 0.1); tell('sip', { p: x.p.clone() }); } }
   }
   /** Goop that is not ours. It tastes of varnish, and the next ball is ready at once. */
   function drink(dt) {
@@ -107,10 +109,16 @@ export function makeNose(g) {
   }
 
   // --- Drops and balls in the air ---
+  /** The great balls, the ones you worked for, bend a little after a boss that walks on. Missing with them would be no fun at all. */
+  function follow(s, dt) {
+    const left = s.until - s.t; if (left < 0.08) return; const k = min(1, dt * 6);
+    s.v.x += ((s.home.p.x - s.p.x) / left - s.v.x) * k; s.v.z += ((s.home.p.z - s.p.z) / left - s.v.z) * k;
+  }
   function shots(dt) {
     for (const s of w.shots) {
       s.t += dt; if (!s.big && s.t > s.life) { s.v.multiplyScalar(1 - dt * 3); s.g = 95; }
       if (s.big && !s.child) s.v.z += w.wind.z * dt * 0.9;
+      if (s.home && !s.home.dead) follow(s, dt);
       s.v.y -= s.g * dt; s.p.addScaledVector(s.v, dt);
       for (const e of [...w.foes]) {
         if (!g.here(e) || s.dead || e.pull) continue;

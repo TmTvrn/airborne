@@ -105,7 +105,7 @@ test('every snack changes the world it is packed for', () => {
     if (how === 'belly') { w.nose.wet = .5; foes[0].d = 14; foes[1].d = 14; w.foes.length = 2; run(1.2, { suck: true }, foes[1]); return [w.belly.ready]; }
     if (how === 'stone') { w.foes.length = 0; w.spawn('packer', { a: 0, d: 30, stop: 30 }); while (!w.throws.length) run(.1); run(2, { suck: true }, { p: w.throws[0].p.clone().set(20, 6, 0) }); return [w.health]; }
     if (how === 'hit') { feed(w, 3); foes[2].d = 9; foes[2].daze = 0; run(2.5); return [w.health]; }
-    if (how === 'soda') { w.health = 2; feed(w, 3); run(1.1, { goop: true }, foes[2]); run(3); return [w.health]; }
+    if (how === 'soda') { w.health = 2; feed(w, 6); for (let i = 0; i < 12; i++) w.spawn('runner', { a: (i - 6) * .06, d: 29, daze: 30 }); run(1.1, { goop: true }, foes[2]); run(3); return [w.health]; }
     return [w.stats.splat, w.splats.length, seen.filter((e) => e.type === 'splash').length, foes.map((e) => Math.round(e.p.x * 10))];
   };
   for (const [id, how] of Object.entries(trial)) assert.notDeepEqual(facts([id], how), facts([], how), id);
