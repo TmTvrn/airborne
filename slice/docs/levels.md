@@ -13,7 +13,7 @@ Each was looked at in real frames in the full game. What the frames could not sh
 | 6 tower | Three volunteers | 82 to 93 | The tower loses its third storey, and everybody on the ground stops to gasp | Nobody has a gasping pose |
 | 7 music | An evening of flute | 81 to 85 | A concert on the whole field: the audience stands in rows and listens until you stop the piper | |
 | 8 loom | The great net | 110 to 118 | A net as wide as a house. Pop it on its way and it comes down on the knitters | |
-| 9 kite | They all agree | 76 to 108 | Seven crews agree for once and fly low through a row of their own people. Four of five evenings: whoever shoots the nose quickly enough stops it | |
+| 9 kite | They all agree | 76 to 108 | Seven crews agree for once and fly low through a row of their own people. On all five evenings it took four of them along | |
 | 10 parade | They have not seen you | 48 to 51 | The parade marches past and looks ahead. The first shot is yours, and it insults them | |
 | 11 kitchen | The dessert trolley | 139 to 146 | Six golden runners cross from both sides while the last course is served | They are not golden yet and look like anybody else |
 | 12 double | The deepest breath | 116 to 142 | It breathes in and cannot stop, grows to twice its size, and one full ball ends the evening | |
