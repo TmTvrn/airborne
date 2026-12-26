@@ -14,8 +14,15 @@ export function makeView(canvas) {
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(CAMERA.fov, 1, 0.5, 260), ctx = { scene, renderer }, place = makePlace(ctx), hero = makeHero(ctx), fx = makeFx(ctx), troupe = makeTroupe(ctx); scene.add(hero.root);
   studio(renderer, scene);
   let titleDrawn = false;
+  // Every effect goes over the graphics card once as well. The first net or the first Return must not cost a frame.
+  function rehearse() {
+    const shy = []; scene.traverse((o) => { if (o.isMesh && !o.visible) shy.push(o); });
+    for (const o of shy) { o.visible = true; if (o.isInstancedMesh && !o.count) { o.count = 1; o.userData.shy = true; } }
+    troupe.parade(camera);
+    for (const o of shy) { o.visible = false; if (o.userData.shy) { o.count = 0; delete o.userData.shy; } }
+  }
   // Sewing takes time. One small job per frame while a menu covers the clearing, never in play.
-  const chores = [...WARMUP, ...Object.keys(ACTORS).map((kind) => () => troupe.sew(kind)), () => { troupe.parade(camera); titleDrawn = false; }];
+  const chores = [...WARMUP, ...Object.keys(ACTORS).map((kind) => () => troupe.sew(kind)), () => { rehearse(); titleDrawn = false; }];
   const size = (w, h, ratio = 1) => {
     renderer.setPixelRatio(ratio);
     renderer.setSize(w, h, false);

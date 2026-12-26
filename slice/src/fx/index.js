@@ -19,11 +19,11 @@ export function makeFx({ scene }) {
   const goo = liquid(batch);
   const pod = batch('thorn pods', 48, burr(), new T.MeshStandardMaterial({
     vertexColors: true, roughness: .52, emissive: RED, emissiveIntensity: .19,
-  }));
+  }), true);
   // Flying things that do not wear thorns: a woven net and a spoonful of ground. The red parts still say what they do.
   const handmade = new T.MeshStandardMaterial({ vertexColors: true, roughness: .8, emissive: RED, emissiveIntensity: .1, side: T.DoubleSide });
-  const nets = batch('thrown nets', 12, net(), handmade), clods = batch('thrown clods', 12, clod(), handmade);
-  const overboard = ['chair','kettle','clock'].map((what) => batch('thrown '+what,8,furniture(what),handmade));
+  const nets = batch('thrown nets', 12, net(), handmade, true), clods = batch('thrown clods', 12, clod(), handmade, true);
+  const overboard = ['chair','kettle','clock'].map((what) => batch('thrown '+what,8,furniture(what),handmade,true));
   const seed = batch('chaff', 350, new T.IcosahedronGeometry(1), new T.MeshStandardMaterial({ roughness: .82 }));
   const shade = contacts(batch);
   const wind = flight(scene,seed);

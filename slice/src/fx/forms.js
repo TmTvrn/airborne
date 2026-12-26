@@ -8,8 +8,10 @@ export function batches(scene) {
   const all = [], known = new Map(), stamp = new T.Object3D();
   // Reading a color from its name for every drop is slow, there are only a few of them.
   const color = (tint) => { if (tint.isColor) return tint; if (!known.has(tint)) known.set(tint,new T.Color(tint)); return known.get(tint); };
-  function batch(name, capacity, geo, material) {
+  /** `plain` ones are never dyed. All others get their colors now, so that the first drop does not need another shader. */
+  function batch(name, capacity, geo, material, plain = false) {
     const mesh = new T.InstancedMesh(geo, material, capacity);
+    if (!plain) mesh.instanceColor = new T.InstancedBufferAttribute(new Float32Array(capacity*3).fill(1), 3);
     mesh.count = 0;
     mesh.name = 'FX ' + name;
     mesh.frustumCulled = false;

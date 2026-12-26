@@ -20,7 +20,7 @@ export function contacts(batch) {
   const quad = new T.PlaneGeometry(2, 2).rotateX(-Math.PI/2);
   const layer = (name, count, opacity) => batch(name, count, quad, new T.MeshBasicMaterial({
     color: '#140a21', map, transparent: true, opacity, depthWrite: false, toneMapped: false,
-  }));
+  }), true);
   const near = layer('foot contact', MOST, .70), soft = layer('shadows', MOST + 64, .32);
   const point = V();
   function shade(o, radius) {
