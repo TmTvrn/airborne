@@ -1,7 +1,11 @@
 // The score, our own. One sneaky little tune, "Somebody is in the Hall": root, third, fifth, and then it slips
 // on the step below the fifth and pretends nothing happened. Every place tells it in another limp:
 // seven eighths in the glade, ten in the lantern night, three-three-two in the storm, a round dance in the heart,
-// nine for the bosses, and a polite waltz for the menu.
+// nine for the bosses, and a polite waltz for the menu. Only at the very end does the wrong step find its way home:
+// in 'tender' it leads up into the major chord it was leaning on all evening.
+//
+// Whenever the tune takes a breath, a small music box answers from somewhere up in the branches. The box plays along with
+// the strings, so in a quiet moment only the answers are left, and the ear puts the question in by itself.
 //
 // unit    seconds of one eighth      bar  eighths in a bar
 // chords  one per bar                tune one string per bar, "note length" in eighths, r rests
@@ -10,6 +14,7 @@
 //   tuba     R root  F fifth  O octave  n the step that leads to the next root
 //   drums    k low skin  s slap  t wood  h shaker  x two woods
 //   fever    1 2 3 notes of the chord high up  j jingle
+// lead    who carries the tune: reed or box
 export const THEMES = {
   menu: {
     unit: 0.29, bar: 6, lead: 'reed', low: 0.55,
@@ -54,11 +59,19 @@ export const THEMES = {
       'Bb4 2 G4 2 Eb5 2 D5 1 Eb5 1 D5 1', 'F5 4 D5 2 Bb4 3', 'Ab4 2 C5 2 F5 2 E5 1 F5 1 E5 1', 'Eb5 6 r 3', 'C5 2 Ab4 2 Eb4 2 Ab4 3', 'F4 2 Ab4 2 C5 2 Ab4 3', 'B4 1 C5 1 B4 1 Ab4 1 G4 1 F4 1 D4 1 B3 1 G3 1', 'C4 4 G4 2 C5 1 r 2'],
     strings: ['B.c.c.c32', 'B.c.b.123'], tuba: ['R.F.R.F..', 'R.F.O.R.n'], drums: ['k.s.k.sth', 'khshkhsxs'], fever: ['12323212j', '1j2j3j321'],
   },
+  tender: {
+    unit: 0.31, bar: 6, lead: 'box', low: 0.5,
+    chords: 'D D G A7 D Bm Em A7 G A7 D Bm G Em A7 D',
+    tune: ['D4 2 F#4 1 A4 2 r 1', 'G#4 1 A4 3 r 2', 'B4 2 G4 1 D5 3', 'C#5 2 A4 1 E4 3', 'D4 2 F#4 1 A4 2 r 1', 'G#4 1 A4 1 B4 1 D5 3', 'G5 2 F#5 1 E5 3', 'A4 4 r 2',
+      'B4 3 D5 2 B4 1', 'C#5 3 E5 3', 'F#5 2 E5 1 D5 3', 'D5 2 C#5 1 B4 3', 'G4 2 B4 1 D5 3', 'E5 2 B4 1 G4 3', 'E4 2 G4 1 C#5 2 r 1', 'D5 3 r 3'],
+    strings: ['B..c..', 'B.2.3.'], tuba: ['R.....', '......'], drums: ['k.....', '...h..'], fever: ['..3...', '....j.'],
+  },
 };
 export const LAYERS = ['strings', 'drums', 'tuba', 'lead', 'fever'];
 
 const STEP = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }, SHIFT = { '#': 1, b: -1 };
 const CHORD = { '': [0, 4, 7], m: [0, 3, 7], 7: [0, 4, 10] };
+const PHRASE = 4; // bars. The tunes are written in fours
 export function midi(name) { const [, n, s, o] = /^([A-G])([#b]?)(\d)$/.exec(name); return STEP[n] + (SHIFT[s] ?? 0) + 12 * (Number(o) + 1); }
 /** 'Bbm' → { root (0..11), notes } */
 export function chord(name) { const [, n, s, q] = /^([A-G])([#b]?)(m|7|)$/.exec(name), root = (STEP[n] + (SHIFT[s] ?? 0) + 12) % 12; return { root, notes: CHORD[q].map((x) => root + x) }; }
@@ -68,6 +81,13 @@ export function bar(text) {
   for (let i = 0; i < words.length; i += 2) { const len = Number(words[i + 1]); if (words[i] !== 'r') notes.push({ note: midi(words[i]), at, len }); at += len; }
   return { notes, length: at };
 }
+/** The music box: where the tune holds a note or its breath for long enough, it hops down the chord. At the end of a phrase it asks back. */
+function answers(theme, i, notes) {
+  const { bar: length } = theme, last = bar(theme.tune[i]).notes.at(-1), hole = last ? last.at + Math.min(2, last.len) : 0, room = length - hole;
+  if (room < 2 || theme.lead === 'box') return [];
+  const high = notes.map((n) => 81 + ((n - 81) % 12 + 12) % 12).sort((a, b) => b - a), row = (i + 1) % PHRASE ? high : [high[2], high[1], high[1] - 1, high[1]];
+  return row.slice(0, Math.min(row.length, Math.floor(room))).map((note, k) => ({ at: hole + k, note, len: 2, loud: k ? 0.5 : 0.62 }));
+}
 /** Everything one layer plays: [{ at (eighths), what, note?, len, loud }] in the order of time. */
 export function part(theme, layer) {
   const chords = theme.chords.split(' ').map(chord), list = [];
@@ -75,7 +95,8 @@ export function part(theme, layer) {
   chords.forEach((c, i) => {
     const start = i * theme.bar, next = chords[(i + 1) % chords.length], add = (at, what, note, len, loud = 1) => list.push({ at: start + at, what, note, len, loud });
     const signs = [...(theme[layer] ?? [''])[i % (theme[layer]?.length || 1)]];
-    if (layer === 'lead') { for (const x of bar(theme.tune[i]).notes) add(x.at, 'reed', x.note, x.len, x.at ? 0.9 : 1); return; }
+    if (layer === 'lead') { for (const x of bar(theme.tune[i]).notes) add(x.at, theme.lead, x.note + (theme.lead === 'box' ? 12 : 0), x.len, x.at ? 0.9 : 1); return; }
+    if (layer === 'strings') for (const x of answers(theme, i, c.notes)) add(x.at, 'box', x.note, x.len, x.loud);
     signs.forEach((s, at) => {
       if (s === '.') return;
       const root = low(c.root), high = '123'.indexOf(s);

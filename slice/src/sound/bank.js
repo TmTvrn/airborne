@@ -54,6 +54,15 @@ const FX = {
   plug: { loud: .26, make: make(.8, (s) => s.air(0, .16, [4200, 900], .8).tone(.03, .2, [320, 110], .8).voice(.16, .5, 'nun', [170, 210, 150], 1.3, { head: .72, rough: .1 })) },
   unplug: { loud: .15, make: make(.4, (s) => s.tone(0, .12, [180, 700], .9).air(.06, .28, [900, 2600, 800], .6, { rise: .02 })) },
   sneeze: { loud: .3, make: make(1.2, (s) => s.voice(0, .34, 'ea', [180, 330], 1, { head: .8, breath: .5, rise: .1, fall: .5 }).air(.36, .5, [5200, 900], 1.2).tone(.36, .4, [420, 60], 1).voice(.36, .32, 'iu', [420, 150], 1.4, { head: .85, rough: .5, breath: .5 }).echo(.13, .2)) },
+  // The one everybody has been waiting for. Three breaths in, the longest pause of the game, and then the whole cast lands somewhere.
+  // Timed to the last story card: in from 0.5, out at 1.8, somebody comes down every tenth of a second from 3.1 on.
+  finale: { loud: .42, every: .5, make: make(5.6, (s) => {
+    for (const [at, len, f] of [[.35, .28, 150], [.75, .34, 190], [1.2, .46, 250]]) s.voice(at, len, 'ea', [f, f * 1.45], .7, { head: .72, breath: .7, rise: .12, fall: .4 }).air(at, len, [500, 1700], .25, { rise: .15, fall: .5 });
+    s.air(1.8, 1.1, [6500, 800], 1.5).air(1.8, .7, [1300, 240], 1).tone(1.8, .8, [460, 44], 1.4).voice(1.8, .55, 'aiu', [470, 230, 120], 1.9, { head: .74, rough: .6, breath: .5 });
+    [50, 57, 62, 66, 69].forEach((n) => brass(s, 1.84, n, .7, .16)); drum(s, 1.8, 1.4);
+    [0, 1, 2, 3, 4, 5, 6, 7].forEach((i) => { const f = [880, 780, 340, 170, 640, 520, 620, 260][i], at = 2.1 + i * .1; s.voice(at, .8, 'iau', [f * .8, f * 1.5, f * .6], .2, { head: f < 400 ? 1 : 1.45, trill: 9 + i, beat: .5 }); s.knock(at + 1.02, 160 + i * 47, .55, .2, [1, 1.7]).air(at + 1.02, .07, 1200, .3); });
+    s.voice(4.75, .3, 'nu', [170, 128], .4, { head: .75, breath: .3 }); // and a very small one, for manners
+  }) },
   spill: { loud: .18, make: make(.7, (s) => { for (let i = 0; i < 6; i++) s.tone(i * .08, .12, [260 + i * 40, 620 - i * 30], .5, { rise: .015 }); s.air(0, .5, [1800, 500], .4); }) },
   burp: { loud: .27, make: make(1.0, (s) => s.voice(0, .85, 'ouao', [92, 120, 74, 58], 1.6, { head: .7, rough: .95, breath: .2, fall: 1 }).tone(0, .6, [70, 46], .5)) },
   heal: { loud: .13, make: make(.8, (s) => { [62, 66, 69, 74].forEach((n, i) => note(s, i * .07, n + 12, .6, .5)); }) },
@@ -81,6 +90,8 @@ const FX = {
   party: { loud: .16, make: make(1.6, (s) => { s.tone(0, .5, [330, 420, 360], .5, { edge: .8, hold: .6 }).tone(.45, .7, [360, 440, 300], .5, { edge: .8, hold: .5 }); for (let i = 0; i < 12; i++) s.air(.05 + s.rnd(1), .03, 5200, .6); }) },
   // --- Places in the program ---
   checkpoint: { loud: .12, make: make(.9, (s) => { [[0, 69], [.12, 74], [.24, 77]].forEach(([at, n]) => note(s, at, n, .7, .5)); s.knock(.24, 520, .2, .12); }) },
+  // Something understood: the wrong step of the tune, and this time it finds the right one.
+  learned: { loud: .1, every: .5, make: make(.9, (s) => { [[0, 80], [.13, 81], [.3, 88]].forEach(([at, n], i) => { s.knock(at, N(n), .5, .55, [1, 4.01], 4.5); if (i) note(s, at, n - 12, .5, .3, .7); }); }) },
   goal: { loud: .16, make: make(1.2, (s) => { [[0, 74], [.09, 78], [.18, 81], [.27, 86]].forEach(([at, n]) => { note(s, at, n, .8, .5, .8); s.knock(at, N(n + 12), .12, .5, [1, 2]); }); }) },
   gustIn: { loud: .17, every: 1, bus: 'warn', make: make(1.3, (s) => s.air(0, 1.25, [260, 500, 1500], .9, { rise: .7, hold: .8, q: 2.6 }).air(0, 1.25, [900, 2600], .25, { rise: .9, hold: .9, q: 4 })) },
   won: { loud: .22, make: make(3.6, (s) => { [[0, 62], [.18, 65], [.36, 69], [.54, 68], [.63, 69], [.9, 74]].forEach(([at, n], i) => { note(s, at, n + 12, .9, .5); brass(s, at, n, i === 5 ? 1.5 : .2, .32); }); brass(s, .9, 66, 1.5, .3); brass(s, .9, 57, 1.5, .3); brass(s, .9, 38, 1.4, .5); drum(s, 0); drum(s, .36); drum(s, .9); note(s, 2.3, 74, .8, .6); note(s, 2.46, 50, 1, .8); drum(s, 2.46, .7); }) },
@@ -150,7 +161,14 @@ for (const [kind, who] of Object.entries(VOICES)) for (const mood of ['call', 'y
 }
 /** name → { bus, loud, every, takes, loop, same, make(take) → strip } */
 export const BANK = { ...FX, ...LOOPS, tune, ...voices, ...Object.fromEntries(Object.entries(WARN).map(([k, v]) => [`warn:${k}`, v])) };
-for (const x of Object.values(BANK)) { x.bus ??= 'fx'; x.takes ??= 1; x.every ??= 0.03; }
+// Who shares a turn with whom. The mixer lets only a few of each sort sound at once.
+const SORTS = {
+  crowd: ['gasp', 'jeer', 'boo', 'cheer', 'oooh', 'party', 'charge'], step: ['step', 'scurry'],
+  small: ['spritz', 'splash', 'tick', 'pop', 'snip', 'swat', 'shed', 'drip', 'toss', 'boing', 'bowl', 'wardOn', 'wardOff', 'sip', 'digdown'],
+  tune: ['link', 'flourish', 'feast', 'heal', 'goal', 'checkpoint', 'act', 'won', 'lost', 'learned', 'tune', 'ready', 'full'],
+};
+const sortOf = (name, x) => (x.bus === 'ui' ? 'ui' : Object.keys(SORTS).find((k) => SORTS[k].includes(name)) ?? (x.bus === 'warn' ? 'warn' : name.includes(':') ? 'voice' : 'blow'));
+for (const [name, x] of Object.entries(BANK)) { x.bus ??= 'fx'; x.takes ??= 1; x.every ??= 0.03; x.sort = sortOf(name, x); }
 /** Bakes one version of a sound in bites. Gives back the samples at the end. */
 export function* baking(name, take = 0) {
   const x = BANK[name], s = x.make(take);

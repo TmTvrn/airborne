@@ -1,11 +1,26 @@
 // The music director. One theme at a time, five layers of it always running side by side in step.
 // Danger only opens and closes them, and only on the first beat of a bar, so it always sounds meant.
+// On top of that the band has a plan of its own, in phrases of four bars: it clears its throat, tells the tune, lets the tune
+// rest, and comes back with everybody. Seven phrases against tapes of three, four or six, so no round is like the one before.
 import { BAND_RATE, record } from './band.js';
 import { LAYERS, THEMES } from './score.js';
 
 const PAN = { strings: -0.3, drums: 0.12, tuba: 0, lead: 0.28, fever: -0.42 };
 /** From which heat on somebody joins in. */
 export const JOIN = { strings: 0, drums: 0.1, tuba: 0.24, lead: 0.4, fever: 0.72 };
+/** What each phrase of the plan leaves out, 0 silent to 1 as danger says. */
+const PLAN = [
+  { lead: 0, tuba: 0.5 },         // who is there?
+  {}, {},                         // the tune, twice
+  { lead: 0, drums: 0.45 },       // only the music box answers
+  {},
+  { strings: 0.55, fever: 0.4 },  // tune and bass, on tiptoe
+  {},                             // everybody
+];
+export const PHRASE = 4;
+export const plan = (bar) => { const p = PLAN[Math.floor(Math.max(0, bar) / PHRASE) % PLAN.length]; return LAYERS.map((l) => p[l] ?? 1); };
+// Heat this high overrules the plan: in the thick of it nobody rests. The music box at the very end has no plan either, it just plays.
+const HOT = 0.85;
 const KEEP = 3; // themes in memory, about 13 megabytes each
 
 /** Which layers play at a heat, 0..1 each. They come in over a small range instead of like a switch. */
@@ -15,6 +30,8 @@ export function makeMusic(mixer) {
   const tapes = new Map(); // name → { layer: AudioBuffer }, the most recently used last
   let work = null, wanted = null, now = null, heat = 0, beat = -1;
 
+  /** How loud everybody plays in this bar. */
+  function levels(bar) { const p = plan(bar), free = heat > HOT || THEMES[wanted].lead === 'box'; return mix(heat).map((v, i) => (free ? v : v * p[i])); }
   function load(name, ms) {
     if (tapes.has(name)) return true;
     if (work?.name !== name) work = { name, run: record(name) };
@@ -38,11 +55,11 @@ export function makeMusic(mixer) {
     const at = now ? now.start + Math.ceil((ctx.currentTime + 0.06 - now.start) / barOf(now.name)) * barOf(now.name) : ctx.currentTime + 0.08; if (now) fade(now, at);
     const out = ctx.createGain(), gains = {}, sources = []; out.connect(desk.band);
     LAYERS.forEach((l, i) => {
-      const source = ctx.createBufferSource(), g = gains[l] = ctx.createGain(); source.buffer = tape[l]; source.loop = true; g.gain.value = mix(heat)[i];
+      const source = ctx.createBufferSource(), g = gains[l] = ctx.createGain(); source.buffer = tape[l]; source.loop = true; g.gain.value = levels(0)[i];
       let end = g; if (ctx.createStereoPanner) { end = ctx.createStereoPanner(); end.pan.value = PAN[l]; g.connect(end); }
       source.connect(g); end.connect(out); source.start(at); sources.push(source); source.onended = () => out.disconnect?.();
     });
-    now = { name, start: at, out, gains, sources, levels: mix(heat) }; beat = -1;
+    now = { name, start: at, out, gains, sources, levels: levels(0) }; beat = -1;
   }
   return {
     get now() { return now?.name ?? null; },
@@ -54,7 +71,7 @@ export function makeMusic(mixer) {
       if (ready && now?.name !== wanted) begin(wanted);
       if (!now) return;
       const bar = Math.floor((mixer.now + 0.03 - now.start) / barOf(now.name)); if (bar < 0 || bar === beat) return; beat = bar;
-      mix(heat).forEach((v, i) => { if (Math.abs(v - now.levels[i]) < 0.03) return; now.levels[i] = v; mixer.ease(now.gains[LAYERS[i]].gain, v, v > 0.05 ? 0.06 : 0.35); });
+      levels(bar).forEach((v, i) => { if (Math.abs(v - now.levels[i]) < 0.03) return; now.levels[i] = v; mixer.ease(now.gains[LAYERS[i]].gain, v, v > 0.05 ? 0.06 : 0.35); });
     },
     /** Writes a tape before it is needed. */
     prepare(name, ms) { return !!THEMES[name] && !tapes.has(name) && (load(name, ms), true); },

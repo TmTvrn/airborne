@@ -45,6 +45,7 @@ export function play(what, note, len, hand = 0) {
     case 'tuba': return tuba(f, len);
     case 'string': return s(min(1.9, 0.55 + len * 0.5)).pluck(0, f, min(1.9, 0.55 + len * 0.5), 0.8, 0.5 + hand * 0.05).knock(0, 190, 0.1, 0.05).out;
     case 'glass': return s(1.5).knock(0, f, 0.42, 1.5, [1, 3.98], 5.5).knock(0, f * 2.003, 0.12, 0.7).air(0, 0.02, 5000, 0.12).out;
+    case 'box': return s(1.7).knock(0, f, 0.4, 1.7, [1, 4.01], 4.5).knock(0, f * 6.2, 0.05, 0.12).knock(0, 1900, 0.05, 0.03).out; // a small comb and a pin
     case 'k': return s(0.34).tone(0, 0.32, [150, 74, 62, 58], 0.95, { fall: 2.2 }).air(0, 0.03, 900, 0.5).out;
     case 's': return s(0.17).air(0, 0.14, [1500, 1100], 0.85, { fall: 3.2 }).knock(0, 320 + hand * 14, 0.5, 0.1).out;
     case 't': return s(0.12).knock(0, 780 * 2 ** (note / 12) + hand * 9, 0.6, 0.11, [1, 2.4]).out;

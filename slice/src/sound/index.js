@@ -13,12 +13,13 @@ const CRASH = { rip: ['rip'], dust: ['land'], thud: ['bigfall'], party: ['party'
 const STRIDE = { brute: 2.9, packer: 2.2, ram: 2.4, roof: 2, tower: 3.4, double: 3.4 }; // how far they walk between two footsteps
 const BELLY = [0, 2, 4, 7, 9, 12], SCALE = [0, 3, 5, 7, 10]; // steps for gulps and for links of a chain
 const SCREEN = { title: 0.6, credits: 0.6, story: 0.45, results: 0.12, pause: 0 }; // how much of the band plays behind a screen
+const LAST = 'double'; // after this level the story ends with a sneeze
 const tone = (steps) => 2 ** (steps / 12);
 
 export function makeSound() {
   const mixer = makeMixer(), music = makeMusic(mixer), rnd = makeRandom(9), { play } = mixer;
   const warned = new Map(), walked = new Map();
-  let screen = 'title', full = false, heat = 0, hushed = 0, chatter = 0, before = 0;
+  let screen = 'title', full = false, heat = 0, hushed = 0, chatter = 0, before = 0, page = -1; // page of the last story card, -1 as long as the evening is not over
 
   const say = (kind, mood, p, after = 0, gain = 1) => play(`${BANK[`${kind}:${mood}`] ? kind : 'runner'}:${mood}`, { p, after, gain, rate: rnd(0.93, 1.08) });
   function clear() { mixer.clear(); warned.clear(); walked.clear(); hushed = 0; chatter = 0; }
@@ -32,9 +33,9 @@ export function makeSound() {
     if (rnd() < (big ? 0.8 : 0.3)) say(foe.kind, 'huff', p, 0.55, 0.9);
   }
   const ON = {
-    start() { clear(); heat = 0; },
+    start() { clear(); heat = 0; page = -1; },
     act: () => play('act'), breath: () => play('checkpoint', { gain: 0.7 }), checkpoint: () => play('checkpoint'), goal: () => play('goal', { after: 0.5 }),
-    won() { mixer.duck(0.05, 1, 3.4); play('won', { after: 0.15 }); play('boo', { after: 1.4, gain: 0.8 }); },
+    won(e, w) { if (w?.level?.id === LAST) page = 0; mixer.duck(0.05, 1, 3.4); play('won', { after: 0.15 }); play('boo', { after: 1.4, gain: 0.8 }); },
     lost() { mixer.duck(0.03, 0.8, 3.2); play('lost', { after: 0.25 }); play('cheer', { after: 0.5 }); },
     // the verbs
     lob: (e) => (e.riders ? play('heave') : play('lob', { gain: 0.6 + 0.5 * (e.big ?? 0.5), rate: 1.25 - 0.4 * (e.big ?? 0.5) })),
@@ -80,7 +81,12 @@ export function makeSound() {
     hiccup: (e) => { play('unplug', { p: e.p, rate: 0.8 + 0.18 * (e.foe?.hiccups ?? 0) }); say('double', 'yelp', e.p, 0.05); play('party', { p: e.p, after: 0.25, gain: 0.5 }); },
     // Falls apart in the rhythm of its body.
     bossDown: (e) => { mixer.duck(0.05, 1, 3); for (const [at, what] of FALL[e.foe?.kind] ?? []) for (const name of CRASH[what]) play(name, { p: e.foe.p, after: at }); },
-    ui: (e) => { if (BANK[e.what]?.bus === 'ui') play(e.what); },
+    ui: (e) => {
+      if (BANK[e.what]?.bus === 'ui') play(e.what);
+      // The last card has three pictures: a held breath, the sneeze, the plate. Every press turns one over.
+      if (screen === 'story' && page >= 0 && (e.what === 'press' || e.what === 'back') && ++page === 1) play('finale');
+    },
+    learned: () => play('learned'),
     screen: (e) => { screen = e.name; if (screen !== 'play') { clear(); full = false; } },
   };
 
@@ -144,8 +150,9 @@ export function makeSound() {
         mixer.hold(hushed ? 0.06 : w.belly?.ready && w.nose.charge > 0.3 ? 0.45 : 1);
         music.want(w.boss ? 'boss' : w.level?.place ?? 'glade', w.state === 'play' ? heat : 0);
       } else {
-        const place = (screen === 'pause' || screen === 'results') && w.level ? w.level.place : 'menu';
-        mixer.hold(screen === 'pause' ? 0.4 : screen === 'title' ? 0.9 : 0.7); music.want(place, SCREEN[screen] ?? 0.3);
+        const end = screen === 'credits' || (screen === 'story' && page >= 0), place = end ? 'tender' : (screen === 'pause' || screen === 'results') && w.level ? w.level.place : 'menu';
+        // Nobody plays while somebody is about to sneeze.
+        mixer.hold(end && page >= 0 && page < 2 && screen === 'story' ? 0.02 : screen === 'pause' ? 0.4 : screen === 'title' || end ? 0.9 : 0.7); music.want(place, SCREEN[screen] ?? 0.3);
       }
       // The tape for now comes first, then every effect, in a small share of the frame. A slow machine gets a longer turn.
       const now = performance.now(), share = clamp((now - before) * (live ? 0.12 : 0.3), 2, 25); before = now;
