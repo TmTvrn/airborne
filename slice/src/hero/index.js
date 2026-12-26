@@ -9,6 +9,7 @@ import { face } from './face.js';
 import { makeMoods } from './moods.js';
 import { makeBelly } from './belly.js';
 import { makePlug } from './plug.js';
+import { closeup } from './closeup.js';
 
 export function makeHero() {
   const root = new T.Group(),
@@ -20,6 +21,7 @@ export function makeHero() {
   const nose = makeBellows(root, cloth);
   const moods = makeMoods(), mood = moods.now;
   const belly = makeBelly(body, tools, cloth), net = makePlug(root);
+  const front = closeup({ body, head, jaw, lids, ears, pupils }, tools); front(false);
   const resting = layers.map((layer) => layer.position.clone());
   function foldPlumes(amount) {
     head.position.x -= .28 * amount;
@@ -44,8 +46,8 @@ export function makeHero() {
     parts: { body, tail, layers, head, lids, ears, crests, pupils, cheeks, jaw },
     on: moods.on,
     /** In a scene somebody else decides how it feels. No springs, so the same second always looks the same. */
-    stage(w, t, dt, feel) { Object.assign(mood, feel); self.pose(w, t); belly(w.belly.list, t, dt, feel.strain, feel.strain + feel.guilt); },
-    rest: moods.reset,
+    stage(w, t, dt, feel) { front(true); Object.assign(mood, feel); self.pose(w, t); belly(w.belly.list, t, dt, feel.strain, feel.strain + feel.guilt); },
+    rest() { front(false); moods.reset(); },
     pose(w, t) {
       const n = w.nose,
         sting = w.hurt,
@@ -75,6 +77,7 @@ export function makeHero() {
       for (let i = 0; i < 2; i++) {
         const s = i * 2 - 1;
         lids[i].rotation.z = -0.05 - 1.17 * Math.max(blink, sting, 0.92 * mood.wince, 0.1 * guilt, sleepy ? 0.81 : 0.3 * effort, 0.9 * strain * (i ? 1 : 0.8), 0.6 * Math.abs(strut));
+        pupils[i].scale.x = lids[i].rotation.z < -0.9 ? 0.4 : 1; // or it looks through a closed lid
         pupils[i].rotation.set(0, -lean * 0.36 - 0.75 * guilt, n.aim.y * 0.4 + 0.22 * guilt);
         ears[i].rotation.set(
           -s * (0.17 + 0.09 * sin(t * 3 + i) + 0.53 * sting + 0.22 * effort),

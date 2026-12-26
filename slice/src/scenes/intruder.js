@@ -14,14 +14,19 @@ export function makeIntruder(hero, group) {
     at(x, z, yaw = 0, { y = 0, size = 1, roll = 0, pitch = 0 } = {}) { me.seen = true; root.position.set(x, y, z); root.scale.setScalar(size); root.rotation.set(roll, yaw + Math.PI, pitch, 'YXZ'); return me; },
     /**
      * How it looks and feels. `look` [to the side, up] where the head points, `tip` and `bend` where the nose is (its own space, +x is ahead),
+     * `laugh` 0..1 the jaw, `lids` how far they are closed (one number or left and right), `eyes` [to the side, up] on top of the look,
      * `belly` who is inside, `t` the time of its breath, any mood of hero/moods.js, any field of the rules' nose, and `also(parts, t)` on top of it all.
      */
-    act({ look = [0, 0], tip, bend, base, belly = [], hurt = 0, plug = 0, rest = 0, also = null, ...more } = {}) {
+    act({ look = [0, 0], tip, bend, base, belly = [], hurt = 0, plug = 0, rest = 0, laugh = 0.3, lids = null, eyes = [0, 0], also = null, ...more } = {}) {
       nose.base.copy(base ? V(...base) : REST.base); nose.bend.copy(bend ? V(...bend) : REST.bend); nose.tip.copy(tip ? V(...tip) : REST.tip);
       Object.assign(nose, { charge: 0, fired: 1, last: 0, kick: 0, suck: 0, wet: 1, spray: false, gulps: [] });
       nose.aim.set(Math.cos(look[0]), look[1], Math.sin(look[0]));
       feel = { ...CALM }; for (const [k, v] of Object.entries(more)) if (k in CALM) feel[k] = v; else if (k in nose) nose[k] = v;
-      Object.assign(w, { hurt, plug, rest }); w.belly.list = belly; w.belly.ready = belly.length >= 3; after = also; return me;
+      Object.assign(w, { hurt, plug, rest }); w.belly.list = belly; w.belly.ready = belly.length >= 3; after = (p, t) => {
+        p.jaw.rotation.z += 0.12 - 0.5 * laugh; p.pupils.forEach((x) => { x.rotation.y -= eyes[0]; x.rotation.z += eyes[1]; });
+        if (lids !== null) p.lids.forEach((x, i) => { const shut = [].concat(lids)[i] ?? lids; x.rotation.z = 0.35 - 1.6 * shut; p.pupils[i].scale.x = shut > 0.8 ? 0.4 : 1; });
+        also?.(p, t);
+      }; return me;
     },
     enter() { on = true; group.add(root); },
     leave() { if (!on) return; on = false; home.add(root); root.visible = true; root.position.set(0, 0, 0); root.scale.setScalar(1); root.rotation.set(0, 0, 0, 'XYZ'); hero.rest(); },
