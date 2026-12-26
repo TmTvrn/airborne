@@ -27,6 +27,7 @@ export function makeGame({ root, view, sound, save, makeUi, quality, input: hand
   let state = save.load(), world = makeWorld({ seed: 1 }), stack = [], run = null, over = 0, pilot = null, after = null, told = null;
   // The practice corner borrows the stage. The evening it interrupted waits here: { world, run, stack }.
   let practice = null, aside = null;
+  const theatre = view.scene.play ? view.scene : { has: () => false }; // the films arrive together with src/scenes
   const streak = makeStreak(), falls = makeFalls();
   const top = () => stack.at(-1), playing = () => top() === 'play';
   const place = view.scene.userData.place;
@@ -56,12 +57,12 @@ export function makeGame({ root, view, sound, save, makeUi, quality, input: hand
 
   /** Shows whichever of these films is wanted, one after the other, then goes on. Without any it goes on at once. */
   function films(ids, then) {
-    const [id, ...rest] = wanted(state, ids, view.scene.has);
+    const [id, ...rest] = wanted(state, ids, theatre.has);
     if (!id) return then();
-    keep(campaign.watched(state, id)); show(['film'], id); view.scene.play(id, { onEnd: () => films(rest, then) });
+    keep(campaign.watched(state, id)); show(['film'], id); theatre.play(id, { onEnd: () => films(rest, then) });
   }
   /** Sews what an evening is going to show, while its card covers the clearing. */
-  const rehearse = (id) => { const l = campaign.eveningOf(id); for (const film of wanted(state, [...overture(id), ...ending(l, true), ...ending(l, false)], view.scene.has)) view.scene.prepare(film); };
+  const rehearse = (id) => { const l = campaign.eveningOf(id); for (const film of wanted(state, [...overture(id), ...ending(l, true), ...ending(l, false)], theatre.has)) theatre.prepare(film); };
   const premiere = (id, opts) => films(overture(id), () => play(id, opts));
 
   /** Starts a level at once. opts: { kit, mode, seed, from (a saved checkpoint or an act), endless, day, gift } */
@@ -139,7 +140,7 @@ export function makeGame({ root, view, sound, save, makeUi, quality, input: hand
     pantry: () => open('pantry'),
     begin({ id }) { if (id === 'daily') play('rim', { day: campaign.dayOf(new Date()), mode: 'proper', kit: [] }); else if (id === 'feast') play('rim', { endless: true }); else premiere(id); },
     /** Enough of the film. */
-    skip: () => view.scene.skip(),
+    skip: () => theatre.skip(),
     mode: (id) => keep(campaign.setMode(state, id)),
     pack: (id) => keep(campaign.pack(state, id)),
     snack(id) {
