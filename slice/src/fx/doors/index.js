@@ -13,10 +13,10 @@ import { fuse } from './fuse.js';
 import { appetite, bless } from './noses.js';
 import { tennis } from './tennis.js';
 
-export function makeDoors({ scene, batch, seed, pop, thud, fire }) {
+export function makeDoors({ scene, batch, seed, wool, fly, pop, thud, fire }) {
   const felt = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 }), plain = new T.MeshBasicMaterial({ toneMapped: false, fog: false });
   const tools = {
-    scene, seed, pop, thud, fire,
+    scene, seed, wool, fly, pop, thud, fire,
     glow: batch('glints', 160, new T.IcosahedronGeometry(1, 1), plain), // shines by itself: eyes in the dark, sparks, a candle
     ring: batch('rings on the floor', 14, new T.TorusGeometry(1, 0.035, 5, 56).rotateX(-PI / 2), new T.MeshBasicMaterial({ toneMapped: false })),
     cloth: batch('round cloth', 3, flat(), new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, transparent: true, opacity: 0.6, depthWrite: false })),

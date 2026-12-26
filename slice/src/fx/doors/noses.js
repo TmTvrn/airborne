@@ -6,8 +6,22 @@ import { YOU } from '../../core/config.js';
 import { UP, V, cos, max, sin } from '../../core/math.js';
 
 const RIPE = 0.8;
-export function bless({ pop, fire, pepper, glow }) {
+export function bless({ pop, fire, pepper, glow, wool, fly }) {
   const at = V(), side = V(), up = V(), dir = V(); let gust = null;
+  // The sneeze itself rolls over the clearing: a wall of cotton wool, everything wet ahead of it, and what is left hangs about for a moment.
+  function blow(dt) {
+    const u = (gust.age += dt) / 1.05; if (u >= 1) { gust = null; return; }
+    const { power, perfect } = gust, run = 1 - (1 - u) ** 3, reach = 10 + 34 * power, open = perfect ? 0.72 : 0.42, many = 34 + Math.round(50 * power);
+    dir.copy(gust.dir).setY(gust.dir.y * 0.4).normalize(); side.crossVectors(dir, UP).normalize(); up.crossVectors(side, dir);
+    for (let i = 0; i < many; i++) {
+      const lag = 0.45 + 0.55 * ((i * 0.618) % 1), far = 1.5 + reach * run * lag, a = (((i * 0.7549) % 1) * 2 - 1) * open, high = ((i * 0.5698) % 1) * (0.4 + far * 0.1), s = (0.5 + 1.7 * power) * (0.5 + (i % 5) * 0.17) * (0.5 + run) * (1 - u * u);
+      at.copy(gust.p).addScaledVector(dir, far * cos(a)).addScaledVector(side, far * sin(a)); at.y = max(s * 0.5, at.y * (1 - run * lag) + high); wool(at, s, s * 0.8, s, i % 4 ? '#d9efe6' : i % 8 ? '#a9f5d6' : '#f1ffd0', null, i + Math.floor(gust.age * 12) * 0.5);
+    }
+    const wet = u * 1.9; if (wet < 1) for (let i = 0; i < many; i++) {
+      const a = (((i * 0.4123) % 1) * 2 - 1) * open * 0.9, far = 2 + reach * 1.15 * (1 - (1 - wet) ** 2) * (0.35 + 0.65 * ((i * 0.618) % 1)), s = (0.14 + 0.13 * (i % 3)) * (1 - wet ** 4);
+      up.copy(dir).multiplyScalar(cos(a)).addScaledVector(side, sin(a)); at.copy(gust.p).addScaledVector(up, far); at.y = max(0.3, at.y + (i % 7) * 0.5 * wet - 7 * wet * wet); fly(at, s, s * 2.2, s, i % 3 ? '#7ff0c0' : YOU, up, i);
+    }
+  }
   return {
     on(e) {
       if (e.type === 'start') gust = null;
@@ -24,9 +38,7 @@ export function bless({ pop, fire, pepper, glow }) {
       if (itch > 0.05) for (let i = 0; i < 8; i++) { // a wreath of tickles, one more for every eighth
         const a = i * 0.785 + t * 5, on = itch * 8 > i, hot = itch >= RIPE, s = on ? 0.16 + 0.12 * itch + (hot ? 0.12 * sin(t * 45 + i) : 0) : 0.07; at.copy(n.tip).addScaledVector(side, cos(a) * (2 + itch)).addScaledVector(up, sin(a) * (2 + itch)); glow(at, s, s, s, hot ? '#fffbe6' : on ? '#7ff0c0' : '#4f6f66');
       }
-      if (gust) { // the sneeze itself: rings of breath that open and run away
-        const u = (gust.age += dt) / 0.45; if (u >= 1) gust = null; else for (let k = 0; k < 4; k++) for (let i = 0; i < 14; i++) { const far = (6 + 40 * gust.power) * u * (0.4 + 0.2 * k), a = i * 0.449 + k, r = 0.8 + far * (gust.perfect ? 0.55 : 0.36), s = 0.42 * (1 - u); at.copy(gust.p).addScaledVector(gust.dir, far).addScaledVector(side, cos(a) * r).addScaledVector(up, sin(a) * r); if (at.y > 0.2) glow(at, s, s, s, i % 3 ? '#a9f5d6' : '#e9ffb0'); }
-      }
+      if (gust) blow(dt);
     },
   };
 }

@@ -5,7 +5,7 @@ import { BANK, RATE, bake, baking } from './bank.js';
 
 // Only so many of each sort may sound at the same moment (see `sort` in bank.js). Ears can follow three or four
 // things, everything beyond that is noise, and noise hides the warnings.
-export const ROOM = { warn: 2, ui: 3, voice: 2, crowd: 1, blow: 2, small: 2, step: 1, tune: 2 };
+export const ROOM = { warn: 2, ui: 3, voice: 2, crowd: 1, blow: 2, small: 2, step: 1, tune: 2, march: 2 };
 const YIELD = 0.09; // whoever has said the first part of it may be cut off by the next one of its sort
 // The first settings of the faders, before the wishes of the player. One warning is louder than everything else together.
 export const DESK = { master: 1.95, music: 1.15, effects: 1, fx: 0.52, warn: 1.15, ui: 0.8 };

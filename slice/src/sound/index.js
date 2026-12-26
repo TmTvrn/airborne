@@ -12,6 +12,7 @@ import { makeMusic } from './music.js';
 const CRASH = { rip: ['rip'], dust: ['land'], thud: ['bigfall'], party: ['party', 'cheer'] };
 const STRIDE = { brute: 2.9, packer: 2.2, ram: 2.4, roof: 2, tower: 3.4, double: 3.4 }; // how far they walk between two footsteps
 const BELLY = [0, 2, 4, 7, 9, 12], SCALE = [0, 3, 5, 7, 10]; // steps for gulps and for links of a chain
+const MARCH = [0, 0, 5, 0, 7, 5, 0, 0]; // the chords under the ball of Boing
 const SCREEN = { title: 0.6, credits: 0.6, story: 0.45, results: 0.12, pause: 0 }; // how much of the band plays behind a screen
 const LAST = 'double'; // after this level the story ends with a sneeze
 const tone = (steps) => 2 ** (steps / 12);
@@ -19,10 +20,17 @@ const tone = (steps) => 2 ** (steps / 12);
 export function makeSound() {
   const mixer = makeMixer(), music = makeMusic(mixer), rnd = makeRandom(9), { play } = mixer;
   const warned = new Map(), walked = new Map();
-  let screen = 'title', full = false, heat = 0, hushed = 0, chatter = 0, before = 0, page = -1; // page of the last story card, -1 as long as the evening is not over
+  let screen = 'title', full = false, heat = 0, hushed = 0, chatter = 0, before = 0, hop = 0, page = -1; // page of the last story card, -1 as long as the evening is not over
 
   const say = (kind, mood, p, after = 0, gain = 1) => play(`${BANK[`${kind}:${mood}`] ? kind : 'runner'}:${mood}`, { p, after, gain, rate: rnd(0.93, 1.08) });
-  function clear() { mixer.clear(); warned.clear(); walked.clear(); hushed = 0; chatter = 0; }
+  function clear() { mixer.clear(); warned.clear(); walked.clear(); hushed = 0; chatter = 0; hop = 0; }
+
+  // Every landing is the next bar of a waltz-legged march, so ears know as well as eyes when to press. The second half of the
+  // hop answers. Whoever keeps the beat hears the tune climb over it (see `beat`).
+  function oompah(e, w) {
+    const { left = 1 } = w?.rules?.ball ?? {}, bar = hop++ % MARCH.length, root = MARCH[bar]; play('oom', { rate: tone(root + (bar % 2 ? -5 : 0)), gain: e.super ? 1.2 : 1 });
+    play('pah', { rate: tone(root), after: left / 2 }); if (left > 0.7) play('pah', { rate: tone(root), after: left * 0.75, gain: 0.7 });
+  }
 
   // A yelp for everybody would be a wall of noise, so in a crowd only some are heard.
   function gone(e) {
@@ -77,7 +85,7 @@ export function makeSound() {
     blink: (e) => { if (chatter < 5) { chatter++; say(e.foe.kind, 'yelp', e.p, 0, 0.8); } }, lights: (e) => { play('press'); play('party', { after: 0.15 }); play('gasp', { after: 0.25 }); },
     cake: (e) => { const { p } = e; if (e.state === 'hit') { mixer.duck(0.08, 1, 1.4); play('splat', { p }); play('gasp', { after: 0.1, gain: 1.4 }); say('runner', 'yelp', p, 0.3); } else { say('runner', 'call', p, 0, 1.2); if (e.state !== 'in') { play('party', { p, after: 0.1 }); play('cheer', { after: 0.3 }); } } },
     hello: (e) => { if (chatter < 4) { chatter += 2; say(e.foe.kind, 'call', e.p, 0, 0.6); } },
-    ball: (e) => play(e.state === 'in' ? 'boing' : 'wilt', { p: e.p, rate: 0.7 }), bounce: (e) => play('bounce', { p: e.p, rate: 1.25 - 0.4 * e.fat, gain: e.super ? 1.25 : 0.9 }), beat: (e) => (e.n ? play('link', { rate: tone(SCALE[(e.n - 1) % 5] + 12 * Math.min(1, Math.floor((e.n - 1) / 5)) - 5), gain: 1.8 }) : play('wilt')),
+    ball: (e) => play(e.state === 'in' ? 'boing' : 'wilt', { p: e.p, rate: 0.7 }), bounce: (e, w) => { play('bounce', { p: e.p, rate: 1.25 - 0.4 * e.fat, gain: e.super ? 1.1 : 0.6 }); oompah(e, w); }, beat: (e) => (e.n ? play('link', { rate: tone(SCALE[(e.n - 1) % 5] + 12 * Math.min(1, Math.floor((e.n - 1) / 5)) - 5), gain: 1.8 }) : play('wilt')),
     snowball: (e) => { play('bigfall', { p: e.p, gain: 0.7 }); if (e.state === 'merge') play('oooh', { after: 0.1 }); }, stick: (e) => { play('pop', { p: e.p, rate: 0.8 + Math.min(0.8, e.n * 0.03) }); if (chatter < 4) { chatter += 2; say('runner', 'yelp', e.p, 0, 0.5); } },
     peel: (e) => play('snip', { p: e.p, gain: 0.7 }), shove: (e) => play('splat', { p: e.p, rate: 0.85 }), thaw: (e) => { play('bigfall', { p: e.p }); for (let i = 0; i < Math.min(5, e.n / 3); i++) play('bowl', { p: e.p, after: 0.08 + i * 0.09, rate: tone(SCALE[i % 5]) }); play('oooh', { after: 0.3 }); },
     fuse: (e) => play('fizz', { p: e.p }), nomatch: () => play('no'), puff: (e) => play('thump', { p: e.p, rate: 1.3 }), sweep: (e) => play('shed', { p: e.p, rate: 0.8 }), blast: (e) => { if (e.n >= 7) play('flourish', { after: 0.1, rate: tone(Math.min(9, e.n / 4)) }); if (e.n >= 16) play('cheer', { after: 0.4, gain: 0.7 }); },
@@ -169,8 +177,8 @@ export function makeSound() {
         const d = danger(w); heat += (d - heat) * Math.min(1, dt * (d > heat ? 3 : 0.5));
         if (dt) { warnings(w, dt); footsteps(w, dt); }
         lasting(w); hushed = Math.max(0, hushed - dt);
-        // The world holds its breath while the ball is in the air.
-        mixer.hold(hushed ? 0.06 : w.belly?.ready && w.nose.charge > 0.3 ? 0.45 : 1);
+        // The world holds its breath while a Return is in the air, and the band lets the ball of Boing play, it has a time of its own.
+        mixer.hold(hushed ? 0.06 : w.rules?.ball ? 0.3 : w.belly?.ready && w.nose.charge > 0.3 ? 0.45 : 1);
         music.want(w.boss ? 'boss' : w.level?.place ?? 'glade', w.state === 'play' ? heat : 0);
       } else {
         const end = screen === 'credits' || (screen === 'story' && page >= 0), place = end ? 'tender' : (screen === 'pause' || screen === 'results') && w.level ? w.level.place : 'menu';

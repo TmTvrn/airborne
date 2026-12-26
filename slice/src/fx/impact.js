@@ -93,7 +93,7 @@ export function impacts(scene) {
     }
   }
   function shard(b,x,y,r,len,w,c,a) {
-    point(b,x*(r-len),y*(r-len),c,a*.22);
+    point(b,x*(r-len),y*(r-len),c,a*.6);
     point(b,x*r-y*w,y*r+x*w,c,a);
     point(b,x*(r+len*.6),y*(r+len*.6),hot,a);
     point(b,x*r+y*w,y*r-x*w,c,a);

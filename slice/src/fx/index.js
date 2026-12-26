@@ -15,11 +15,14 @@ import { makeNotes } from './notes.js';
 import { makeJoys } from './joys.js';
 import { makeMoments } from './moments.js';
 import { makeDoors } from './doors/index.js';
+import { skin } from '../skin/index.js';
 import { DARKNESS } from './forms.js';
 
 const DOWN = V(0,-1,0), SOIL = '#64405c';
 // Colors that are always the same stuff. Dust and smoke are cotton wool, ground and wood break into crumbs, all the rest is scraps of leaf and cloth.
 const WOOL = new Set(['#dfab91','#996680','#ead9cf','#7d6287','#4a3f55']), CRUMBS = new Set([SOIL,'#8a6a86','#8a5a3a','#b07156','#d88a65']);
+
+function cotton() { const { map, normalMap } = skin('wool'), mat = new T.MeshStandardMaterial({ map, normalMap, roughness: 1, color: '#fffafa', emissive: '#6f5f6c', emissiveIntensity: .35 }); mat.normalScale.setScalar(.9); return mat; }
 
 export function makeFx({ scene }) {
   const pools = batches(scene), { batch } = pools;
@@ -32,7 +35,7 @@ export function makeFx({ scene }) {
   const nets = batch('thrown nets', 12, net(), handmade, true), clods = batch('thrown clods', 12, clod(), handmade, true);
   const overboard = ['chair','kettle','clock'].map((what) => batch('thrown '+what,8,furniture(what),handmade,true));
   const seed = batch('chaff', 350, scrap(), new T.MeshStandardMaterial({ roughness: .82, side: T.DoubleSide }));
-  const wool = batch('wool', 220, tuft(), new T.MeshStandardMaterial({ roughness: 1 })), crumb = batch('crumbs', 160, new T.IcosahedronGeometry(1), new T.MeshStandardMaterial({ roughness: .9, flatShading: true }));
+  const wool = batch('wool', 220, tuft(), cotton()), crumb = batch('crumbs', 160, new T.IcosahedronGeometry(1), new T.MeshStandardMaterial({ roughness: .9, flatShading: true }));
   const shade = contacts(batch);
   const wind = flight(scene,seed);
   const blast = impacts(scene), marks = makeMarks(scene), treat = makeTreat(batch,seed,goo), notes = makeNotes(batch);
@@ -291,6 +294,6 @@ export function makeFx({ scene }) {
     debris(dt);
     pools.end();
   }
-  const opening = overture(scene,{ thud, pop }), joys = makeJoys({ seed, pop, fire: blast.fire }), moments = makeMoments({ seed, pop, thud, fire: blast.fire }), doors = makeDoors({ scene, batch, seed, pop, thud, fire: blast.fire });
+  const opening = overture(scene,{ thud, pop }), joys = makeJoys({ seed, pop, fire: blast.fire }), moments = makeMoments({ seed, pop, thud, fire: blast.fire }), doors = makeDoors({ scene, batch, seed, wool, fly: goo.fly, pop, thud, fire: blast.fire });
   return { on, draw, get light() { return treat.light * opening.light * moments.light; } };
 }

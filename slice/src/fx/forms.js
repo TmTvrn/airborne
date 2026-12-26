@@ -150,7 +150,9 @@ export function scrap() {
 }
 export function tuft() {
   const geo = mergeVertices(new T.IcosahedronGeometry(1,2).deleteAttribute('uv').deleteAttribute('normal')), p = geo.attributes.position, v = V();
-  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p,i); v.multiplyScalar(.82+.16*sin(v.x*5+1)*cos(v.y*4)+.13*sin(v.z*6+v.y*3)+.05*sin(i*7)); p.setXYZ(i,v.x,v.y,v.z); }
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p,i); v.multiplyScalar(.86+.1*sin(v.x*4+1)*cos(v.y*3)+.08*sin(v.z*4+v.y*2)+.02*sin(i*7)); p.setXYZ(i,v.x,v.y,v.z); }
+  // Seen from above and from the front, so that the fibres run over it like over a ball of wool.
+  geo.setAttribute('uv',new T.Float32BufferAttribute(Array.from({ length: p.count },(_,i) => [p.getX(i)*.5+p.getZ(i)*.3,p.getY(i)*.5-p.getZ(i)*.3]).flat(),2));
   geo.computeVertexNormals(); return geo;
 }
 
