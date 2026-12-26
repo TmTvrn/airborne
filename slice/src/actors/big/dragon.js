@@ -1,3 +1,4 @@
+import { loud } from '../distance.js';
 import { RED, AMBER } from '../../core/config.js';
 import { WOOL, WING, GLASS, HIDE, CORD, sides, tau, puppet, spring } from './loom.js';
 import { face, blink, passenger } from './crew.js';
@@ -133,10 +134,10 @@ export function dragon({kind}) {
       // Pause at full extension, then drive down quickly. The wrist trails
       // the spar and folds against the air on the return stroke.
       const stroke = a+.31*sin(a), drive = sin(stroke);
-      const lift = drive*(.64+.1*leave-.12*w);
+      const lift = drive*(.64+.1*leave-.12*w+.2*loud(e));
       const brace = w*w, flinch = hit*(2-hit);
       const glance = max(0,sin(t*.83))**10, yawn = max(0,cos(t*.83))**10;
-      p.body.position.y = -.23*cos(a-.38)+.22*flinch-.16*brace;
+      p.body.position.y = -(.23+.3*loud(e))*cos(a-.38)+.22*flinch-.16*brace;
       const bank=(.21*sin(t*2.15)+.071*cos(a))*(1-.65*w)+.23*flinch;
       p.body.rotation.set(bank,.26*sin(t*1.65+.7)+.16,.12+.14*sin(a-.61)-.39*leave+.23*brace-.12*flinch);
       p.load.rotation.x=-bank*.91;

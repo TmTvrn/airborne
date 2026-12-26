@@ -3,6 +3,7 @@
 import * as T from 'three';
 import { V, clamp, sin } from '../core/math.js';
 import { makeActor, ACTORS } from './index.js';
+import { grown } from './distance.js';
 import { follow, remember } from './farewell.js';
 import { about } from './about.js';
 
@@ -71,12 +72,14 @@ export function makeTroupe({ scene, renderer }) {
       let b = bodies.get(e.id);
       if (!b) bodies.set(e.id, b = take(e.kind, e));
       b.root.position.copy(e.p);
+      const grow = e.boss ? 1 : grown(e);
+      b.root.position.y += 2 * (grow - 1); // the soles stay where they are
       if (e.pull) {
         b.root.rotation.set(time * 5, e.yaw, time * 7);
         b.root.scale.setScalar(b.full * clamp(1.15 - e.pull, 0.3));
       } else {
         b.root.rotation.set(0, e.yaw, e.s === 'fall' ? time * 9 : 0);
-        b.root.scale.setScalar(b.full);
+        b.root.scale.setScalar(b.full * grow);
       }
       b.pose(e, time);
       b.tick(dt, e);

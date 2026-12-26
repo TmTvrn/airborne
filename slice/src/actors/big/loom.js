@@ -129,7 +129,7 @@ export function puppet(kind, build) {
       outgoingLight += sqrt(diffuseColor.rgb) * roughnessFactor * fuzz*fuzz * .16;
       #include <opaque_fragment>
     `);
-    if (flying) distanceLight(shader);
+    distanceLight(shader, flying ? { rim: 1.15, from: 30 } : { glow: .7, rim: .7 });
   };
   body.castShadow = body.receiveShadow = true;
   body.frustumCulled = false;

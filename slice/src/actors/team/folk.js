@@ -68,6 +68,6 @@ export function reach(p, name, s, up, out = 0, bend = -.5) {
   p[name+'fore'+s].rotation.z = bend;
 }
 export const LOOK = {
-  green: { wool: 0x8ea83e, face: 0xd3d280, trim: 0xb5be5d, dark: 0x495e1c },
+  green: { wool: 0x4c8a3e, face: 0xf0ebaa, trim: 0x8fb457, dark: 0x1b4a2e },
   mint: { wool: 0x74ecb9, face: 0xd8fdec, trim: 0xb4ffe0, dark: 0x2a8069 },
 };

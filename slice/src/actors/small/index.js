@@ -1,5 +1,6 @@
 import * as T from 'three';
-import { distanceLight } from '../distance.js';
+import { distanceLight, loud } from '../distance.js';
+import { habit } from './habits.js';
 import { SIZE, RED, AMBER, FAR } from '../../core/config.js';
 import { V, PI, sin, cos, abs, clamp, hypot } from '../../core/math.js';
 import { mold } from './puppets.js';
@@ -7,7 +8,7 @@ import { paint } from './workshop.js';
 
 const sides=[-1,1], tau=2*PI;
 const beat=(t,start,len) => sin(PI*clamp((t-start)/len))**2;
-const sole=-2/SIZE;
+const sole=-2/SIZE, NONE=habit({},0);
 
 export function makeSmall({kind}) {
   const {near,far,joints}=mold(kind);
@@ -37,7 +38,7 @@ export function makeSmall({kind}) {
       if (membrane) outgoingLight += diffuseColor.rgb * (.57+.28*rim);
       #include <opaque_fragment>
     `);
-    distanceLight(shader, green?.34:1);
+    distanceLight(shader, green?{glow:.34,rim:1,from:26}:{rim:1.1,from:26});
   };
   root.name=kind; root.castShadow=true;
   root.boundingSphere=new T.Sphere(V(),kind==='floater'?5:3.2);
@@ -59,9 +60,14 @@ export function makeSmall({kind}) {
     const daze=panic?0:Math.min(1,(e.daze||0)*3), seat=e.fist==null?0:daze;
     const wind=angry?clamp(e.s==='whistle'?e.whistle:e.wind)**2:0, jab=angry&&e.wind<0?clamp(-e.wind/.42)**3:0;
     const moving=!sail&&!blue&&!panic&&!angry&&hypot(e.v.x,e.v.z)>.1;
+    const far01=loud(e), squad=e.squad&&e.squad.state!=='lost'?e.squad:null;
+    const h=green&&!panic&&!angry&&!daze&&!fist?habit(e,rhythm):NONE;
     const running=moving?1:0, rush=e.rush&&moving?1:0;
     // Distance along the approach determines foot travel, even in a sticky puddle.
-    const stride=1.72, cycle=moving?(e.d==null?time*hypot(e.v.x,e.v.z): -e.d)/SIZE/stride+e.seed:0;
+    // A squad counts from its own line, so all of them put down the same foot at the same time.
+    const stride=1.72, cycle=moving?(e.d==null?time*hypot(e.v.x,e.v.z): squad?(e.hold??0)-e.d:-e.d)/SIZE/stride+(squad?0:e.seed):0;
+    // At the line they bounce on their toes together, and get lower the longer the whistle blows.
+    const ready=squad?.state==='march'&&!moving&&!angry&&!panic?1:0, crouch=ready*(squad?.captain?.whistle??0);
     const dive=blue&&e.s==='dive';
     const glance=(!moving||sail||blue)&&!dive&&!panic&&!angry?beat(rhythm,.65,1.53):0;
     const nod=(!panic&&!angry)?beat(rhythm,4.7,.62)+beat(rhythm,5.37,.46):0;
@@ -73,18 +79,18 @@ export function makeSmall({kind}) {
     const yelp=panic?1:Math.max(flinch,fist*abs(sin(q*21)),.3*daze,e.s==='whistle'?.8:0,boss?abs(sin(8*q))**5:0);
     const swing=sin(q*3.1), kick=sin(q*22), legs=sin(tau*cycle);
     const tilt=(blue?(dive?1.12+.34*tuck+.09*sin(stroke):.035):
-      panic?.32*kick:sail?-.08+.16*swing:.21*running+.19*rush-.38*wind+.65*jab)-.24*flinch;
+      panic?.32*kick:sail?-.08+(.16+.2*far01)*swing:.21*running+.19*rush-.38*wind+.65*jab)-.24*flinch+h.lean+.3*crouch;
     const hip=blue?-.034:boss?-.531:-.183;
-    const bounce=running*(.072*sin(2*tau*cycle+.42)-.061);
-    const height=hip-.62*seat*Number(!blue)+bounce-.21*wind-.09*flinch+.014*sin(q*4)+(sail?.13*swing:blue?-.11*cos(flap-.52)*(1-tuck):0);
+    const bounce=running*((.072*sin(2*tau*cycle+.42)-.061)*(1+1.4*far01)+h.skip*abs(legs))+ready*(1-crouch)*.17*abs(sin(time*7.5))-.24*crouch-h.low;
+    const height=hip-.62*seat*Number(!blue)+bounce-.21*wind-.09*flinch+.014*sin(q*4)+(sail?.13*swing:blue?-(.11+.14*far01)*cos(flap-.52)*(1-tuck):0);
     b.body.position.set(0,height,0);
-    b.body.rotation.set(blue?.36*swing*(1-tuck):panic?.47*kick:sail?.24*swing:.1*legs,0,tilt);
+    b.body.rotation.set(blue?.36*swing*(1-tuck):panic?.47*kick:sail?(.24+.2*far01)*swing:(.1+.16*far01)*legs,h.turn,tilt);
     b.head.position.set(-.045,boss?1.198:1.136,0);
     b.head.rotation.set(.24*glance+.067*swing+.29*flinch,glance*(blue?.98:.66)-.1*legs,
       -.239-.84*tilt+.28*nod-(panic?.47:0)+.17*wind-.25*flinch+(blue?.31*glance:0));
-    b.head.rotation.x+=daze*.34*sin(q*7)-fist*.1*sin(q*31);
+    b.head.rotation.y+=h.look; b.head.rotation.x+=daze*.34*sin(q*7)-fist*.1*sin(q*31);
     b.head.rotation.z+=daze*.26*cos(q*7);
-    b.crest.rotation.set(0,.1*swing,.09*swing-.18*wind);
+    b.crest.rotation.set(0,.1*swing,.09*swing-.18*wind+running*(.06+.2*far01)*sin(2*tau*cycle-.7));
     b.mouth.position.x=.006*yelp;
     b.mouth.scale.set(1,1+2.4*yelp+1.1*wind,1);
     const blink=panic?1:Math.max(.065,1-.62*daze-1.25*beat(q%3.4,2.48,.21));
@@ -100,7 +106,7 @@ export function makeSmall({kind}) {
       if(blue) {
         const wing=b['wing'+s];
         wing.position.set(0,.682,s*.304);
-        wing.rotation.set(-s*(.079+.41*sin(stroke)*(1-.83*tuck)+.29*flinch+.53*e.pull-(e.fist!=null&&s===1?.75:0)),
+        wing.rotation.set(-s*(.079+(.41+.2*far01)*sin(stroke)*(1-.83*tuck)+.29*flinch+.53*e.pull-(e.fist!=null&&s===1?.75:0)),
           s*(.15+.44*tuck+.67*e.pull+.11*cos(stroke)),dive?-.94-.22*tuck:0);
         for(const i of [2,3]) {
           const key='bell'+s+':'+i;
@@ -121,7 +127,9 @@ export function makeSmall({kind}) {
       arm.position.set(0,.625,s*(boss?.344:.279));
       arm.rotation.set(-s*(hold?1.18:panic?(boss?2.71:green&&e.kind==='floater'?2.28:1.51)+.59*s*kick:
         point?1.24+.49*nod:boss?1.03:.51),0,
-        hold?-.11:panic?.74*sin(q*22+s*1.2):point?-.31-.47*yelp:.84*s*legs+.68*wind-1.35*jab+.44*flinch);
+        hold?-.11:panic?.74*sin(q*22+s*1.2):point?-.31-.47*yelp:(.84+.55*far01+h.swagger)*s*legs+.68*wind-1.35*jab+.44*flinch);
+      if(boss&&s===1&&squad?.state==='march'&&moving) arm.rotation.z=-2.1+.55*sin(2*tau*cycle); // beats time for the squad
+      if(h.arms[s]!==undefined&&!hold) arm.rotation.set(-s*.5,0,h.arms[s]);
       if(fist&&s===1) arm.rotation.set(s*.42*fist,0,-2.5*fist+.5*sin(q*27));
       if(seat) arm.rotation.z+=.9*seat;
       elbow.position.y=-.43;
@@ -133,9 +141,9 @@ export function makeSmall({kind}) {
       const thigh=b['thigh'+s], shin=b['shin'+s], foot=b['foot'+s];
       const phase=((cycle+(s>0?.5:0))%1+1)%1, lift=phase>.5?-sin(tau*phase):0;
       let x=running*stride*(phase<=.5?phase-.25:.25*cos(tau*(phase-.5)));
-      let y=sole+.087+running*lift*(e.stuck?.39:.24);
+      let y=sole+.087+running*lift*((e.stuck?.39:.24)*(1+.9*far01)+h.knees);
       if(sail||panic) {
-        x=.25*sin(q*4+s)+(panic?.39*s*kick:.04);
+        x=(.25+h.pedal)*sin(q*(4+7*h.pedal)+s*(1+h.pedal))+(panic?.39*s*kick:.04);
         y=height-.97+(panic?.29*s*cos(q*22):.097*sin(q*3+s));
       }
       if(seat&&!running) { x-=.62*seat; y+=.06*seat; }

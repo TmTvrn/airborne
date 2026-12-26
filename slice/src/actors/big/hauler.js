@@ -1,3 +1,4 @@
+import { loud } from '../distance.js';
 import { shell, cannon } from './ram.js';
 import { AMBER } from '../../core/config.js';
 import { puppet, spring, sides, tau, GLASS, WING, CORD, HIDE, FELT } from './loom.js';
@@ -122,7 +123,7 @@ export function hauler() {
       slack = 1-wind;
       const peek = max(0,cos(t*1.52))**14;
       const blink = max(0,sin(2.7*t))**90;
-      p.body.position.y = slack*(-.18*cos(a)+.13*hit);
+      p.body.position.y = slack*(-(.18+.3*loud(e))*cos(a)+.13*hit);
       p.body.rotation.set(.11*sin(2*t)*slack,.14*sin(1.7*t),-.28*climb+.068*sin(a)*slack);
       p.head.rotation.set(.18*peek,.27*peek,.17+.49*wind-.36*hit+.084*sin(a-.5));
       if (e.daze) p.head.rotation.x += .4*sin(t*8);
@@ -130,7 +131,7 @@ export function hauler() {
       for(const s of sides) {
         p['eye'+s].scale.y = max(.06,1-blink-.36*wind-.45*hit);
         p['comb'+s].rotation.set(s*(.18*sin(a-.9+s*.1)+.48*wind-.4*hit),0,-.35*peek);
-        p['sail'+s].rotation.set(-s*(.49*sin(a)+.13*climb),s*.09*cos(a),.13*cos(a));
+        p['sail'+s].rotation.set(-s*((.49+.2*loud(e))*sin(a)+.13*climb),s*.09*cos(a),.13*cos(a));
         p['fan'+s].rotation.set(-s*.32*sin(a-.68),-s*.09*cos(a),.09*cos(a-.68));
       }
       p.sling.scale.setScalar(loaded ? 1 : .0001);

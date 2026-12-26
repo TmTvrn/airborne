@@ -69,11 +69,13 @@ export function blink(p,t,hit,w) {
 }
 
 export function passenger(m, parent, name, kind, position) {
-  const { joint, rod, ball, leaf } = m, captain = kind === 'captain', color = KIND[kind].color;
+  const { joint, rod, ball, leaf } = m, captain = kind === 'captain', green = kind === 'floater';
+  // Green ones wear the cool coat and the pale face of the runners, so nobody in a basket passes for goop.
+  const color = green ? 0x4c8a3e : KIND[kind].color;
   const b = joint(name,parent,...position);
   ball(b,color,[0,.22,0],[.32,.47,.313],.15,9);
   const head = joint(name+'head',b,-.1,.83,0);
-  ball(head,color,[0,0,0],[.466,.424,.453],-.14,12);
+  ball(head,green ? 0xf0ebaa : color,[0,0,0],[.466,.424,.453],-.14,12);
   eyes(m,head,[-.287,.071,.281],.134,0x492136,name+'eyes');
   rod(head,0x3a1827,[[-.42,-.136,-.158],[-.472,-.089,0],[-.42,-.136,.158]],.021,.023,HIDE);
   rod(b,0x752c32,[[-.1,.05,-.275],[-.314,.23,0],[-.15,.48,.24]],.052,.055,HIDE);

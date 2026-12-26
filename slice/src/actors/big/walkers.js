@@ -1,3 +1,4 @@
+import { loud } from '../distance.js';
 import { basket, bark, twig } from './wicker.js';
 import { SIZE, AMBER, RED } from '../../core/config.js';
 import { sides, tau, WOOL, GLASS, HIDE, CORD, puppet, spring } from './loom.js';
@@ -111,7 +112,7 @@ export function walker({kind}) {
   return {
     ...rig,
     pose(e,time) {
-      const t = time+e.seed, w = max(0,e.wind), hit = e.flash;
+      const t = time+e.seed, w = max(0,e.wind), hit = e.flash, big = 1+1.6*loud(e); // the waddle is larger far away
       const recoil = max(0,-(e.timer || 0)/(pack ? .4 : .6))**2;
       // Use distance, not the animation clock, for stance. Simulation paths
       // are radial and yaw follows the radius. Hold even on a mid-step stop.
@@ -122,10 +123,10 @@ export function walker({kind}) {
       const bob = walk ? .065-.21*((1+cos(beat-.83))*.5)**3 : sin(t*3)*.035;
       const brace = w*w, flinch = hit*(2-hit);
       const lean = brace*.22-recoil*.31+flinch*.16, y = height+bob-.26*brace-.18*flinch;
-      p.body.position.set(.32*brace-.27*recoil+.15*flinch,y+floor,.09*roll);
+      p.body.position.set(.32*brace-.27*recoil+.15*flinch,y+floor,.09*roll*big);
       // Up close there is nothing to throw. It rears up and the front feet carry the warning.
       const stomp = !pack && e.s==='tell' && e.d<14 ? w : 0, rear = stomp ? .5*Math.min(1,stomp*2.2)*(1+.08*sin(t*30)) : 0;
-      p.body.rotation.set(.09*roll,.048*roll,-lean-rear-.26*brace*(stomp ? -1 : 0));
+      p.body.rotation.set(.09*roll*big,.048*roll*big,-lean-rear-.26*brace*(stomp ? -1 : 0));
       p.body.position.y += .75*rear;
       for (const x of sides) for (const s of sides) {
         const id = x+':'+s, foot = p['foot'+id], leg = p['leg'+id];
