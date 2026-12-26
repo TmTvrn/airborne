@@ -18,15 +18,15 @@ export function makeFoes(g) {
 
   function spawn(kind, o = {}) {
     if (w.foes.length >= MOST) return null;
-    const e = { id: ++ids, kind, hp: KIND[kind].hp, a: rnd(-HALF, HALF) * 0.85, d: FAR, y: 2, t: 0, s: 'in', timer: 0, wind: 0, flash: 0, pull: 0, ward: 0, safe: 0, tune: 0, daze: 0, panic: 0, up: 0, roof: kind === 'roof' ? 1 : 0, parts: null, boss: false, phase: 0, sail: kind === 'floater', load: null, crew: kind === 'brute', leaving: false, stuck: false, seed: rnd(9), p: V(), old: V(), v: V(), yaw: 0, ...o };
+    const e = { id: ++ids, kind, hp: KIND[kind].hp, a: rnd(-HALF, HALF) * 0.85, d: FAR, y: 2, t: 0, s: 'in', timer: 0, wind: 0, flash: 0, pull: 0, ward: 0, safe: 0, tune: 0, daze: 0, panic: 0, up: 0, roof: kind === 'roof' ? 1 : 0, parts: null, boss: false, phase: 0, sail: kind === 'floater', load: null, crew: kind === 'brute', blind: 0, sunk: 0, ride: null, gold: false, leaving: false, stuck: false, seed: rnd(9), p: V(), old: V(), v: V(), yaw: 0, ...o };
     if (kind === 'dragon') { e.load ??= 'basket'; e.y = rnd(12, 17); e.drops = e.load === 'bomb' ? 1 : 5; e.timer = rnd(1.6, 2.4); }
     if (kind === 'hauler') { e.load = 'ram'; e.y = 14; }
     if (kind === 'glider') e.y = rnd(15, 21);
     if (e.s === 'approach') { e.entry = e.d; e.cruise = e.y; e.y = 24; }
-    if (kind === 'packer') e.stop = rnd(25, 32);
-    if (kind === 'brute') e.stop = rnd(25, 29);
+    if (kind === 'packer') e.stop ??= rnd(25, 32);
+    if (kind === 'brute') e.stop ??= rnd(25, 29);
     if (kind === 'piper') e.stop ??= rnd(45, 50);
-    if (kind === 'netter') { e.y = rnd(11, 14); e.stop = rnd(25, 30); }
+    if (kind === 'netter') { e.y = rnd(11, 14); e.stop ??= rnd(25, 30); }
     if (kind === 'digger') { e.s = 'under'; e.to = clamp(e.a + rnd(-0.3, 0.3), -HALF, HALF); e.stop = rnd(13, 17); }
     if (kind === 'glider') { e.s = 'warn'; tell('lane', { foe: e }); }
     place(e); e.old.copy(e.p); w.foes.push(e); tell('arrive', { foe: e }); return e;
@@ -72,6 +72,20 @@ export function makeFoes(g) {
   }
   const loose = (e) => { const s = e.squad; return !s || s.state === 'lost'; };
 
+  /** Up to the line, or back to it after a feint. */
+  const line = (e, go) => { e.s = 'in'; e.wind = 0; e.d = e.d > e.hold ? max(e.hold, e.d - go * 7) : min(e.hold, e.d + go * 10); };
+  /** Halfway there they turn round and laugh. Whoever has thrown his goop by now is meant to feel it. */
+  function fool(e, s) { s.feint--; s.state = 'march'; s.wait = -0.4; e.whistle = 0; tell('feint', { foe: e }); }
+  /** Sideways while walking, so that ways cross: e.to is the angle they are heading for. */
+  function drift(e, go) { if (e.to === undefined || e.kind === 'digger' || e.s !== 'in' || e.d < NEAR + 2) return; e.a += clamp(e.to - e.a, -go * 5.5 / e.d, go * 5.5 / e.d); }
+  /** A band marches past and has not even seen you. One of them gets hurt, and all of them have. */
+  function marchPast(e, go) { e.s = 'in'; e.wind = 0; e.d += clamp(e.lane - e.d, -go * 7, go * 7); if (e.d - e.lane > 6) return; e.a += Math.sign(e.to - e.a) * go * 4.6 / e.d; if (abs(e.to - e.a) < 0.03) { e.band = null; e.leaving = true; e.home = true; } }
+  function insult(e) { const band = e.band; tell('insulted', { foe: e }); for (const o of w.foes) if (o.band === band) { o.band = null; o.to = undefined; o.daze = 1.1; } }
+
+  function veer(e) {
+    e.feint = false; e.s = 'warn'; e.t = 0; e.wind = 0; e.entry = e.d; e.veer = clamp(-e.a + rnd(-0.2, 0.2), -0.8, 0.8); w.due = w.due.filter((x) => x.by !== e); tell('feint', { foe: e }); tell('lane', { foe: e });
+  }
+
   const ACT = {
     ...convoy(spawn, tell, g.toss, windUp),
     dragon(e, dt, go) {
@@ -86,18 +100,23 @@ export function makeFoes(g) {
       }
       e.timer -= go; if (e.timer < 0) { e.timer = 0.62; e.drops--; spawn('floater', { a: clamp(e.a + rnd(-0.07, 0.07), -HALF, HALF), d: e.d + 1, y: e.y - 4 }); tell('drop', { foe: e, what: 'floater' }); }
     },
-    floater(e, dt, go) { e.y -= go * 2.7; e.d -= go * (3 + abs(w.wind.z) * 0.25); if (e.y <= 2) { e.kind = 'runner'; e.sail = false; e.y = 2; tell('land', { foe: e }); } },
+    floater(e, dt, go) {
+      if (e.y < 7.5 && !w.wind.z) { g.board(e); if (e.ride) return; }
+      e.y -= go * 2.7; e.d -= go * (3 + abs(w.wind.z) * 0.25); if (e.y <= 2) { e.kind = 'runner'; e.sail = false; e.y = 2; tell('land', { foe: e }); }
+    },
     runner(e, dt, go) {
+      if (e.gold) return g.flee(e, go);
       if (e.d <= NEAR) return strike(e, dt);
       const s = e.squad; e.s = 'in'; e.wind = 0;
-      if (s?.state === 'march') { e.d = max(e.hold, e.d - go * 7); return; }
+      if (s?.state === 'march') return line(e, go);
       if (dodge(e, go)) return;
       around(e, go); e.d -= go * (s?.state === 'charge' && e.d < FRONT + 12 ? 11 : 5);
     },
     // Brings the squad up to a line, takes a breath, whistles. Without a captain nobody knows when to run.
     captain(e, dt, go) {
-      const s = e.squad; if (!s || s.state !== 'march') return ACT.runner(e, dt, go);
-      if (e.d > e.hold) { e.d = max(e.hold, e.d - go * 7); return; }
+      const s = e.squad; if (s?.state === 'charge' && s.feint > 0 && e.d < s.turn) return fool(e, s);
+      if (!s || s.state !== 'march') return ACT.runner(e, dt, go);
+      if (abs(e.d - e.hold) > 0.01) return line(e, go);
       s.wait += dt; if (s.wait < 0.7) return;
       if (!e.whistle) tell('whistle', { foe: e }); e.s = 'whistle'; e.whistle = min(1, (e.whistle ?? 0) + dt / max(LEAST, 1.1 * g.mode.warn));
       if (e.whistle >= 1) { s.state = 'charge'; e.s = 'in'; e.daze = 0.5; tell('charge', { foe: e }); }
@@ -114,15 +133,18 @@ export function makeFoes(g) {
       if (e.wall && e.wall.dead) { e.panic = 1; e.timer = -1.2; e.wind = 0; e.stop = min(36, e.d + 7); tell('exposed', { foe: e }); } e.wall = wall;
       if (wall) { e.a += clamp(wall.a - e.a, -go * 0.3, go * 0.3); e.stop = clamp(wall.d + 7.5, 20, 40); if (e.d < e.stop - 1) e.d += go * 4; }
       if (walkTo(e, go, e.stop + (wall ? 0.5 : 0), 6.5)) return;
-      if (windUp(e, dt, 1, 1.2, 1.6)) { for (const z of [-2, 2]) g.toss(e, V(e.p.x, 6, e.p.z), V(0, 6.5, z), 17); e.timer = -0.5; }
+      if (windUp(e, dt, 1, 1.2, 1.6)) { for (const z of [-2, 2]) g.toss(e, V(e.p.x, 6, e.p.z), V(0, 6.5, z), 17); e.again = g.mode.sly && !e.again; e.timer = e.again ? 1 : -0.5; if (e.again) tell('volley', { foe: e }); }
     },
+    /** Not this time. It pulls up, swings round and lines up again from the other side. */
     glider(e, dt, go) {
       if (e.s === 'warn') {
         e.wind = clamp(e.t / max(LEAST, 1.7 * g.mode.warn));
+        if (e.veer !== undefined) e.a += clamp(e.veer - e.a, -dt * 0.9, dt * 0.9);
         if (e.entry) { e.d = mix(e.entry, FAR + 4, e.wind); e.y = mix(24, e.cruise, ease(e.wind)); }
         if (e.wind >= 1) { e.s = 'dive'; w.due.push({ at: w.t + (e.d - 4) / 24, by: e }); tell('dive', { foe: e }); }
         return;
       }
+      if (e.feint && e.d < 34) return veer(e);
       e.d -= go * 24; const u = clamp(1 - e.d / FAR); e.y = mix(e.y, mix(18, 6, ease(u)), dt * 5); if (e.d < 4) { g.hurtYou(e.p, e); g.kill(e, 'crash'); }
     },
     // Four pairs of feet under one leaf. Acid runs off, so either the leaf goes or everybody goes.
@@ -150,26 +172,27 @@ export function makeFoes(g) {
       e.beat = (e.beat ?? 0) - dt; if (e.beat > 0) return; e.beat = 0.5; e.bar = (e.bar ?? 0) + 1; if (e.bar % 4 === 1) tell('tune', { foe: e });
       for (const o of w.foes) if (o.kind !== 'piper' && here(o) && hypot(o.p.x - e.p.x, o.p.z - e.p.z) < 16) { o.tune = 4; if (!o.warded && !o.boss) { o.warded = true; o.ward = 1; tell('ward', { foe: o, on: true }); } }
     },
+    // Two thirds of a loom are in the basket. One that stays far back is out of reach for acid, until it has run out of patience.
     netter(e, dt, go) {
       e.a = clamp(e.a + (sin(e.t * 0.7 + e.seed) * 2.6 + w.wind.z * 0.3) * go / e.d, -HALF, HALF); e.y += sin(e.t * 1.7 + e.seed) * dt;
       if (walkTo(e, go, e.stop, 8)) return;
       if (w.plug > 0 || w.throws.some((x) => x.net)) e.timer = min(e.timer, 0.8); // one net at a time is plenty
-      if (windUp(e, dt, 1.6, 1.6, 1.6)) { g.toss(e, V(e.p.x - 2, e.p.y - 1, e.p.z), V(0, 6.4, 0), 17, false, { net: true, hp: 3, r: 2.4 }); e.timer = -0.6; }
+      if (windUp(e, dt, 1.6, 1.6, 1.6)) { g.toss(e, V(e.p.x - 2, e.p.y - 1, e.p.z), V(0, 6.4, 0), e.grand ? 11 : 17, false, e.grand ? { net: true, grand: true, hp: 16, r: 5 } : { net: true, hp: 3, r: 2.4 }); e.timer = -0.6; if (e.stop > 40 && (e.casts = (e.casts ?? 0) + 1) >= 3) e.stop = 28; }
     },
   };
 
   /** Goop under a mound: the digger comes out like a cork. */
-  function flip(e) { e.s = 'flip'; e.up = 1; e.vy = 15; e.y = 2.1; e.flash = 1; e.wind = 0; w.stats.flipped++; g.score({ kind: 'mound', p: e.p }, 'goop'); tell('flip', { foe: e }); }
+  function flip(e) { e.s = 'flip'; e.up = 1; e.vy = 15; e.y = 2.1; e.flash = 1; e.wind = 0; w.stats.flipped++; g.score({ kind: 'mound', p: e.p }, 'goop'); tell('flip', { foe: e }); g.hole(e); }
   /** The leaf is gone. Four of them look up. */
-  function strip(e) {
-    e.dead = true; w.stats.stripped++; w.shake = max(w.shake, 0.4); g.score(e, 'vacuum'); tell('strip', { foe: e, p: e.p.clone() });
-    for (const [da, dd] of [[-1, 0], [1, 0], [-1, 2.6], [1, 2.6]]) spawn('runner', { a: clamp(e.a + da * 1.5 / e.d, -HALF, HALF), d: e.d + dd, daze: 1.3 });
+  function strip(e, wind = false) {
+    e.dead = true; w.shake = max(w.shake, 0.4); if (!wind) { w.stats.stripped++; g.score(e, 'vacuum'); g.leaf(e); } tell('strip', { foe: e, p: e.p.clone() });
+    for (const [da, dd] of [[-1, 0], [1, 0], [-1, 2.6], [1, 2.6]]) spawn('runner', { a: clamp(e.a + da * 1.5 / e.d, -HALF, HALF), d: e.d + dd, daze: wind ? 2.6 : 1.3 });
   }
   /** The music stops in the middle of a step, and everybody trips over it. */
-  function silence(e) { if (w.foes.some((o) => o !== e && o.kind === 'piper' && o.playing && here(o))) return; tell('silence', { foe: e }); for (const o of w.foes) if (o.tune > 0 && here(o)) { o.tune = 0; o.ward = 0; if (!flies(o)) o.daze = max(o.daze, 1); } }
+  function silence(e) { if (w.foes.some((o) => o !== e && o.kind === 'piper' && o.playing && here(o))) return; tell('silence', { foe: e }); for (const o of w.foes) if (o.tune > 0 && here(o)) { o.tune = 0; o.ward = 0; g.mishap('tune', 'piper', o); if (!flies(o)) o.daze = max(o.daze, 1); if (o.squad?.audience) o.squad.state = 'lost'; } }
 
   function live(e, dt) {
-    e.t += dt; e.flash = max(0, e.flash - dt * 7); e.safe = max(0, e.safe - dt); e.tune = max(0, e.tune - dt); e.torn = max(0, (e.torn ?? 0) - dt);
+    e.t += dt; e.flash = max(0, e.flash - dt * 7); e.safe = max(0, e.safe - dt); e.tune = max(0, e.tune - dt); e.torn = max(0, (e.torn ?? 0) - dt); e.blind = max(0, e.blind - dt);
     if (e.pull > 0) g.carry(e, dt);
     else {
       e.stuck = !flies(e) && e.s !== 'under' && w.splats.some((s) => hypot(s.p.x - e.p.x, s.p.z - e.p.z) < s.r);
@@ -179,11 +202,16 @@ export function makeFoes(g) {
       if (e.tug && !e.boss) { const t = e.tug; e.p.x += t.x * dt / 0.4; e.p.z += t.z * dt / 0.4; e.a = clamp(atan2(e.p.z, e.p.x), -HALF, HALF); e.d = max(6, hypot(e.p.x, e.p.z)); if ((t.t -= dt) <= 0) e.tug = null; }
       if (flies(e) && w.wind.z && e.kind !== 'netter' && !e.boss) e.a = clamp(e.a + w.wind.z * (e.kind === 'floater' ? 0.7 : 0.25) * dt / max(e.d, 14), -HALF, HALF);
       if (e.boss) g.bossLive(e, dt, go);
+      else if (e.ride) g.ride(e);
+      else if (e.sunk > 0) { e.wind = 0; e.y = max(0.5, e.y - dt * 9); if ((e.sunk -= dt) <= 0) { e.y = 2; tell('climb', { foe: e }); } }
+      else if (e.blind > 0) { e.wind = 0; e.daze = 0.3; e.a = clamp(e.a + sin(e.t * 2 + e.seed) * go * 3 / e.d, -HALF, HALF); } // into whatever stands there
+      else if (e.band && !(e.daze > 0)) marchPast(e, go);
+      else if (e.home) { e.d += go * 7; if (e.d > FAR + 4) e.dead = true; }
       else if (e.s === 'approach') approach(e, go);
       else if (e.s === 'fall') fall(e, dt);
       else if (e.panic > 0) { e.panic = max(0, e.panic - dt); if (e.d < FAR) e.d += go * 7; e.s = 'in'; e.wind = 0; }
       else if (e.daze > 0 && !flies(e)) { e.daze = max(0, e.daze - dt); e.wind = 0; if (e.s === 'tell') e.s = 'in'; }
-      else { ACT[e.kind]?.(e, dt, go); if (broad(e) && e.s !== 'drop') elbow(e, go); }
+      else { ACT[e.kind]?.(e, dt, go); drift(e, go); if (broad(e) && e.s !== 'drop') elbow(e, go); }
       place(e); if (e.boss) g.bossUpdate(e, dt);
     }
     if (dt > 0) e.v.copy(e.p).sub(e.old).divideScalar(dt); e.old.copy(e.p); e.yaw = -e.a;
@@ -194,16 +222,16 @@ export function makeFoes(g) {
   }
 
   /** A squad on a line. `form` decides how it looks: a wedge, a row or a snake. */
-  function rush(n, a, form = 'wedge') {
-    const s = { state: 'march', wait: 0, captain: null };
+  function rush(n, a, form = 'wedge', { hold = FRONT, wait = 0, to, feint = 0, audience = false } = {}) {
+    const s = { state: 'march', wait: -wait, captain: null, feint, turn: hold - 8, audience };
     for (let i = 0; i < n; i++) {
       const k = i - 1, row = form === 'snake' ? k : floor3(k), side = form === 'snake' ? 0 : form === 'row' ? k - (n - 2) / 2 : (k % 3) - 1;
       const back = form === 'row' ? 0 : row * (form === 'snake' ? 1.7 : 2.4), width = form === 'row' ? 0.075 : 0.085;
-      const at = i ? { a: a + side * width, hold: FRONT - 3 + back } : { a, hold: FRONT + (form === 'row' ? 1 : 0) };
-      const e = spawn(i ? 'runner' : 'captain', { a: clamp(at.a, -HALF, HALF), d: FAR - 6 + (i ? back : 2), hold: at.hold, squad: s, rush: true });
+      const at = i ? { a: a + side * width, hold: hold - 3 + back } : { a, hold: hold + (form === 'row' ? 1 : 0) };
+      const e = spawn(i ? 'runner' : 'captain', { a: clamp(at.a, -HALF, HALF), d: FAR - 6 + (i ? back : 2), hold: at.hold, squad: s, rush: true, to: to === undefined ? undefined : clamp(to + at.a - a, -HALF, HALF) });
       if (!e) break; if (!i) s.captain = e;
     }
   }
   const floor3 = (k) => Math.floor(k / 3);
-  Object.assign(g, { windUp, small, flies, here, edible, loose, spawn, live, rush, flip, strip, silence });
+  Object.assign(g, { windUp, small, flies, here, edible, loose, spawn, live, rush, flip, strip, silence, insult });
 }

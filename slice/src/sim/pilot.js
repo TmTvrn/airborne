@@ -50,6 +50,7 @@ export function makePilot({ skill = 'ace', seed = 5, without = null } = {}) {
     for (const x of throws) if (x.goop && breath) offer(98, 'vacuum', x);
     for (const x of throws) { const time = x.p.x / max(4, -x.v.x); if (!x.back && time < 1.5) { if (acid) offer(100 - time * 10, 'acid', x); else if (breath && w.has('mint') && !x.bomb) offer(90, 'vacuum', x); } }
     for (const e of foes) {
+      if (e.gold) { if (breath && e.p.distanceTo(n.tip) < 19) offer(urgent ? 40 : 72, 'vacuum', e); else if (acid && e.d < REACH - 2) offer(urgent ? 20 : 42, 'acid', e); continue; }
       if (e.leaving || e.pull) continue;
       const left = e.s === 'tell' ? 1 - e.wind : 1, danger = e.s === 'tell' ? 24 * e.wind : 0;
       if (small(e) && !e.sail) {
@@ -62,7 +63,7 @@ export function makePilot({ skill = 'ace', seed = 5, without = null } = {}) {
       else if (e.kind === 'roof') { if (breath && e.d < 32) offer(e.p.distanceTo(n.tip) < 25 ? 55 + danger : 20, 'vacuum', e); if (can('goop')) offer(30 + danger + (breath ? 0 : 20), 'goop', e); }
       else if (e.kind === 'digger') { if (e.s === 'under') { if (can('goop') && e.d < 34) offer(44, 'goop', e, 0.4); } else { if (breath && e.d < VACUUM + 2) offer(66 + danger, 'vacuum', e); if (acid) offer(52 + danger, 'acid', e); } }
       else if (flies(e) || e.kind === 'piper') {
-        const loaded = e.load === 'bomb' || e.load === 'ram', worth = e.kind === 'piper' ? 44 : loaded ? 50 : 26;
+        const loaded = e.load === 'bomb' || e.load === 'ram', worth = e.kind === 'piper' ? 44 : loaded ? 50 : e.stop > 40 ? 46 : 26;
         if (e.d > REACH && !urgent && can('longshot') && !n.reload && n.wet >= SIP && !n.dry && !(w.plug > 0)) offer(worth, 'longshot', e);
         else if (acid && e.d < REACH + 1) offer(e.sail ? 30 : 34 + (loaded ? 14 : 0) + danger, 'acid', e);
         else if (can('goop') && ((e.kind === 'piper' && !can('longshot')) || (!can('acid') && e.d < 34))) offer(35, 'goop', e);

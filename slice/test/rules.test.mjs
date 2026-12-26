@@ -32,10 +32,13 @@ test('three in the belly make the next full ball a Return that bowls on', () => 
 test('a half charged ball leaves the passengers where they are', () => {
   const { w, run } = stage(); feed(w, 4); run(.5, { goop: true }); run(1.5); assert.equal(w.belly.list.length, 4);
 });
-test('changing the verb is worth more, time and hits end the chain', () => {
+test('a new verb is worth more, the same one less every time, waiting and hits cost the chain', () => {
   const { w, run } = stage(), hit = (by) => w.harm(w.spawn('runner', { d: 30 }), 9, by);
-  hit('acid'); assert.equal(w.chain.n, 1); hit('acid'); assert.equal(w.chain.n, 2); hit('goop'); assert.equal(w.chain.n, 4);
-  assert.equal(w.score, 55 + 60 + 70); run(2.7); assert.equal(w.chain.n, 0); assert.equal(w.stats.bestChain, 4);
+  hit('acid'); assert.equal(w.chain.n, 1); hit('acid'); assert.equal(w.chain.heat, 1.5); hit('goop'); hit('snipe'); assert.deepEqual(w.chain.verbs, ['acid', 'goop', 'longshot']);
+  const before = w.chain.heat; for (let i = 0; i < 20; i++) hit('snipe'); assert.ok(w.chain.heat < before + 3, 'twenty times the same'); assert.equal(w.chain.count, 24);
+  run(2.7); assert.equal(w.chain.n, 0); assert.ok(w.stats.bestChain >= 6);
+  for (const by of ['acid', 'goop', 'vacuum', 'snipe', 'return', 'bomb', 'acid', 'goop', 'vacuum', 'snipe', 'return', 'bomb', 'acid', 'goop']) hit(by); assert.equal(w.chain.stage, 5); assert.equal(w.chain.times, 5);
+  run(2.6); assert.ok(w.chain.stage > 0 && w.chain.stage < 5, 'it falls in steps'); w.spawn('runner', { d: 9 }); run(2); assert.equal(w.chain.n, 0);
 });
 test('a leaf roof laughs at acid and gives way to the vacuum', () => {
   const { w, run, count } = stage(), e = w.spawn('roof', { a: 0, d: 24, daze: 9 });

@@ -39,8 +39,8 @@ export function makeBelly(g) {
       x.v.set((e.p.x + e.v.x * T0 - x.p.x) / T0, (e.p.y - x.p.y) / T0 + 0.5 * GRAVITY * T0, (e.p.z + e.v.z * T0 - x.p.z) / T0);
     } else { const a = rnd(-0.9, 0.9); x.v.set(cos(a) * 12, rnd(9, 13), sin(a) * 12); }
   }
-  function burst(p, riders) {
-    g.splash(p, 1, 'return', 8.8, 14); w.shake = 1; w.stop = max(w.stop, 0.09);
+  function burst(p, riders, over = 0) {
+    g.splash(p, 1, 'return', 8.8 * (1 + 0.25 * over), 14, over); w.shake = 1; w.stop = max(w.stop, 0.09);
     riders.forEach((kind, i) => {
       const a = (i / riders.length) * Math.PI * 2, x = { id: ++ids, kind, p: V(p.x + cos(a) * 1.5, max(2, p.y + 1), p.z + sin(a) * 1.5), v: V(), t: 0, hops: 0, knocks: 0, spin: rnd(6, 12), seen: new Set(), aim: 0, dead: false };
       w.passengers.push(x); hop(x);

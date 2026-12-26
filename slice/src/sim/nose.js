@@ -1,10 +1,13 @@
 // The four verbs, all through one nose: where it points, and what comes out or goes in.
 import * as T from 'three';
 import { HALF, KIND, REACH } from '../core/config.js';
+import { LATE } from './blows.js';
 import { V, atan2, clamp, exp, hypot, max, min } from '../core/math.js';
 
 const ground = new T.Plane(V(0, 1, 0), 0), wall = new T.Plane(V(1, 0, 0), -38);
+const BROAD = 1.8; // a ball takes along what it passes in the air, a full one more than a small one
 const BURP = 23; // how far a burp reaches
+export const OVER_TIME = 0.8, SLIP_TIME = 1.7; // held past full: seconds until the ball is as big as it gets · until it slips out of the nose after that
 const STREAM = 78, PLUG = 3, RIP = 0.7, THROAT = 4; // of the vacuum: how many fit in at once
 export const CHARGE = 0.95, TANK = 0.2, REFILL = 0.3, PULL = 20; // seconds to charge · acid per second out and in · how far the vacuum reaches
 
@@ -34,17 +37,24 @@ export function makeNose(g) {
 
   // --- Goop, and the Return when the belly is ready ---
   function release() {
-    const c = n.charge; n.charge = 0; if (c < 0.12) return;
+    const c = n.charge, over = min(1, n.over); n.charge = 0; n.over = 0; if (c < 0.12) return;
     const T0 = 0.42 + n.tip.distanceTo(n.land) / 38, v = n.land.clone().sub(n.tip).divideScalar(T0); v.y += 15 * T0; if (n.locked) v.addScaledVector(V(n.locked.v.x, 0, n.locked.v.z), 0.9);
     const riders = c >= 1 ? g.unload() : null;
     if (w.plug > 0 && c >= 1) { w.plug = 0; w.stats.sneezed++; tell('unplug', { p: n.tip.clone(), blown: true }); }
-    w.shots.push({ p: n.tip.clone(), v, g: 30, r: riders ? 2.8 : 0.75 + c * 0.95, big: c, riders, t: 0, until: T0, home: n.locked?.boss && (riders || n.borrowed) ? n.locked : null, borrowed: c >= 1 && n.borrowed ? 1 : 0 }); if (c >= 1) n.borrowed = 0; n.fired = 0; n.last = c; n.kick = 0.5 + c; w.shake = max(w.shake, c * 0.4);
-    tell('lob', { p: n.tip.clone(), big: c, riders }); if (riders) tell('return', { p: n.tip.clone(), n: riders.length, burst: false });
+    w.shots.push({ p: n.tip.clone(), v, g: 30, r: (riders ? 2.8 : 0.75 + c * 0.95) * (1 + 0.3 * over), big: c, over, riders, t: 0, until: T0, home: n.locked?.boss && (riders || n.borrowed) ? n.locked : null, borrowed: c >= 1 && n.borrowed ? 1 : 0 }); if (c >= 1) n.borrowed = 0; n.fired = 0; n.last = c; n.kick = 0.5 + c; w.shake = max(w.shake, c * 0.4);
+    tell('lob', { p: n.tip.clone(), big: c, over, riders }); if (riders) tell('return', { p: n.tip.clone(), n: riders.length, burst: false });
+  }
+  /** Keep holding and it grows, trembles, and in the end has its own idea. nose.over 0..1 growing, 1..2 trembling. */
+  function hold(dt) {
+    if (n.charge < 1) { n.charge = min(1, n.charge + dt * (n.borrowed ? 3 : 1) / CHARGE); return; }
+    if (n.over === 0) tell('full'); const before = n.over; n.over += dt / (n.over < 1 ? OVER_TIME : SLIP_TIME); if (before < 1 && n.over >= 1) tell('tremble', { p: n.tip.clone() });
+    if (n.over < 2) return;
+    n.charge = n.over = 0; n.slipped = true; tell('slip', { p: n.tip.clone() }); g.splash(n.tip.clone().setY(0.2), 0.4);
   }
   function burst(s) {
     if (s.borrowed) g.splash(s.p, 1, 'goop', 8, 42); // it knows how this tastes
-    if (s.riders) return g.burst(s.p, s.riders);
-    if (!s.borrowed) g.splash(s.p, s.big);
+    if (s.riders) return g.burst(s.p, s.riders, s.over);
+    if (!s.borrowed) g.splash(s.p, s.big, 'goop', (2.4 + s.big * 4.2) * (1 + 0.35 * (s.over ?? 0)), 3 + s.big * 8, s.over);
     const again = (big, vx, vz) => w.shots.push({ p: s.p.clone().setY(max(0.8, s.p.y)), v: V(vx, 12, vz), g: 30, r: 0.75 + big * 0.95, big, t: 0, child: true });
     if (s.child) return;
     if (w.has('dumpling')) { const k = max(3, hypot(s.v.x, s.v.z)); again(max(0.15, s.big * 0.6), s.v.x / k * 11, s.v.z / k * 11); }
@@ -75,7 +85,7 @@ export function makeNose(g) {
 
   // --- Vacuum ---
   function letGo(e) { e.pull = 0; e.a = clamp(atan2(e.p.z, e.p.x), -HALF, HALF); e.d = hypot(e.p.x, e.p.z); e.y = max(2, e.p.y); e.s = 'fall'; e.vy = 0; if (e.kind === 'floater') e.kind = 'runner'; }
-  function grab(e) { e.pull = 0.01; e.held = 0; e.from = e.p.distanceTo(n.tip) + 1; e.s = 'in'; e.wind = 0; e.sail = false; tell('grab', { foe: e }); }
+  function grab(e) { e.late = e.s === 'tell' && e.wind > LATE; if (e.band) g.insult(e); e.ride = null; e.pull = 0.01; e.held = 0; e.from = e.p.distanceTo(n.tip) + 1; e.s = 'in'; e.wind = 0; e.sail = false; tell('grab', { foe: e }); }
   function inhale(on, dt) {
     if (on && n.suck === 0) tell('inhale'); n.suck = clamp(n.suck + (on ? dt * 6 : -dt * 7)); let leaf = null, least = 0.8, room = THROAT - w.foes.filter((e) => e.pull > 0).length;
     if (on) { g.breathe(dt); drink(dt); }
@@ -105,7 +115,7 @@ export function makeNose(g) {
   function carry(e, dt) {
     q.copy(n.tip).sub(e.p); const far = q.length(); e.held += dt; e.pull = clamp(1 - far / e.from, 0.01); e.p.addScaledVector(q.normalize(), min(far, dt * (7 + e.held * 30 + 60 / (far + 2))));
     if (far >= 1.8) return;
-    e.dead = true; g.swallow(e.kind); n.wet = min(1, n.wet + 0.15); n.kick = max(n.kick, 0.18); w.stats.eaten++; g.score(e, 'vacuum'); tell('gulp', { foe: e });
+    e.dead = true; if (e.gold) g.caught(e, 'vacuum'); else g.swallow(e.kind); n.wet = min(1, n.wet + 0.15); n.kick = max(n.kick, 0.18); w.stats.eaten++; g.score(e, 'vacuum'); tell('gulp', { foe: e }); if (e.late) g.bonus('nick', e);
   }
 
   // --- Drops and balls in the air ---
@@ -128,7 +138,7 @@ export function makeNose(g) {
         if (!sail && !body) continue; s.dead = true;
         if (s.big) burst(s); else if (sail && !body) { if (e.ward) g.harm(e, 1, 'acid'); else { e.s = 'fall'; e.snipped = true; e.vy = -8; e.sail = false; tell('snip', { foe: e }); } } else g.harm(e, sting(e), 'acid');
       }
-      for (const x of w.throws) if (!s.dead && !x.dead && !x.back && s.p.distanceTo(x.p) < x.r + s.r) { g.swat(x); if (!s.big) s.dead = true; }
+      for (const x of w.throws) if (!s.dead && !x.dead && !x.back && s.p.distanceTo(x.p) < x.r + s.r + (s.big ? s.big * BROAD : 0)) { if (s.big && !x.goop) x.hp = 1; g.swat(x); if (!s.big) s.dead = true; }
       if (!s.dead && s.p.y < 0.3) { s.dead = true; if (s.big) { s.p.setY(0.2); burst(s); } else tell('drip', { p: s.p.clone() }); }
       if (s.t > 2.6) s.dead = true;
     }
@@ -139,8 +149,8 @@ export function makeNose(g) {
     s.dead = true; if (s.big) burst(s); else if (x) g.harm(x, 1, 'acid', s.p); else g.harm(e, 0.5, 'acid', s.p);
   }
   // Acid cuts what flies. On the ground small ones hold up their arms and need three drops.
-  // Armor hardly notices, unless it stands in goop: that is where it comes apart.
-  const sting = (e) => (g.flies(e) || e.kind === 'digger' || e.kind === 'piper' ? 1 : g.small(e) ? 0.34 : e.stuck ? 0.7 : 0.22);
+  // Armor hardly notices, unless it stands in goop, in a hole or under a leaf: that is where it comes apart.
+  const sting = (e) => (g.flies(e) || e.kind === 'digger' || e.kind === 'piper' ? 1 : g.small(e) ? 0.34 : e.stuck || e.sunk > 0 || e.blind > 0 ? 0.7 : 0.22);
 
-  Object.assign(g, { grab, takeAim, moveNose, release, spray, plug, inhale, carry, shots });
+  Object.assign(g, { grab, takeAim, moveNose, release, hold, spray, plug, inhale, carry, shots });
 }

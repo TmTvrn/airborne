@@ -1,6 +1,8 @@
 // Plays levels without a screen and prints how they went.
 //   node tools/balance.mjs [level|all] [mode] [--seeds 8] [--without vacuum] [--acts] [--kit dough,mint] [--check]
 //   --table   the rows of docs/balance.md, every difficulty and every missing verb
+//   --field   who stands where: angle by distance, seconds per foe        --pairs   what they did to each other by accident
+//   --first   the first seed, 1 unless told otherwise. Tune on low ones, report on high ones
 //   --acts    where the hits happen, act by act          --check   compare with the target table of GAME.md, exit 1 when one misses
 import * as T from 'three';
 import { CAMERA } from '../src/core/config.js';
@@ -10,22 +12,32 @@ import { makePilot, SKILL } from '../src/sim/pilot.js';
 import { makeWorld } from '../src/sim/world.js';
 
 const args = process.argv.slice(2), value = (name, or) => (args.includes(name) ? args[args.indexOf(name) + 1] : or);
-const named = args.filter((x, i) => !x.startsWith('--') && !(args[i - 1]?.startsWith('--') && !['--acts', '--check', '--table'].includes(args[i - 1])));
-const [which = 'all', mode = 'proper'] = named, seeds = Number(value('--seeds', 8)), without = value('--without', null), kit = value('--kit', '').split(',').filter(Boolean);
+const named = args.filter((x, i) => !x.startsWith('--') && !(args[i - 1]?.startsWith('--') && !['--acts', '--check', '--table', '--field', '--pairs'].includes(args[i - 1])));
+const [which = 'all', mode = 'proper'] = named, seeds = Number(value('--seeds', 8)), first = Number(value('--first', 1)), without = value('--without', null), kit = value('--kit', '').split(',').filter(Boolean);
 const camera = new T.PerspectiveCamera(CAMERA.fov, 16 / 9, 0.5, 260); camera.position.set(...CAMERA.at); camera.lookAt(...CAMERA.to); camera.updateMatrixWorld(); frameCamera(camera, 16 / 9);
 
+const ANGLES = [-1.1, -0.6, -0.3, 0, 0.3, 0.6], DISTANCES = [0, 14, 22, 32, 44, 60];
 export function play({ level, skill, seed, mode = 'proper', without = null, kit = [], endless = false, limit = 600 }) {
-  const w = makeWorld({ level, seed, mode, kit, endless }), pilot = makePilot({ skill, seed: seed * 7 + 1, without }), input = { x: 0, y: 0 }, by = {}, acts = {}, plugs = { n: 0 }, marks = [0]; let most = 0;
+  const w = makeWorld({ level, seed, mode, kit, endless }), pilot = makePilot({ skill, seed: seed * 7 + 1, without }), input = { x: 0, y: 0 }, by = {}, acts = {}, plugs = { n: 0 }, marks = [0], pairs = {}, field = ANGLES.map(() => DISTANCES.map(() => 0)); let most = 0, height = 0;
   w.start();
   for (let i = 0; i < limit * 60 && w.state === 'play'; i++) {
-    pilot(w, input, camera, 1 / 60); w.step(1 / 60, input, camera); most = Math.max(most, w.foes.length); if (w.offer) w.pick(w.offer[0]);
-    for (const e of w.events.splice(0)) { if (e.type === 'ouch') { const k = e.by.kind ?? (e.by.bomb ? 'bomb' : '?'); by[k] = (by[k] ?? 0) + 1; acts[w.act + 1] = (acts[w.act + 1] ?? 0) + 1; } if (e.type === 'plug') plugs.n++; if (e.type === 'phase') marks.push(w.t); }
+    pilot(w, input, camera, 1 / 60); w.step(1 / 60, input, camera); most = Math.max(most, w.foes.length); height += w.chain.times;
+    if (i % 15 === 0) for (const e of w.foes) if (e.t >= 0 && !e.boss) { const a = ANGLES.findLastIndex((x) => e.a >= x), d = DISTANCES.findLastIndex((x) => e.d >= x); if (a >= 0 && d >= 0) field[a][d] += 0.25; }
+    if (w.offer) w.pick(w.offer[0]);
+    for (const e of w.events.splice(0)) { if (e.type === 'ouch') { const k = e.by.kind ?? (e.by.bomb ? 'bomb' : '?'); by[k] = (by[k] ?? 0) + 1; acts[w.act + 1] = (acts[w.act + 1] ?? 0) + 1; } if (e.type === 'plug') plugs.n++; if (e.type === 'mishap') { const k = `${e.a} > ${e.foe.kind} (${e.how})`; pairs[k] = (pairs[k] ?? 0) + 1; } if (e.type === 'phase') marks.push(w.t); }
   }
-  return { w, by, acts, plugs: plugs.n, marks, most, won: w.state === 'won', stuck: w.state === 'play' };
+  return { w, by, acts, pairs, field, times: height / (w.t * 60), plugs: plugs.n, marks, most, won: w.state === 'won', stuck: w.state === 'play' };
 }
 const sum = (list, f) => list.reduce((s, x) => s + f(x), 0), mean = (list, f) => sum(list, f) / list.length;
 const merge = (list) => { const o = {}; for (const x of list) for (const k in x) o[k] = (o[k] ?? 0) + x[k]; return o; };
 const show = (o) => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(' · ');
+
+/** The clearing from above, far at the top, left as you see it. Numbers are percent of everybody's time on stage. */
+function map(runs) {
+  const at = (a, d) => sum(runs, (r) => r.field[a][d]), all = sum(runs, (r) => sum(r.field, (row) => sum(row, Number)));
+  for (let d = DISTANCES.length - 1; d >= 0; d--) console.log(`          ${String(DISTANCES[d]).padStart(3)}+ ${ANGLES.map((_, a) => String(Math.round(100 * at(a, d) / all)).padStart(4)).join('')}`);
+  console.log(`          side ${ANGLES.map((_, a) => String(Math.round(100 * sum(DISTANCES, (_x) => at(a, DISTANCES.indexOf(_x))) / all)).padStart(4)).join('')}`);
+}
 
 // [least, most] share of wins by place
 export const TARGET = {
@@ -37,7 +49,7 @@ const aim = (l) => (TARGET[mode].any ?? (l.id === 'rim' ? TARGET[mode].rim : TAR
 const chosen = () => LEVELS.filter((l) => (which === 'all' ? true : which === 'normal' ? !l.boss : which === 'bosses' ? l.boss : which.split(',').includes(l.id)));
 /** One line of docs/balance.md: how Proper goes, the other two difficulties, and what an ace misses without each verb. */
 function row(l) {
-  const many = (skill, more = {}, n = seeds) => Array.from({ length: n }, (_, i) => play({ level: l.id, skill, seed: i + 1, ...more })), few = Math.ceil(seeds / 2);
+  const many = (skill, more = {}, n = seeds) => Array.from({ length: n }, (_, i) => play({ level: l.id, skill, seed: first + i, ...more })), few = Math.ceil(seeds / 2);
   const won = (runs) => `${Math.round(mean(runs, (r) => r.won) * 100)}`, hits = (runs) => mean(runs, (r) => r.w.stats.hits).toFixed(1), middle = (runs, f) => runs.map(f).sort((a, b) => a - b)[runs.length >> 1];
   const [ace, human, clumsy] = ['ace', 'human', 'clumsy'].map((s) => many(s)), done = human.filter((r) => r.won), by = Object.entries(merge(human.map((r) => r.by))).sort((a, b) => b[1] - a[1]), all = sum(by, (x) => x[1]);
   const leaf = l.goals.slice(1).map((x) => `${Math.round(100 * sum([...ace, ...done], (r) => r.w.goals.includes(x.id)) / (ace.length + done.length))}`).join(' / ');
@@ -51,11 +63,14 @@ else if (import.meta.url === `file://${process.argv[1]}`) {
   for (const l of chosen()) {
     console.log(`\n${l.n} ${l.id} · ${mode}${without ? ' · without ' + without : ''}${kit.length ? ' · ' + kit : ''}`);
     for (const skill of Object.keys(SKILL)) {
-      const runs = Array.from({ length: seeds }, (_, i) => play({ level: l.id, skill, seed: i + 1, mode, without, kit })), rate = mean(runs, (r) => r.won), goal = aim(l)[skill];
+      const runs = Array.from({ length: seeds }, (_, i) => play({ level: l.id, skill, seed: first + i, mode, without, kit })), rate = mean(runs, (r) => r.won), goal = aim(l)[skill];
       const off = goal && (rate < goal[0] - 1e-9 || rate > goal[1] + 1e-9); if (off) missed++;
       const verbs = merge(runs.map((r) => r.w.stats.verbs));
-      console.log(`  ${skill.padEnd(7)} ${String(Math.round(rate * 100)).padStart(3)} % ${off ? '✗' : goal ? '✓' : ' '} hits ${mean(runs, (r) => r.w.stats.hits).toFixed(1)}  ${Math.round(mean(runs, (r) => r.w.t))} s  chain ${Math.round(mean(runs, (r) => r.w.stats.bestChain))}  score ${Math.round(mean(runs, (r) => r.w.score))}  crumbs ${Math.round(mean(runs, (r) => r.w.crumbs))}  returned ${mean(runs, (r) => r.w.stats.returned).toFixed(1)}${l.boss ? `  phases ${[0, 1, 2].map((k) => Math.round(mean(runs.filter((r) => r.marks[k + 1] ?? (r.won && k === 2)), (r) => (r.marks[k + 1] ?? r.w.t) - r.marks[k]) || 0)).join(' / ')} s` : ''}  most ${Math.max(...runs.map((r) => r.most))}${runs.some((r) => r.stuck) ? '  STUCK' : ''}`);
+      console.log(`  ${skill.padEnd(7)} ${String(Math.round(rate * 100)).padStart(3)} % ${off ? '✗' : goal ? '✓' : ' '} hits ${mean(runs, (r) => r.w.stats.hits).toFixed(1)}  ${Math.round(mean(runs, (r) => r.w.t))} s  chain ${Math.round(mean(runs, (r) => r.w.stats.bestChain))} (x${mean(runs, (r) => r.times).toFixed(1)}, top ${mean(runs, (r) => r.w.stats.topTime).toFixed(0)} s)  score ${Math.round(mean(runs, (r) => r.w.score))}  crumbs ${Math.round(mean(runs, (r) => r.w.crumbs))}  returned ${mean(runs, (r) => r.w.stats.returned).toFixed(1)}${l.boss ? `  phases ${[0, 1, 2].map((k) => Math.round(mean(runs.filter((r) => r.marks[k + 1] ?? (r.won && k === 2)), (r) => (r.marks[k + 1] ?? r.w.t) - r.marks[k]) || 0)).join(' / ')} s` : ''}  most ${Math.max(...runs.map((r) => r.most))}${runs.some((r) => r.stuck) ? '  STUCK' : ''}`);
       console.log(`          by ${show(merge(runs.map((r) => r.by)))}${sum(runs, (r) => r.plugs) ? ` · nets ${sum(runs, (r) => r.plugs)}` : ''}\n          verbs ${show(verbs)}`);
+      console.log(`          bonus ${show(merge(runs.map((r) => r.w.stats.bonus)))} · mishaps ${Math.round(mean(runs, (r) => r.w.stats.mishaps))}`);
+      if (args.includes('--field')) map(runs);
+      if (args.includes('--pairs')) console.log(`          ${show(merge(runs.map((r) => r.pairs)))}`);
       if (args.includes('--acts')) console.log(`          hits in act ${show(merge(runs.map((r) => r.acts)))} · lost in act ${show(merge(runs.filter((r) => !r.won).map((r) => ({ [r.w.act + 1]: 1 }))))}\n          goals ${show(merge(runs.map((r) => Object.fromEntries(r.w.goals.map((x) => [x, 1])))))}`);
     }
   }

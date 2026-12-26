@@ -25,9 +25,9 @@ export const LEVELS = [
   { id: 'roofs', name: 'Please Take Our Leaf', place: 'lantern', pace: 1.7, line: 'It is raining, they have decided. It is raining acid.', idea: 'The vacuum rips leaf roofs away. The Return does the rest.',
     goals: [done('Get past the umbrellas'), goal('roofer', 'Rip off 11 leaves', (s) => s.stripped >= 11), goal('bowler', 'Knock over 150 with Returns', (s) => s.returned >= 150)] },
   { id: 'cellar', name: 'Something Under the Rug', place: 'lantern', pace: 2.1, line: 'The floor has started to have opinions.', idea: 'Watch the mounds and the sky at the same time.',
-    goals: [done('Calm the floor down'), goal('gardener', 'Flip 38 diggers out of the ground', (s) => s.flipped >= 38), goal('floorshow', 'Reach a chain of 120', (s) => s.bestChain >= 120)] },
+    goals: [done('Calm the floor down'), goal('gardener', 'Flip 38 diggers out of the ground', (s) => s.flipped >= 38), goal('floorshow', 'Let them fall over each other 40 times', (s) => s.mishaps >= 40)] },
   { id: 'tower', name: 'Everyone on Top', place: 'lantern', boss: 'tower', line: 'They have been stacking since breakfast.', idea: 'It lifts a foot before it steps. That is the moment.',
-    goals: [done('Unstack them'), goal('steady', 'Take no more than two hits', (s) => s.hits <= 2), goal('variety', 'Reach a chain of 190', (s) => s.bestChain >= 190)] },
+    goals: [done('Unstack them'), goal('steady', 'Take no more than two hits', (s) => s.hits <= 2), goal('variety', 'Hold the chain at five times for ten seconds', (s) => s.topTime >= 10)] },
   { id: 'music', name: 'Shut the Band Up', place: 'storm', pace: 1.76, wind: true, line: 'It is catchy. That is the problem.', idea: 'Stop the music far away, and lean into the wind.',
     goals: [done('Get some quiet'), goal('critic', 'Longshot 18 pipers', (s) => s.critic >= 18), goal('eared', 'Take no more than three hits while a piper is playing', (s) => s.hitsInTune <= 3)] },
   { id: 'loom', name: 'A Stitch in Time', place: 'storm', pace: 1.85, wind: true, line: 'They have knitted you something. It is not a present.', idea: 'Swat the net. If it gets you, a full goop blows it out.',
@@ -46,9 +46,9 @@ export const levelOf = (id) => LEVELS.find((l) => l.id === id) ?? LEVELS[0];
 /** The further in, the less patient they are. Multiplied with the difficulty. A level's own `pace` is how fast its clock runs. */
 export const HEAT = { glade: { warn: 1, speed: 1 }, lantern: { warn: 0.9, speed: 1.15 }, storm: { warn: 0.8, speed: 1.25 }, heart: { warn: 0.86, speed: 1.15 } };
 
-/** Difficulty changes time and number, never the rules. `heal`: one heart back between acts. `warn` stretches every warning, `crowd` every squad. */
+/** Difficulty changes time and character, never the rules. `sly`: they feint, shoot twice and mix their teams, see twist() in script.js. `heal`: one heart back between acts. `warn` stretches every warning, `crowd` every squad. */
 export const MODES = {
   gentle: { id: 'gentle', name: 'Gentle', health: 8, heal: true, warn: 1.35, speed: 0.86, crowd: 0.8 },
   proper: { id: 'proper', name: 'Proper', health: 6, heal: true, warn: 1, speed: 1, crowd: 1 },
-  ferocious: { id: 'ferocious', name: 'Ferocious', health: 4, heal: true, warn: 0.82, speed: 1.12, crowd: 1.2 },
+  ferocious: { id: 'ferocious', name: 'Ferocious', health: 4, heal: true, warn: 0.82, speed: 1.08, crowd: 1, sly: true },
 };

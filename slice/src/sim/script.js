@@ -2,10 +2,12 @@
 //
 // An act's list is [second, what, how many, options]. Next to foes it knows three stage directions:
 //   'clear'  the clock waits here until at most `how many` are left. Teaches without a stopwatch.
-//   'gust'   wind: options { dir: -1 left | 1 right, time }. Announced one second ahead.
+//   'gust'   wind: options { dir: -1 left | 1 right, time, leaves: true takes every leaf roof along }. Announced one second ahead.
+//   'gold'   the golden one crosses the clearing: options { side: -1 | 1 } where it comes in
+//   'cavein' the floor gives way under everybody big
 //   'hush'   the clock still runs, but nobody hurries the next entry along: a chosen silence.
 import { APPROACH, FAR, HALF, KIND } from '../core/config.js';
-import { clamp, floor, max, min, mix } from '../core/math.js';
+import { abs, clamp, floor, max, min, mix } from '../core/math.js';
 import { course, hurry, LATE } from './feast.js';
 import { SNACKS } from './kit.js';
 
@@ -15,23 +17,39 @@ export const crumbsOf = (score) => floor(score / 2700);
 const BREATH = 3.4; // quiet seconds between two acts
 export const ROOM = 36; // so many on stage are still readable. Everybody else waits behind the gallery
 const FLOCK = 1.7; // seconds between two gliders of one flock: long enough to turn from one to the next
-const EDGE = 0.85, BLOW = 9; // how far out an angle of 1 is · strength of a gust
+const WIDE = 0.95 * HALF, MIDDLE = 0.08, BEND = 0.85, BLOW = 9; // how far out an angle of 1 is · where 0 is · less than 1 spreads the middle · strength of a gust
+const MIXED = { brute: 'roof', roof: 'brute', packer: 'digger', dragon: 'glider', hauler: 'dragon', digger: 'piper' }; // who is swapped in for one of three
 export function makeScript(g) {
   const { w, rnd, seed } = g, { tell } = w, patience = { ...g.mode }; let gust = null, act = null;
-  const wide = HALF * EDGE, spot = (a) => clamp(a, -1.1, 1.1) * wide;
+  // The middle of the picture is a little right of straight ahead, and the edges are where nobody looks. So 0 is 0.08, and a half is well outside.
+  const turns = {};
+  const spot = (a) => { const u = min(1, abs(a)) ** BEND; return clamp(a < 0 ? MIDDLE - u * (WIDE + MIDDLE) : MIDDLE + u * (WIDE - MIDDLE), -WIDE, WIDE); };
+
+  /** On Ferocious the same people have a plan. Every second squad runs back laughing, every second glider pulls up, and no team is all of one kind. */
+  function twist(what, n, o) {
+    const turn = (turns[what] = (turns[what] ?? 0) + 1) % 2 === 0;
+    if (what === 'rush') return { ...o, feint: o.feint ?? (turn && !o.audience ? 1 : 0) };
+    if (what === 'netter') return turn && !o.grand ? { ...o, stop: 46 } : o;
+    return n > 2 && MIXED[what] && !o.band ? { ...o, guest: MIXED[what] } : o;
+  }
 
   function call(what, n = 1, o = {}) {
-    const { a, spread = 0.8, form, gap, ...more } = o, many = n > 1 || what === 'rush' || what === 'runner' ? max(1, Math.round(n * g.mode.crowd)) : n;
-    if (what === 'gust') { gust = { dir: o.dir ?? (rnd() < 0.5 ? -1 : 1), time: o.time ?? 4, t: -1 }; tell('gust', { dir: gust.dir, time: gust.time }); return; }
+    if (g.mode.sly) o = twist(what, n, o);
+    const { a, spread = 0.8, form, gap, to, guest, ...rest } = o, more = to === undefined ? rest : { ...rest, to: spot(to) }, many = n > 1 || what === 'rush' || what === 'runner' ? max(1, Math.round(n * g.mode.crowd)) : n;
+    if (what === 'gust') { gust = { dir: o.dir ?? (rnd() < 0.5 ? -1 : 1), time: o.time ?? 4, t: -1, leaves: !!o.leaves }; tell('gust', { dir: gust.dir, time: gust.time }); return; }
     if (what === 'hush' || what === 'clear') return;
-    if (what === 'rush') return g.rush(many, a === undefined ? rnd(-HALF, HALF) * 0.6 : spot(a), form);
+    if (what === 'gold') return g.gold(o.side ?? (rnd() < 0.5 ? -1 : 1));
+    if (what === 'cavein') return g.cavein();
+    if (what === 'rush') return g.rush(many, a === undefined ? rnd(-HALF, HALF) * 0.6 : spot(a), form, more);
+    if (more.band) more.band = {}; // one of these belongs together
     const kind = what === 'bomb' ? 'dragon' : what, flight = kind === 'dragon' || kind === 'hauler';
     for (let i = 0; i < many; i++) {
+      if (guest && i === many >> 1) { g.spawn(guest, { a: spot((a ?? 0) + rnd(-0.1, 0.1)), ...(KIND[guest].fly ? { d: APPROACH, s: 'approach' } : { d: FAR }) }); continue; }
       const u = many > 1 ? i / (many - 1) - 0.5 : 0;
       if (a !== undefined) { // a chosen place on the arc, the others fan out around it
         const at = { a: spot(a + u * spread), ...more };
         if (flight) g.spawn(kind, { d: APPROACH + (gap ?? 2) * i, s: 'approach', load: what === 'bomb' ? 'bomb' : null, ...at });
-        else if (kind === 'glider') g.spawn(kind, { t: -i * max(FLOCK, gap ?? 0), d: APPROACH, s: 'approach', ...at });
+        else if (kind === 'glider') g.spawn(kind, { feint: g.mode.sly && i % 2 === 1, t: -i * max(FLOCK, gap ?? 0), d: APPROACH, s: 'approach', ...at });
         else g.spawn(kind, { d: FAR + i * (gap ?? 2), ...at });
       } else if (flight) g.spawn(kind, { a: many > 1 ? mix(-.56, .62, i / (many - 1)) + rnd(-.04, .04) : rnd(-.51, .61), d: APPROACH + 2 * i, s: 'approach', load: what === 'bomb' ? 'bomb' : null });
       else {
@@ -43,6 +61,7 @@ export function makeScript(g) {
 
   function wind(dt) {
     if (!gust) { w.gust = max(0, w.gust - dt * 2); w.wind.z *= max(0, 1 - dt * 4); return; }
+    if (gust.t < 0 && gust.t + dt >= 0 && gust.leaves) g.leafstorm(gust.dir);
     gust.t += dt; w.gust = clamp(gust.t + 1);
     w.wind.z = gust.t > 0 ? gust.dir * BLOW * min(1, gust.t * 3) : 0;
     if (gust.t >= gust.time) gust = null;
@@ -60,7 +79,7 @@ export function makeScript(g) {
     w.act++; tell('act', { act: w.act, name: act.name }); save();
   }
   /** An act that has begun can be started again: score and numbers of that moment are kept. */
-  function save() { w.checkpoint = w.act; w.saved = { act: w.act, score: w.score, stats: structuredClone(w.stats) }; if (w.act) tell('checkpoint', { act: w.act }); }
+  function save() { w.checkpoint = w.act; w.saved = { act: w.act, score: w.score, loot: w.loot, stats: structuredClone(w.stats) }; if (w.act) tell('checkpoint', { act: w.act }); }
 
   function script(dt) {
     wind(dt);
@@ -79,7 +98,7 @@ export function makeScript(g) {
     if (due()) { if (!(w.next && list[w.next - 1][1] === 'hush')) w.actT = max(w.actT, due()[0] - 0.5); } // never an empty stage unless it is meant
     else if (w.throws.length === 0) finish();
   }
-  const others = () => w.foes.reduce((n, e) => n + (e.boss || e.dead ? 0 : 1), 0);
+  const others = () => w.foes.reduce((n, e) => n + (e.boss || e.dead || e.leaving ? 0 : 1), 0);
   /** While a boss is here the others come in small groups. True when nobody else may come now. */
   function company(dt) {
     if (g.watching(dt)) return true; if (!w.boss.foe.dead) return w.boss.foe.limp > 0 || others() >= (act.cap ?? 12);
@@ -95,7 +114,7 @@ export function makeScript(g) {
   function finish() {
     if (w.endless) w.boss = null;
     if (w.endless || (w.act + 1 < g.acts.length && !w.boss)) { w.rest = BREATH; gust = null; if (w.endless ? w.act < LATE * 1.5 && w.act % (w.act < LATE ? 2 : 4) === 1 : g.mode.heal) w.health = min(w.maxHealth, w.health + 1); tell('breath', { act: w.act }); if (w.endless && w.act % 2) w.offer = tray(); return; }
-    w.state = 'won'; w.stats.time = w.t; w.crumbs = crumbsOf(w.score);
+    w.state = 'won'; w.stats.time = w.t; w.crumbs = g.crumbs();
     w.goals = w.level.goals.filter((x) => x.test(w.stats, w)).map((x) => x.id);
     for (const id of w.goals) tell('goal', { id }); tell('won');
   }
