@@ -3,6 +3,7 @@
 // sun     [color, strength, from]: the light that throws shadows     fill, sky  the soft ones
 // fog     [color, near, far]       tint, gray  repaint the bark and leaves (white and 0: as built)
 // glow    color of the small lanterns that hang everywhere           floor  see floor.js, ink see canopy.js
+// beams   how strong the shafts of light are, beam their color
 // calm    the wind that always blows, swing how much bridges give    crowd  its coats and what it wears
 import { PI, cos, sin } from '../core/math.js';
 
@@ -32,7 +33,7 @@ function lights(c, rnd, height) {
 function clouds(c, rnd) {
   for (let i = 0; i < 90; i++) {
     const x = rnd(-160, 150), y = 22 + rnd(30), w = rnd(9, 34);
-    c.fillStyle = ['#5b52733a', '#e9e6f536', '#4a42623a'][i % 3];
+    c.fillStyle = y < 27 ? ['#a6ecf23a', '#e2b6f636', '#6fc4e238'][i % 3] : ['#3a236e58', '#a06ed63c', '#2b1a5a5c'][i % 3];
     oval(c, x, y, w, rnd(0.9, 3.4), -0.1 + rnd(0.08)); oval(c, x + w * 0.4, y + 1.6, w * 0.5, rnd(1, 3), -0.1);
   }
 }
@@ -100,13 +101,14 @@ export const MOODS = {
     calm: { x: 0, z: 0.5 }, swing: 0.1, bend: 0.7,
     crowd: { coats: ['#7a72c4', '#b08bcf', '#5c55a6', '#9a86d8', '#c49ac6', '#6f86c8'], wear: 'nightcap' },
   },
+  // Bruised violet overhead, and low behind the galleries one tear in the clouds that lets lagoon-colored light in.
   storm: {
-    sun: ['#e4ebff', 3.7, [62, 70, -44]], fill: ['#cfd6ee', 1.35, [-0.9, 0.7, 0.2]], sky: ['#dfe3f5', '#75698c', 0.95], shine: 0.42,
-    fog: ['#918ba8', 46, 122], tint: [0.82, 0.9, 1.12], gray: 0.72, glow: '#c9b4c4', beams: 0,
-    floor: { tones: ['#262133', '#5e5776', '#8b84a6'], relief: 1.25 },
-    ink: { haze: ['#696480', '#918ca8', '#a9a6bf'], trees: ['#3b364d50', '#6a617f4a', '#4a445e48'], bridge: '#4a4560', rim: '#d6d3e4', mist: ['#6f6a84ee', '#8f8aa690', '#7f7a9850'], sunAt: [-46, 42, 52], sun: ['#f6f6ffb0', '#e4e4f45a', '#c9c8dc00'], dust: ['#e8e8f52a', '#ffffff3a'], slant: 0.34, behind: clouds, more: curtains },
+    sun: ['#c6e2ff', 4.5, [66, 60, -46]], fill: ['#f0a6f0', 1.6, [-0.9, 0.5, 0.6]], sky: ['#b8b2ff', '#7a3a96', 0.86], shine: 0.42,
+    fog: ['#866bb8', 48, 126], tint: [0.78, 0.74, 1.42], gray: 0.24, glow: [1.25, 0.8, 1.15], beams: 0.8, beam: '#8fe0ff',
+    floor: { tones: ['#1f1038', '#604086', '#9a86d0'], relief: 1.25 },
+    ink: { haze: ['#5a3f9c', '#8f7fd6', '#6b4fae'], trees: ['#2c1a5e70', '#7a3f9a5c', '#43287a60'], bridge: '#38246e', rim: '#b9f0f4', mist: ['#5f479fee', '#7d63c07a', '#5b3c9c30'], sunAt: [18, 24, 62], sun: ['#dffcffd8', '#8fd8ee78', '#8f7fd600'], dust: ['#d9e6ff2a', '#ffd0f03a'], slant: 0.34, behind: clouds, more: curtains },
     calm: { x: -1.5, z: 5 }, swing: 0.42, bend: 0.75,
-    crowd: { coats: ['#7f7a9c', '#a498b4', '#645d80', '#948aa8', '#77809c', '#8d7590'], wear: 'umbrella' },
+    crowd: { coats: ['#8560b4', '#b47ab0', '#5f58a4', '#9c68bc', '#6786b0', '#a3628f'], wear: 'umbrella' },
   },
   heart: {
     sun: ['#ffd6ae', 4.7, [80, 60, -6]], fill: ['#ffc7d2', 1.3, [-0.9, 0.6, -0.8]], sky: ['#ffdcd6', '#8f3a5e', 0.72], shine: 0.4,

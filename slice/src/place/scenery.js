@@ -64,7 +64,7 @@ const cut = {
 };
 function storm(group, breeze) {
   const tools = workshop(group, breeze), { hang, finish } = loose(group, breeze, 'leather'), rnd = makeRandom(88);
-  const DYE = ['#a77fc0', '#6f6cae', '#d3c6e4', '#8a5a9c', '#c493b4', '#565392'];
+  const DYE = ['#a45fd6', '#4f56c0', '#e2c2f2', '#8a3fa4', '#e07fb8', '#3f86b8'];
   const wash = (at, what, s, dye) => {
     const phase = rnd(9), other = new T.Color(dye).multiplyScalar(0.68), base = new T.Color(dye), kind = Math.floor(rnd(3));
     const tint = (u, v) => (kind === 0 && Math.floor(v * 9) % 2 ? other : kind === 1 && v > 0.86 ? other : base);
@@ -81,7 +81,7 @@ function storm(group, breeze) {
     const top = p.clone().add(V(rnd(-1, 1), 9.5 * s, rnd(-1, 1)));
     tools.bough([p.clone().setY(-1), p.clone().lerp(top, 0.5).add(V(0.5, 0, -0.5)), top], 0.34 * s, 0.16 * s, '#40364c', 6, 8);
     const tube = lathe([[0.95, 0], [0.88, -1.4], [0.72, -2.8], [0.56, -4.2], [0.42, -5.4]].map(([x, y]) => [x * s, y * s]), 10);
-    hang(tube, { at: top, give: 1.9, flap: 0.5, tint: (u, v) => (Math.floor(v * 4.99) % 2 ? '#e2dcee' : '#8d6aa8') });
+    hang(tube, { at: top, give: 1.9, flap: 0.5, tint: (u, v) => (Math.floor(v * 4.99) % 2 ? '#f0dcf6' : '#a04fb4') });
   }
   // Ragged cloths tied to the high gallery stream to one side.
   for (let i = 0; i < 26; i++) { const a = -1.25 + i * 0.1; hang(strip((v) => -0.5 * (1 - v), (v) => 0.5 * (1 - v), rnd(2.4, 4.4), 2, 7), { at: polar(a, 76, 13 + 5 * sin(a * 3.1 + 1)), give: 2, flap: 1.4, tint: DYE[i % 6] }); }

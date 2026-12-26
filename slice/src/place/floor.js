@@ -52,7 +52,11 @@ const PATTERN = `
       float age = fract(uRain * .9 + hash(id)), ring = length(at + (hash(id + 3.) - .5) * .4);
       float ripple = line(ring - age * .42, .02) * (1. - age) * fade;
       float strewn = step(.86, hash(floor(p * 1.7))) * step(length(fract(p * 1.7) - .5), .36) * bank;
-      return mix(c * (1. - .34 * bank) * (1. + .5 * strewn), vec3(.062, .056, .1) * (.7 + .7 * cloud(p * vec2(.3, .07) + uRain * .1)) + .05 * ripple, wet * .9);
+      // The tear in the clouds lies across the water as a lagoon-colored path, the lamps at the sides as a rosy one.
+      float path = exp(-pow((p.y - 4. - p.x * .16) / (7. + p.x * .1), 2.)), shimmer = cloud(p * vec2(.3, 1.4) + uRain * .22);
+      vec3 mirror = mix(vec3(.062, .022, .13), vec3(.045, .17, .23), path * (.45 + .75 * shimmer));
+      mirror += vec3(.13, .02, .08) * smoothstep(16., 38., abs(p.y)) * shimmer * .8;
+      return mix(c * (1. - .34 * bank) * (1. + .5 * strewn), mirror * (.7 + .7 * cloud(p * vec2(.3, .07) + uRain * .1)) + vec3(.05, .08, .09) * ripple, wet * .92);
     }
     // The rings of the oldest tree, polished by eight hundred years of tiny feet.
     vec2 q = p - vec2(35., 6.);
@@ -71,7 +75,7 @@ export function carpet(scene, breeze) {
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vFloor;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFloor = position.xz;');
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>' + PATTERN)
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = pattern(diffuseColor.rgb);')
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = wet > 0. ? mix(roughnessFactor, .42, wet) : uFloor > 2.5 ? 1. : roughnessFactor;')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = wet > 0. ? mix(roughnessFactor, .58, wet) : uFloor > 2.5 ? 1. : roughnessFactor;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (wet > 0.) normal = normalize(mix(normal, nonPerturbedNormal, wet * .94));');
   };
   // Reserve the fine grid for the pools of light. Under the trees only

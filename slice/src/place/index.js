@@ -59,7 +59,7 @@ export function makePlace({ scene, renderer }) {
     light.set(m); far.paint(m.ink); floor.paint(id, m.floor);
     paint(breeze.u.uTint.value, m.tint); paint(breeze.u.uGlow.value, m.glow); breeze.u.uGray.value = m.gray;
     breeze.u.uSwing.value = m.swing; breeze.u.uBend.value = m.bend; breeze.rest();
-    veil.visible = m.beams > 0; veil.material.opacity = m.beams;
+    veil.visible = m.beams > 0; veil.material.opacity = m.beams; veil.material.color.set(m.beam ?? '#ffffff');
     build(id);
     for (const [name, group] of Object.entries(own)) group.visible = name === id;
     crowd.dress(m.crowd); air.enter(id, m); air.quality(level);

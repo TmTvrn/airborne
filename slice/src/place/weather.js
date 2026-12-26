@@ -102,17 +102,17 @@ export function weather(scene, breeze) {
   const AIRS = {
     glade: {},
     lantern: { sparks: [0.75, '#ffe1ee', '#d9d2ff'], mist: [0.26, '#8f8bd8'] },
-    storm: { leaves: 0.34, rain: 1, mist: [0.42, '#b9b6ca'], flash: true },
+    storm: { leaves: 0.34, rain: 1, mist: [0.4, '#9f8ee6'], flash: true },
     heart: { sparks: [1, '#ffd9b8', '#ffc9c4'], mist: [0.2, '#e0a9a4'] },
   };
-  const LEAF = { glade: ['#6d2f63', '#a55084'], lantern: ['#3d3a80', '#7a6fc0'], storm: ['#4b4060', '#8d7f9c'], heart: ['#8a3a52', '#d99a94'] };
+  const LEAF = { glade: ['#6d2f63', '#a55084'], lantern: ['#3d3a80', '#7a6fc0'], storm: ['#5a2f8a', '#c070b8'], heart: ['#8a3a52', '#d99a94'] };
   let air = AIRS.glade, share = 1, wait = 6, flash = 0, twice = false;
   return {
     enter(id) {
       air = AIRS[id];
       leaves.u.uAmount.value = air.leaves ?? 0;
       leaves.u.uColor.value.set(LEAF[id][0]); leaves.u.uOther.value.set(LEAF[id][1]);
-      strokes.u.uColor.value.set(id === 'heart' ? '#ffeade' : '#f1ecff'); rain.u.uColor.value.set('#e9ecff');
+      strokes.u.uColor.value.set(id === 'heart' ? '#ffeade' : '#f1ecff'); rain.u.uColor.value.set('#d5f0ff');
       if (air.sparks) { sparks.u.uAmount.value = air.sparks[0]; sparks.u.uColor.value.set(air.sparks[1]); sparks.u.uOther.value.set(air.sparks[2]); }
       if (air.mist) { mist.u.uOther.value.setRGB(air.mist[0], 0, 0); mist.u.uColor.value.set(air.mist[1]); }
       wait = 5; flash = 0;
