@@ -4,10 +4,10 @@ export function stage() {
   const { game } = window, STEP = 1 / 30, style = document.createElement('style'), card = document.createElement('div'), { camera } = game.view;
   style.textContent = `
     #ui.film .toast, #ui.film footer, #ui.film .actions, #ui.film .caption button { display:none!important }
-    #ui.film:not(.all) #hud > * { visibility:hidden!important } #ui.film.boss #hud .heading { visibility:visible!important }
+    #ui.film:not(.all) #hud > * { visibility:hidden!important } #ui.film:not(.all) #hud .chain * { visibility:hidden!important } #ui.film.boss #hud .heading { visibility:visible!important }
     #film { position:absolute; z-index:9; left:0; right:0; bottom:7%; text-align:center; pointer-events:none }
     #film b { display:inline-block; padding:.12em .7em .2em; font:900 4.1em/1.1 var(--head); letter-spacing:-.02em; color:#ffe9c0; text-shadow:0 .05em 0 #4a1c2c,0 0 .35em #1b0822,0 0 .7em #1b0822; background:radial-gradient(closest-side,#1b0822b8,#1b082266 60%,#1b082200); animation:filmcard .34s cubic-bezier(.3,1.5,.5,1) both }
-    #ui.film .title ~ #film.low { left:4%; right:auto; bottom:27% }
+    #ui.film .title ~ #film.low { left:4%; right:auto; bottom:28%; font-size:.72em }
     #ui.film .title .stage { animation:push 3.6s linear both; transform-origin:62% 55% } @keyframes push { to { transform:scale(1.06) } }
     @keyframes filmcard { from { opacity:0; transform:translateY(.5em) rotate(-2.5deg) scale(.9) } }`;
   const ui = document.querySelector('#ui'); ui.append(style); card.id = 'film'; ui.append(card); ui.classList.add('film');
@@ -21,13 +21,13 @@ export function stage() {
   /** The evening is aimed and played through the whole picture. Only the printed one is a cut-out of it: `close` [x, y of the middle, width], 0..1, with a slow push. */
   function draw() {
     if (!game.playing()) return;
-    const [x, y, wide] = shot.close ?? [0.5, 0.5, 1], part = wide * (1 - 0.05 * Math.min(1, t / 3)), low = (v) => Math.min(1 - part, Math.max(0, v - part / 2)) * 1000;
-    camera.setViewOffset(1000, 1000, low(x), low(y), part * 1000, part * 1000); game.view.draw(game.world, STEP); camera.clearViewOffset(); camera.updateProjectionMatrix();
+    const [x, y, wide] = shot.close ?? [0.5, 0.5, 1], part = wide * (1 - 0.05 * Math.min(1, t / 3)), low = (v) => Math.min(1 - part, Math.max(0, v - part / 2));
+    camera.setViewOffset(1600, 900, low(x) * 1600, low(y) * 900, part * 1600, part * 900); game.view.draw(game.world, STEP); camera.clearViewOffset(); camera.updateProjectionMatrix();
   }
   function run(n, see = true) {
     for (let i = 0; i < n; i++) {
       steady(); game.frame(STEP, false); if (see) { draw(); animate(); } t += STEP;
-      if (shot.say && t >= (shot.at ?? 0.15) && !card.textContent) card.innerHTML = `<b>${shot.say}</b>`;
+      if (t > (shot.until ?? 99)) card.textContent = ''; else if (shot.say && t >= (shot.at ?? 0.15) && !card.textContent) card.innerHTML = `<b>${shot.say}</b>`;
     }
   }
   window.film = {
