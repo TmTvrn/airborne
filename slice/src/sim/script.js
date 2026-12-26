@@ -91,7 +91,7 @@ export function makeScript(g) {
   w.pick = (id) => { if (w.offer?.includes(id)) { w.kit.push(id); w.offer = null; } };
   function finish() {
     if (w.endless) w.boss = null;
-    if (w.endless || (w.act + 1 < g.acts.length && !w.boss)) { w.rest = BREATH; gust = null; if (g.mode.heal || (w.endless && w.act % 2)) w.health = min(w.maxHealth, w.health + 1); tell('breath', { act: w.act }); if (w.endless && w.act % 2) w.offer = tray(); return; }
+    if (w.endless || (w.act + 1 < g.acts.length && !w.boss)) { w.rest = BREATH; gust = null; if (w.endless ? w.act % 2 : g.mode.heal) w.health = min(w.maxHealth, w.health + 1); tell('breath', { act: w.act }); if (w.endless && w.act % 2) w.offer = tray(); return; }
     w.state = 'won'; w.stats.time = w.t; w.crumbs = crumbsOf(w.score);
     w.goals = w.level.goals.filter((x) => x.test(w.stats, w)).map((x) => x.id);
     for (const id of w.goals) tell('goal', { id }); tell('won');

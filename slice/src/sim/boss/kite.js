@@ -55,7 +55,7 @@ export function make(g, { part, spill, stop }) {
     if (e.mode === 'argue') { if ((e.rest -= dt) <= 0) { e.mode = 'aim'; e.timer = 0; tell('voted', { foe: e, part: e.parts[e.want] }); } return; }
     if (e.parts[e.want]?.dead) { e.mode = 'roam'; e.rest = 0.8; e.wind = 0; e.s = 'in'; return; }
     if (!g.windUp(e, dt, 0.1, 1.5, 1.6)) return;
-    strike(e, e.want); if (e.both) strike(e, e.rival); e.timer = -0.6; e.mode = 'roam'; e.want = null; e.rest = [2.1, 1.3, 1][e.phase - 1] / angry;
+    strike(e, e.want); if (e.both) strike(e, e.rival); e.timer = -0.6; e.mode = 'roam'; e.want = null; e.rest = [2.1, 1.3, 0.9][e.phase - 1] / angry;
   }
   function vote(e) {
     const list = knots(e).map((x, i) => i).filter((i) => !e.parts[i].dead); if (!list.length) return;

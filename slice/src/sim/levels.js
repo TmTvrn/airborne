@@ -21,13 +21,13 @@ export const LEVELS = [
   { id: 'parcel', name: 'Special Delivery', place: 'glade', pace: 1.45, line: 'They are sending for something heavy. Express.', idea: 'A longshot stops the delivery before it lands.',
     goals: [done('Survive the post'), goal('postman', 'Shoot down 15 Haulers before they drop anything', (s) => s.intercepts >= 15), goal('sender', 'Knock over 28 with a single Return. Wrong address', (s) => s.bestReturn >= 28)] },
   { id: 'airship', name: 'The Good Ship Enough', place: 'glade', boss: 'airship', line: 'Seven balloons, one village, no patience left.', idea: 'Pop what carries them, then hit what opens.',
-    goals: [done('Sink the ship'), goal('pilot', 'Take no more than two hits', (s) => s.hits <= 2), goal('crew', 'Eat 12 of the crew', (s) => s.eaten >= 12)] },
+    goals: [done('Sink the ship'), goal('pilot', 'Take no more than two hits', (s) => s.hits <= 2), goal('crew', 'Eat 30 of the crew', (s) => s.eaten >= 30)] },
   { id: 'roofs', name: 'Please Take Our Leaf', place: 'lantern', pace: 1.7, line: 'It is raining, they have decided. It is raining acid.', idea: 'The vacuum rips leaf roofs away. The Return does the rest.',
     goals: [done('Get past the umbrellas'), goal('roofer', 'Rip off 11 leaves', (s) => s.stripped >= 11), goal('bowler', 'Knock over 150 with Returns', (s) => s.returned >= 150)] },
   { id: 'cellar', name: 'Something Under the Rug', place: 'lantern', pace: 2.1, line: 'The floor has started to have opinions.', idea: 'Watch the mounds and the sky at the same time.',
     goals: [done('Calm the floor down'), goal('gardener', 'Flip 33 diggers out of the ground', (s) => s.flipped >= 33), goal('floorshow', 'Reach a chain of 110', (s) => s.bestChain >= 110)] },
   { id: 'tower', name: 'Everyone on Top', place: 'lantern', boss: 'tower', line: 'They have been stacking since breakfast.', idea: 'It lifts a foot before it steps. That is the moment.',
-    goals: [done('Unstack them'), goal('steady', 'Take no more than two hits', (s) => s.hits <= 2), goal('variety', 'Reach a chain of 20', (s) => s.bestChain >= 20)] },
+    goals: [done('Unstack them'), goal('steady', 'Take no more than two hits', (s) => s.hits <= 2), goal('variety', 'Reach a chain of 150', (s) => s.bestChain >= 150)] },
   { id: 'music', name: 'Shut the Band Up', place: 'storm', pace: 1.8, wind: true, line: 'It is catchy. That is the problem.', idea: 'Stop the music far away, and lean into the wind.',
     goals: [done('Get some quiet'), goal('critic', 'Longshot 13 pipers', (s) => s.critic >= 13), goal('eared', 'Take no more than two hits while a piper is playing', (s) => s.hitsInTune <= 2)] },
   { id: 'loom', name: 'A Stitch in Time', place: 'storm', pace: 1.6, wind: true, line: 'They have knitted you something. It is not a present.', idea: 'Swat the net. If it gets you, a full goop blows it out.',
@@ -39,7 +39,7 @@ export const LEVELS = [
   { id: 'kitchen', name: 'The Last Clean Plate', place: 'heart', pace: 1.65, line: 'Seven courses. You are not on the guest list. You are on the menu.', idea: 'Read the menu card, then use everything.',
     goals: [done('Finish everything'), goal('manners', 'Take no more than three hits', (s) => s.hits <= 3), goal('full', 'Fill the belly to the top 6 times', (s) => s.filled >= 6)] },
   { id: 'double', name: 'You, But Better', place: 'heart', boss: 'double', line: 'They have built a you that knocks first.', idea: 'Swallow its goop and send it back.',
-    goals: [done('Meet yourself'), goal('mirror', 'Take no more than three hits', (s) => s.hits <= 3), goal('polite', 'Eat 14 of the crew', (s) => s.eaten >= 14)] },
+    goals: [done('Meet yourself'), goal('mirror', 'Take no more than three hits', (s) => s.hits <= 3), goal('polite', 'Eat 20 of the crew', (s) => s.eaten >= 20)] },
 ].map((l, i) => ({ boss: null, wind: false, pace: 1, acts: PROGRAM[l.id] ?? actsOf(l.boss), ...l, n: i + 1 }));
 export const levelOf = (id) => LEVELS.find((l) => l.id === id) ?? LEVELS[0];
 

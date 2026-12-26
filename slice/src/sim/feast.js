@@ -31,7 +31,7 @@ export function course(n, seed = 1) {
   if (n % BY === BY - 1) { const i = floor(n / BY); return { name: 'A guest of honor', boss: GUESTS[i % GUESTS.length], hp: min(1.6, 0.55 + i * 0.12), menu: { course: `Course ${n + 1}`, dish: 'A guest of honor', hint: 'It has not been invited either.' }, list: [] }; }
   const rnd = makeRandom(seed * 131 + n * 7919), open = Object.keys(PANTRY).filter((k) => PANTRY[k].from <= n), pick = (list) => list[floor(rnd(list.length * 0.9999))];
   const [name, leads] = pick(DISHES.filter(([, need]) => need.every((k) => open.includes(k)))), list = [];
-  const budget = 9 + n * 2.8 + 0.3 * max(0, n - 12) ** 2; // from course 13 on nobody is meant to get away
+  const budget = 9 + n * 2.8 + 0.42 * max(0, n - 12) ** 2; // from course 13 on nobody is meant to get away
   let side = rnd() < 0.5 ? -1 : 1, at = 0.6;
   for (let h = 0; h < HELPINGS; h++) {
     let left = (budget * (0.7 + h * 0.3)) / HELPINGS;
