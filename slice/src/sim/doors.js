@@ -46,4 +46,4 @@ export const DOORS = [
     goals: [done('Clear the kitchen, and the nose'), goal('ripe', 'Sneeze 24 times in the very last moment', (s) => s.feat >= 24), goal('gesundheit', 'Blow away 32 at once', (s) => s.peak >= 32)] },
   { id: 'cake', twist: 'cake', after: 'kitchen', n: 11, name: 'Mind the Smallest One', place: 'heart', acts: CAKE, line: 'It is his birthday. Nobody has told him about the war.', rule: 'All four verbs work. None of them may touch the one with the cake.', idea: 'Next to him nobody fights. That goes for you too.',
     goals: [done('Let him pass'), goal('spotless', 'Never touch him', (s) => s.slips === 0), goal('hello', 'Let 60 of them say hello', (s) => s.hellos >= 60)] },
-].map((l) => ({ boss: null, wind: false, pace: 1, door: true, ...l }));
+].map((l) => ({ boss: null, wind: false, pace: 1, bite: 1, door: true, ...l }));

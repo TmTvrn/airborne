@@ -11,7 +11,7 @@ import { TWISTS } from './house.js';
 
 export const LATE = 20, CLOSING = 30; // from here on hearts come back only after every fourth course, and everybody hurries · not at all, and there is one less of them after every second course
 const BY = 10, SURPRISES = [2, 6], TROLLEY = 8; // of every ten
-const FIRST = 1.15, GROW = 0.15, STEEP = 0.03; // how much is on the first plate · more on every course · and that again, squared, once the first guest of honor has left
+const FIRST = 1.15, GROW = 0.13, STEEP = 0.03; // how much is on the first plate · more on every course · and that again, squared, once the first guest of honor has left
 
 /** Every dish: from which course on it is served, what it is called, and the scene. s is the side it comes from, -1 or 1. */
 const DISHES = [
@@ -59,8 +59,8 @@ export function course(n, seed = 1) {
   // Everything on the card once before anything comes twice in a round.
   const open = DISHES.filter((x) => x.from <= n), light = open.filter((x) => x.from < 3), early = place < SURPRISES[0], card = shuffled(early ? light : open.filter((x) => n < 5 || x.from >= 3), table);
   const at = early ? place : place - SURPRISES[0] - 1 - (place > SURPRISES[1] ? 1 : 0), dish = card[at % card.length];
-  if (n < BY) return { name: dish.name, menu: plate(n, dish.name, dish.hint), list: dish.make(m, s) };
-  // From the second round on there are two on one plate.
+  if (n < BY + SURPRISES[0] + 1) return { name: dish.name, menu: plate(n, dish.name, dish.hint), list: dish.make(m, s) };
+  // Once the second round means it there are two on one plate.
   const other = card[(at + 4) % card.length], first = dish.make(m, s), gap = first.at(-1)[0] + 3, both = `${dish.name} with ${other.name}`;
   return { name: both, menu: plate(n, both, n % 5 === 4 ? 'The kitchen is getting impatient.' : other.hint), list: [...first, [gap, 'clear', 6 + round * 2], ...(other === dish ? [] : other.make(m, -s).map(([t, ...rest]) => [t + gap, ...rest]))] };
 }

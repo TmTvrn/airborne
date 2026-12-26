@@ -17,7 +17,7 @@ const done = (text) => ({ id: 'done', text, test: (s, w) => w.state === 'won' })
 const goal = (id, text, test) => ({ id, text, test });
 
 export const LEVELS = [
-  { id: 'rim', name: 'Wipe Your Feet', place: 'glade', pace: 1.3, line: 'Something smells wonderful in there. Nobody has invited you.', idea: 'Acid for the air, goop for the ground, vacuum for the snacks.',
+  { id: 'rim', name: 'Wipe Your Feet', place: 'glade', pace: 1.3, bite: 1.4, line: 'Something smells wonderful in there. Nobody has invited you.', idea: 'Acid for the air, goop for the ground, vacuum for the snacks.',
     goals: [done('Get in'), goal('clean', 'Take no more than one hit', (s) => s.hits <= 1), goal('greedy', 'Eat 23 of them. They were being polite', (s) => s.eaten >= 23)] },
   { id: 'parcel', name: 'Special Delivery', place: 'glade', pace: 1.45, line: 'They are sending for something heavy. Express.', idea: 'A longshot stops the delivery before it lands.',
     goals: [done('Survive the post'), goal('postman', 'Shoot down 16 Haulers before they drop anything', (s) => s.intercepts >= 16), goal('sender', 'Knock over 32 with a single Return. Wrong address', (s) => s.bestReturn >= 32)] },
@@ -27,7 +27,7 @@ export const LEVELS = [
     goals: [done('Get past the umbrellas'), goal('roofer', 'Rip off 11 leaves', (s) => s.stripped >= 11), goal('bowler', 'Knock over 150 with Returns', (s) => s.returned >= 150)] },
   { id: 'cellar', name: 'Something Under the Rug', place: 'lantern', pace: 2.1, line: 'The floor has started to have opinions.', idea: 'Watch the mounds and the sky at the same time.',
     goals: [done('Calm the floor down'), goal('gardener', 'Flip 31 diggers out of the ground', (s) => s.flipped >= 31), goal('floorshow', 'Let them fall over each other 40 times', (s) => s.mishaps >= 40)] },
-  { id: 'tower', name: 'Everyone on Top', place: 'lantern', boss: 'tower', line: 'They have been stacking since breakfast.', idea: 'It lifts a foot before it steps. That is the moment.',
+  { id: 'tower', name: 'Everyone on Top', place: 'lantern', boss: 'tower', bite: 0.88, line: 'They have been stacking since breakfast.', idea: 'It lifts a foot before it steps. That is the moment.',
     goals: [done('Unstack them'), goal('steady', 'Take no more than two hits', (s) => s.hits <= 2), goal('variety', 'Hold the chain at five times for ten seconds', (s) => s.topTime >= 10)] },
   { id: 'music', name: 'Shut the Band Up', place: 'storm', pace: 1.76, wind: true, line: 'It is catchy. That is the problem.', idea: 'Stop the music far away, and lean into the wind.',
     goals: [done('Get some quiet'), goal('critic', 'Longshot 18 pipers', (s) => s.critic >= 18), goal('eared', 'Take no more than three hits while a piper is playing', (s) => s.hitsInTune <= 3)] },
@@ -41,11 +41,11 @@ export const LEVELS = [
     goals: [done('Finish everything'), goal('manners', 'Take no more than five hits', (s) => s.hits <= 5), goal('full', 'Fill the belly to the top 6 times', (s) => s.filled >= 6)] },
   { id: 'double', name: 'You, But Better', place: 'heart', boss: 'double', line: 'They have built a you that knocks first.', idea: 'Swallow its goop and send it back.',
     goals: [done('Meet yourself'), goal('mirror', 'Take no more than three hits', (s) => s.hits <= 3), goal('polite', 'Eat 30 of the crew', (s) => s.eaten >= 30)] },
-].map((l, i) => ({ boss: null, wind: false, pace: 1, acts: PROGRAM[l.id] ?? actsOf(l.boss), ...l, n: i + 1 }));
+].map((l, i) => ({ boss: null, wind: false, pace: 1, bite: 1, acts: PROGRAM[l.id] ?? actsOf(l.boss), ...l, n: i + 1 }));
 /** A level or a side door. */
 export const levelOf = (id) => LEVELS.find((l) => l.id === id) ?? DOORS.find((l) => l.id === id) ?? LEVELS[0];
 
-/** The further in, the less patient they are. Multiplied with the difficulty. A level's own `pace` is how fast its clock runs. */
+/** The further in, the less patient they are. Multiplied with the difficulty. A level's own `pace` is how fast its clock runs, its `bite` how much harder than the others it has to try on Ferocious: warnings that much shorter, feet that much faster. */
 export const HEAT = { glade: { warn: 1, speed: 1 }, lantern: { warn: 0.9, speed: 1.15 }, storm: { warn: 0.8, speed: 1.25 }, heart: { warn: 0.86, speed: 1.15 } };
 
 /** Difficulty changes time and character, never the rules. `sly`: they feint, shoot twice and mix their teams, see twist() in script.js. `haste` is the clock of the acts, `rest` the pause between two blows of one of them. `heal`: one heart back between acts. `warn` stretches every warning, `crowd` every squad. */

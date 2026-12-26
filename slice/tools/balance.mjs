@@ -55,7 +55,7 @@ function row(l) {
   const won = (runs) => `${Math.round(mean(runs, (r) => r.won) * 100)}`, hits = (runs) => mean(runs, (r) => r.w.stats.hits).toFixed(1), middle = (runs, f) => runs.map(f).sort((a, b) => a - b)[runs.length >> 1];
   const [ace, human, clumsy] = ['ace', 'human', 'clumsy'].map((s) => many(s)), done = human.filter((r) => r.won), by = Object.entries(merge(human.map((r) => r.by))).sort((a, b) => b[1] - a[1]), all = sum(by, (x) => x[1]);
   const leaf = l.goals.slice(1).map((x) => `${Math.round(100 * sum([...ace, ...done], (r) => r.w.goals.includes(x.id)) / (ace.length + done.length))}`).join(' / ');
-  const lacking = ['acid', 'goop', 'vacuum', 'longshot'].map((v) => { const runs = many('ace', { without: v }, few); return `${won(runs)} (${hits(runs)})`; }).join(' | ');
+  const lacking = ['acid', 'goop', 'vacuum', 'longshot'].map((v) => { if (l.door) return '·'; const runs = many('ace', { without: v }, few); return `${won(runs)} (${hits(runs)})`; }).join(' | ');
   return `| ${l.n} ${l.id} | ${won(ace)} / ${won(human)} / ${won(clumsy)} | ${hits(ace)} / ${hits(human)} / ${hits(clumsy)} | ${Math.round(mean(done.length ? done : human, (r) => r.w.t))} s | ${middle(human, (r) => r.w.stats.bestChain)} | ${all ? by.slice(0, 2).map(([k, n]) => `${k} ${Math.round(100 * n / all)}`).join(', ') : ''} | ${leaf} | ${Math.round(mean(done.length ? done : human, (r) => r.w.crumbs))} | ${won(many('human', { mode: 'gentle' }, few))} | ${won(many('ace', { mode: 'ferocious' }, few))} / ${won(many('human', { mode: 'ferocious' }, few))} | ${lacking} |`;
 }
 
