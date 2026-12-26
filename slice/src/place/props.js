@@ -3,7 +3,7 @@ import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PI, V } from '../core/math.js';
 
-const WOOD = '#7a5063', STRAW = '#b08a84', PAPER = '#c3aebf', CLOTH = '#8f78b4', DARK = '#3a2040', ROSE = '#b5738c', TIN = '#9a8ba6', SOIL = '#2b0d3a', FLAME = new T.Color('#ffd0a0').multiplyScalar(5); // brighter than any cloth: it burns
+const WOOD = '#7a5063', STRAW = '#b08a84', PAPER = '#c3aebf', CLOTH = '#8f78b4', DARK = '#3a2040', ROSE = '#b5738c', TIN = '#9a8ba6', FLAME = new T.Color('#ffd0a0').multiplyScalar(5); // brighter than any cloth: it burns
 const dyed = (g, tint) => {
   const c = new T.Color(tint), n = g.attributes.position.count, colors = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) c.toArray(colors, i * 3);
@@ -35,9 +35,6 @@ const SHAPES = {
   plates: () => Array.from({ length: 9 }, (_, i) => tube(0.55, 0.34, 0.1, i * 0.17, i % 3 ? PAPER : ROSE, 10)),
   present: () => [box(0, 0.75, 0, 1.5, 1.5, 1.5, CLOTH), box(0, 0.75, 0, 1.54, 1.52, 0.26, PAPER), box(0, 0.75, 0, 0.26, 1.52, 1.54, PAPER), orb(0.26, -0.24, 1.62, 0, PAPER), orb(0.26, 0.24, 1.62, 0, PAPER)],
   garland: () => [0, 1, 2, 3, 4].map((i) => flat([[-0.2, 0], [0.2, 0], [0, -0.5]], [ROSE, PAPER, CLOTH][i % 3]).rotateY(PI / 2).translate(0, -0.5 * (1 - (i / 2 - 1) ** 2) * 0.6, 0.1 + i * 0.2)),
-  // Both of these lie on the ground: what your foot left behind, and what your goop did.
-  print: () => [dyed(new T.CircleGeometry(1, 18).scale(0.95, 0.8, 1), SOIL), ...[-0.85, 0, 0.85].map((x) => dyed(new T.CircleGeometry(0.42, 12).scale(0.8, 1.15, 1).translate(x, 1.35 - Math.abs(x) * 0.32, 0), SOIL))].map((g) => g.rotateX(-PI / 2)),
-  stain: () => [dyed(new T.CircleGeometry(1, 16).rotateX(-PI / 2), '#59693a'), ...[0, 1, 2, 3].map((i) => dyed(new T.CircleGeometry(0.3, 8).rotateX(-PI / 2).translate(1.1 * Math.cos(i * 1.7), 0, 1.1 * Math.sin(i * 1.7)), '#59693a'))],
 };
 export const PROPS = Object.keys(SHAPES);
 

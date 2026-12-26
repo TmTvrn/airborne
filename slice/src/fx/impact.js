@@ -81,15 +81,15 @@ export function impacts(scene) {
     rgba.setXYZW(count++,color.r,color.g,color.b,a);
   }
   function wave(b,r,width,alpha) {
-    let x = 1, y = 0;
-    for (let i = 1; i <= 48; i++) {
-      const a = PI*i/24, nx = cos(a), ny = sin(a);
-      const inner = r-width;
-      point(b,x*inner,y*inner,b.tint,0);
-      point(b,x*r,y*r,hot,alpha);
-      point(b,nx*r,ny*r,hot,alpha);
-      point(b,nx*inner,ny*inner,b.tint,0);
-      x = nx; y = ny;
+    // Torn by hand, and a new one for every picture of the puppets: a perfect circle belongs to a machine.
+    const cut = Math.floor(b.age*12)*5+b.phase, turn = PI/24;
+    const edge = (i) => r*(1+.022*sin(i*turn*7+cut)+.012*sin(i*turn*17+cut*2)), thick = (i) => width*Math.max(.03,.34+.3*sin(i*turn*5+cut*3)+.12*sin(i*turn*13+cut));
+    for (let i = 0; i < 48; i++) {
+      const j = (i+1)%48, a = PI*i/24, c = PI*j/24, out = edge(i), next = edge(j), inner = out-thick(i), after = next-thick(j);
+      point(b,cos(a)*inner,sin(a)*inner,b.tint,alpha*.12);
+      point(b,cos(a)*out,sin(a)*out,hot,alpha);
+      point(b,cos(c)*next,sin(c)*next,hot,alpha);
+      point(b,cos(c)*after,sin(c)*after,b.tint,alpha*.12);
     }
   }
   function shard(b,x,y,r,len,w,c,a) {

@@ -29,8 +29,9 @@ const step = () => {
       for (let i = 0; i < 16*m.count; i++) assert.ok(Number.isFinite(data[i]),m.name);
       triangles += (g.index?.count ?? g.attributes.position.count)*m.count/3;
     } else {
-      assert.ok(g.drawRange.count <= g.index.count);
-      triangles += g.drawRange.count/3;
+      const whole = (g.index ?? g.attributes.position).count, { count } = g.drawRange;
+      assert.ok(count === Infinity || count <= whole,m.name);
+      triangles += Math.min(count,whole)/3;
     }
   }
   peak.triangles = Math.max(peak.triangles, triangles);
@@ -75,7 +76,7 @@ assert.ok(!wind.visible);
 fx.on({ type:'land', foe:{kind:'ram'}, p:new T.Vector3(34,0,0) });
 fx.on(shot);
 step();
-assert.equal(scene.getObjectByName('FX chaff').count,32);
+assert.equal(scene.getObjectByName('FX wool').count,32);
 assert.ok(wind.visible);
 w.start();
 step();

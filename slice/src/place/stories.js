@@ -122,7 +122,7 @@ export const STORIES = {
 /** What is already there when an evening begins, and what a restart from act `act` has to put back. */
 export function scenery(id, act, s) {
   if (id !== 'glade') return;
-  s.keep('print', () => s.folk.lay('print', s.at(...PRINT, 0.09), -PI / 2 - PRINT[0], 2.6));
+  s.print(s.at(...PRINT), PRINT[0], 2.6);
   if (act > 1) s.keep('fence', () => fence(s, 4)); if (act > 2) s.keep('plaque', () => plaque(s));
 }
 

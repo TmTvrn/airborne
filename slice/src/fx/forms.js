@@ -1,6 +1,6 @@
 // Shapes shared by all instances of a kind. All highlights respond to the camera or lights.
 import * as T from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RED, YOU } from '../core/config.js';
 import { PI, UP, V, cos, sin, sqrt } from '../core/math.js';
 
@@ -68,6 +68,24 @@ export function jelly(dyed = false) {
   return mat;
 }
 
+/** Puddles that touch run together: where one lies inside another its lip is gone, and the floor is covered only once. */
+export function pooled(most) {
+  const mat = jelly(), base = mat.onBeforeCompile, uPools = { value: Array.from({ length: most }, () => new T.Vector3()) }, uCount = { value: 0 };
+  Object.assign(mat,{ vertexColors: true, transparent: true, depthWrite: false });
+  mat.onBeforeCompile = shader => {
+    base(shader); Object.assign(shader.uniforms,{ uPools, uCount });
+    shader.vertexShader = shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vSpot; flat varying int vMine;')
+      .replace('#include <begin_vertex>','#include <begin_vertex>\nvSpot = (modelMatrix * instanceMatrix * vec4(position, 1.)).xz; vMine = gl_InstanceID;');
+    shader.fragmentShader = `uniform vec3 uPools[${most}]; uniform int uCount; varying vec2 vSpot; flat varying int vMine;\n` + shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      for (int i = 0; i < uCount; i++) if (i != vMine) {
+        float q = distance(vSpot, uPools[i].xy) / uPools[i].z;
+        if (q < .84 && i < vMine || q < .9 && vColor.a > .7) discard;
+      }`);
+  };
+  mat.customProgramCacheKey = () => 'pooled'+most;
+  return { mat, tell(splats) { uCount.value = Math.min(most,splats.length); for (let i = 0; i < uCount.value; i++) uPools.value[i].set(splats[i].p.x,splats[i].p.z,splats[i].r); } };
+}
+
 // A skin of goop, not a cushion: thin and dark in the middle where feet and warnings have to read, with one thick bright lip.
 export function puddle() {
   // One center vertex prevents a ring of coincident, differently lit points.
@@ -96,6 +114,44 @@ export function puddle() {
   geo.setIndex(index);
   geo.computeVertexNormals();
   return geo;
+}
+
+// What a lump of goop becomes when it hits the floor: a thick ragged blot with fingers and three drops that got further. Radius about 1.
+export function blot() {
+  const p = [], index = [];
+  function dome(x, z, size, high, n, fringe) {
+    const rings = [[.45,.72],[.8,1],[.97,.62],[1.04,-.15]], start = p.length/3; p.push(x,.62*high,z);
+    rings.forEach(([r,y],k) => { for (let i = 0; i < n; i++) {
+      const a = i*2*PI/n, far = size*r*(1+fringe*r*r*(.5*sin(3*a+1)+.34*sin(5*a)+.4*max0(sin(7*a+2))**3));
+      p.push(x+cos(a)*far,y*high*(1+.12*sin(4*a+k)),z+sin(a)*far);
+      const j = start+1+k*n+i, m = start+1+k*n+(i+1)%n;
+      if (!k) index.push(start,m,j); else index.push(j-n,m,j,j-n,m-n,m);
+    } });
+  }
+  dome(0,0,1,1,22,.36);
+  for (const [a,d,s] of [[.4,1.5,.24],[2.3,1.42,.17],[4.1,1.62,.2]]) dome(cos(a)*d,sin(a)*d,s,.7,7,0);
+  const geo = new T.BufferGeometry(); geo.setAttribute('position',new T.Float32BufferAttribute(p,3)); geo.setIndex(index); geo.computeVertexNormals(); return geo;
+}
+const max0 = (x) => Math.max(0,x);
+
+// Goop in the air: a head at the front and a thread that thins out behind it, bent a little so that no two look turned on a lathe. Moves along +y.
+export function tear() {
+  const line = [[0,1],[.5,.88],[.86,.56],[1,.12],[.86,-.4],[.5,-.95],[.25,-1.5],[.15,-2],[.2,-2.35],[.12,-2.62],[0,-2.75]].map(([x,y]) => new T.Vector2(x,y));
+  const geo = new T.LatheGeometry(line,9), p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) { const y = p.getY(i), back = Math.min(0,y+.3); p.setX(i,p.getX(i)*(1+.1*sin(4*y))+.09*back*back); p.setZ(i,p.getZ(i)+.12*sin(2*back)); }
+  geo.computeVertexNormals(); return geo;
+}
+
+// Whatever flies about dry is one of two things: a scrap of leaf, curled, or a tuft of cotton wool, which is what dust and smoke are made of here.
+export function scrap() {
+  const geo = new T.PlaneGeometry(2,2,2,4), p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), wide = sqrt(Math.max(0,1-y*y))*(.92-.3*y); p.setXYZ(i,x*wide,y,.75*(x*wide)**2+.6*y*y-.4); }
+  geo.computeVertexNormals(); return geo;
+}
+export function tuft() {
+  const geo = mergeVertices(new T.IcosahedronGeometry(1,2).deleteAttribute('uv').deleteAttribute('normal')), p = geo.attributes.position, v = V();
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p,i); v.multiplyScalar(.82+.16*sin(v.x*5+1)*cos(v.y*4)+.13*sin(v.z*6+v.y*3)+.05*sin(i*7)); p.setXYZ(i,v.x,v.y,v.z); }
+  geo.computeVertexNormals(); return geo;
 }
 
 // Small things made of several dyed pieces, merged into one shape.

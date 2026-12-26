@@ -17,6 +17,7 @@ import { MOODS } from './moods.js';
 import { makeNight } from './night.js';
 import { SCENERY } from './scenery.js';
 import { weather } from './weather.js';
+import { makeTracks } from './tracks.js';
 import { verge } from './verge.js';
 import { workshop } from './workshop.js';
 
@@ -53,9 +54,9 @@ const PUSH = {
 const paint = (color, tone) => (Array.isArray(tone) ? color.setRGB(...tone) : color.set(tone));
 
 export function makePlace({ scene, renderer }) {
-  const breeze = makeBreeze(), light = lamps(scene), far = canopy(scene), veil = sunbeams(scene), night = makeNight(), floor = carpet(scene, breeze, night);
+  const breeze = makeBreeze(), light = lamps(scene), far = canopy(scene), veil = sunbeams(scene), night = makeNight(), tracks = makeTracks(), floor = carpet(scene, breeze, night, tracks);
   const tools = workshop(scene, breeze); verge(tools);
-  const seats = home(tools), crowd = audience(scene, seats, breeze), air = weather(scene, breeze), life = makeLife(scene, seats, breeze), own = {};
+  const seats = home(tools), crowd = audience(scene, seats, breeze), air = weather(scene, breeze), life = makeLife(scene, seats, breeze, tracks), own = {};
   let now = '', level = 'high', seen = null, flare = 0, dark = 0;
 
   function build(id) {

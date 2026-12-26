@@ -12,7 +12,7 @@ import { makeAntics } from './antics.js';
 
 const HOMEWARD = 12, HEAVY = 4, SPARE = 10; // on their way home at once · big ones among them · kept per kind
 const WRECK = 5.5; // seconds a beaten boss stays to be looked at, longer when it was the last thing to beat
-const DULL = new T.Color('#6d5f80'), SOOT = new T.Color('#1d1822'), LEAF_FLIGHT = 0.42, NIGHT = new T.Color('#07060f'), LAMP = new T.Color(1.9, 2.5, 1.15); // what is left of a color out there, and what goop light makes of it
+const DULL = new T.Color('#6d5f80'), SOOT = new T.Color('#1d1822'), LEAF_FLIGHT = 0.42, NIGHT = new T.Color('#25224c'), LAMP = new T.Color(1.9, 2.5, 1.15); // what is left of a color out there, and what goop light makes of it
 
 export function makeTroupe({ scene, renderer }) {
   const bodies = new Map(), wardrobe = new Map(), parting = new Map(), home = [], leaves = [], wrecks = [], riders = new Map(), antics = makeAntics();

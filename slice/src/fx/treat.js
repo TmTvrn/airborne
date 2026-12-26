@@ -8,7 +8,7 @@ import { V, UP, PI, clamp, cos, makeRandom, max, min, sin, sqrt } from '../core/
 import { jelly } from './forms.js';
 
 const LINKS = 13, TRAILS = 14, BLOTS = 44, BLOBS = 130, STAY = 2.6; // seconds a blot stays on the ground
-export function makeTreat(batch, seed) {
+export function makeTreat(batch, seed, { flat, fly }) {
   const goo = batch('dyed goop', 760, new T.IcosahedronGeometry(1, 2), jelly(true)), rnd = makeRandom(77);
   const trails = Array.from({ length: TRAILS }, () => ({ id: null, color: '', points: Array.from({ length: LINKS }, () => V()), n: 0, wait: 0, live: false, width: 0 }));
   const blots = Array.from({ length: BLOTS }, () => ({ p: V(), r: 0, age: STAY, color: '', turn: 0 })), blobs = Array.from({ length: BLOBS }, () => ({ p: V(), v: V(), age: 1, life: 0, r: 0, color: '' }));
@@ -19,7 +19,7 @@ export function makeTreat(batch, seed) {
 
   // On the floor the dye has soaked in: never as bright as goop that still counts.
   const soaked = new Map(), shade = (c) => { if (!soaked.has(c)) soaked.set(c, '#' + new T.Color(c).multiplyScalar(0.5).getHexString()); return soaked.get(c); };
-  function stain(at, r, color) { const b = blots[blot++ % BLOTS]; b.p.set(at.x, 0.09 + (blot % 7) * 0.012, at.z); b.r = r; b.age = 0; b.color = shade(color); b.turn = blot * 2.4; }
+  function stain(at, r, color) { const b = blots[blot++ % BLOTS]; b.p.set(at.x, 0.03 + (blot % 7) * 0.012, at.z); b.r = r; b.age = 0; b.color = shade(color); b.turn = blot * 2.4; }
   function throwBlob(at, color, speed, lift, r) { const b = blobs[blob++ % BLOBS], a = rnd(2 * PI), v = speed * rnd(0.35, 1); b.p.copy(at); b.v.set(cos(a) * v, lift * rnd(0.55, 1.1), sin(a) * v); b.age = 0; b.life = rnd(0.7, 1.25); b.r = r * (0.35 + 1.5 * rnd() ** 3); b.color = color; }
 
   function trail(id, at, color, width, dt) {
@@ -28,12 +28,12 @@ export function makeTreat(batch, seed) {
     t.live = true; t.width = width; t.wait += dt;
     if (t.wait > 0.024) { t.wait = 0; const last = t.points.pop(); t.points.unshift(last.copy(at)); t.n = min(LINKS, t.n + 1); } else t.points[0].copy(at);
   }
-  // One long drop between every two points, thick near the front and torn at the end.
+  // One long drop between every two points, each reaching well into the next: a rope that swells and thins, never a string of beads.
   function pour(t) {
     for (let i = 0; i < t.n - 1; i++) {
       const a = t.points[i], b = t.points[i + 1], u = i / LINKS, len = q.subVectors(a, b).length(); if (len < 0.02) continue;
-      const r = t.width * (1 - u) ** 0.8 * (1 + 0.24 * sin(i * 2.1 + len));
-      goo(p.addVectors(a, b).multiplyScalar(0.5), r, len * 0.62 + r * 0.5, r, t.color, q.divideScalar(len));
+      const r = t.width * (1 - u) ** 0.8 * (1 + 0.16 * sin(i * 0.9 + t.wait * 20));
+      goo(p.addVectors(a, b).multiplyScalar(0.5), r, len * 1.05 + r * 0.7, r, t.color, q.divideScalar(len));
     }
   }
 
@@ -86,15 +86,13 @@ export function makeTreat(batch, seed) {
     }
     for (const b of blots) {
       if (b.age >= STAY) continue; b.age += dt; const grow = 1 - (1 - min(1, b.age / 0.14)) ** 3, r = b.r * grow * sqrt(clamp((STAY - b.age) / 0.8)); if (r < 0.03) continue;
-      goo(b.p, r, 0.13, r * 0.86, b.color, null, b.turn);
-      for (let k = 0; k < 3; k++) { const a = b.turn + k * 2.1, s = r * (0.2 + 0.07 * k); goo(p.set(b.p.x + cos(a) * r * 1.25, b.p.y, b.p.z + sin(a) * r * 1.25), s, 0.12, s, b.color); }
+      flat(b.p, r, 0.16 + 0.1 * r, r * 0.86, b.color, null, b.turn);
     }
     for (const b of blobs) {
       if (b.age >= b.life) continue; b.age += dt; b.v.y -= 38 * dt; b.p.addScaledVector(b.v, dt);
       if (b.p.y < 0.15) { if (b.r > 0.5 && dt) stain(b.p, b.r * 1.5, b.color); b.age = b.life; continue; }
-      // Every lump pulls a thread with a pearl at its end, so it reads as goop and not as sweets.
-      const r = b.r * (1 - (b.age / b.life) ** 3), v = b.v.length() || 1, long = r * (1 + v * 0.025); q.copy(b.v).divideScalar(v); goo(b.p, r, long, r, b.color, q);
-      goo(p.copy(b.p).addScaledVector(q, -long * 1.35), r * 0.36, long * 0.8, r * 0.36, b.color, q); goo(p.addScaledVector(q, -long * 0.95), r * 0.5, r * 0.6, r * 0.5, b.color, q);
+      // Every lump pulls a thread, so it reads as goop and not as sweets.
+      const r = b.r * (1 - (b.age / b.life) ** 3), v = b.v.length() || 1, long = r * (1 + v * 0.025); q.copy(b.v).divideScalar(v); fly(b.p, r, long, r, b.color, q, b.life * 40);
     }
     if (fever > 0 && w.passengers.length) for (let i = 0; i < 2; i++) { const x = w.passengers[Math.floor(rnd(w.passengers.length))], a = w.t * 20 + i * 3; seed(p.set(x.p.x + cos(a) * 1.8, x.p.y + sin(a * 1.3), x.p.z + sin(a) * 1.8), 0.14, 0.34, 0.07, BONE, null, a); }
     // The light holds its breath with everybody else, then comes back all at once.

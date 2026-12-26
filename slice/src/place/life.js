@@ -10,8 +10,8 @@ import { STORIES, dare, scenery, sweep } from './stories.js';
 const LOUD = 6, SETTLED = 0.9, PAUSE = 2.5; // foes at once that make them run · quiet seconds before they dare again · between two stories
 const VENDOR = FOLK - 1, RUN = 15;
 
-export function makeLife(scene, seats, breeze) {
-  const folk = makeFolk(scene), { people } = folk, rnd = makeRandom(63), kept = new Map(), stains = [], falling = [];
+export function makeLife(scene, seats, breeze, tracks) {
+  const folk = makeFolk(scene), { people } = folk, rnd = makeRandom(63), kept = new Map(), { stains } = tracks, falling = [];
   let id = 'glade', now = null, last = -1, quiet = 0, pause = 1, chapter = 0, turn = 0, act = 0, blew = false;
   // The lower gallery, from left to right: where the vendor walks. And the seats close enough to see a sock on a head.
   const path = seats.filter((p) => { const r = hypot(p.x, p.z); return r > 66 && r < 75 && p.y < 11.5; }).sort((a, b) => atan2(a.z, a.x) - atan2(b.z, b.x));
@@ -19,7 +19,7 @@ export function makeLife(scene, seats, breeze) {
 
   const at = (a, d, y = 0) => V(cos(a) * d, y, sin(a) * d);
   const s = {
-    folk, rnd, at,
+    folk, rnd, at, print: tracks.print,
     who(i, a, d) { const f = people[i]; Object.assign(f, { on: true, blind: false, lean: 0, roll: 0, up: 0, squash: 0, run: 0, fleeing: false }); f.arms[0] = f.arms[1] = 0; f.p.copy(at(a, d)); return f; },
     look(f, p) { f.yaw = atan2(p.x - f.p.x, p.z - f.p.z); }, face(f) { f.yaw = atan2(-f.p.x, -f.p.z); },
     toward(f, x, z, speed, dt) {
@@ -87,20 +87,19 @@ export function makeLife(scene, seats, breeze) {
       if (e.type === 'checkpoint' || e.type === 'breath') pause = 0;
       if (e.type !== 'splash') return;
       const d = hypot(e.p.x, e.p.z); // what goop leaves on the floor when it has dried
-      if (e.p.y < 1.2 && d > 36 && d < 54) { stains.push({ p: V(e.p.x, 0.06, e.p.z), a: atan2(e.p.z, e.p.x), d, r: (e.r ?? 3) * 0.42, left: 1, age: 0 }); if (stains.length > 6) stains.shift(); }
+      if (e.p.y < 1.2 && d > 36 && d < 54) tracks.add({ p: V(e.p.x, 0, e.p.z), a: atan2(e.p.z, e.p.x), d, r: (e.r ?? 3) * 0.6, left: 1, age: 0 });
       for (const f of people) if (now && f.on && f.i !== VENDOR && f.p.distanceTo(e.p) < (e.r ?? 3) + 5) { scatter(); break; }
     },
     tick(w, t) {
       if (t === last) return;
       const dt = t < last ? 0 : min(0.17, t - last); last = t; folk.begin();
       for (const draw of kept.values()) draw();
-      // It dries slowly, after the goop itself is gone.
-      for (const x of stains) { x.age += dt; const r = x.r * clamp((x.age - 5) / 2) * x.left; if (r > 0.05) folk.lay('stain', x.p, x.a * 9, [r, 1, r]); }
+      tracks.tick(dt);
       direct(w, dt); flee(dt); sell(t, dt); washing(w, dt); folk.end();
     },
   };
   function clear(from) {
-    now = null; act = chapter = from; pause = 1; quiet = 0; turn = 0; blew = false; stains.length = falling.length = 0; kept.clear();
+    now = null; act = chapter = from; pause = 1; quiet = 0; turn = 0; blew = false; falling.length = 0; tracks.clear(); kept.clear();
     for (const f of people) f.on = f.fleeing = false; scenery(id, from, s);
   }
 }

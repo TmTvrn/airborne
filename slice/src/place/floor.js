@@ -1,6 +1,7 @@
 // The clearing: moss, a rug, wet ground or the rings of the oldest tree. One mesh, one shader, four looks.
 // Broad light lives in the vertices, the pattern in the pixels. Patterns stay quiet, because warnings are drawn on top of them.
 import { NIGHT } from './night.js';
+import { TRACKS } from './tracks.js';
 import * as T from 'three';
 import { HALF, REACH, STRETCH, YOU } from '../core/config.js';
 import { PI, sin, clamp, ease } from '../core/math.js';
@@ -25,7 +26,7 @@ const PATTERN = `
   float cloud(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
     return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + 1.), f.x), f.y); }
   float line(float x, float w) { float s = fwidth(x) + .001; return 1. - smoothstep(w, w + s, abs(x)); }
-  float wet = 0.;
+  float wet = 0.; vec3 mirror = vec3(0.);
   vec3 pattern(vec3 c) {
     vec2 p = vFloor;
     if (uFloor < .5) return c;
@@ -51,13 +52,17 @@ const PATTERN = `
       float bank = smoothstep(.49, .56, n) * (1. - wet);
       vec2 cell = p * .55, id = floor(cell); vec2 at = fract(cell) - .5;
       float age = fract(uRain * .9 + hash(id)), ring = length(at + (hash(id + 3.) - .5) * .4);
-      float ripple = line(ring - age * .42, .02) * (1. - age) * fade;
+      // A drop makes a ring with a light side and a dark one, never two alike.
+      float ripple = line(ring - age * (.2 + .3 * hash(id + 5.)), .016) * (1. - age) * fade * (.35 + .65 * step(.45, hash(id + floor(uRain * .9 + hash(id))))), side = dot(normalize(at + .001), vec2(.7, -.7));
       float strewn = step(.86, hash(floor(p * 1.7))) * step(length(fract(p * 1.7) - .5), .36) * bank;
       // The tear in the clouds lies across the water as a lagoon-colored path, the lamps at the sides as a rosy one.
       float path = exp(-pow((p.y - 4. - p.x * .16) / (7. + p.x * .1), 2.)), shimmer = cloud(p * vec2(.3, 1.4) + uRain * .22);
-      vec3 mirror = mix(vec3(.062, .022, .13), vec3(.045, .17, .23), path * (.45 + .75 * shimmer));
+      // Water you look down into is dark, far away it lies flat and is all sky. What stands on it leaves no shadow, only wet feet.
+      float flat_ = smoothstep(4., 46., p.x), depth = smoothstep(.56, .8, n);
+      mirror = mix(vec3(.045, .02, .12), vec3(.16, .15, .42), flat_) + path * (.35 + .9 * shimmer) * mix(vec3(.0, .17, .23), vec3(.05, .27, .3), flat_);
       mirror += vec3(.13, .02, .08) * smoothstep(16., 38., abs(p.y)) * shimmer * .8;
-      return mix(c * (1. - .34 * bank) * (1. + .5 * strewn), mirror * (.7 + .7 * cloud(p * vec2(.3, .07) + uRain * .1)) + vec3(.05, .08, .09) * ripple, wet * .92);
+      mirror = (mirror * (.75 + .5 * cloud(p * vec2(.3, .07) + uRain * .1)) * mix(1.25, .85, depth) + (.05 + .06 * flat_) * ripple * (.5 + side) * vec3(.8, 1., 1.15)) * wet * .95;
+      return mix(c * (1. - .42 * bank) * (1. + .5 * strewn), c * .1, wet * .95);
     }
     // The rings of the oldest tree, polished by eight hundred years of tiny feet.
     vec2 q = p - vec2(35., 6.);
@@ -76,17 +81,17 @@ const GUST = `
     return uGust * here * (.5 * band + .4 * exp(-front * front * .012));
   }`;
 
-export function carpet(scene, breeze, night) {
+export function carpet(scene, breeze, night, tracks) {
   const mat = skin('moss').clone(), floorAs = { value: 0 };
   mat.vertexColors = true;
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, night.u); shader.uniforms.uFloor = floorAs; shader.uniforms.uRain = breeze.u.uTime; for (const k of ['uGust', 'uFront', 'uDir', 'uDrift']) shader.uniforms[k] = breeze.u[k];
+    Object.assign(shader.uniforms, night.u, tracks.u); shader.uniforms.uFloor = floorAs; shader.uniforms.uRain = breeze.u.uTime; for (const k of ['uGust', 'uFront', 'uDir', 'uDrift']) shader.uniforms[k] = breeze.u[k];
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vFloor;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFloor = position.xz;');
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>' + PATTERN + GUST + NIGHT)
-      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = pattern(diffuseColor.rgb);\nif (uGust > .01) diffuseColor.rgb *= 1. + blown();\nvec3 dyed = diffuseColor.rgb; diffuseColor.rgb *= 1. - .72 * uNight;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif (uNight > .01) totalEmissiveRadiance += uNight * 2.2 * mix(dyed, vec3(dot(dyed, vec3(.4))), .75) * lamplight(vFloor);')
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = wet > 0. ? mix(roughnessFactor, .58, wet) : uFloor > 2.5 ? 1. : roughnessFactor;')
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (wet > 0.) normal = normalize(mix(normal, nonPerturbedNormal, wet * .94));');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>' + PATTERN + TRACKS + GUST + NIGHT)
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = trodden(soaked(pattern(diffuseColor.rgb), vFloor), vFloor);\nif (uGust > .01) diffuseColor.rgb *= 1. + blown();\nvec3 dyed = diffuseColor.rgb; diffuseColor.rgb *= 1. - .72 * uNight;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += mirror;\nif (uNight > .01) totalEmissiveRadiance += uNight * 2.2 * mix(dyed, vec3(dot(dyed, vec3(.4))), .75) * lamplight(vFloor);')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = wet > 0. ? mix(roughnessFactor, .95, wet) : uFloor > 2.5 ? 1. : roughnessFactor;')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (wet > 0.) normal = normalize(mix(normal, nonPerturbedNormal, wet));');
   };
   // Reserve the fine grid for the pools of light. Under the trees only
   // the broad slope of the bank shows, even on an ultrawide screen.

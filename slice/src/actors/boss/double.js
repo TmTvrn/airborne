@@ -118,7 +118,11 @@ function trunk(m, head) {
   const bell = joint('bell', parent, -LINK, 0, 0);
   patch(bell, 0x7a2f38, HIDE, 20, 7, (u, v) => { const r = 0.5 + 0.95 * v ** 2.6 + 0.05 * cos(u * tau * 8) * v; return [[0.05 - 1.05 * v, r * cos(u * tau), r * sin(u * tau)], 0.6 + 0.5 * v]; });
   rod(bell, honey, loop(24, (a) => { const r = 1.45 + 0.05 * cos(a * 8); return [-1.0, r * cos(a), r * sin(a)]; }), 0.13, 0.13, HIDE, 32, 6);
-  ball(joint('charge', bell, -0.75, 0, 0), AMBER, [0, 0, 0], [0.62, 0.66, 0.66], 0, 14, GLASS);
+  // A lump of borrowed goop, not a lamp: several swellings that turn over each other, with lighter ones on top.
+  const charge = joint('charge', bell, -0.75, 0, 0);
+  ball(charge, 0xb8690f, [0.12, 0, 0], [0.5, 0.6, 0.6], 0, 12, GLASS);
+  for (let i = 0; i < 5; i++) { const a = tau * i / 5; ball(charge, i % 2 ? 0xd98a16 : 0xc87812, [-0.12 - 0.1 * (i % 3), 0.32 * cos(a), 0.32 * sin(a)], [0.3 + 0.05 * (i % 2), 0.3, 0.27], 0, 9, GLASS); }
+  for (const [y, z, r] of [[0.2, -0.12, 0.09], [-0.18, 0.2, 0.12], [0.03, 0.34, 0.07]]) ball(charge, 0xffdc7a, [-0.5, y, z], [r, r, r], 0, 6, GLASS);
   hole(m, bell, [-0.25, 0, 0], 0.72);
 }
 const lampOf = (i) => [0xffd98a, 0, 0x8fb7d9, 0, 0xd98a8f][i];
@@ -226,7 +230,7 @@ export function double({ kind }) {
         tone('ring' + i, 0.3 * lump + 0.5 * full * max(0, sin(t * 16 + i * 0.9)));
       }
       p.bell.scale.setScalar(1 + 0.22 * w + 0.05 * w * sin(t * 45) + (0.15 + 0.1 * full) * suck * sin(t * 30) + 0.35 * full - 0.3 * hic);
-      show('charge', w ? 0.35 + 0.95 * w : 0); tone('charge', 0.5 + 0.8 * w + 0.35 * sin(t * 25)); tone('bell', 0.4 * w);
+      show('charge', w ? 0.35 + 0.95 * w : 0); p.charge.rotation.x = t * 2.2; p.charge.scale.x *= 1 + 0.2 * sin(t * 13) * w; tone('charge', 0.06 + 0.16 * w + 0.08 * sin(t * 25)); tone('bell', 0.4 * w);
 
       // Inside.
       const speed = naked && !going ? 6.5 + 7 * full : 3, seen = now >= 2 || going;

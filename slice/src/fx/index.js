@@ -4,7 +4,7 @@ import { BONE, RED, YOU } from '../core/config.js';
 import { about } from '../actors/about.js';
 import { V, sin, cos, PI, makeRandom } from '../core/math.js';
 import { FALL } from './fall.js';
-import { batches, burr, clod, furniture, net } from './forms.js';
+import { batches, burr, clod, furniture, net, scrap, tuft } from './forms.js';
 import { liquid } from './liquid.js';
 import { contacts } from './contact.js';
 import { overture } from './overture.js';
@@ -17,7 +17,9 @@ import { makeMoments } from './moments.js';
 import { makeDoors } from './doors/index.js';
 import { DARKNESS } from './forms.js';
 
-const SOIL = '#64405c';
+const DOWN = V(0,-1,0), SOIL = '#64405c';
+// Colors that are always the same stuff. Dust and smoke are cotton wool, ground and wood break into crumbs, all the rest is scraps of leaf and cloth.
+const WOOL = new Set(['#dfab91','#996680','#ead9cf','#7d6287','#4a3f55']), CRUMBS = new Set([SOIL,'#8a6a86','#8a5a3a','#b07156','#d88a65']);
 
 export function makeFx({ scene }) {
   const pools = batches(scene), { batch } = pools;
@@ -29,10 +31,11 @@ export function makeFx({ scene }) {
   const handmade = new T.MeshStandardMaterial({ vertexColors: true, roughness: .8, emissive: RED, emissiveIntensity: .1, side: T.DoubleSide });
   const nets = batch('thrown nets', 12, net(), handmade, true), clods = batch('thrown clods', 12, clod(), handmade, true);
   const overboard = ['chair','kettle','clock'].map((what) => batch('thrown '+what,8,furniture(what),handmade,true));
-  const seed = batch('chaff', 350, new T.IcosahedronGeometry(1), new T.MeshStandardMaterial({ roughness: .82 }));
+  const seed = batch('chaff', 350, scrap(), new T.MeshStandardMaterial({ roughness: .82, side: T.DoubleSide }));
+  const wool = batch('wool', 220, tuft(), new T.MeshStandardMaterial({ roughness: 1 })), crumb = batch('crumbs', 160, new T.IcosahedronGeometry(1), new T.MeshStandardMaterial({ roughness: .9, flatShading: true }));
   const shade = contacts(batch);
   const wind = flight(scene,seed);
-  const blast = impacts(scene), marks = makeMarks(scene), treat = makeTreat(batch,seed), notes = makeNotes(batch);
+  const blast = impacts(scene), marks = makeMarks(scene), treat = makeTreat(batch,seed,goo), notes = makeNotes(batch);
   const dir = V();
   const bits = Array.from({length: 300}, () => ({p: V(),v: V()}));
   const pieces = Object.assign(new WeakMap(),{ next: 0 }); // which of them a throw turned out to be
@@ -157,9 +160,14 @@ export function makeFx({ scene }) {
         b.v.y = b.wet ? 0 : Math.abs(b.v.y);
       }
       if (b.wet) {
-        if (b.p.y <= .13) goo.drop(b.p,1.4*r,.4*r,1.4*r,b.color);
-        else goo.drop(b.p,r,r*(1+b.v.length()*.065),r,b.color,dir.copy(b.v).normalize());
-      } else {
+        if (b.p.y <= .13) goo.flat(b.p,1.5*r,.5*r,1.4*r,b.color,null,b.angle);
+        else goo.fly(b.p,r*.9,r*(.8+b.v.length()*.05),r*.9,b.color,dir.copy(b.v).normalize(),b.angle);
+      } else if (WOOL.has(b.color)) {
+        // A tuft swells while it slows down and is gone before it lies.
+        const u = b.age/b.life, s = b.r*(.7+1.5*Math.sqrt(u))*(1-u**4); b.v.multiplyScalar(1-Math.min(.5,2.6*dt));
+        wool(b.p,s,s*.82,s,b.color,null,b.angle+Math.round(b.age*8));
+      } else if (CRUMBS.has(b.color)) crumb(b.p,r,r*1.3,r*.8,b.color,dir.set(cos(b.angle),1,sin(b.angle)).normalize(),b.age*12);
+      else {
         const a = b.age*10+b.angle;
         dir.set(cos(a),sin(a),cos(a*.7)).normalize();
         seed(b.p,r,r*1.64,r*.55,b.color,dir,a);
@@ -174,7 +182,7 @@ export function makeFx({ scene }) {
       if (wet) for (let i = 0; i < 5; i++) {
         const a = i*2.4+f.a, r = size*(.16+.1*sin(i*5)), slide = Math.min(1.6,f.age*(1.1+.5*sin(i*3)));
         dir.set(p.x+cos(a)*size*.3,top-slide*size*.55*(i ? 1 : .2),p.z+sin(a)*size*.3);
-        goo.drop(dir,r*1.25*gone,r*(.55+slide*.5)*gone,r*1.25*gone,i%2 ? '#465c1c' : '#566f26');
+        goo.fly(dir,r*gone,r*(.5+slide*.45)*gone,r*gone,i%2 ? '#465c1c' : '#566f26',DOWN,a);
       }
       if (f.ghost.daze > .05) for (let i = 0; i < 4; i++) {
         const a = i*PI/2+t*7;

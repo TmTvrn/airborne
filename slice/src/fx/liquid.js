@@ -1,15 +1,15 @@
 import * as T from 'three';
 import { YOU } from '../core/config.js';
 import { V, UP, PI, sin, cos, clamp, sqrt } from '../core/math.js';
-import { jelly, puddle } from './forms.js';
+import { blot, jelly, pooled, puddle, tear } from './forms.js';
 
 export function liquid(batch) {
   const p = V(), dir = V(), tint = new T.Color();
   const drop = batch('drops', 640, new T.IcosahedronGeometry(1, 1), jelly());
   const ball = batch('goop', 24, new T.SphereGeometry(1, 20, 14), jelly());
-  const gel = jelly();
-  Object.assign(gel,{ vertexColors: true, transparent: true, depthWrite: false });
-  const pool = batch('puddles', 24, puddle(), gel);
+  const pools = pooled(24), pool = batch('puddles', 24, puddle(), pools.mat);
+  const fly = batch('tears', 420, tear(), jelly(true));
+  const flat = batch('blots', 200, blot(), jelly(true));
   const aim = batch('landing', 1, new T.TorusGeometry(.97,.033,6,64).rotateX(-PI/2), jelly());
 
   function shot(s) {
@@ -48,6 +48,7 @@ export function liquid(batch) {
   const rotation = new T.Quaternion();
   function draw(w) {
     for (const s of w.shots) shot(s);
+    pools.tell(w.splats);
     for (const s of w.splats) {
       // Don't shrink the sticky footprint while the simulation still slows runners.
       const fade = clamp(s.t-5), height = .24 + .22*Math.exp(-5*s.t)*(1+sin(26*s.t));
@@ -58,6 +59,7 @@ export function liquid(batch) {
         const a = angle + i*2.4, d = s.r*(.9+.05*cos(i*5)); // pearls sit on the lip and leave the middle clear
         const b = (.18+.14*sin(1.6*i)) * (1-.85*fade);
         p.set(s.p.x+d*cos(a), s.p.y+height*.7, s.p.z+d*sin(a));
+        if (w.splats.some((o) => o !== s && (p.x-o.p.x)**2+(p.z-o.p.z)**2 < o.r*o.r*.8)) continue; // that lip has run into another puddle
         drop(p, b*1.3, b*(1+.21*sin(w.t*6+i)), b, YOU);
       }
     }
@@ -74,5 +76,5 @@ export function liquid(batch) {
       drop(dir,b,b,b,'#daff60');
     }
   }
-  return { draw, drop };
+  return { draw, drop, flat, fly };
 }
