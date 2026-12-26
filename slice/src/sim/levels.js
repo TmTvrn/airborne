@@ -5,6 +5,9 @@
 //   options  { a } fixed angle, -1 left .. 1 right · { spread } how wide the group stands · any field of a foe
 //            { steep: true } floaters that come straight down, right under your nose: lunch, if you let them land
 //            { pass: -1 | 1, lane } a Hauler that only crosses over, far back, and never delivers. Shot down it lands on whoever waits below
+// level { pace } its clock · { press } how hard Gentle and Proper press, { bite } how hard Ferocious does: shorter warnings and pauses, quicker feet
+//       only on Ferocious: { swap } in every so many squads six runners stay at home, { flock } so many gliders come for them, { plot } and in turn one of these or 'gust'
+//                          { stout } how much a boss can take, 1 as on Proper
 // goal  { id, text, test(stats, w) }: the first one is always "finish it"
 import { PARCEL, RIM } from './acts/glade.js';
 import { KITCHEN, PARADE } from './acts/heart.js';
