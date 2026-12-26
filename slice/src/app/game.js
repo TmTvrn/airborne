@@ -9,17 +9,20 @@ import { makePilot, makeWorld } from '../sim/world.js';
 import { leaf } from '../ui/parts.js';
 import { remark } from '../ui/remarks.js';
 import * as campaign from './campaign.js';
+import { advice } from './advice.js';
 import { deedOf, earned, steam } from './deeds.js';
 import { makeHighlight } from './highlight.js';
+import { missed, reminder, standing } from './goals.js';
 import { makePractice } from './practice.js';
 import { screen, shell } from './shell.js';
 import { makeStreak } from './streak.js';
 import { count } from './tally.js';
 
+const MILDER = { ferocious: 'proper', proper: 'gentle' }; // offered after being carried out twice
 const LINGER = { won: 2.1, lost: 1.5 }; // seconds to enjoy or regret it before the results come
 
 export function makeGame({ root, view, sound, save, makeUi, quality, input: hands, pad, ask, still }) {
-  let state = save.load(), world = makeWorld({ seed: 1 }), stack = [], run = null, over = 0, pilot = null, after = null, told = null;
+  let state = save.load(), world = makeWorld({ seed: 1 }), stack = [], run = null, over = 0, falls = { id: '', n: 0 }, pilot = null, after = null, told = null;
   // The practice corner borrows the stage. The evening it interrupted waits here: { world, run, stack }.
   let practice = null, aside = null;
   const streak = makeStreak();
@@ -85,15 +88,17 @@ export function makeGame({ root, view, sound, save, makeUi, quality, input: hand
     const { stats, level } = world, won = world.state === 'won', { feast, id } = run, courses = world.course ?? world.act + 1;
     const base = { won, score: world.score, crumbs: world.crumbs || Math.floor(world.score / 150), mode: world.mode };
     const { state: next, gain } = feast ? campaign.finishFeast(state, { ...base, courses, day: run.day }) : campaign.finish(state, { ...base, id, goals: level.goals.map((g) => world.goals.includes(g.id)) });
-    bank(world.state); keep({ ...next, tally: state.tally }); applaud(world.state);
+    falls = { id, n: won || feast ? 0 : (falls.id === id ? falls.n : 0) + 1 };
+    bank(world.state); keep({ ...(feast ? next : campaign.approach(next, id, stats)), tally: state.tally }); applaud(world.state);
     after = { next: campaign.nextOf(id), story: gain.story };
     const words = remark({ won, boss: !!level.boss, mode: world.mode, health: world.health, feast, courses, stats }, (world.t * 7.13) % 1);
-    show(['play', 'results'], { won, feast, level, stats, gain, courses, score: world.score, leaves: campaign.record(state, id).leaves, next: after.next, mark: won || !run.mark?.act ? null : { name: level.acts[run.mark.act]?.name }, remark: words, moment: run.highlight.best, lost: won || feast ? '' : verdict() });
+    show(['play', 'results'], { won, feast, level, stats, gain, courses, score: world.score, leaves: campaign.record(state, id).leaves, next: after.next, mark: won || !run.mark?.act ? null : { name: level.acts[run.mark.act]?.name }, remark: words, moment: run.highlight.best, lost: won || feast ? '' : verdict(), gentler: falls.n > 1 && MILDER[world.mode],
+      missing: feast ? [] : level.goals.map((g) => (world.goals.includes(g.id) ? '' : missed(g, stats))) });
   }
-  /** How far it went and whose fault it was. The one useful sentence after a defeat. */
+  /** How far it went, whose fault it was and what helps. The useful sentences after a defeat. */
   function verdict() {
-    const { acts } = world.level, worst = Object.entries(run.blame).sort((a, b) => b[1] - a[1])[0]?.[0], the = Object.values(KIND).some((k) => k.boss && k.name === worst) ? '' : 'the ';
-    return `Got as far as “${acts[world.act]?.name}”, ${world.act + 1} of ${acts.length}.${worst ? ` Mostly ${the}${worst}’s fault.` : ''}`;
+    const { acts } = world.level;
+    return [`Got as far as “${acts[world.act]?.name}”, ${world.act + 1} of ${acts.length}.`, advice(run.blame)].filter(Boolean);
   }
   const again = () => play(run.id, { ...run.asked, seed: undefined, day: run.day, from: run.first });
   function branch(id, jump = true) { bank(); applaud(); world = makeWorld({ seed: 1 }); run = null; show(['map'], { id, jump }); }
@@ -102,8 +107,8 @@ export function makeGame({ root, view, sound, save, makeUi, quality, input: hand
     // title
     start() { if (campaign.isNew(state)) tell('smell', () => play('rim')); else branch(); },
     title() { bank(); show(['title']); },
-    /** Straight into the next unfinished level. The branch is for those who want to look around first. */
-    carry: () => play(campaign.ahead(state).id),
+    /** Straight into the next unfinished level. Whoever has been through finds what is still open, with its card. */
+    carry() { const { id, kind } = campaign.wish(state); if (kind === 'on') return play(id); branch(kind === 'feast' ? undefined : id); if (kind === 'feast') go.feast(); else go.look(id); },
     branch: () => branch(),
     shelf: () => open('shelf'),
     /** A picture of the story once more, from the shelf. */
@@ -132,7 +137,10 @@ export function makeGame({ root, view, sound, save, makeUi, quality, input: hand
     pause(on = true) { if (practice && on) return leave(); if (on && playing() && world.state === 'play') open('pause', held = { title: run.feast ? 'Midnight Feast' : world.level.rule ? `${world.level.name}. ${world.level.rule}` : `${world.level.name} · ${world.level.acts[world.act].name}`, mark: !!run.mark?.act }); else if (!on && top() === 'pause') go.resume(); },
     after: {
       next() { if (after.story) tell(after.story, () => (after.next ? branch(after.next.id) : show(['title', 'credits']))); else if (after.next) { branch(after.next.id); go.look(after.next.id); } else branch(run.id); },
-      again, mark: () => play(run.id, { ...run.asked, seed: undefined, from: run.mark, first: run.first }), branch: () => branch(run.feast ? undefined : run.id),
+      again,
+      /** The same evening with fewer elbows, from the last quiet moment if there was one. */
+      gentler() { const mode = MILDER[run.asked.mode]; go.mode(mode); if (run.mark?.act) play(run.id, { ...run.asked, mode, seed: undefined, from: run.mark, first: run.first }); else play(run.id, { ...run.asked, mode, seed: undefined, from: run.first }); },
+      mark: () => play(run.id, { ...run.asked, seed: undefined, from: run.mark, first: run.first }), branch: () => branch(run.feast ? undefined : run.id),
     },
     take(id) { (world.pick ?? world.take)?.call(world, id); noise('buy'); show(['play']); },
     /** One thing understood. Without an id everything may be explained once more. */
@@ -167,13 +175,13 @@ export function makeGame({ root, view, sound, save, makeUi, quality, input: hand
   /** For the pause card: what is still open and what is safe. */
   function goals() {
     if (!run || run.feast) return '';
-    const had = campaign.record(state, run.id).leaves;
+    const had = campaign.record(state, run.id).leaves, far = (g) => standing(g, world.stats)?.text ?? '';
     return world.level.goals.map((g, i) => {
       const fits = i > 0 && g.test(world.stats, world), limit = run.limits.includes(g);
-      return `<li class="${!had[i] && limit && !fits ? 'off' : ''}">${leaf(had[i] || (fits && !limit))}<span>${g.text}${!had[i] && limit && fits ? ' <small>so far, so good</small>' : ''}</span></li>`;
+      return `<li class="${!had[i] && limit && !fits ? 'off' : ''}">${leaf(had[i] || (fits && !limit))}<span>${g.text}${had[i] ? '' : ` <small>${far(g)}</small>`}</span></li>`;
     }).join('');
   }
-  const ui = makeUi({ root, go, state: () => state, sound: noise, goals, moment, coach: () => practice?.line ?? null });
+  const ui = makeUi({ root, go, state: () => state, sound: noise, goals, moment, reminder: () => (run && !run.feast ? reminder(world.level.goals.filter((g, i) => i && !campaign.record(state, run.id).leaves[i]), world.stats) : ''), coach: () => practice?.line ?? null });
 
   function pass(e, see) {
     streak.on(e); practice?.on(e); run?.highlight.on(e, world);

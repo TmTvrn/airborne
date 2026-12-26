@@ -11,6 +11,8 @@ export const headingStyle = `
 #hud .heading b { font:900 2.7em/1.04 var(--head); letter-spacing:-.02em; color:#ffe9c0; text-shadow:0 .05em 0 #4a1c2c,0 0 .4em #1b0822 }
 #hud .heading em { font:italic 600 1.24em/1.3 var(--head); color:#f7e3ef; text-shadow:0 0 .4em #1b0822,0 .08em .1em #1b0822 }
 #hud .boss:not([hidden]) + .heading { top:17% }
+/* A narrow screen and the long panel of the first evening: the words go on in a second line. */
+#hud.green .heading { max-width:40vw; text-wrap:balance }
 #hud .heading :empty { display:none }
 #hud .heading.in b { animation:stamp .3s cubic-bezier(.3,1.5,.5,1) }
 @keyframes stamp { from { transform:scale(1.25) rotate(-2deg) } }`;

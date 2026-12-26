@@ -1,6 +1,6 @@
 // What you have brought home: trophies on three planks, a page of numbers, and the story to look at again.
 import { DEEDS, progress } from '../app/deeds.js';
-import { STORY } from '../app/campaign.js';
+import { STORY, eveningOf } from '../app/campaign.js';
 import { favorite, nemesis } from '../app/tally.js';
 import { badge } from './badges.js';
 import { critters } from './critters.js';
@@ -20,6 +20,8 @@ const SUMS = [
   ['Moles shown the sky', (t) => t.flipped], ['Concerts ended early', (t) => t.critic], ['Sneezes', (t) => t.sneezed],
   ['Times the nose ran dry', (t) => t.dried], ['Favorite bad habit', (t) => HABIT[favorite(t)] ?? 'Too early to say'], ['Holds the biggest grudge', (t) => nemesis(t) ?? 'Nobody yet'],
 ];
+/** Things nobody has done yet are not a list of zeros but a promise. */
+const rest = (n) => (n > 1 ? `And ${n} more bad habits, which you do not have yet.` : n ? 'And one more bad habit, which you do not have yet.' : '');
 const PLANKS = [310, 508, 706];
 
 function wall(canvas) {
@@ -43,10 +45,10 @@ export const shelf = {
   html: `<canvas class="stage" width="1600" height="900"></canvas><canvas class="stage planks" width="1600" height="900"></canvas>
     <header><h2>What you brought home</h2><div class="tabs">${TABS.map(([id, name], i) => `<button type="button" class="chip" data-do="tab" data-id="${id}" ${i ? '' : 'data-first'}><span>${name}</span></button>`).join('')}</div></header>
     <div class="page deeds">${DEEDS.map((d) => `<button type="button" class="deed" data-do="deed" data-id="${d.id}" aria-label="${d.name}">${badge(d.id, false)}<i></i></button>`).join('')}</div>
-    <div class="menu page sums">${SUMS.map(([name]) => `<p><span>${name}</span><b></b></p>`).join('')}</div>
+    <div class="menu page sums">${SUMS.map(([name]) => `<p><span>${name}</span><b></b></p>`).join('')}<em class="rest"></em></div>
     <div class="page pictures">${STORY.map((s) => `<button type="button" class="picture" data-do="recall" data-id="${s.id}"><canvas width="480" height="270"></canvas><span></span></button>`).join('')}</div>
     <div class="note patch"><h3></h3><p></p><b></b></div>
-    ${footer(hint('move', 'Browse'), hint('ok', 'Look closer'), hint('back', 'Leave it all here', 'back'))}`,
+    ${footer(hint('turn', 'Pages'), hint('move', 'Browse'), hint('ok', 'Look closer'), hint('back', 'Leave it all here', 'back'))}`,
   style: `
 #ui .shelf { background:#210e2c; font-size:min(2.6vh,1.462vw) }
 #ui .shelf .stage { object-fit:fill }
@@ -65,6 +67,8 @@ export const shelf = {
 #ui .shelf .sums { top:8.4em; left:50%; width:52em; margin-left:-26em; grid-template-columns:1fr 1fr; gap:.62em 3em; justify-items:stretch; padding:1.9em 2.6em!important }
 #ui .shelf .sums p { display:flex; justify-content:space-between; align-items:baseline; gap:1em; padding-bottom:.42em; border-bottom:.07em dashed #c7935f66; font-size:1em; color:#f0d9ea }
 #ui .shelf .sums b { font:900 1.25em/1 var(--head); color:var(--thread); white-space:nowrap; font-variant-numeric:tabular-nums }
+#ui .shelf .sums .rest { grid-column:1/-1; justify-self:center; margin-top:.3em; font:italic 600 1em/1.3 var(--head); color:#e5c5dd }
+#ui .shelf .sums .rest:empty { display:none }
 #ui .shelf .pictures { top:8.4em; left:50%; width:52em; margin-left:-26em; display:flex; flex-wrap:wrap; justify-content:center; gap:1.1em 1.5em }
 #ui button.picture { min-width:0; width:15.4em; padding:.55em .55em .7em; font-size:1em; border-radius:.5em .7em .6em .5em; background:var(--weave),linear-gradient(#d08a58,#7a3f30); transform:rotate(-.6deg) }
 #ui button.picture:nth-child(2n) { transform:rotate(.7deg) }
@@ -91,7 +95,7 @@ export const shelf = {
     function describe(name, line, more = '') { put($('.note h3'), name); put($('.note p'), line); put($('.note b'), more); }
     function look(b) {
       if (b.classList.contains('deed')) { const d = DEEDS.find((x) => x.id === b.dataset.id), on = state().deeds.includes(d.id); describe(d.name, d.line, on ? 'Yours' : progress(d, moment()).text); }
-      if (b.classList.contains('picture')) { const s = STORY.find((x) => x.id === b.dataset.id), seen = state().seen.includes(s.id); describe(seen ? 'Once more' : 'Not yet', seen ? s.line : 'Somebody is still painting this one.'); }
+      if (b.classList.contains('picture')) { const s = STORY.find((x) => x.id === b.dataset.id), seen = state().seen.includes(s.id); describe(seen ? 'Once more' : 'Not yet', seen ? s.line : `Somebody is still painting it. Ready after “${eveningOf(s.after)?.name}”.`); }
     }
     function refresh() {
       const s = state(), m = moment();
@@ -104,8 +108,9 @@ export const shelf = {
         if (on !== b.querySelector('.badge').classList.contains('on')) b.querySelector('.badge').outerHTML = badge(d.id, on);
         bar.hidden = on || !d.count || !u; bar.style.setProperty('--u', `${u * 100}%`);
       }
-      [...el.querySelectorAll('.sums p b')].forEach((b, i) => { const v = SUMS[i][1](m.tally); put(b, typeof v === 'number' ? thousands(v) : v); });
-      for (const b of pictures) { const seen = s.seen.includes(b.dataset.id); b.classList.toggle('shut', !seen); put(b.lastElementChild, seen ? STORY.find((x) => x.id === b.dataset.id).line : 'Not yet'); if (seen && !b.dataset.done && !waiting.includes(b)) waiting.push(b); }
+      [...el.querySelectorAll('.sums p b')].forEach((b, i) => { const v = SUMS[i][1](m.tally); put(b, typeof v === 'number' ? thousands(v) : v); b.parentElement.hidden = !v || v === 'Nobody yet'; });
+      put($('.rest'), rest(el.querySelectorAll('.sums p[hidden]').length));
+      for (const b of pictures) { const seen = s.seen.includes(b.dataset.id); b.classList.toggle('shut', !seen); put(b.lastElementChild, seen ? STORY.find((x) => x.id === b.dataset.id).line : `After “${eveningOf(STORY.find((x) => x.id === b.dataset.id).after)?.name}”`); if (seen && !b.dataset.done && !waiting.includes(b)) waiting.push(b); }
       if (tab === 'deeds') describe('The shelf', 'Everybody needs something to dust.', `${s.deeds.length} of ${DEEDS.length}`); else describe('Pictures', 'Choose one to see it again.');
     }
     el.addEventListener('focusin', (e) => look(e.target));
@@ -114,6 +119,7 @@ export const shelf = {
       enter() { prepare(); refresh(); return chips.find((b) => b.dataset.id === tab); },
       refresh,
       draw() { if (tab === 'pictures' && waiting.length) develop(waiting.shift()); },
+      turn(by) { tab = TABS[(TABS.findIndex(([id]) => id === tab) + by + TABS.length) % TABS.length][0]; refresh(); return chips.find((b) => b.dataset.id === tab); },
       act(name, b) {
         if (name === 'tab') { tab = b.dataset.id; refresh(); return true; }
         if (name === 'deed') { look(b); return true; }

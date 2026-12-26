@@ -2,12 +2,14 @@
 // Nothing knows about the page, the clock or where a save is kept.
 //
 // state  { v, levels: { id: { leaves: [bool x3], best, crown } }, crumbs, owned: [snack], packed: [snack],
-//          mode, seen: [story card], taught: [lesson], tally (see tally.js), deeds: [trophy], endless: { best, courses }, daily: { day, best }, settings }
+//          mode, seen: [story card], taught: [lesson], tally (see tally.js), deeds: [trophy], endless: { best, courses }, daily: { day, best }, settings,
+//          close: { id: [n x3] } the nearest anybody came to an open goal, regular: { row, best } days in a row and the best of all daily dishes }
 import { DOORS } from '../sim/doors.js';
 import { LEVELS, MODES } from '../sim/levels.js';
 import { SNACKS } from '../sim/kit.js';
 import { LESSONS } from './lessons.js';
 import { DEEDS } from './deeds.js';
+import { measure } from './goals.js';
 import { mendTally } from './tally.js';
 
 export const VERSION = 2;
@@ -64,12 +66,15 @@ export function mend(raw) {
     tally: mendTally(from.tally),
     deeds: known(from.deeds, DEEDS),
     endless: { best: Math.floor(number(object(from.endless).best)), courses: Math.floor(number(object(from.endless).courses)) },
+    regular: { row: Math.floor(number(object(from.regular).row)), best: Math.floor(number(object(from.regular).best)) },
+    close: mendClose(from.close),
     daily: { day: typeof object(from.daily).day === 'string' ? from.daily.day : '', best: Math.floor(number(object(from.daily).best)) },
     settings: mendSettings(from.settings),
   };
   state.packed = known(from.packed, SNACKS).filter((id) => owned.includes(id)).slice(0, slots(state));
   return state;
 }
+const mendClose = (raw) => Object.fromEntries(EVENINGS.filter(({ id }) => Array.isArray(object(raw)[id])).map(({ id }) => [id, [0, 1, 2].map((i) => Math.floor(number(raw[id][i])))]));
 export const fresh = () => mend(null);
 
 /** From the beginning, with the house rules as they are. Trophies stay, Steam does not take them back either. */
@@ -94,6 +99,28 @@ export const isOpen = (state, id) => { const { after } = eveningOf(id) ?? {}; if
 /** Nothing comes after a side door. It leads back to where it stands. */
 export const nextOf = (id) => { const i = LEVELS.findIndex((l) => l.id === id); return i < 0 ? null : LEVELS[i + 1] ?? null; };
 export const doorOf = (id) => DOORS.find((d) => d.after === id) ?? null;
+/**
+ * What there is to look forward to: { id, kind }. First the way to the end, then doors nobody has opened,
+ * then the leaf that is nearest, then crowns, and the feast when really everything is done.
+ */
+export function wish(state) {
+  const next = LEVELS.find((l) => !done(state, l.id)); if (next) return { id: next.id, kind: 'on' };
+  const door = DOORS.find((d) => !done(state, d.id)); if (door) return { id: door.id, kind: 'door' };
+  const missing = (l) => record(state, l.id).leaves.filter((x) => !x).length, open = EVENINGS.filter(missing).sort((a, b) => missing(a) - missing(b))[0];
+  if (open) return { id: open.id, kind: 'leaf' };
+  const plain = LEVELS.find((l) => !record(state, l.id).crown);
+  return plain ? { id: plain.id, kind: 'crown' } : { id: 'feast', kind: 'feast' };
+}
+/** The nearest anybody came to goal `i`, as text. Only for goals that count up, and only when there is something to tell. */
+export function closest(state, id, i) {
+  const m = measure(eveningOf(id).goals[i]), n = state.close[id]?.[i] ?? 0;
+  return m && !m.limit && n > 0 && !record(state, id).leaves[i] ? `${Math.min(n, m.of)} of ${m.of}` : '';
+}
+/** Remembers it, won or lost. */
+export function approach(state, id, stats) {
+  const had = state.close[id] ?? [0, 0, 0], now = eveningOf(id).goals.map((g, i) => { const m = measure(g); return m && !m.limit ? Math.max(had[i], Math.floor(stats[m.key] ?? 0)) : 0; });
+  return { ...state, close: { ...state.close, [id]: now } };
+}
 /** The level to point at when the map opens: the first one still unfinished. */
 export const ahead = (state) => LEVELS.find((l) => !done(state, l.id)) ?? LEVELS.at(-1);
 export const feastOpen = (state) => done(state, LEVELS[FEAST_FROM - 1].id);
@@ -152,8 +179,9 @@ export function finishFeast(state, run) {
   const score = Math.floor(number(run.score)), courses = Math.floor(number(run.courses)), crumbs = Math.floor(number(run.crumbs));
   const next = { ...state, crumbs: state.crumbs + crumbs };
   if (run.day) {
-    const best = state.daily.day === run.day ? state.daily.best : 0;
-    return { state: { ...next, daily: { day: run.day, best: Math.max(best, score) } }, gain: { leaves: [], best: score > best, before: best, crumbs } };
+    const today = state.daily.day === run.day, best = today ? state.daily.best : 0;
+    const row = today ? Math.max(1, state.regular.row) : inARow(state, run.day) + 1;
+    return { state: { ...next, daily: { day: run.day, best: Math.max(best, score) }, regular: { row, best: Math.max(state.regular.best, score) } }, gain: { leaves: [], best: score > best, before: best, crumbs, row } };
   }
   return { state: { ...next, endless: { best: Math.max(state.endless.best, score), courses: Math.max(state.endless.courses, courses) } }, gain: { leaves: [], best: score > state.endless.best, before: state.endless.best, crumbs } };
 }
@@ -170,6 +198,9 @@ export function bind(state, action, slot, code) {
   return setSetting(state, 'keys', keys);
 }
 
+const DAY = 864e5;
+/** How many days in a row are still alive on `day`: today's dish may be missing, yesterday's may not. */
+export const inARow = (state, day) => (Date.parse(day) - Date.parse(state.daily.day) <= DAY ? state.regular.row : 0);
 /** The player's own calendar day, and a seed everybody shares on that day. */
 export const dayOf = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 export const seedOf = (day) => [...day].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261) || 1;

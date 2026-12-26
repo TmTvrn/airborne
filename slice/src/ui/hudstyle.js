@@ -42,6 +42,11 @@ export const hudStyle = `${sightStyle}${chainStyle}${bossStyle}${headingStyle}${
 #hud .bar { display:flex; align-items:center; justify-content:space-between; gap:.6em }
 #hud .track { position:relative; display:block; background:#1c0b1f; height:.82em; width:7em; border-radius:1em; overflow:hidden; border:.08em solid #e1b679 }
 #hud .vitals .track { flex:1 }
+#hud .first { display:none }
+#hud .bar kbd { margin-right:.6em; font-size:.8em }
+#hud.green .bar kbd.first { display:inline-block }
+#hud.green div.first { display:flex; margin-top:.5em }
+#hud .first b { display:flex; align-items:center; gap:.55em; font-weight:800; color:var(--thread) }
 #hud .track i { display:block; height:100%; background:linear-gradient(#fafed0,var(--lime) 45%,#6f9c21); transform-origin:left }
 #hp { display:flex; gap:.28em; margin-bottom:.4em }
 #hp i { width:1.42em; line-height:0 }

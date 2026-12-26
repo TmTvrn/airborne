@@ -37,5 +37,5 @@ export function badge(id, on) {
   const [felt, art] = ART[id];
   return `<svg class="badge${on ? ' on' : ''}" viewBox="-32 -32 64 64" stroke="${INK}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
     <circle r="29" fill="${on ? felt : '#1c0b1f'}" ${on ? '' : 'fill-opacity=".55" stroke="#c7935f" stroke-opacity=".5"'}/><circle r="25.4" fill="none" stroke="${on ? '#ffdea1' : '#c7935f'}" stroke-opacity="${on ? 0.9 : 0.4}" stroke-width="1.5" stroke-dasharray="3.4 3"/>
-    <g${on ? '' : ' opacity=".28" style="filter:grayscale(1) brightness(.75)"'}>${art}</g></svg>`;
+    <g${on ? '' : ' opacity=".62" style="filter:grayscale(1) brightness(1.05)"'}>${art}</g></svg>`;
 }

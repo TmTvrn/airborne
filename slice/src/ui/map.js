@@ -1,8 +1,10 @@
 // The map: one branch, twelve stops, a few crooked doors in between, one nose that cannot wait.
 import { DOORS } from '../sim/doors.js';
 import { LEVELS } from '../sim/levels.js';
-import { EVENINGS, PLACES, ahead, eveningOf, feastOpen, isOpen, leaves, record, tempted } from '../app/campaign.js';
+import { EVENINGS, PLACES, closest, dayOf, eveningOf, feastOpen, isOpen, leaves, record, tempted, wish } from '../app/campaign.js';
 import { twos } from '../sim/world.js';
+import { dishOf } from '../app/dish.js';
+import { short } from '../app/goals.js';
 import { HOST, critters } from './critters.js';
 import { door } from './door.js';
 import { DEPTH, HIGH, STOPS, WIDE, branch, ledges, paintFar, paintNear } from './panorama.js';
@@ -23,11 +25,11 @@ export const map = {
   html: `<div class="reel"><canvas class="live"></canvas><div class="stops">${EVENINGS.map((l, i) => `
       <button type="button" class="stop${l.door ? ' side' : ''}" data-do="stop" data-id="${l.id}" style="left:${SPOTS[i].x}px;top:${Math.round(SPOTS[i].tag)}px" aria-label="${l.name}">
         <span class="tag">${l.door ? '' : `<b>${l.n}</b>`}${leafRow([false, false, false])}</span></button>`).join('')}</div></div>
-    <header><div class="where"><h2></h2><p></p></div>
+    <header><div class="where"><h2></h2><p></p><span class="count">${leaf(true)}<b></b></span></div>
       <div class="purse patch"><span class="count">${leaf(true)}<b class="n-leaves"></b></span><span class="count">${crumb}<b class="n-crumbs"></b></span></div></header>
-    <div class="pick patch"><h3></h3><p class="order"></p><p class="line"></p></div>
+    <div class="pick patch"><h3></h3><p class="order"></p><p class="line"></p><p class="open"></p></div>
     <nav>${minor('pantry', 'Pantry')}${minor('feast', 'Midnight Feast')}${minor('daily', 'Dish of the Day')}${minor('shelf', 'Shelf')}${minor('settings', 'Settings')}</nav>
-    ${footer(hint('move', 'Sniff about'), hint('ok', 'Look closer'), hint('back', 'Leave', 'back'))}`,
+    ${footer(hint('turn', 'Next place'), hint('move', 'Sniff about'), hint('ok', 'Look closer'), hint('back', 'Leave', 'back'))}`,
   style: `
 #ui .map { background:#2a1044; overflow:hidden }
 #ui .map .reel { position:absolute; left:0; top:0; height:900px; transform-origin:0 0 }
@@ -52,6 +54,9 @@ export const map = {
 #ui .map .where { text-shadow:0 .08em .5em #1a0826,0 .06em #34111c }
 #ui .map .where h2 { font-size:2.15em }
 #ui .map .where p { margin-top:.25em; font-size:1em; color:#f0d9ea }
+#ui .map .where .count { margin-top:.5em; font:900 1.05em/1 var(--head) }
+#ui .map .open { grid-column:1/-1; font-size:.88em; line-height:1.35; color:var(--thread) }
+#ui .map .open:empty { display:none }
 #ui .purse { position:relative; display:flex; gap:1.4em; font:900 1.25em/1 var(--head) }
 #ui .count { display:flex; align-items:center; gap:.42em }
 #ui .count svg { width:1.3em; height:1.3em }
@@ -94,10 +99,17 @@ export const map = {
       const l = EVENINGS[i], s = state(), open = isOpen(s, l.id), rec = record(s, l.id), place = PLACES.find((p) => p.id === l.place);
       stops.forEach((b, k) => b.classList.toggle('here', k === i));
       put($('.where h2'), place.name); put($('.where p'), place.line);
+      const home = EVENINGS.filter((x) => x.place === place.id); put($('.where b'), `${leaves(s, home)} / ${home.length * 3}`);
+      put($('.open'), rec.leaves[0] ? missing(s, l) : '');
       put($('.order'), !open ? 'Still shut' : rec.best ? `Best ${thousands(rec.best)}` : l.door ? 'A side door' : l.boss ? 'A big one' : 'Smells new');
       put($('.pick h3'), open ? l.name : l.door ? 'A crooked door' : 'Somebody is hiding here');
       put($('.pick .line'), open ? l.rule ?? l.line : l.door ? `Nailed shut until you are done with “${eveningOf(l.after).name}”.` : `They will come out once you are done with “${LEVELS[i - 1].name}”.`);
       if (jump) { cam = goal(); tip.x = SPOTS[i].x - 260; tip.y = 640; }
+    }
+    /** Whoever has been here wants to know what is still hanging there. */
+    function missing(s, l) {
+      const list = l.goals.map((g, i) => (record(s, l.id).leaves[i] ? '' : short(g) + (closest(s, l.id, i) ? `, ${closest(s, l.id, i)}` : ''))).filter(Boolean);
+      return list.length ? `Still hanging: ${list.join(' · ')}` : 'Every leaf is yours';
     }
     function refresh() {
       const s = state();
@@ -119,12 +131,12 @@ export const map = {
     // What the five buttons are for, in the same frame that describes the stops.
     const ASIDE = {
       pantry: ['Pantry', 'Twelve jars. They change how you play, not how much.'], settings: ['Settings', 'Louder, softer, other keys.'], shelf: ['Shelf', 'Trophies, numbers, and the story once more.'],
-      feast: ['Midnight Feast', 'Courses without end, a snack after every second one.'], daily: ['Dish of the Day', 'One menu for everybody, until midnight.'],
+      feast: ['Midnight Feast', 'Courses without end, a snack after every second one.'], daily: ['Dish of the Day', ''],
     };
     el.addEventListener('focusin', (e) => {
       const [name, line] = ASIDE[e.target.dataset?.do] ?? []; if (!name) return;
       const shut = ['feast', 'daily'].includes(e.target.dataset.do) && !feastOpen(state());
-      put($('.pick h3'), name); put($('.pick .line'), shut ? 'Opens after level 6. They are still laying the table.' : line); put($('.order'), shut ? 'Still shut' : '');
+      put($('.open'), ''); put($('.pick h3'), name); put($('.pick .line'), shut ? 'Opens after level 6. They are still laying the table.' : line || `${dishOf(dayOf(new Date()))}. The same for everybody, until midnight.`); put($('.order'), shut ? 'Still shut' : '');
     });
     // Along the branch left and right are the neighbours, wherever the picture stands. Up leads to the five buttons, down to a door if there is one.
     const side = [...el.querySelectorAll('nav button')];
@@ -192,15 +204,18 @@ export const map = {
         if (peep) for (const s of [-1, 1]) { oval(s * 9 - 2, -44, 5, 6, '#fff3c9'); oval(s * 9 - 4, -44, 2.4, 3, '#150c18'); }
       });
     }
+    const first = () => { const { id, kind } = wish(state()); return kind === 'feast' ? LEVELS.at(-1).id : id; };
     return {
       prepare, fit,
       enter(data) {
         prepare(); refresh();
-        const wish = data?.id ?? (last < 0 && !free ? ahead(state()).id : EVENINGS[at].id);
+        const wish = data?.id ?? (last < 0 && !free ? first() : EVENINGS[at].id);
         select(EVENINGS.findIndex((l) => l.id === wish), time === 0 || data?.jump);
         return stops[at];
       },
       refresh,
+      /** To the first stop of the next place. A place nobody has reached is worth a look too. */
+      turn(by) { const here = PLACES.findIndex((p) => p.id === EVENINGS[at].place), to = PLACES[(here + by + PLACES.length) % PLACES.length]; return stops[LEVELS.findIndex((l) => l.place === to.id)]; },
       select: (id) => { select(EVENINGS.findIndex((l) => l.id === id)); return stops[at]; },
       act(what, b) { if (what === 'stop') { const i = stops.indexOf(b); if (i !== at) select(i); go.look(EVENINGS[i].id); return true; } },
       /** `aside`: a card covers the right half, so the stop moves over to the left. */

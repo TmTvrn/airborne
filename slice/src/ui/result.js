@@ -65,6 +65,7 @@ export const result = {
 #ui .results .goals .leaf { transition:none }
 #ui .results .goals li.wait .leaf.on .face, #ui .results .goals li.wait .leaf.on .vein { opacity:0 }
 #ui .results .goals li.land .leaf { animation:land .52s cubic-bezier(.3,.6,.4,1) both }
+#ui .results .goals small { opacity:.9 }
 #ui .results .goals li.fresh { color:#ffe9b8 }
 @keyframes land { 0% { transform:translate(9em,-15em) rotate(260deg) scale(3.4); opacity:0 } 25% { opacity:1 } 45% { transform:translate(4em,-6em) rotate(120deg) scale(2.6) } 80% { transform:scale(1.5,.8) } 100% { transform:none } }
 #ui .results .opened { font-size:.92em; color:var(--thread); text-align:center }
@@ -81,10 +82,11 @@ export const result = {
     const $ = (s) => el.querySelector(s), again = (node, name) => { node.classList.remove(name); void node.offsetWidth; node.classList.add(name); };
     let run = null, t = 0, ticks = 0, cues = [];
     /** What stands on the big button, and where it leads. */
-    function onward({ won, feast, next, mark, level }) {
+    function onward({ won, feast, next, mark, level, gentler }) {
+      const kind = gentler ? minor('gentler', 'Gentler, please') : '';
       if (won && !feast) return button('next', next ? `Next<small>${next.n} · ${next.name}</small>` : level.door ? 'Back to the branch' : 'The end', 'data-first') + minor('again', 'Again') + (level.door ? '' : minor('branch', 'Branch'));
-      if (mark) return button('mark', `Back to “${mark.name}”`, 'data-first') + '<i class="row"></i>' + minor('again', 'From the start') + minor('branch', 'Branch');
-      return button('again', 'Again', 'data-first') + minor('branch', 'Branch');
+      if (mark) return button('mark', `Back to “${mark.name}”`, 'data-first') + '<i class="row"></i>' + minor('again', 'From the start') + kind + minor('branch', 'Branch');
+      return button('again', 'Again', 'data-first') + kind + minor('branch', 'Branch');
     }
     function show(data) {
       run = data; t = ticks = 0;
@@ -95,8 +97,9 @@ export const result = {
       put($('.moment small'), moment ? clock(moment.t) : ''); put($('.moment span'), moment?.text ?? ''); $('.moment').hidden = !moment;
       $('.new').classList.remove('on'); $('.score').classList.remove('land');
       $('.goals').hidden = !!feast || !won;
-      $('.goals').innerHTML = feast ? '' : level.goals.map((g, i) => `<li class="${gain.leaves.includes(i) ? 'wait fresh' : ''}">${leaf(run.leaves[i])}<span>${g.text}</span></li>`).join('');
-      $('.opened').innerHTML = [feast ? `${run.courses} course${run.courses === 1 ? '' : 's'}` : '', gain.crown ? `${crown}A crown, for being unreasonable` : '', gain.door ? `A crooked door has come open: “${gain.door.name}”` : '', happy ? '' : run.lost].filter(Boolean).join('<br>');
+      $('.goals').innerHTML = feast ? '' : level.goals.map((g, i) => `<li class="${gain.leaves.includes(i) ? 'wait fresh' : ''}">${leaf(run.leaves[i])}<span>${g.text}${run.missing[i] && !run.leaves[i] ? ` <small>${run.missing[i]}</small>` : ''}</span></li>`).join('');
+      $('.opened').innerHTML = [feast ? `${run.courses} course${run.courses === 1 ? '' : 's'}` : '', gain.crown ? `${crown}A crown, for being unreasonable` : '', gain.door ? `A crooked door has come open: “${gain.door.name}”` : '', gain.row > 1 ? `${gain.row} days in a row. They have started to set a place for you` : '', ...(happy ? [] : run.lost)].filter(Boolean).join('<br>');
+      $('footer [data-do=again]').lastChild.data = run.mark ? 'From the start' : 'Again';
       $('.actions').innerHTML = onward(run);
       const arrive = (node, text) => () => { if (text !== undefined) { put(node, text); again(node, 'land'); } else { node.classList.remove('late'); again(node, 'come'); } sound('count'); };
       for (const s of ['.versus', '.moment', '.opened']) { $(s).classList.remove('come'); $(s).classList.add('late'); }

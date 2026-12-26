@@ -1,13 +1,14 @@
 // The card before a level: what it is, what there is to earn, what to take along.
 import { MODES } from '../sim/levels.js';
 import { SNACKS } from '../sim/kit.js';
-import { PLACES, dayOf, eveningOf, record, slots, tempted } from '../app/campaign.js';
+import { PLACES, closest, dayOf, eveningOf, inARow, record, slots, tempted } from '../app/campaign.js';
+import { dishOf } from '../app/dish.js';
 import { crown, footer, hint, leaf, minor, button, put, thousands } from './parts.js';
 import { jars } from './jars.js';
 
 const FEAST = {
   feast: { name: 'Midnight Feast', order: 'No end in sight', line: 'Courses keep coming until you cannot. Every second one, you may pick a snack.' },
-  daily: { name: 'Dish of the Day', order: 'The same for everybody, until midnight', line: 'One menu, one day, one score to be unreasonable about. Six hearts, no snacks from home.' },
+  daily: { name: 'Dish of the Day', order: 'Dish of the Day', line: 'The same for everybody, until midnight. Six hearts, no snacks from home, one score to be unreasonable about.' },
 };
 const MOOD = { gentle: 'Eight hearts, more warning. They are just as angry.', proper: 'Six hearts. The way they would like it.', ferocious: 'Four hearts, bigger crowds, no manners. There is a crown in it.' };
 
@@ -36,6 +37,11 @@ export const card = {
 #ui .goals .leaf { width:1.55em }
 #ui .best { font-size:.9em; color:#e5c5dd; display:flex; gap:.6em; align-items:center }
 #ui .best b { color:var(--bone); font:900 1.25em/1 var(--head) }
+#ui .best span { display:flex; gap:.5em; align-items:baseline }
+#ui .best:has(span + span) { flex-wrap:wrap; column-gap:1.6em; row-gap:.3em }
+#ui .best span:not(.tip) { white-space:nowrap }
+#ui .best .tip { gap:.8em; line-height:1.3 }
+#ui .best .tip b { flex:none; font-size:1.1em; color:var(--lime) }
 #ui .best .crown { width:1.5em }
 #ui .field { display:grid; gap:.4em }
 #ui .modes { display:grid; grid-template-columns:1fr 1fr 1.15fr; gap:.45em }
@@ -56,18 +62,20 @@ export const card = {
     function refresh() {
       const s = state(), feast = FEAST[what.id], l = eveningOf(what.id);
       put($('.order'), feast ? feast.order : `${l.door ? 'A crooked door' : l.n} · ${PLACES.find((p) => p.id === l.place).name}`);
-      put($('h2'), (feast ?? l).name); put($('.line'), (feast ?? l).line);
+      put($('h2'), what.id === 'daily' ? dishOf(dayOf(new Date())) : (feast ?? l).name); put($('.line'), (feast ?? l).line);
       $('.goals').hidden = !!feast; $('.rule').hidden = !l?.rule; put($('.rule span'), l?.rule ?? '');
       // The daily is the same for everybody, so there is nothing to choose.
       for (const f of el.querySelectorAll('.field')) f.hidden = what.id === 'daily';
+      // Nobody needs to see empty pockets before there is anything to put in.
+      if (!s.owned.length && !tempted(s)) el.querySelectorAll('.field')[1].hidden = true;
       let best = '';
       if (feast) {
-        const today = s.daily.day === dayOf(new Date()) ? s.daily.best : 0;
-        best = what.id === 'daily' ? (today ? `Today <b>${thousands(today)}</b>` : 'Nobody has touched it yet today') : s.endless.best ? `Best <b>${thousands(s.endless.best)}</b> after ${s.endless.courses} courses` : 'Not a crumb eaten so far';
+        const day = dayOf(new Date()), today = s.daily.day === day ? s.daily.best : 0, row = inARow(s, day);
+        best = what.id === 'daily' ? [today ? `Today <b>${thousands(today)}</b>` : 'Not touched yet today', s.regular.best > today ? `Best ever <b>${thousands(s.regular.best)}</b>` : '', row > 1 || (row && !today) ? `<b>${row}</b> day${row > 1 ? 's' : ''} in a row${today ? '' : ', so far'}` : ''].filter(Boolean).map((x) => `<span>${x}</span>`).join('') : s.endless.best ? `Best <b>${thousands(s.endless.best)}</b> after ${s.endless.courses} courses` : 'Not a crumb eaten so far';
       } else {
         const rec = record(s, l.id);
-        $('.goals').innerHTML = l.goals.map((g, i) => `<li>${leaf(rec.leaves[i])}<span>${g.text}</span></li>`).join('');
-        best = rec.best ? `Best <b>${thousands(rec.best)}</b>${rec.crown ? crown : ''}` : l.rule ? '' : 'Never tried. They still have hope.';
+        $('.goals').innerHTML = l.goals.map((g, i) => `<li>${leaf(rec.leaves[i])}<span>${g.text}${closest(s, l.id, i) ? ` <small>${closest(s, l.id, i)}</small>` : ''}</span></li>`).join('');
+        best = rec.best ? `Best <b>${thousands(rec.best)}</b>${rec.crown ? crown : ''}` : l.rule ? '' : `<span class="tip"><b>Your nose says</b>${l.idea}</span>`;
       }
       $('.best').innerHTML = best;
       for (const b of el.querySelectorAll('.modes button')) { b.classList.toggle('on', b.dataset.id === s.mode); b.setAttribute('aria-pressed', b.dataset.id === s.mode); }

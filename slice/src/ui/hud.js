@@ -14,7 +14,7 @@ import { hudStyle } from './hudstyle.js';
 import { put, thousands } from './parts.js';
 import { makeSight, sight } from './sight.js';
 
-const meter = (id, name) => `<div class="bar"><span>${name}</span><div class="track"><i id="${id}"></i></div></div>`;
+const meter = (id, name, verb) => `<div class="bar"><span><kbd class="first" data-g="${verb}"></kbd>${name}</span><div class="track"><i id="${id}"></i></div></div>`;
 const hearts = (n) => '<i><svg viewBox="0 0 30 27"><path d="M15 25C-3 14 1 1 9 2Q14 2 15 8Q16 2 21 2C29 1 33 14 15 25Z"/></svg></i>'.repeat(n);
 const SERVED = 3.6, LOW = 0.4; // seconds a menu card stays · below this much acid the ring at the pointer appears
 const LAST = { airship: 'It sinks, politely', tower: 'Timber', kite: 'Agreed, then', double: 'There is only one of you' };
@@ -22,18 +22,18 @@ const NEAR = 24; // somebody this close needs the middle of the picture
 
 export const hud = `<div id="hud" hidden>
   <div class="hurt"></div>
-  <div class="vitals patch"><div id="hp"></div>${meter('wet', 'Acid')}<div class="precision"><b><kbd data-g="focus"></kbd>Longshot</b><span></span></div><div class="how"></div></div>
+  <div class="vitals patch"><div id="hp"></div>${meter('wet', 'Acid', 'acid')}<div class="first"><b><kbd data-g="suck"></kbd>Vacuum</b></div><div class="precision"><b><kbd data-g="focus"></kbd>Longshot</b><span></span></div><div class="how"></div></div>
   <div class="gust patch" hidden><svg viewBox="0 0 60 30"><path d="M4 11H38q9 0 8 -6M4 18H48q8 0 6 7M10 25H30" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></svg><span>Wind</span></div>
   ${sight}<div class="dot" hidden><svg viewBox="-22 -22 44 44" fill="none" stroke-linecap="round"><circle class="rail" r="17"/><circle class="arc" r="17" pathLength="1" stroke-dasharray="0 1" transform="rotate(-90)"/></svg><i></i></div>
   <div class="tally"><div class="score"></div><div class="wave"></div></div>
   ${chainHtml}${bossHtml}${headingHtml}${houseHtml}${bonusHtml}
-  <div class="charge patch"><p class="return"><b>Give them back</b><kbd data-g="goop"></kbd></p><div class="belly">${'<i></i>'.repeat(6)}</div>${meter('goop', 'Goop')}</div>
+  <div class="charge patch"><p class="return"><b>Give them back</b><kbd data-g="goop"></kbd></p><div class="belly">${'<i></i>'.repeat(6)}</div>${meter('goop', 'Goop', 'goop')}</div>
   <div class="notice patch" hidden></div><div class="course" hidden></div>
 </div>`;
 export { hudStyle };
 
-/** lessons: see app/lessons.js · key(name): the key or button of an action, as text · coach(): the line of the practice corner, or null */
-export function makeHud(root, { key, lessons, coach }) {
+/** lessons: see app/lessons.js · key(name): the key or button of an action, as text · known(): the ones already learned · reminder(): one open goal, as text · coach(): the line of the practice corner, or null */
+export function makeHud(root, { key, lessons, known, coach, reminder }) {
   const box = root.querySelector('#hud'), $ = (s) => box.querySelector(s);
   const hp = $('#hp'), note = $('.notice'), hurt = $('.hurt'), acid = $('#wet'), goop = $('#goop'), seats = [...box.querySelectorAll('.belly i')], charge = $('.charge'), gust = $('.gust'), dot = $('.dot'), arc = $('.dot .arc'), menu = $('.course');
   const aim = makeSight(box), notices = makeNotices(), chain = makeChain(box), bonus = makeBonus(box), boss = makeBossBar(box), heading = makeHeading(box), house = makeHouse(box, key);
@@ -48,6 +48,8 @@ export function makeHud(root, { key, lessons, coach }) {
   }
   function begin(w) {
     notices.clear(); chain.on({ type: 'start' }); bonus.clear(); boss.clear(); heading.clear(); plate = written = ''; served = hearty = 0; told = false; note.hidden = menu.hidden = true; shown = w.score ?? 0;
+    // Until the three plain verbs are learned their keys stand next to their names, for the whole evening, so that nothing vanishes while somebody reads it.
+    box.classList.toggle('green', !w.rules.id && !['acid', 'goop', 'suck'].every((id) => known().includes(id)));
     if (w.practice) heading.show({ name: 'Practice corner', line: 'Everybody on this stage is paid.' });
     else if (!w.endless && !w.level.boss) heading.show({ over: w.act ? `${w.level.name}, ${w.act + 1} of ${w.level.acts.length}` : PLACES.find((p) => p.id === w.level.place).name, name: w.act ? w.level.acts[w.act].name : w.level.name, line: w.act ? '' : w.level.rule ?? w.level.line });
   }
@@ -55,7 +57,7 @@ export function makeHud(root, { key, lessons, coach }) {
   function between(w) {
     const next = w.endless ? null : w.level.acts[w.act + 1];
     if (next?.menu) serve(next.menu);
-    else if (next) { heading.show({ over: `${w.act + 2} of ${w.level.acts.length}`, name: next.name, line: told ? '' : 'Quiet for a moment. You may start again from here.' }); told = true; }
+    else if (next) { heading.show({ over: `${w.act + 2} of ${w.level.acts.length}`, name: next.name, line: told ? reminder() : 'Quiet for a moment. You may start again from here.' }); told = true; }
   }
 
   /** One sentence at the bottom. Danger first, then a lesson, then whatever just happened. */

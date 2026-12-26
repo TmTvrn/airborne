@@ -29,17 +29,18 @@ export function curtain(root) {
 }
 
 /**
+ * reminder () => one open goal and how far it is, for the quiet between two fights
  * coach    () => the line of the practice corner, or null      moment  () => what trophies are measured by, see app/deeds.js
  * go       everything a button can ask for, see app/game.js
  * state    () => progress and settings        sound  (what) => a small noise for a small thing
  */
-export function makeUi({ root, go, state, sound, goals, coach, moment }) {
+export function makeUi({ root, go, state, sound, goals, coach, moment, reminder }) {
 
   root.id = 'ui';
   root.innerHTML = `<style>${style}${hudStyle}${toastStyle}${SCREENS.map((s) => s.style ?? '').join('')}</style>${dyes}${hud}${SCREENS.map((s) => `<section class="${s.name}" hidden>${s.html}</section>`).join('')}${toastHtml}`;
   const viewport = { width: innerWidth, height: innerHeight, ratio: devicePixelRatio }, keys = () => state().settings.keys;
   const box = Object.fromEntries(SCREENS.map((s) => [s.name, root.querySelector(`section.${s.name}`)]));
-  const play = makeHud(root, { key: (name) => glyph(name, device, keys()), coach, lessons: makeLessons({ known: () => state().taught, learn: go.learn }) }), toast = makeToast(root), plate = root.querySelector('#hud');
+  const play = makeHud(root, { key: (name) => glyph(name, device, keys()), coach, reminder, known: () => state().taught, lessons: makeLessons({ known: () => state().taught, learn: go.learn }) }), toast = makeToast(root), plate = root.querySelector('#hud');
   const made = Object.fromEntries(SCREENS.map((s) => [s.name, s.make(box[s.name], { go, state, sound, goals, moment, viewport, keys })])), rest = {};
   let stack = [], device = 'keys', hover = false, opened = 0;
   const top = () => stack.at(-1), base = () => [...stack].reverse().find((n) => SCREENS.find((s) => s.name === n)?.base || n === 'play');
@@ -49,6 +50,8 @@ export function makeUi({ root, go, state, sound, goals, coach, moment }) {
   const hasty = () => HASTY.includes(top()) && performance.now() - opened < 450;
   /** One key for once more, wherever the focus is. */
   const hurry = () => { const b = top() === 'results' && box.results.querySelector('[data-do=again]'); if (b) act(b); };
+  /** The shoulders turn pages: places on the branch, pages of the shelf. */
+  const turn = (by) => { if (made[top()]?.turn) { hover = false; sound('move'); nav.focus(made[top()].turn(by)); } };
   function act(b, e) {
     const name = b.dataset.do ?? 'set';
     if (hasty()) return;
@@ -67,6 +70,7 @@ export function makeUi({ root, go, state, sound, goals, coach, moment }) {
     if (!top() || top() === 'play' || e.defaultPrevented) return;
     if (WAY[e.code]) { e.preventDefault(); hover = false; nav.step(WAY[e.code]); }
     if (e.code === 'Escape' && !e.repeat) { e.stopImmediatePropagation(); nav.back(); }
+    if (e.code === 'KeyQ' || e.code === 'KeyE') turn(e.code === 'KeyE' ? 1 : -1);
     if (e.code === 'KeyR' && !e.repeat) hurry();
     if (e.code === 'Enter' && e.repeat) e.preventDefault();
   });
@@ -108,6 +112,7 @@ export function makeUi({ root, go, state, sound, goals, coach, moment }) {
       if (read.move) nav.step(read.move);
       if (read.pressed.has('ok')) nav.press();
       if (read.pressed.has('x')) hurry();
+      if (read.pressed.has('suck') || read.pressed.has('focus')) turn(read.pressed.has('focus') ? 1 : -1);
       if (read.pressed.has('back') || (read.pressed.has('pause') && top() === 'pause')) { sound('back'); nav.back(); }
     },
     get busy() { return !!made.settings.busy; },

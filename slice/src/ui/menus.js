@@ -4,8 +4,14 @@ import { theatre, theatreStyle } from './rehearsal.js';
 import { logo, paintTitle, scenery } from './scenery.js';
 import { button, footer, hint, minor, put } from './parts.js';
 import { keyName, label } from './glyphs.js';
-import { QUALITY, ahead, isNew } from '../app/campaign.js';
+import { QUALITY, eveningOf, isNew, wish } from '../app/campaign.js';
 import { shell } from '../app/shell.js';
+
+// What the big button says to somebody who has been here before. It always has a reason to come in again.
+const AGAIN = {
+  on: (l) => ['Break in again', `${l.n} · ${l.name}`], door: (l) => ['Try the crooked door', l.name], leaf: (l) => ['Fetch a leaf', `Still hanging in “${l.name}”`],
+  crown: (l) => ['Fetch a crown', `“${l.name}”, on Ferocious`], feast: () => ['Stay for dinner', 'The Midnight Feast never closes'],
+};
 
 export const title = {
   name: 'title', base: true, solid: true,
@@ -24,8 +30,8 @@ export const title = {
       enter() {
         this.prepare();
         // One press and it goes on where it stopped.
-        const fresh = isNew(state()), next = ahead(state());
-        el.querySelector('[data-first] span').innerHTML = fresh ? 'Break in' : `Break in again<small>${next.n} · ${next.name}</small>`;
+        const fresh = isNew(state()), next = wish(state()), [words, reason] = AGAIN[next.kind](eveningOf(next.id));
+        el.querySelector('[data-first] span').innerHTML = fresh ? 'Break in' : `${words}<small>${reason}</small>`;
         el.querySelector('[data-first]').dataset.do = fresh ? 'start' : 'carry'; el.querySelector('[data-do=branch]').hidden = fresh;
       },
     };
@@ -44,7 +50,7 @@ export const pause = {
 #ui .pause .minor { min-width:12em }
 #ui .pause .pair button:last-child { grid-column:1/-1; justify-self:center }
 #ui .goals .off { opacity:.55; text-decoration:line-through }
-#ui .goals small { font-size:.86em; color:var(--thread) }
+#ui .goals small { margin-left:.35em; font-size:.92em; font-weight:800; color:var(--thread); white-space:nowrap }
 #ui .pause .goals { width:100% }
 #ui .pause .hint { text-align:center; line-height:1.35; text-wrap:balance }`,
   make(el, { go, goals }) {
