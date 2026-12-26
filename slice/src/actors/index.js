@@ -21,11 +21,12 @@ import { netter } from './team/netter.js';
 import { airship } from './boss/airship.js';
 import { tower } from './boss/tower.js';
 import { kite } from './boss/kite.js';
+import { double } from './boss/double.js';
 export const ACTORS = {
   floater: makeSmall, runner: makeSmall, captain: makeSmall, glider: makeSmall,
   brute: walker, packer: walker, dragon, hauler, ram,
   roof, digger, piper, netter,
-  airship, tower, kite,
+  airship, tower, kite, double,
 };
 export const makeActor = (ctx) => (ACTORS[ctx.kind] ?? standIn)(ctx);
 

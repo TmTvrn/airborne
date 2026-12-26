@@ -13,7 +13,7 @@ const { sin, cos, abs, max, min, PI, sqrt } = Math;
 const DYES = [0xd98a8f, 0x8fb7d9, 0xe07a4f, 0xd9a441, 0x9fb26a, 0x6fb5ad, 0xc98ab8];
 const ROOFS = [[0x9aa84a, 0x5d7a35], [0xc96f45, 0x8f3f35], [0x6fa7a0, 0x376a6d]];
 const HALF = 6.1, MOST = 5; // half the length of the hull · hatches we have carpentry for
-const DECK = 1.05;
+const DECK = 1.05, BIG = 1.15;
 export const ANCHORS = [[-4.6, 5.3], [0, 5.0], [4.6, 5.3], [-6.4, 8.9], [-2.2, 9.3], [2.2, 9.1], [6.5, 8.7]]; // z, y of the balloons when nobody says otherwise
 const hatchAt = (i, n) => [-2.25, -0.75, (i - (n - 1) / 2) * min(2.9, 9 / n)];
 const FURNITURE = ['chair', 'tub', 'clock'];
@@ -178,7 +178,7 @@ const V = () => new Vector3();
 export function airship({ kind }) {
   const rig = bossRig(kind, buildAirship), { parts: p, tone, root } = rig, mind = memory(), at = V(), a = V(), b = V();
   const show = (name, size) => p[name].scale.setScalar(max(0.0001, size));
-  let list = 0, sunk = 0, phase = 0;
+  root.scale.multiplyScalar(BIG);
   const kinds = (e) => { const parts = e.parts ?? []; return { balls: parts.filter(isBalloon), doors: parts.filter((x) => !isBalloon(x)) }; };
   const isBalloon = (x) => /^b/i.test(String(x.id));
 
@@ -186,18 +186,17 @@ export function airship({ kind }) {
     ...rig,
     pose(e, time) {
       const t = time + e.seed, stageNow = e.phase || 1, w = e.s === 'tell' ? max(0, e.wind) : 0, { balls, doors } = kinds(e), down = e.down ?? -1, going = down >= 0;
-      phase = stageNow;
       const held = balls.length ? balls.filter((x) => !x.dead).length : stageNow > 1 ? 0 : 7;
       // Pulled up where balloons are left: the hull hangs crooked under them.
       let pull = 0; balls.forEach((x, i) => { if (!x.dead) pull += (inside(root, x.p, at).z || ANCHORS[i % 7][0]) / 7; });
       const lost = 7 - held;
-      list = going ? 0 : stageNow === 1 ? -pull * 0.05 : 0.05 * sin(t * 1.3);
+      const list = going ? 0 : stageNow === 1 ? -pull * 0.05 : 0.05 * sin(t * 1.3);
       const sway = 0.05 * sin(t * 0.9) + list, jolt = e.flash * 0.06 * sin(t * 40);
       const hang = going ? stage(down, 0, 0.35) * 0.35 - 0.35 * stage(down, 0.7, 0.9) : 0;
       const high = max(0, (root.position.y - 2.75 * root.scale.x) / root.scale.x); // up to the ground in our own units
       const drop = going ? thump(down - 0.85, high, 0.45) - high : 0, hit = going ? max(0, 1 - abs(down - 1.36) * 6) : 0;
       p.body.position.set(0, 0.2 * sin(t * 1.4) * (going ? 0 : 1) + hang + drop, 0);
-      p.body.rotation.set(sway + jolt + 0.16 * stage(down, 1.3, 1.6) + 0.05 * sin(down * 22) * hit, 0, 0.03 * sin(t * 1.1) + 0.1 * w * (stageNow === 3 ? 1 : 0) + 0.2 * (1 - 0) * (going ? stage(down, 1.3, 1.7) * 0.5 : 0));
+      p.body.rotation.set(sway + jolt + 0.16 * stage(down, 1.3, 1.6) + 0.05 * sin(down * 22) * hit, 0, 0.03 * sin(t * 1.1) + 0.1 * w * (stageNow === 3 ? 1 : 0) + 0.1 * stage(down, 1.3, 1.7));
       p.body.scale.set(1 + 0.1 * hit, 1 - 0.24 * hit, 1 + 0.08 * hit);
       p.body.updateMatrix();
       const local = p.body.matrix.clone().invert();

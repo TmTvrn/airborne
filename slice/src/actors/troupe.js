@@ -7,15 +7,17 @@ import { follow, remember } from './farewell.js';
 import { about } from './about.js';
 
 const HOMEWARD = 12, HEAVY = 4, SPARE = 10; // on their way home at once · big ones among them · kept per kind
+const WRECK = 5.5; // seconds a beaten boss stays to be looked at, longer when it was the last thing to beat
 const DULL = new T.Color('#6d5f80'), LEAF_FLIGHT = 0.42;
 
 export function makeTroupe({ scene, renderer }) {
-  const bodies = new Map(), wardrobe = new Map(), parting = new Map(), home = [], leaves = [], riders = new Map();
+  const bodies = new Map(), wardrobe = new Map(), parting = new Map(), home = [], leaves = [], wrecks = [], riders = new Map();
   const at = V(), turn = new T.Quaternion(), axis = V(0.4, 0.2, 1).normalize();
 
   function take(kind, foe) {
     const body = wardrobe.get(kind)?.pop() ?? makeActor({ scene, renderer, kind, foe, size: 1024 });
     body.kind = kind;
+    body.worn = !!foe;
     body.full ??= body.root.scale.x;
     body.root.scale.setScalar(body.full);
     body.root.rotation.set(0, 0, 0);
@@ -27,8 +29,8 @@ export function makeTroupe({ scene, renderer }) {
     dye(body, 0);
     const rack = wardrobe.get(body.kind) ?? [];
     wardrobe.set(body.kind, rack);
-    // Stand-ins grow parts as they need them, so they are never worn twice.
-    if (rack.length < SPARE && ACTORS[body.kind]) rack.push(body);
+    // Stand-ins grow parts as they need them and bosses remember every scar, so both are worn once.
+    if (rack.length < SPARE && ACTORS[body.kind] && !(body.worn && about(body.kind).boss)) rack.push(body);
     else body.dispose?.();
   }
   // Out of the game also means out of the light: no color of a farewell competes with a threat.
@@ -55,10 +57,10 @@ export function makeTroupe({ scene, renderer }) {
   function on(e) {
     if (e.type === 'start') {
       for (const list of [bodies, riders]) { for (const body of list.values()) give(body); list.clear(); }
-      for (const list of [home, leaves]) for (const f of list.splice(0)) give(f.body);
+      for (const list of [home, leaves, wrecks]) for (const f of list.splice(0)) give(f.body);
       parting.clear();
     }
-    if (e.type === 'gone' || e.type === 'strip') parting.set(e.foe.id, e);
+    if (e.type === 'gone' || e.type === 'strip' || e.type === 'bossDown') { if (e.foe) parting.set(e.foe.id, e); }
   }
 
   function foes(w, time, dt) {
@@ -85,7 +87,8 @@ export function makeTroupe({ scene, renderer }) {
       bodies.delete(id);
       // A glider that crashed into the nose, or anybody that close, would only be in the way.
       if (bye?.type === 'strip') leaves.push({ body: b, from: bye.foe.p.clone(), foe: { ...bye.foe, roof: 0.4, leafOnly: true, flash: 0 }, age: 0 });
-      else if (bye && bye.by !== 'crash' && bye.foe.p.x > 6 && !bye.foe.boss) sendHome(b, bye.foe, bye.by);
+      else if (bye?.foe.boss) fell(b, bye.foe);
+      else if (bye && bye.by !== 'crash' && bye.foe.p.x > 6) sendHome(b, bye.foe, bye.by);
       else give(b);
     }
     parting.clear();
@@ -97,6 +100,24 @@ export function makeTroupe({ scene, renderer }) {
       dye(f.body, clamp(f.age * 6) * 0.86);
       f.body.pose(f.ghost, time);
       f.body.tick(dt, f.ghost);
+    }
+  }
+  // A boss does not run home. It takes three seconds to fall apart, and `down` tells its body how far along it is.
+  function fell(body, foe) {
+    const parts = foe.parts?.map((x) => ({ ...x, p: x.p?.clone(), open: 0 })) ?? [];
+    wrecks.push({ body, ghost: { ...foe, p: foe.p.clone(), v: foe.v.clone().set(0, 0, 0), parts, s: 'in', wind: 0, flash: 0, pull: 0, ward: 0, timer: 1, dead: false, down: 0 } });
+  }
+  function collapse(w, time, dt) {
+    for (let i = wrecks.length - 1; i >= 0; i--) {
+      const { body, ghost } = wrecks[i];
+      ghost.down += dt;
+      const over = w.state === 'won' ? 0 : clamp((ghost.down - WRECK) / 0.6);
+      if (over >= 1) { give(body); wrecks.splice(i, 1); continue; }
+      body.root.position.copy(ghost.p);
+      body.root.rotation.set(0, ghost.yaw, 0);
+      body.root.scale.setScalar(body.full * (1 - over));
+      body.pose(ghost, time);
+      body.tick(dt, ghost);
     }
   }
   // A leaf that lost its four pairs of hands goes straight up the nose.
@@ -138,7 +159,7 @@ export function makeTroupe({ scene, renderer }) {
   }
 
   return {
-    bodies, home, on,
+    bodies, home, wrecks, on,
     /** Puts one body of a kind into the wardrobe, so nobody has to be sewn while the game runs. */
     sew(kind) { give(take(kind, null)); },
     /** Lets the graphics card see the whole cast once, shadows included. The first one on stage should not cost a frame. */
@@ -148,6 +169,6 @@ export function makeTroupe({ scene, renderer }) {
       renderer.render(scene, camera);
       for (const root of cast) scene.remove(root);
     },
-    draw(w, time, dt) { foes(w, time, dt); farewells(time, dt); flutter(w, time, dt); passengers(w, time, dt); },
+    draw(w, time, dt) { foes(w, time, dt); farewells(time, dt); collapse(w, time, dt); flutter(w, time, dt); passengers(w, time, dt); },
   };
 }

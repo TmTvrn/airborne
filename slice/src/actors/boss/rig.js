@@ -24,7 +24,10 @@ export function bossRig(kind, build) {
       '#include <begin_vertex>', '#include <begin_vertex>\n vTone = texelFetch(tones, ivec2(int(skinIndex.x + .5), 0), 0);');
     shader.fragmentShader = 'varying vec4 vTone;\n' + shader.fragmentShader
       .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.05,.035,.06) + .22 * vec3(dot(diffuseColor.rgb, vec3(.33))), vTone.a);')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vTone.rgb * (.45 + .55 * sqrt(diffuseColor.rgb));');
+      // After the tone curve, which would bleach a bright amber into cream just when it has to be amber.
+      .replace('#include <tonemapping_fragment>', `#include <tonemapping_fragment>
+        float glow = max(vTone.r, max(vTone.g, vTone.b));
+        if (glow > .001) { float form = dot(gl_FragColor.rgb, vec3(.33)); gl_FragColor.rgb = mix(gl_FragColor.rgb, vTone.rgb / glow * (.62 + .6 * form), clamp(glow, 0., 1.) * .88); }`);
   };
   function tone(name, glow = 0, soot = 0, white = 0) {
     const i = index.get(name) * 4;

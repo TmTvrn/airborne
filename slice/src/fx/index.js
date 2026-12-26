@@ -7,8 +7,14 @@ import { batches, burr, clod, net } from './forms.js';
 import { liquid } from './liquid.js';
 import { contacts } from './contact.js';
 import { flight } from './flight.js';
+import { makeMarks } from './marks.js';
 
 const SOIL = '#64405c';
+// What the ground feels while a boss falls apart, in seconds after the last blow. The bodies in actors/boss act to the same clock.
+const FALL = {
+  airship: [[.05,'rip'],[1.3,'thud'],[1.62,'dust']], tower: [[.45,'dust'],[.85,'thud'],[2.2,'party']],
+  kite: [[.1,'rip'],[.35,'rip'],[2.6,'dust']], double: [[.35,'dust'],[1.05,'thud'],[1.75,'dust'],[2.1,'party']],
+};
 
 export function makeFx({ scene }) {
   const pools = batches(scene), { batch } = pools;
@@ -22,7 +28,7 @@ export function makeFx({ scene }) {
   const seed = batch('chaff', 350, new T.IcosahedronGeometry(1), new T.MeshStandardMaterial({ roughness: .82 }));
   const shade = contacts(batch);
   const wind = flight(scene,seed);
-  const blast = impacts(scene);
+  const blast = impacts(scene), marks = makeMarks(scene);
   const dir = V();
   const bits = Array.from({length: 300}, () => ({p: V(),v: V()}));
   let active = 0, rnd = makeRandom(66);
@@ -53,7 +59,7 @@ export function makeFx({ scene }) {
     blast.on(e);
     const p = e.p ?? e.foe?.p;
     switch (e.type) {
-      case 'start': active = 0; rnd = makeRandom(66); break;
+      case 'start': active = 0; marks.clear(); rnd = makeRandom(66); break;
       case 'land':
         if (e.foe.kind === 'ram') thud(p, 2.15, 32, 10);
         break;
@@ -86,6 +92,10 @@ export function makeFx({ scene }) {
       case 'passenger': pop(p, BONE, 9, 8, .26); break;
       case 'spill': pop(p, YOU, 14, 9, .34, true); break;
       case 'swat': pop(p, '#d88a65', 8, 8, .28); break;
+      case 'partGone': // cloth, splinters and stuffing: a boss is made of everything they had
+        pop(e.part?.p ?? p,'#f3e4c4',16,13,.5); pop(e.part?.p ?? p,about(e.foe?.kind).color,12,10,.42); pop(e.part?.p ?? p,'#8a5a3a',12,12,.4);
+        break;
+      case 'phase': pop(p,'#f3e4c4',24,15,.5,false,3); pop(p,'#8a5a3a',14,13,.5,false,3); break;
       case 'ouch': pop(p, '#cc8553', 14, 9, .38); break;
     }
   }
@@ -152,7 +162,17 @@ export function makeFx({ scene }) {
     e.crumbs = .09;
     pop(dir.copy(e.p).setY(.3),SOIL,2,4,.34);
   }
-  function draw(w,dt,home = []) {
+  function wreckage(wrecks, dt) {
+    for (const { ghost } of wrecks) for (const [at,what] of FALL[ghost.kind] ?? []) {
+      if (ghost.down < at || ghost.down-dt >= at) continue;
+      dir.copy(ghost.p).setY(.4);
+      if (what === 'thud') { thud(dir,5,44,17); pop(dir,'#8a5a3a',26,17,.6,false,2); }
+      else if (what === 'dust') thud(dir,3.5,24,10);
+      else if (what === 'rip') { pop(ghost.p,'#f3e4c4',22,13,.5,false,6); pop(ghost.p,about(ghost.kind).color,14,12,.45,false,6); }
+      else for (const c of ['#ffc7d9','#fff0a8','#bfe6ff','#ffffff']) pop(dir,c,12,16,.3,false,5);
+    }
+  }
+  function draw(w,dt,home = [],wrecks = []) {
     pools.begin();
     shade(w);
     for (const s of w.throws) {
@@ -179,8 +199,10 @@ export function makeFx({ scene }) {
     }
     goo.draw(w);
     parting(home,w.t,dt);
+    wreckage(wrecks,dt);
     wind.draw(w,dt);
     blast.draw(dt);
+    marks.draw(w,dt);
     debris(dt);
     pools.end();
   }
