@@ -25,16 +25,19 @@ const [, , what = 'keys'] = process.argv, OK = 0, BACK = 1, START = 9, HASTE = 4
     await frames();
   }
 
+  /** Lets the last moment of an evening go by, but not the film after it: every picture of one takes its time here. */
+  async function ended() { for (let k = 0; k < 200 && await now() === 'play'; k += 5) await frames(5); }
   /** A film in between is skipped with one press of anything, and is over at once. */
-  async function pass() { for (let i = 0; i < 4 && await now() === 'film'; i++) { if (what === 'mouse') await p.mouse.click(400, 300); else if (what === 'pad') await tap(0, OK); else await key('Space'); await p.evaluate(() => { for (let k = 0; k < 20 && window.game.now === 'film'; k++) window.game.frame(1 / 30); }); } assert.notEqual(await now(), 'film', 'a film that does not end'); }
+  async function pass() { for (let i = 0; i < 4 && await now() === 'film'; i++) { if (what === 'mouse') await p.mouse.click(400, 300); else if (what === 'pad') await tap(0, OK); else await key('Space'); await p.evaluate(() => { for (let k = 0; k < 8 && window.game.now === 'film'; k++) window.game.frame(0.1); }); } assert.notEqual(await now(), 'film', 'a film that does not end'); }
 
   async function journey() {
     if (what === 'pad') await p.evaluate(() => window.plug(0, 'Xbox 360 Controller'));
     await frames(); await at('title'); await choose(); await at('story');
     while (await now() === 'story') await choose();
     for (let n = 1; n <= 12; n++) {
+      if (n === 2) await p.evaluate(() => window.game.go.set('films', 'never')); // the first level shows both kinds, drawing them all takes minutes here
       await pass(); await at('play', `level ${n} did not start`);
-      await frames(20); await over('won'); await frames(200); await pass(); await at('results');
+      await frames(20); await over('won'); await ended(); await pass(); await at('results');
       await choose(); while (await now() === 'story') await choose();
       if (n === 12) break;
       if (await now() === 'map') { await frames(60); await choose(); }
@@ -63,9 +66,11 @@ const [, , what = 'keys'] = process.argv, OK = 0, BACK = 1, START = 9, HASTE = 4
     // Every size while playing.
     await p.evaluate(() => window.game.play('rim', { seed: 2 }));
     for (const [width, height] of [[960, 540], [1920, 800], [1024, 768], [1280, 720]]) { await p.setViewportSize({ width, height }); await frames(3); assert.deepEqual(await p.evaluate(() => { const r = window.game.view.renderer.domElement.getBoundingClientRect(); return [r.width, r.height]; }), [width, height]); }
+    // One film first: it keeps its puppets, and a software renderer thinks about its last picture for longer than the results are deaf.
+    await over('lost'); await ended(); await pass(); await at('results'); await p.waitForTimeout(HASTE); await key('Enter'); await frames(); await at('play');
     // Losing and starting over, again and again.
     const first = await memory();
-    for (let i = 0; i < 10; i++) { await over('lost'); for (let k = 0; k < 90 && await now() === 'play'; k += 5) await frames(5); await pass(); await key('Escape'); await at('results', 'an Escape from the fight skipped the results'); await p.waitForTimeout(HASTE); await key('Enter'); await frames(); await at('play'); }
+    for (let i = 0; i < 10; i++) { await over('lost'); await ended(); await key('Escape'); await at('results', 'an Escape from the fight skipped the results'); await p.waitForTimeout(HASTE); await key('Enter'); await frames(); await at('play'); }
     for (let i = 0; i < 10; i++) { await key('Escape'); await p.evaluate(() => document.querySelector('.pause [data-do=again]').click()); await frames(); await at('play'); }
     assert.deepEqual(await memory(), first, 'every start leaves something behind');
     // Two controllers, and one of them is pulled out.

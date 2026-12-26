@@ -262,7 +262,8 @@ export function makeGame({ root, view, sound, save, makeUi, quality, input: hand
     iris = top() === 'film' ? IRIS : iris - dt;
     world.shake = shake * state.settings.shake;
     if (covered && see && !still) sew();
-    if (see && !OWN.includes(top())) view.draw(world, playing() || iris > 0 ? dt : 0);
+    // A film has no other clock than its pictures, so it is always drawn.
+    if ((see || top() === 'film') && !OWN.includes(top())) view.draw(world, playing() || iris > 0 ? dt : 0);
     world.shake = shake;
     if (covered && !still && top() === 'title' && !ui.prepare()) place.ahead();
     if (move && !playing() && (move.wait -= dt) <= 0) { place.prepare(move.id, view.camera); move = null; }

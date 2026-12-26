@@ -47,7 +47,7 @@ export function makeUi({ root, go, state, sound, goals, coach, moment, reminder,
   const box = Object.fromEntries(SCREENS.map((s) => [s.name, root.querySelector(`section.${s.name}`)]));
   const play = makeHud(root, { key: (name) => glyph(name, device, keys()), coach, reminder, known: () => state().taught, lessons: makeLessons({ known: () => state().taught, learn: go.learn }) }), toast = makeToast(root), plate = root.querySelector('#hud');
   const made = Object.fromEntries(SCREENS.map((s) => [s.name, s.make(box[s.name], { go, state, sound, goals, moment, viewport, keys, vitrine, darkroom })])), rest = {};
-  let stack = [], device = 'keys', hover = false, opened = 0;
+  let stack = [], device = 'keys', hover = false, opened = 0, unseen = false;
   const top = () => stack.at(-1), base = () => [...stack].reverse().find((n) => SCREENS.find((s) => s.name === n)?.base || n === 'play');
   const nav = makeNav({ screen: () => box[top()] ?? root, sound, onBack: () => (hasty() ? null : made[top()]?.back ? made[top()].back() : go.back()) });
 
@@ -105,7 +105,7 @@ export function makeUi({ root, go, state, sound, goals, coach, moment, reminder,
         el.classList.toggle('under', name === under && name !== now);
         el.inert = name !== now;
       }
-      if (now !== before) opened = performance.now();
+      if (now !== before) { opened = performance.now(); unseen = true; } // counted once more from its first picture, which may take its time
       if (now === 'play') { document.activeElement?.blur(); return; }
       if (under !== now) made[under]?.prepare?.();
       const first = made[now].enter?.(data);
@@ -136,6 +136,7 @@ export function makeUi({ root, go, state, sound, goals, coach, moment, reminder,
     on(e, w) { play.on(e, w); },
     draw(w, dt, camera, pointed) {
       const now = top(), under = base();
+      if (unseen) { unseen = false; opened = performance.now(); }
       if (now !== 'film') toast.draw(dt, now === 'play'); // nobody talks during the film
       if (now === 'play') play.draw(w, dt, camera, pointed);
       else { made[now]?.draw?.(dt); if (under !== now) made[under]?.draw?.(dt, now === 'card'); }
