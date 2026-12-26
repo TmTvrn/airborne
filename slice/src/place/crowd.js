@@ -22,6 +22,10 @@ const SAY = {
   cavein: [['OOOH', 'MUM?', 'BIG!', 'OUCH'], 3],
   insulted: [['HOW DARE/YOU', 'RUDE', 'BOO', 'HOW DARE/YOU'], 3.2],
   gold: [['GOLD!', 'WOW', 'RUN!', 'GOLD!'], 2.6],
+  hello: [['HELLO!', 'HELLO!', 'CAKE?', 'OOOH'], 2.6],
+  lights: [['LIGHTS?', 'BOO', 'LIGHTS?', 'SHHH'], 4],
+  sneeze: [['BLESS/YOU', 'BLESS/YOU', 'RUDE', 'BLESS/YOU'], 2.2],
+  beat: [['BOING', 'AGAIN?', 'BOING', 'BOING'], 1.8],
   won: [['FINE.', 'SIGH', 'CAKE?', 'nose'], 6],
   lost: [['BYE!', 'TA-TA', 'YES!', '10', 'ENCORE'], 6],
 };
@@ -30,7 +34,7 @@ const SIGNS = 30;
 export function audience(scene, seats, breeze) {
   const rnd = makeRandom(121), body = new T.Object3D(), part = new T.Object3D(), eye = V(...CAMERA.at), spot = V();
   const dark = new T.MeshStandardMaterial({ color:'#291333' });
-  const coat = skin('wool');
+  const coat = skin('wool').clone();
   function group(n, geo, material) {
     const mesh = new T.InstancedMesh(geo,material,n*seats.length);
     mesh.name = 'Balcony';
@@ -109,7 +113,10 @@ export function audience(scene, seats, breeze) {
     });
   }
 
+  const own = [...new Set([coat,dark,cloth,signs.mesh.material])].map(m => [m,m.color.clone()]);
   return {
+    /** How much light falls on them, 1 is all of it. */
+    dim(k) { for(const [m,c] of own) m.color.copy(c).multiplyScalar(k); },
     /** New coats and hats for the place. */
     dress({ coats, wear:hatName }) {
       const tones = coats.map(c => new T.Color(c)); let worn = 0;
@@ -140,6 +147,12 @@ export function audience(scene, seats, breeze) {
       if(e.type === 'drop' && e.what === 'ram') { now.gasp = 1.5; if(!hush) { say('drop',.5); hush = 4; } }
       if(e.type === 'gulp' && ++meals%4 === 0 && !hush) { say('gulp',.4); hush = 6; }
       if(e.type === 'return' && e.burst) say('return',.7);
+      if(e.type === 'cake') { if(e.state === 'hit') { now.gasp = 1.6; say('insulted',.7); } else { say('hello',e.state === 'in' ? .5 : .8); if(e.state !== 'in') now.wave = 0; } }
+      if(e.type === 'act' && w.rules?.dark) say('lights');
+      if(e.type === 'lights') now.gasp = 1.5;
+      if(e.type === 'sneeze' && e.power > .6 && !hush) { say('sneeze',.6); hush = 3; }
+      if(e.type === 'beat' && e.n && e.n%5 === 0) { say('beat',.5); now.wave = 0; }
+      if(e.type === 'point') { if(e.you) now.wave = 0; say(e.you ? 'drop' : 'ouch',.5); }
       if(e.type === 'gust' && !hush) say('gust',.4);
       if(e.type === 'breath' || e.type === 'won' || e.type === 'lost') say(e.type);
     },
@@ -150,6 +163,9 @@ export function audience(scene, seats, breeze) {
       const { gasp, duck, shy, wave, sulk, empty } = now, calm = 1-sulk, lean = breeze.u.uLean.value;
       const cheer = w.state === 'lost' ? 1 : w.hurt, oh = Math.min(1,gasp*4), low = Math.min(1,duck);
       let worn = 0;
+      // Left. Right. Left.
+      const ball = w.rules?.tennis ? w.throws.find(x => x.tennis && !x.dead) ?? w.shots.find(x => x.borrowed) ?? { p:w.nose.tip } : null;
+      const look = (p,yaw) => { if(!ball) return yaw; const d = Math.atan2(ball.p.x-p.x,ball.p.z-p.z)-yaw; return yaw + clamp(Math.atan2(sin(d),cos(d)),-1.1,1.1); };
       cast.forEach(({p,size,side,speed,phase,yaw,sign},i) => {
         const a = t*speed + phase, rise = Math.max(0,sin(a)) ** 3;
         // A wave runs along the galleries when the next round begins, as waves do.
@@ -161,7 +177,7 @@ export function audience(scene, seats, breeze) {
         const left = empty > 0 && i%37 !== 11 ? clamp((1-empty)*1.6 - (i%9)*.07) : 1, away = left < 1 ? left : 1;
         body.position.y += size*(.52 + leap - low*(.5+.16*(i%3)) - .1*sulk) + (away < 1 && away > 0 ? 2*sin(away*PI) : 0);
         if(p.shy) body.position.y -= 2.6*Math.max(Math.min(1,shy*3)*(shy > .5 ? 1 : shy*2), clamp(3*sin(t*.55+i*2.1)-.9)); // peeps out, thinks better of it
-        body.rotation.set(.16 + side*.4 + .3*sulk + .3*low,yaw + .18*sin(a*.45)*(1-oh),side*.4 + .08*cos(a)*calm + lean*.4,'YXZ');
+        body.rotation.set(.16 + side*.4 + .3*sulk + .3*low,look(p,yaw) + .18*sin(a*.45)*(1-oh),side*.4 + .08*cos(a)*calm + lean*.4,'YXZ');
         body.scale.setScalar(size*away);
         body.updateMatrix();
         put(heads,i,0,0,0,.48,.63,.43);

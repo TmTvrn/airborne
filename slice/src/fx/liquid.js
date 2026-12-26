@@ -26,7 +26,7 @@ export function liquid(batch) {
       drop(p, r*.6, r, r*.6, '#9bcd26', dir);
       return;
     }
-    const k = 1.26 + .16 * sin(21*t) + .12 * Math.min(1, v.length()/40);
+    const k = s.giant ? squash(s,dir) : 1.26 + .16 * sin(21*t) + .12 * Math.min(1, v.length()/40);
     const width = r / sqrt(k);
     ball(s.p, width, r*k, width, s.borrowed ? '#f0b321' : '#abd30e', dir);
     // Small air pockets creep around the outside as the lump rolls.
@@ -36,13 +36,15 @@ export function liquid(batch) {
       const b = r * (.07 + .06 * (1+sin(i*3.5)));
       drop(p,b,b,b, i%3 ? '#d4f83b' : '#f4ff9c');
     }
-    for (let i = 1; i <= 3; i++) {
+    if (!s.giant) for (let i = 1; i <= 3; i++) {
       const b = width * (.31 - .075*i);
       p.copy(s.p).addScaledVector(dir, -r*(1.26 + i*.63));
       p.y -= i*i*.04;
       drop(p,b,b*1.6,b, YOU, dir);
     }
   }
+  // The ball of Boing is no missile: long in the air, a pancake on the floor.
+  function squash(s, dir) { dir.copy(UP); return s.p.y < s.r ? .7 : 1 + .2*Math.min(1,Math.abs(s.v.y)/24) + .03*sin(s.left*19); }
   const rotation = new T.Quaternion();
   function draw(w) {
     for (const s of w.shots) shot(s);

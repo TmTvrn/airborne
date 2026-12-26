@@ -9,6 +9,7 @@ const TURN = 2 * PI, both = [-1, 1];
 const SERIOUS = new Set(['tell', 'whistle', 'dive', 'fall', 'under', 'flip', 'drop', 'approach']);
 const NEAR = 15, WATCHED = 3, WITNESSES = 5; // units · gags at the same time · how many mourn one friend
 const LONG = { gag: 1.9, dance: 1.7, horror: 1.1 };
+const POLITE = 0.13; // next to the one with the cake the rules only ever stop them for this long
 const BEATEN = 0.2; // of its hearts left: the clearing smells victory
 
 const arms = (p, up, wave = 0, bend = 0) => { for (const s of both) { p['arm' + s].rotation.z += up + wave * s; p['elbow' + s].rotation.z += bend; } };
@@ -164,11 +165,12 @@ export function makeAntics() {
         if (beaten ? t > m.next - 2.6 : t > m.next && busy < WATCHED) { begin(e.id, e, t, beaten ? 'dance' : 'gag'); busy++; }
       }
     },
-    /** Who is too shocked to sit down and see stars, as they should be posed. */
-    seen: (e) => (shock > 0 && e.daze > 0 && ANTICS[e.kind] ? Object.create(e, { daze: { value: 0 } }) : e),
+    /** Who is too shocked to sit down and see stars, or only stops to say hello, as they should be posed. */
+    seen: (e) => ((shock > 0 || (e.polite && e.daze < POLITE)) && e.daze > 0 && ANTICS[e.kind] ? Object.create(e, { daze: { value: 0 } }) : e),
     /** On top of the pose of this one. */
     play(e, body, t) {
       if (shock > 0 && e.daze > 0 && !e.pull && ANTICS[e.kind] && body.parts) { ANTICS[e.kind].horror(body.parts, body.root, 0.6, clamp(shock * 4), t); return; }
+      if (e.polite && e.daze > 0 && e.daze < POLITE && body.parts?.['arm-1']) { body.parts['arm-1'].rotation.z = -2.5 + 0.55 * sin(t * 13 + e.seed); return; } // hello!
       const m = now.get(e.id); if (!m?.what) return;
       const u = (t - m.from) / LONG[m.what];
       if (u >= 1 || !idle(e)) { m.what = null; return; }

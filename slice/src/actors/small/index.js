@@ -144,6 +144,7 @@ export function makeSmall({kind}) {
       if(h.arms[s]!==undefined&&!hold) arm.rotation.set(-s*.5,0,h.arms[s]);
       if(fist&&s===1) arm.rotation.set(s*.42*fist,0,-2.5*fist+.5*sin(q*27));
       if(seat) arm.rotation.z+=.9*seat;
+      if(e.cake&&!seat) arm.rotation.set(s*.22,0,-2.85+.05*sin(q*7)); // both hands under the cake
       elbow.position.y=-.43;
       elbow.rotation.set(hold?-1.76:0,0,hold?.08:panic?-.41:-.12-.64*running-.91*wind);
       hand.position.y=-.44;

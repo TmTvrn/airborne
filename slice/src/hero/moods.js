@@ -41,8 +41,8 @@ export function makeMoods() {
       m.wince = max(clamp(w.hurt * 1.6), 0);
       m.heave = heaved < 0.75 ? exp(-heaved * 5) : 0;
       m.sneeze = sneezed < 0.6 ? exp(-sneezed * 7) : 0;
-      m.strain = w.belly?.ready ? n.charge : 0;
-      m.stuff += (clamp((w.belly?.list.length ?? 0) / 6) - m.stuff) * (1 - exp(-dt * 8));
+      m.strain = max(w.belly?.ready ? n.charge : 0, clamp(w.rules?.sneeze ?? 0)); // a sneeze is held in like a ball of goop
+      m.stuff += (clamp((w.belly?.list.length ?? 0) / 6) + 0.42 * (w.rules?.size ?? 0) - m.stuff) * (1 - exp(-dt * 8));
       quiet = busy || w.state === 'title' || w.foes.some((e) => e.t >= 0) || w.throws.length ? 0 : quiet + dt;
       const rest = w.state === 'won' ? 1 : clamp((quiet - QUIET) / 1.2);
       m.doze = rest ? max(m.doze, rest) : m.doze * exp(-dt * 12);

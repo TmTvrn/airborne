@@ -14,6 +14,8 @@ import { makeTreat } from './treat.js';
 import { makeNotes } from './notes.js';
 import { makeJoys } from './joys.js';
 import { makeMoments } from './moments.js';
+import { makeDoors } from './doors/index.js';
+import { DARKNESS } from './forms.js';
 
 const SOIL = '#64405c';
 
@@ -82,7 +84,7 @@ export function makeFx({ scene }) {
     blast.on(e, w);
     treat.on(e, w);
     opening.on(e);
-    notes.on(e, w); joys.on(e, w); moments.on(e, w);
+    notes.on(e, w); joys.on(e, w); moments.on(e, w); doors.on(e, w);
     const p = e.p ?? e.foe?.p;
     switch (e.type) {
       case 'start': active = 0; marks.clear(); rnd = makeRandom(66); break;
@@ -234,7 +236,7 @@ export function makeFx({ scene }) {
     }
   }
   function draw(w,dt,home = [],wrecks = []) {
-    pools.begin();
+    pools.begin(); DARKNESS.value = w.rules?.dark ?? 0;
     shade(w);
     for (const s of w.throws) {
       if (s.net) {
@@ -277,10 +279,10 @@ export function makeFx({ scene }) {
     marks.draw(w,dt);
     treat.draw(w,dt);
     opening.draw(w,dt);
-    notes.draw(w,dt); joys.draw(w,dt); moments.draw(w,dt);
+    notes.draw(w,dt); joys.draw(w,dt); moments.draw(w,dt); doors.draw(w,dt);
     debris(dt);
     pools.end();
   }
-  const opening = overture(scene,{ thud, pop }), joys = makeJoys({ seed, pop, fire: blast.fire }), moments = makeMoments({ seed, pop, thud, fire: blast.fire });
+  const opening = overture(scene,{ thud, pop }), joys = makeJoys({ seed, pop, fire: blast.fire }), moments = makeMoments({ seed, pop, thud, fire: blast.fire }), doors = makeDoors({ scene, batch, seed, pop, thud, fire: blast.fire });
   return { on, draw, get light() { return treat.light * opening.light * moments.light; } };
 }

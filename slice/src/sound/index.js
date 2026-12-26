@@ -73,6 +73,18 @@ export function makeSound() {
     gasp: () => { mixer.duck(0.05, 1, 1.6); play('gasp', { after: 0.05, gain: 1.3 }); for (let i = 0; i < 4; i++) say('runner', 'yelp', null, 0.2 + i * 0.16, 0.5); },
     // The whole orchestra stops in the middle of a bar.
     insulted: (e) => { mixer.duck(0.03, 1, 1.5); play('silence', { p: e.foe?.p }); say('captain', 'huff', e.foe?.p, 0.35); play('gasp', { after: 0.2 }); play('boo', { after: 0.9, gain: 0.7 }); },
+    // side doors
+    blink: (e) => { if (chatter < 5) { chatter++; say(e.foe.kind, 'yelp', e.p, 0, 0.8); } }, lights: (e) => { play('press'); play('party', { after: 0.15 }); play('gasp', { after: 0.25 }); },
+    cake: (e) => { const { p } = e; if (e.state === 'hit') { mixer.duck(0.08, 1, 1.4); play('splat', { p }); play('gasp', { after: 0.1, gain: 1.4 }); say('runner', 'yelp', p, 0.3); } else { say('runner', 'call', p, 0, 1.2); if (e.state !== 'in') { play('party', { p, after: 0.1 }); play('cheer', { after: 0.3 }); } } },
+    hello: (e) => { if (chatter < 4) { chatter += 2; say(e.foe.kind, 'call', e.p, 0, 0.6); } },
+    ball: (e) => play(e.state === 'in' ? 'boing' : 'wilt', { p: e.p, rate: 0.7 }), bounce: (e) => play('bounce', { p: e.p, rate: 1.25 - 0.4 * e.fat, gain: e.super ? 1.25 : 0.9 }), beat: (e) => (e.n ? play('link', { rate: tone(SCALE[(e.n - 1) % 5] + 12 * Math.min(1, Math.floor((e.n - 1) / 5)) - 5), gain: 1.8 }) : play('wilt')),
+    snowball: (e) => { play('bigfall', { p: e.p, gain: 0.7 }); if (e.state === 'merge') play('oooh', { after: 0.1 }); }, stick: (e) => { play('pop', { p: e.p, rate: 0.8 + Math.min(0.8, e.n * 0.03) }); if (chatter < 4) { chatter += 2; say('runner', 'yelp', e.p, 0, 0.5); } },
+    peel: (e) => play('snip', { p: e.p, gain: 0.7 }), shove: (e) => play('splat', { p: e.p, rate: 0.85 }), thaw: (e) => { play('bigfall', { p: e.p }); for (let i = 0; i < Math.min(5, e.n / 3); i++) play('bowl', { p: e.p, after: 0.08 + i * 0.09, rate: tone(SCALE[i % 5]) }); play('oooh', { after: 0.3 }); },
+    fuse: (e) => play('fizz', { p: e.p }), nomatch: () => play('no'), puff: (e) => play('thump', { p: e.p, rate: 1.3 }), sweep: (e) => play('shed', { p: e.p, rate: 0.8 }), blast: (e) => { if (e.n >= 7) play('flourish', { after: 0.1, rate: tone(Math.min(9, e.n / 4)) }); if (e.n >= 16) play('cheer', { after: 0.4, gain: 0.7 }); },
+    grow: (e) => { if (e.up) { play('feast', { rate: 1.15 - 0.07 * e.size }); play('burp', { after: 0.45, rate: 1.2 - 0.12 * e.size }); play('gasp', { after: 0.5 }); } else play('wilt'); }, plate: () => play('party', { gain: 0.7 }),
+    itch: () => play('ready'), oops: () => { play('sneeze', { rate: 1.4 }); play('jeer', { after: 0.3 }); },
+    rally: (e) => play('bowl', { p: e.p, rate: 0.9 + 0.05 * Math.min(10, e.n) }), catch: (e) => play(e.smash ? 'save' : 'pop'), caught: (e) => play('gulp', { p: e.p, rate: 1.3 }), out: (e) => { play('whistle', { p: e.p }); play('jeer', { after: 0.2, gain: 0.6 }); },
+    point: (e) => { mixer.duck(0.3, 1, 0.7); if (e.you) { play('flourish'); play('boo', { after: 0.25, gain: 0.8 }); } else play('cheer', { after: 0.1 }); },
     // bosses
     bossIn: (e) => {
       const { kind, p } = e.foe; mixer.duck(0.05, 0.8, 3.1); play('bossIn'); play('gasp', { after: 0.15 }); play('oooh', { after: REVEAL }); play('party', { p, after: REVEAL, gain: 0.7 });
@@ -141,7 +153,7 @@ export function makeSound() {
     mixer.loop('acid', live && n.spray ? 1 : 0, 0.8 + 0.3 * (n.wet ?? 1));
     mixer.loop('suck', live ? n.suck ?? 0 : 0, 0.8 + 0.35 * (n.suck ?? 0));
     mixer.loop('squeeze', live && n.charge > 0 && n.charge < 1 ? 0.5 + 0.5 * n.charge : 0, 0.7 + n.charge * (stuffed ? 0.5 : 0.9));
-    mixer.loop('strain', stuffed ? 0.35 + 0.65 * n.charge : 0, 0.8 + 0.4 * n.charge);
+    const tickle = live ? clamp(w.rules?.sneeze ?? 0) : 0; mixer.loop('strain', stuffed ? 0.35 + 0.65 * n.charge : tickle && 0.25 + 0.75 * tickle, 0.8 + 0.4 * (stuffed ? n.charge : 0) + 0.7 * tickle);
     mixer.loop('aim', live && n.focus > 0 ? 0.4 + 0.6 * n.focus : 0, 0.6 + n.focus);
     mixer.loop('wind', live ? Math.min(1, w.gust ?? 0) : 0, 0.8 + 0.4 * (w.gust ?? 0));
     const loaded = live && (n.focus >= 1 || n.charge >= 1); if (loaded && !full) play(n.charge >= 1 ? 'full' : 'ready'); full = loaded;

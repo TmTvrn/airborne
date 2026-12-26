@@ -74,6 +74,9 @@ const FX = {
   boing: { loud: .13, every: .045, takes: 3, make: make(.34, (s, k) => s.tone(0, .3, [190 * k, 520 * k, 380 * k], .8, { wob: .09, wobble: 19, fall: 1.6, edge: .15 }).air(0, .04, 1800, .4)) },
   bowl: { loud: .16, every: .05, takes: 3, make: make(.3, (s, k) => s.knock(0, 520 * k, .9, .2, [1, 1.83, 2.9]).knock(.03, 690 * k, .5, .16, [1, 1.83]).tone(0, .1, [240, 90], .7)) },
   link: { loud: .05, every: .04, make: make(.3, (s) => s.pluck(0, N(74), .28, .7, .7)) },
+  // A string that burns, and a ball as big as a house that is glad to be here.
+  fizz: { loud: .07, every: .09, takes: 3, make: make(.8, (s, k) => { s.air(0, .06, [2400, 6200], .6, { q: 2 }).air(.05, .7, [6800 * k, 8200], .3, { hold: .8 }); for (let i = 0; i < 12; i++) s.air(.08 + s.rnd(.65), .02, 4000 + s.rnd(3500), .5); }) },
+  bounce: { loud: .15, every: .15, takes: 2, make: make(.7, (s, k) => s.tone(0, .16, [84 * k, 52], .9).tone(.03, .55, [120 * k, 310, 190], .6, { wob: .12, wobble: 17, fall: 1.5 }).air(0, .12, [900, 300], .5)) },
   // Near miss: a little wind past the ear, and then, against all odds, a bell.
   save: { loud: .09, every: .12, takes: 2, make: make(.6, (s, k) => { s.air(0, .16, [5200 * k, 1400], .5, { q: 1.8, rise: .03 }); note(s, .08, 83, .4, .5, .9); note(s, .14, 90, .4, .4, .9); }) },
   glint: { loud: .035, every: .1, takes: 3, make: make(.5, (s, k) => { for (let i = 0; i < 3; i++) s.knock(i * .06, N(93 + [0, 4, 7][(i + Math.round(k * 9)) % 3]) * k, .35, .3, [1, 2.76], 6); }) },

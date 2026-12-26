@@ -1,5 +1,6 @@
 // The clearing: moss, a rug, wet ground or the rings of the oldest tree. One mesh, one shader, four looks.
 // Broad light lives in the vertices, the pattern in the pixels. Patterns stay quiet, because warnings are drawn on top of them.
+import { NIGHT } from './night.js';
 import * as T from 'three';
 import { HALF, REACH, STRETCH, YOU } from '../core/config.js';
 import { PI, sin, clamp, ease } from '../core/math.js';
@@ -75,14 +76,15 @@ const GUST = `
     return uGust * here * (.5 * band + .4 * exp(-front * front * .012));
   }`;
 
-export function carpet(scene, breeze) {
+export function carpet(scene, breeze, night) {
   const mat = skin('moss').clone(), floorAs = { value: 0 };
   mat.vertexColors = true;
   mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uFloor = floorAs; shader.uniforms.uRain = breeze.u.uTime; for (const k of ['uGust', 'uFront', 'uDir', 'uDrift']) shader.uniforms[k] = breeze.u[k];
+    Object.assign(shader.uniforms, night.u); shader.uniforms.uFloor = floorAs; shader.uniforms.uRain = breeze.u.uTime; for (const k of ['uGust', 'uFront', 'uDir', 'uDrift']) shader.uniforms[k] = breeze.u[k];
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vFloor;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFloor = position.xz;');
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>' + PATTERN + GUST)
-      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = pattern(diffuseColor.rgb);\nif (uGust > .01) diffuseColor.rgb *= 1. + blown();')
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>' + PATTERN + GUST + NIGHT)
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = pattern(diffuseColor.rgb);\nif (uGust > .01) diffuseColor.rgb *= 1. + blown();\nvec3 dyed = diffuseColor.rgb; diffuseColor.rgb *= 1. - .72 * uNight;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif (uNight > .01) totalEmissiveRadiance += uNight * 2.2 * mix(dyed, vec3(dot(dyed, vec3(.4))), .75) * lamplight(vFloor);')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = wet > 0. ? mix(roughnessFactor, .58, wet) : uFloor > 2.5 ? 1. : roughnessFactor;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (wet > 0.) normal = normalize(mix(normal, nonPerturbedNormal, wet * .94));');
   };

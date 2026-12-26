@@ -12,7 +12,7 @@ import { makeAntics } from './antics.js';
 
 const HOMEWARD = 12, HEAVY = 4, SPARE = 10; // on their way home at once · big ones among them · kept per kind
 const WRECK = 5.5; // seconds a beaten boss stays to be looked at, longer when it was the last thing to beat
-const DULL = new T.Color('#6d5f80'), SOOT = new T.Color('#1d1822'), LEAF_FLIGHT = 0.42;
+const DULL = new T.Color('#6d5f80'), SOOT = new T.Color('#1d1822'), LEAF_FLIGHT = 0.42, NIGHT = new T.Color('#07060f'), LAMP = new T.Color(1.9, 2.5, 1.15); // what is left of a color out there, and what goop light makes of it
 
 export function makeTroupe({ scene, renderer }) {
   const bodies = new Map(), wardrobe = new Map(), parting = new Map(), home = [], leaves = [], wrecks = [], riders = new Map(), antics = makeAntics();
@@ -48,7 +48,7 @@ export function makeTroupe({ scene, renderer }) {
     }
     for (const { m, color } of body.paints) m.color.copy(color).multiply(tint.setRGB(1, 1, 1).lerp(into, amount));
   }
-  const tint = new T.Color();
+  const tint = new T.Color(), shine = new T.Color();
 
   function sendHome(body, foe, by, from) {
     body.struck.hit(foe, from);
@@ -78,7 +78,7 @@ export function makeTroupe({ scene, renderer }) {
       let b = bodies.get(e.id);
       if (!b) bodies.set(e.id, b = take(e.kind, e));
       b.root.position.copy(e.p);
-      const grow = e.boss ? 1 : grown(e);
+      const grow = e.boss ? 1 : e.cake ? 0.86 : grown(e);
       b.root.position.y += 2 * (grow - 1); // the soles stay where they are
       if (e.pull) {
         b.root.rotation.set(time * 5, e.yaw, time * 7);
@@ -88,6 +88,7 @@ export function makeTroupe({ scene, renderer }) {
         b.root.scale.setScalar(b.full * grow);
       }
       if (e.sunk > 0 && b.root.position.y < 2) b.root.position.y -= 0.32 * about(e.kind).size * clamp((2 - e.p.y) / 3.4); // up to the belly, the rules only say that it is stuck
+      if (w.rules?.dark > 0) { dye(b, w.rules.dark, shine.copy(NIGHT).lerp(LAMP, clamp((e.lit ?? 0) * 1.4 - 0.2))); b.dim = true; } else if (b.dim) { dye(b, 0); b.dim = false; }
       b.pose(antics.seen(e), time);
       b.tick(dt, e);
       antics.play(e, b, time);

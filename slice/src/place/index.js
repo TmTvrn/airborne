@@ -14,6 +14,7 @@ import { home } from './home.js';
 import { makeBreeze } from './breeze.js';
 import { makeLife } from './life.js';
 import { MOODS } from './moods.js';
+import { makeNight } from './night.js';
 import { SCENERY } from './scenery.js';
 import { weather } from './weather.js';
 import { verge } from './verge.js';
@@ -32,28 +33,30 @@ function lamps(scene) {
   sun.shadow.normalBias = .042;
   scene.add(sky,sun,sun.target,fill);
   let soft = 1;
-  return { flash(f) { fill.intensity = soft*(1+f); }, set(m) {
-    soft = m.fill[1];
-    sky.color.set(m.sky[0]); sky.groundColor.set(m.sky[1]); sky.intensity = m.sky[2];
-    sun.color.set(m.sun[0]); sun.intensity = m.sun[1]; sun.position.set(...m.sun[2]);
-    fill.color.set(m.fill[0]); fill.intensity = m.fill[1]; fill.position.set(...m.fill[2]);
+  const deep = new T.Color('#0d0b24');
+  return { flash(f) { fill.intensity = soft*(1+f); }, set(m, dark = 0) {
+    soft = m.fill[1]*(1-.55*dark);
+    sky.color.set(m.sky[0]); sky.groundColor.set(m.sky[1]); sky.intensity = m.sky[2]*(1-.45*dark);
+    sun.color.set(m.sun[0]); sun.intensity = m.sun[1]*(1-.84*dark); sun.position.set(...m.sun[2]);
+    fill.color.set(m.fill[0]); fill.intensity = soft; fill.position.set(...m.fill[2]);
     scene.background.set(m.fog[0]); scene.fog.color.set(m.fog[0]); scene.fog.near = m.fog[1]; scene.fog.far = m.fog[2];
-    scene.environmentIntensity = m.shine;
+    scene.background.lerp(deep,.9*dark); scene.fog.color.lerp(deep,.9*dark);
+    scene.environmentIntensity = m.shine*(1-.4*dark);
   } };
 }
 // What makes the leaves duck: [how far, how much, 1 when it happens out on the clearing]
 const PUSH = {
   lob: (e) => (e.riders ? [52, 2.4, 0] : [26, 0.35 + 0.7 * (e.big ?? 0), 0]),
   snipe: () => [44, 1.2, 0], unplug: (e) => (e.blown ? [60, 2.6, 0] : [14, 0.4, 0]), burp: () => [50, 1.9, 0], ouch: () => [40, 1, 0],
-  splash: (e) => [9 + 16 * (e.big ?? 0), 1 + (e.big ?? 0), 1], return: (e) => (e.burst ? [55, 3, 1] : [50, 2, 0]), boom: () => [34, 2.4, 1], stomp: () => [22, 1, 1],
+  splash: (e) => [9 + 16 * (e.big ?? 0), 1 + (e.big ?? 0), 1], return: (e) => (e.burst ? [55, 3, 1] : [50, 2, 0]), boom: () => [34, 2.4, 1], stomp: () => [22, 1, 1], sneeze: (e) => [30 + 40 * e.power, 1.2 + 2.4 * e.power, 0], bounce: (e) => [e.super ? 30 : 18, e.super ? 2 : 1, 1], sitdown: () => [40, 2.6, 1],
 };
 const paint = (color, tone) => (Array.isArray(tone) ? color.setRGB(...tone) : color.set(tone));
 
 export function makePlace({ scene, renderer }) {
-  const breeze = makeBreeze(), light = lamps(scene), far = canopy(scene), veil = sunbeams(scene), floor = carpet(scene, breeze);
+  const breeze = makeBreeze(), light = lamps(scene), far = canopy(scene), veil = sunbeams(scene), night = makeNight(), floor = carpet(scene, breeze, night);
   const tools = workshop(scene, breeze); verge(tools);
   const seats = home(tools), crowd = audience(scene, seats, breeze), air = weather(scene, breeze), life = makeLife(scene, seats, breeze), own = {};
-  let now = '', level = 'high', seen = null, flare = 0;
+  let now = '', level = 'high', seen = null, flare = 0, dark = 0;
 
   function build(id) {
     if (!SCENERY[id] || own[id]) return false;
@@ -64,6 +67,7 @@ export function makePlace({ scene, renderer }) {
     const m = MOODS[id] ?? MOODS.glade;
     id = MOODS[id] ? id : 'glade';
     if (id === now) return false;
+    if (dark) dim(0); // the next place has its lamps on
     now = id;
     light.set(m); far.paint(m.ink); floor.paint(id, m.floor);
     paint(breeze.u.uTint.value, m.tint); paint(breeze.u.uGlow.value, m.glow); breeze.u.uGray.value = m.gray;
@@ -75,8 +79,14 @@ export function makePlace({ scene, renderer }) {
     return true;
   }
   enter('glade');
+  /** Somebody blows out the lanterns, or finds the switch. */
+  function dim(k) {
+    if (k === dark) return;
+    const m = MOODS[now]; dark = k; light.set(m,k); crowd.dim(1-.8*k); own[now]?.traverse((o) => { if (o.name === 'Lights that hang') o.material.color.setScalar(1-.93*k); }); veil.material.opacity = m.beams*(1-k);
+    paint(breeze.u.uTint.value, m.tint).multiplyScalar(1-.72*k); paint(breeze.u.uGlow.value, m.glow).multiplyScalar(1-.93*k);
+  }
   /** Lightning far behind the trees: the sky and the soft light swell, nothing blinks. */
-  function sheet(f) { far.sky.material.color.setScalar(1 + .34*f); light.flash(.7*f); }
+  function sheet(f) { far.sky.material.color.setScalar((1 + .34*f)*(1-.86*dark)); light.flash(.7*f); }
 
   return scene.userData.place = {
     life,
@@ -104,6 +114,7 @@ export function makePlace({ scene, renderer }) {
       const m = MOODS[now];
       // At a checkpoint every lamp in the galleries burns brighter for a moment.
       if (flare > 0) { flare = Math.max(0, flare - dt * 0.7); paint(breeze.u.uGlow.value, m.glow).multiplyScalar(1 + 1.3 * Math.sin(Math.PI * flare)); }
+      dim(night.tick(w));
       breeze.tick(w, dt, m.calm); sheet(air.tick(w, dt)); crowd.tick(w, time, dt); life.tick(w, time);
     },
   };
