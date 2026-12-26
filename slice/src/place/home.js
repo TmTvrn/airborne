@@ -37,7 +37,7 @@ export function home({ bough, shelf, pod, frond, finish }) {
         const a=.733*i+j*2.1;
         vine.push(span.getPoint(i/60).add(V(-width*(.65+.32*sin(a)),.79*width*cos(a),0)));
       }
-      bough(vine,.28,.17,j===1?soft:rind,4,96);
+      bough(vine,.28,.17,j===1?soft:rind,4,56);
     }
     const count = Math.ceil(span.getLength()/1.43);
     for(let i=0;i<count;i++) {
@@ -78,7 +78,7 @@ export function home({ bough, shelf, pod, frond, finish }) {
         const t=j/9, a=k*PI/5+t*2;
         path.push(trunk.getPointAt(t).add(polar(a,r*(1-t*.72),sin(a)*r*.36)));
       }
-      bough(path,r*.27,r*.07,k%3?bark:rind,6,26);
+      bough(path,r*.27,r*.07,k%3?bark:rind,6,18);
     }
     return trunk;
   }
@@ -135,7 +135,7 @@ export function home({ bough, shelf, pod, frond, finish }) {
         const t = i*.94 + 2*PI*k/3;
         path.push(edge(i*2.75).add(V(.52*sin(t),.46*cos(t),0)));
       }
-      bough(path,.44,.82,k ? bark : rind,6,64);
+      bough(path,.44,.82,k ? bark : rind,6,44);
     }
     for(let i=0;i<(side===1?29:52);++i) {
       const d = rnd(4,70), r=rnd(.59,side>0?1.35:2.12);
@@ -217,6 +217,8 @@ export function home({ bough, shelf, pod, frond, finish }) {
       }
     }
   }
+  // Three of the smallest ones have crept much closer than they are allowed to.
+  for(const [d,gap,y] of [[13.4,9.6,2.5],[17.6,9.2,2.2],[24.5,10.6,2.3]]) seats.push(Object.assign(border(1,d,gap,y),{ shy:true }));
   finish();
   return seats;
 }

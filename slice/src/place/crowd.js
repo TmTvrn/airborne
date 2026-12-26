@@ -44,10 +44,10 @@ export function audience(scene, seats, breeze) {
     yaw:Math.atan2(-p.x,-p.z), dye:Math.floor(rnd(6)), sign:-1,
   }));
   // Signs go to the near seats first, the rest is spread along the galleries and painted larger.
-  const signs = makeSigns(scene,SIGNS), near = cast.map((c,i) => [i,c.p.distanceTo(eye)]).sort((a,b) => a[1]-b[1]);
+  const signs = makeSigns(scene,SIGNS), near = cast.map((c,i) => [i,c.p.distanceTo(eye)]).filter(([i]) => !seats[i].shy).sort((a,b) => a[1]-b[1]);
   const pick = [...near.filter((x,i) => i%5===1).slice(0,14), ...near.slice(90).filter((x,i,all) => i%Math.floor(all.length/16)===4)].slice(0,SIGNS);
   const holders = pick.map(([i,d],k) => { cast[i].sign = k; return { up:0, till:0, wait:0, next:'', scale:clamp(d/36,1,2.5) }; });
-  const now = { gasp:0, duck:0, wave:-1, sulk:0, empty:0 };
+  const now = { gasp:0, duck:0, shy:0, wave:-1, sulk:0, empty:0 };
   // Nobody can hold an umbrella and a sign. And some forgot their hat.
   const has = (i, what = wear) => (what === 'umbrella' ? i%2 === 0 && cast[i].sign < 0 : i%5 !== 2);
   let wear = null, dealt = 0, hush = 0, meals = 0;
@@ -82,11 +82,11 @@ export function audience(scene, seats, breeze) {
     part.rotation.order = 'XYZ';
   }
 
-  const rest = (empty = 0) => Object.assign(now,{ gasp:0, duck:0, wave:-1, sulk:0, empty });
+  const rest = (empty = 0) => Object.assign(now,{ gasp:0, duck:0, shy:0, wave:-1, sulk:0, empty });
   let last = -1, stand = 0; // seconds until the wave for a boss
   function react(w, dt) {
     if(stand > 0 && (stand -= dt) <= 0) now.wave = 0;
-    now.gasp = max(0, now.gasp - dt); hush = max(0, hush - dt);
+    now.gasp = max(0, now.gasp - dt); now.shy = max(0, now.shy - dt); hush = max(0, hush - dt);
     // Down while anybody is still bouncing about, and a careful moment longer.
     const danger = w.passengers?.length > 0 ? 1 : w.belly?.ready && w.nose?.charge > .45 ? .45 : 0;
     now.duck += (danger-now.duck)*Math.min(1, dt*(danger > now.duck ? 14 : 2.4));
@@ -122,6 +122,8 @@ export function audience(scene, seats, breeze) {
       if(e.type === 'act') { now.wave = -.3; say('act'); }
       // Breath held in the dark, then the whole gallery is on its feet.
       if(e.type === 'bossIn') { now.gasp = 1.95; now.wave = -1; say('bossIn',2); stand = 2.04; }
+      // The ones in the bushes duck at every loud noise beside them, and need a while to dare again.
+      if(e.type === 'snipe' || e.type === 'unplug' || e.type === 'ouch' || e.type === 'boom' || (e.type === 'lob' && e.big > .8)) now.shy = 2.2;
       if(e.type === 'lastBreath') { now.gasp = 2.4; }
       if(e.type === 'ouch') say('ouch',.8);
       if(e.type === 'drop' && e.what === 'ram') { now.gasp = 1.5; if(!hush) { say('drop',.5); hush = 4; } }
@@ -134,7 +136,7 @@ export function audience(scene, seats, breeze) {
       if(t === last) return react(w,dt);
       if(t < last) rest(now.empty); // the clock was turned back: a new round
       last = t; react(w,dt);
-      const { gasp, duck, wave, sulk, empty } = now, calm = 1-sulk, lean = breeze.u.uLean.value;
+      const { gasp, duck, shy, wave, sulk, empty } = now, calm = 1-sulk, lean = breeze.u.uLean.value;
       const cheer = w.state === 'lost' ? 1 : w.hurt, oh = Math.min(1,gasp*4), low = Math.min(1,duck);
       let worn = 0;
       cast.forEach(({p,size,side,speed,phase,yaw,sign},i) => {
@@ -147,6 +149,7 @@ export function audience(scene, seats, breeze) {
         // One of them has slept through the whole evacuation.
         const left = empty > 0 && i%37 !== 11 ? clamp((1-empty)*1.6 - (i%9)*.07) : 1, away = left < 1 ? left : 1;
         body.position.y += size*(.52 + leap - low*(.5+.16*(i%3)) - .1*sulk) + (away < 1 && away > 0 ? 2*sin(away*PI) : 0);
+        if(p.shy) body.position.y -= 2.6*Math.max(Math.min(1,shy*3)*(shy > .5 ? 1 : shy*2), clamp(3*sin(t*.55+i*2.1)-.9)); // peeps out, thinks better of it
         body.rotation.set(.16 + side*.4 + .3*sulk + .3*low,yaw + .18*sin(a*.45)*(1-oh),side*.4 + .08*cos(a)*calm + lean*.4,'YXZ');
         body.scale.setScalar(size*away);
         body.updateMatrix();

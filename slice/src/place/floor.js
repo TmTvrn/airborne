@@ -88,7 +88,7 @@ export function carpet(scene, breeze) {
   };
   // Reserve the fine grid for the pools of light. Under the trees only
   // the broad slope of the bank shows, even on an ultrawide screen.
-  const floor = new T.PlaneGeometry(90,156,96,138);
+  const floor = new T.PlaneGeometry(90,156,88,126);
   floor.rotateX(-PI/2);
   floor.translate(32,0,0);
   const { position:p,uv } = floor.attributes, spots = [];
