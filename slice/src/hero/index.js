@@ -35,7 +35,10 @@ export function makeHero() {
     wag = 0,
     speed = 0,
     lastTime = -1,
-    burp = 0;
+    burp = 0,
+    turned = null,
+    haul = 0,
+    drag = 0;
   return {
     root,
     on: moods.on,
@@ -96,6 +99,8 @@ export function makeHero() {
         wag = 0;
         speed = 0;
         burp = 0;
+        turned = null;
+        haul = drag = 0;
       }
       lastTime = w.t;
       moods.tick(dt, w);
@@ -120,6 +125,20 @@ export function makeHero() {
       const h = Math.min(dt, 0.04);
       speed += h * (115 * (0.51 * w.nose.kick + 0.69 * burp - wag) - 12 * speed);
       wag += h * speed;
+      // The nose is heavier than the rest of it. Swung round, it drags the head and then the whole body along,
+      // and swings on when it stops. A kick pushes everybody back onto the tail. The aim itself never waits.
+      const lean = atan2(w.nose.aim.z, w.nose.aim.x), swing = clamp((lean - (turned ?? lean)) / Math.max(h, .001), -5, 5);
+      turned = lean;
+      drag += h * (60 * (0.085 * swing - haul) - 9 * drag);
+      haul += h * drag;
+      body.rotation.x += 0.42 * haul;
+      body.rotation.y -= 0.3 * haul;
+      head.rotation.x += 0.55 * haul;
+      tail.rotation.x -= 1.3 * haul;
+      body.position.x -= 1.05 * wag;
+      body.rotation.z += 0.12 * wag;
+      body.scale.y *= 1 - 0.07 * wag;
+      head.position.x -= 0.55 * wag;
       head.rotation.z += 0.12 * burp;
       jaw.rotation.z -= 0.21 * burp;
       for (const ear of ears) ear.rotation.z -= 0.4 * wag;

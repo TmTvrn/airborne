@@ -16,7 +16,8 @@ test('the new team players are one light draw each and keep their joints in ever
     const a = makeActor({ kind }), meshes = [];
     a.root.traverse((o) => o.isMesh && meshes.push(o));
     assert.equal(meshes.length, 1);
-    assert.ok(meshes[0].geometry.index.count / 3 < 25000, kind);
+    const { index, drawRange } = meshes[0].geometry; // two skins in one index, only one of them is drawn at a time
+    assert.ok(drawRange.count / 3 < 25000, kind); assert.ok(index.count - drawRange.count < drawRange.count, `${kind} has a thriftier skin for shadows`);
     for (const mood of moods) for (const time of [0, 1.7, 4.2, 5.5]) {
       const e = foe(kind, mood);
       a.pose(e, time);

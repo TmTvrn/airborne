@@ -3,6 +3,7 @@
 import * as T from 'three';
 import { distanceLight } from '../distance.js';
 import { SIZE, KIND } from '../../core/config.js';
+import { everySecond, twoSkins, wear } from './thrift.js';
 export const sides = [-1, 1], tau = 2 * Math.PI;
 const { sin, cos, abs, pow } = Math;
 const V = (a) => new T.Vector3(...a);
@@ -14,7 +15,7 @@ function random(seed) {
 }
 
 function sculpt(build) {
-  const seams = [], positions = [], colors = [], uv = [], indices = [], ids = [], weights = [], rig = [], rand = random(241);
+  const seams = [], positions = [], colors = [], uv = [], indices = [], thrifty = [], ids = [], weights = [], rig = [], rand = random(241);
   function joint(name, parent, x = 0, y = 0, z = 0) {
     return rig.push({ name, parent, x, y, z }) - 1;
   }
@@ -23,7 +24,7 @@ function sculpt(build) {
     uv.push((tile%4 + .04 + u*.92)/4, ((tile>>2) + .04 + v*.92)/2);
     ids.push(b, 0, 0, 0); weights.push(1, 0, 0, 0);
   }
-  function patch(b, color, tile, cols, rows, sample, omit) {
+  function patch(b, color, tile, cols, rows, sample, omit, fewer) {
     const c = new T.Color(color), start = positions.length / 3;
     for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) {
       const u = i / cols, v = j / rows, [p, ao] = sample(u, v);
@@ -31,6 +32,12 @@ function sculpt(build) {
       if (!i || !j || omit?.(u, v)) continue;
       const k = start + j * (cols + 1) + i;
       indices.push(k-cols-2,k-cols-1,k, k-cols-2,k,k-1);
+      if (!fewer) thrifty.push(...indices.slice(-6));
+    }
+    if (!fewer) return;
+    const [us, vs] = fewer, id = (i, j) => start + vs[j]*(cols+1) + us[i];
+    for (let j = 1; j < vs.length; j++) for (let i = 1; i < us.length; i++) {
+      thrifty.push(id(i-1,j-1),id(i,j-1),id(i,j), id(i-1,j-1),id(i,j),id(i-1,j));
     }
   }
   function ball(b, color, center, size, tilt = 0, n = 10, tile = WOOL, shape) {
@@ -44,7 +51,7 @@ function sculpt(build) {
       q.multiply(s).applyAxisAngle(axisZ,tilt).add(p);
       point(b, q.toArray(), c, tile, g.attributes.uv.getX(i), g.attributes.uv.getY(i), shade);
     }
-    for (const i of g.index.array) indices.push(start+i);
+    for (const i of g.index.array) { indices.push(start+i); thrifty.push(start+i); }
   }
   // The parallel frame follows curved stems without rolling at a vertical tangent.
   function rod(b, color, path, r, end = r, tile = BARK, steps = path.length*2-2, sides = 5) {
@@ -60,21 +67,21 @@ function sculpt(build) {
       const i = Math.round(steps*v), a = u*tau, radius = r + (end-r)*v;
       return [centers[i].clone().addScaledVector(frames.normals[i],radius*cos(a))
         .addScaledVector(frames.binormals[i],radius*sin(a)).toArray(), .76 + .15*sin(a*2)+rand()*.15];
-    });
+    }, null, [Array.from({ length: sides+1 }, (_, i) => i), everySecond(steps)]);
   }
   // Folded and cupped blade. Nicks and the varying root shadow break up rows.
   function leaf(b,color,base,tip,width,normal,round = .68) {
     const p = V(base), d = V(tip).sub(p), side = d.clone().cross(V(normal)).normalize();
     const face = side.clone().cross(d).normalize(), tint = .73 + rand()*.48, curl = rand();
     const rows = width > .32 ? 9 : width > .20 ? 6 : 5;
-    const nick = .42+rand()*.48, torn = rand()>.54 ? 1 : -1;
-    patch(b,color,LEAF,width>.2 ? 4 : 2,rows,(u,v) => {
+    const cols = width > .2 ? 4 : 2, nick = .42+rand()*.48, torn = rand()>.54 ? 1 : -1;
+    patch(b,color,LEAF,cols,rows,(u,v) => {
       const w = 2*u-1, edge = pow(Math.max(.001,sin(v*Math.PI)),round) * (1 + rand()*.18)
         * (w===torn && abs(v-nick)<.08 ? .78 : 1);
       const height = sin(v*Math.PI)*(.67 - abs(w)*.59) + (.18+.51*curl)*v**4 + .12*sin(19*v+curl*7)*w;
       return [p.clone().addScaledVector(d,v).addScaledVector(side,width*w*edge)
         .addScaledVector(face,width*height).toArray(), tint*(.096+1.08*v**1.38+.12*abs(w)+.084*cos(w*6))];
-    });
+    }, null, [everySecond(cols), everySecond(rows)]);
   }
   // A secondary joint can drive a continuous patch across a hinge. Both
   // bones use the same rest origin, so the blend never changes the bind pose.
@@ -100,7 +107,7 @@ function sculpt(build) {
     normals.setXYZ(l,a.x,a.y,a.z); normals.setXYZ(r,a.x,a.y,a.z);
   }
   sky(g,rig);
-  return { rig, g };
+  return { rig, g, skins: twoSkins(g, thrifty) };
 }
 
 const library = new Map();
@@ -112,7 +119,7 @@ export function prepare(kind,build) {
 }
 
 export function puppet(kind, build) {
-  const { rig, g } = prepare(kind,build), root = new T.Group(), parts = {}, list = [];
+  const { rig, g, skins } = prepare(kind,build), root = new T.Group(), parts = {}, list = [];
   const paint = fabric.clone(), body = new T.SkinnedMesh(g,paint);
   // Scatter some of the dyed light through the thin pulp. Keep the
   // eyes black and give warning tips a readable core in shadow.
@@ -132,6 +139,7 @@ export function puppet(kind, build) {
     distanceLight(shader, flying ? { rim: 1.15, from: 30 } : { glow: .7, rim: .7 });
   };
   body.castShadow = body.receiveShadow = true;
+  wear(body, skins, KIND[kind]?.boss);
   body.frustumCulled = false;
   for (const { name, parent, x, y, z } of rig) {
     const b = new T.Bone();
