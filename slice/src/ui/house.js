@@ -1,4 +1,5 @@
 // Behind a side door one rule is different. Here is the number that matters there, in the middle at the top, and on the left what the keys do tonight.
+import { cap } from './glyphs.js';
 import { put } from './parts.js';
 
 const KEY = { acid: 'acid', goop: 'goop', vacuum: 'suck', longshot: 'focus', return: 'goop' };
@@ -46,7 +47,7 @@ export function makeHouse(hud, key) {
   /** Buttons that have nothing to do tonight are not on the table. */
   function dress({ id, verbs, how: ways, byKind }) {
     dressed = `${id}|${key('goop')}`;
-    how.innerHTML = Object.entries(ways).map(([verb, what]) => `<p><kbd>${key(KEY[verb])}</kbd>${verb === 'return' ? 'Return: ' + what.toLowerCase() : what}</p>`).join('');
+    how.innerHTML = Object.entries(ways).map(([verb, what]) => `<p><kbd>${cap(key(KEY[verb]))}</kbd>${verb === 'return' ? 'Return: ' + what.toLowerCase() : what}</p>`).join('');
     vitals.acid.hidden = !verbs.acid; vitals.longshot.hidden = !verbs.longshot || !!ways.longshot; charge.hidden = !verbs.goop; belly.hidden = !verbs.vacuum || byKind;
   }
   return {

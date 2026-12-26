@@ -37,7 +37,7 @@ export const LESSONS = [
   { id: 'armor', text: 'Too thick for acid. Soften it with [goop] first', when: (w) => some(w, (e) => (e.kind === 'brute' || e.kind === 'packer') && near(e) < 44), done: (e) => (e.type === 'hit' || e.type === 'gone') && e.by === 'goop' && ['brute', 'packer'].includes(e.foe.kind) },
   { id: 'return', text: 'Full belly. Hold [goop] to the end, give them back', when: (w) => w.belly.ready && !w.passengers.length && some(w, (e) => near(e) < 50), done: (e) => e.type === 'return' && e.burst },
   { id: 'wind', text: 'The wind carries your goop. Aim against it', covers: ['gust'], when: (w) => w.gust > 0.4, done: (e) => e.type === 'gust', late: true },
-  { id: 'chain', text: 'Change what you use. Every change counts double', when: (w) => w.chain.n >= 6 && w.level.n > 1, done: (e) => e.type === 'chain' && e.n >= 14 },
+  { id: 'chain', text: 'Change what you use. Every change counts double', when: (w) => w.chain.n >= 6 && w.level.n > 1 && !w.rules?.byKind, done: (e) => e.type === 'chain' && e.n >= 14 },
 ];
 
 const VERB = { acid: 'acid', goop: 'goop', suck: 'vacuum', focus: 'longshot' };

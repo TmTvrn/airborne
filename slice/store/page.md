@@ -44,7 +44,8 @@ Nobody is hurt in this game. Whoever is hit falls over, shakes a fist and goes h
 - 12 snacks that change how you play instead of adding percent
 - 3 difficulties, changeable at any time, with the same rewards on all of them
 - Midnight Feast, an endless mode, and one Dish of the Day with the same evening for everybody
-- 36 leaves to earn and 24 achievements to be quietly proud of
+- 8 crooked side doors, and behind each of them one rule is different
+- 60 leaves to earn and 24 achievements to be quietly proud of
 - Plays with mouse and keyboard or with a controller. Mouse buttons and keys can be changed
 - A practice corner where the cast is paid
 - Every picture, creature and sound is made by code, by hand. No download beyond the game, no account, no internet

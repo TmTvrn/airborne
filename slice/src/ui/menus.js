@@ -3,7 +3,7 @@ import { controls, practice } from './help.js';
 import { theatre, theatreStyle } from './rehearsal.js';
 import { logo, paintTitle, scenery } from './scenery.js';
 import { button, footer, hint, minor, put } from './parts.js';
-import { keyName } from './glyphs.js';
+import { keyName, label } from './glyphs.js';
 import { QUALITY, ahead, isNew } from '../app/campaign.js';
 import { shell } from '../app/shell.js';
 
@@ -13,7 +13,7 @@ export const title = {
   style: `
 #ui .title .actions { gap:1.25em }
 #ui .title .row { display:flex; gap:.7em }
-#ui .title .row button { min-width:0; font-size:.98em; padding:.62em 1.25em }
+#ui .title .row button { min-width:0; white-space:nowrap; font-size:.98em; padding:.62em 1.05em }
 #ui .title .main { line-height:1.05 }
 #ui .title .main small { display:block; margin-top:.3em; font:700 .5em/1.2 var(--text); text-shadow:none }
 #ui .title.under .menu { visibility:hidden }`,
@@ -122,7 +122,7 @@ export const settings = {
       }
       put(el.querySelector('[data-do=relearn] b'), state().taught.length ? 'Please' : 'Will do');
       put(el.querySelector('[data-do=forget] b'), sure ? 'Really everything?' : '');
-      for (const b of keys) { const code = state().settings.keys[b.dataset.id][b.dataset.slot]; put(b, waiting === b ? 'Press a key' : code ? keyName(code) : '·'); b.classList.toggle('wait', waiting === b); }
+      for (const b of keys) { const code = state().settings.keys[b.dataset.id][b.dataset.slot]; label(b, waiting === b ? 'Press a key' : code ? keyName(code) : '·'); b.classList.toggle('wait', waiting === b); }
     }
     function change(name, sign) {
       const v = value(name), range = RANGE[name], turn = (list) => list[(list.indexOf(v) + sign + list.length) % list.length];

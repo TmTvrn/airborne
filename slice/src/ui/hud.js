@@ -8,6 +8,7 @@ import { bossHtml, makeBossBar } from './bossbar.js';
 import { chainHtml, makeChain } from './chain.js';
 import { face } from './faces.js';
 import { headingHtml, makeHeading } from './heading.js';
+import { cap } from './glyphs.js';
 import { houseHtml, makeHouse } from './house.js';
 import { hudStyle } from './hudstyle.js';
 import { put, thousands } from './parts.js';
@@ -68,7 +69,7 @@ export function makeHud(root, { key, lessons, coach }) {
     if (look !== written) {
       const fresh = m && note.dataset.id !== m.id;
       written = look; note.hidden = !m; note.dataset.id = m?.id ?? '';
-      if (m) { note.dataset.kind = m.kind; note.innerHTML = (m.count ? `<small>${m.count}</small>` : '') + m.text.replace(/\[(\w+)\]/g, (_, name) => `<kbd>${key(name)}</kbd>`); }
+      if (m) { note.dataset.kind = m.kind; note.innerHTML = (m.count ? `<small>${m.count}</small>` : '') + m.text.replace(/\[(\w+)\]/g, (_, name) => `<kbd>${cap(key(name))}</kbd>`); }
       note.classList.toggle('done', !!m?.done); if (fresh) again(note, 'in');
     }
     const windy = w.gust > 0.05; gust.hidden = !windy; if (windy) gust.classList.toggle('left', blows < 0);

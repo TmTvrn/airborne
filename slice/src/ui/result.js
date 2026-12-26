@@ -37,19 +37,20 @@ export const result = {
     <ul class="goals"></ul><p class="opened"></p><div class="actions"></div></div>${footer(hint('ok', 'Choose'), hint('x', 'Again', 'again'), hint('back', 'To the branch', 'back'))}`,
   style: `
 #ui .results { background:radial-gradient(ellipse at 50% 45%,#210e29c9,#210e2966 75%) }
-#ui .results .menu { width:36em; grid-template-columns:minmax(0,1fr); gap:.62em; justify-items:center; padding:1.2em 2.2em 1.5em!important; margin-top:2.4em }
+#ui .results .menu { width:36em; grid-template-columns:minmax(0,1fr); gap:.46em; justify-items:center; padding:1.2em 2.2em 1.1em!important; margin-top:2.6em }
+#ui .results footer { flex-direction:column; gap:.4em }
 #ui .ribbon { width:8.6em; margin:-4.4em 0 -.9em; filter:drop-shadow(0 .18em .15em #190e20aa) }
 #ui .results h2 { font-size:2.2em }
 #ui .results .remark { font:italic 600 1.08em/1.32 var(--head); color:#f7dcea; text-align:center; max-width:25em }
 #ui .results .total { position:relative; display:grid; justify-items:center; line-height:1 }
-#ui .results .score { font:900 3.4em/1.05 var(--head); color:#ffe2a4; text-shadow:0 .05em #6b2c2c; font-variant-numeric:tabular-nums }
+#ui .results .score { font:900 3.3em/1 var(--head); color:#ffe2a4; text-shadow:0 .05em #6b2c2c; font-variant-numeric:tabular-nums }
 #ui .results .score.land { animation:settle .34s ease-out }
 @keyframes settle { 30% { transform:scale(1.16) rotate(-1.5deg); color:#fff6dc } }
 #ui .results .versus { margin-top:.25em; font-size:.92em; line-height:1.2; color:#e5c5dd }
 #ui .results .late { opacity:0 }
 #ui .results .come { animation:come .3s cubic-bezier(.3,1.5,.5,1) both }
 @keyframes come { from { opacity:0; transform:translateY(.5em) } }
-#ui .results .new { position:absolute; left:100%; top:1.7em; white-space:nowrap; margin-left:.7em; padding:.28em .7em; border-radius:.9em 1.1em .8em 1em; font:900 .82em/1 var(--head); color:#231329; background:linear-gradient(#ffedb8,#efb36c); transform:rotate(-7deg) scale(0); transition:transform .3s cubic-bezier(.3,1.7,.5,1) }
+#ui .results .new { position:absolute; left:100%; top:.95em; white-space:nowrap; margin-left:-.4em; padding:.3em .7em; border-radius:.9em 1.1em .8em 1em; font:900 1.12em/1 var(--head); color:#231329; background:linear-gradient(#ffedb8,#efb36c); transform:rotate(-7deg) scale(0); transition:transform .3s cubic-bezier(.3,1.7,.5,1) }
 #ui .results .new.on { transform:rotate(-7deg) scale(1) }
 #ui .sum { display:flex; gap:1.9em; text-align:center; font-size:.86em; color:#e5c5dd }
 #ui .sum span { min-width:5.4em }
@@ -58,9 +59,9 @@ export const result = {
 #ui .sum em { font-style:normal; display:flex; gap:.3em; align-items:center; justify-content:center }
 #ui .sum .crumb { width:1em }
 /* The moment is a ribbon somebody has embroidered in a hurry. */
-#ui .results .moment { display:flex; gap:.8em; align-items:center; width:100%; padding:.6em 1em; border-radius:.5em .8em .6em .7em; color:#3b1a28; background:var(--weave),linear-gradient(#fff6dc,#f0d6ab); box-shadow:0 .16em .3em #12061a88,inset 0 0 0 .2em #fff6dc,inset 0 0 0 .26em #b9763f; font:italic 600 1.08em/1.25 var(--head); text-wrap:balance }
+#ui .results .moment { display:flex; gap:.8em; align-items:center; width:100%; padding:.5em 1em; border-radius:.5em .8em .6em .7em; color:#3b1a28; background:var(--weave),linear-gradient(#fff6dc,#f0d6ab); box-shadow:0 .16em .3em #12061a88,inset 0 0 0 .2em #fff6dc,inset 0 0 0 .26em #b9763f; font:italic 600 1em/1.25 var(--head) }
 #ui .results .moment small { flex:none; font:900 .78em/1 var(--text); color:#9a4a3a }
-#ui .results .goals { width:100% }
+#ui .results .goals { width:100%; padding-block:.45em; gap:.25em }
 #ui .results .goals .leaf { transition:none }
 #ui .results .goals li.wait .leaf.on .face, #ui .results .goals li.wait .leaf.on .vein { opacity:0 }
 #ui .results .goals li.land .leaf { animation:land .52s cubic-bezier(.3,.6,.4,1) both }
@@ -68,7 +69,7 @@ export const result = {
 @keyframes land { 0% { transform:translate(9em,-15em) rotate(260deg) scale(3.4); opacity:0 } 25% { opacity:1 } 45% { transform:translate(4em,-6em) rotate(120deg) scale(2.6) } 80% { transform:scale(1.5,.8) } 100% { transform:none } }
 #ui .results .opened { font-size:.92em; color:var(--thread); text-align:center }
 #ui .results .opened .crown { width:1.4em; vertical-align:-.2em; margin-right:.4em }
-#ui .results .actions { margin-top:.3em; display:flex; flex-wrap:wrap; justify-content:center; gap:.8em .9em; align-items:center }
+#ui .results .actions { margin-top:.15em; display:flex; flex-wrap:wrap; justify-content:center; gap:.8em .9em; align-items:center }
 #ui .results .actions button { white-space:nowrap }
 #ui .results .actions .row { flex-basis:100% }
 #ui .results .actions .main { font-size:1.4em; min-width:8em; padding:.5em 1.8em }

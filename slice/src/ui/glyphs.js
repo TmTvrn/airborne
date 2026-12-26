@@ -11,11 +11,23 @@ export function glyph(name, device, keys) {
   if (device !== 'keys') return PADS[device]?.[name] ?? name;
   return KEYS[name] ?? (keys[name] ? keyName(keys[name].find(Boolean)) : name);
 }
+// Signs no typeface of the game has. They are drawn, so that they look the same on every computer.
+const arrow = (turn) => `<path transform="rotate(${turn} 8 8)" d="M8 13.5V3M3.6 7.2 8 2.8l4.4 4.4"/>`;
+const SIGNS = {
+  '↑': arrow(0), '→': arrow(90), '↓': arrow(180), '←': arrow(270),
+  '✕': '<path d="M3.4 3.4l9.2 9.2M12.6 3.4 3.4 12.6"/>', '○': '<circle cx="8" cy="8" r="5.4"/>', '□': '<path d="M3 3h10v10H3Z"/>', '△': '<path d="M8 2.4 14 13H2Z"/>',
+  '☰': '<path d="M2.6 4h10.8M2.6 8h10.8M2.6 12h10.8"/>', '✥': '<path class="full" d="M8 1l2.4 3H9v3h3V5.6L15 8l-3 2.4V9H9v3h1.4L8 15l-2.4-3H7V9H4v1.4L1 8l3-2.4V7h3V4H5.6Z"/>',
+  '◂': '<path class="full" d="M11 3v10L4 8Z"/>', '▸': '<path class="full" d="M5 3v10l7-5Z"/>',
+};
+/** The same words as HTML, with the signs drawn. */
+export const cap = (text) => [...text].map((c) => (SIGNS[c] ? `<svg class="sign" viewBox="0 0 16 16">${SIGNS[c]}</svg>` : c === '<' ? '&lt;' : c)).join('');
+/** Writes it into a key, but only when it has changed. */
+export function label(el, text) { if (el.dataset.said !== text) { el.dataset.said = text; el.innerHTML = cap(text); } }
+
 export function relabel(root, device, keys) {
   root.dataset.device = device;
   for (const el of root.querySelectorAll('[data-g]')) {
-    const text = glyph(el.dataset.g, device, keys);
-    if (el.textContent !== text) el.textContent = text;
+    label(el, glyph(el.dataset.g, device, keys));
     el.classList.toggle('round', device !== 'keys' && ['ok', 'back', 'x', 'y'].includes(el.dataset.g));
   }
 }

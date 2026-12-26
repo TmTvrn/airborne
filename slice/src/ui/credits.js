@@ -31,8 +31,9 @@ const CAST = [
 const WORDS = [
   { name: 'Airborne', role: 'Made by TmTvrn, with a small and furious crew of agents.' },
   { name: 'All of it by hand', role: 'Every leaf, stitch and shout is code. Set in motion with three.js.' },
+  { name: 'Lettering', role: 'Fraunces and Nunito, drawn by the Fraunces and Nunito Project Authors, under the SIL Open Font License 1.1.' },
 ];
-const ROLL = [{ ...WORDS[0], time: LONG }, ...CAST.map(([kind, size, name, role]) => ({ kind, size, name, role, time: EACH })), { ...WORDS[1], time: LONG }, { name: 'The cake was real', role: 'Thank you for coming. Next time, knock.', party: true, time: 9 }];
+const ROLL = [{ ...WORDS[0], time: LONG }, ...CAST.map(([kind, size, name, role]) => ({ kind, size, name, role, time: EACH })), { ...WORDS[1], time: LONG }, { ...WORDS[2], time: LONG }, { name: 'The cake was real', role: 'Thank you for coming. Next time, knock.', party: true, time: 9 }];
 
 export const credits = {
   name: 'credits', base: true, solid: true,

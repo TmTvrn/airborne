@@ -96,7 +96,7 @@ export const map = {
       put($('.where h2'), place.name); put($('.where p'), place.line);
       put($('.order'), !open ? 'Still shut' : rec.best ? `Best ${thousands(rec.best)}` : l.door ? 'A side door' : l.boss ? 'A big one' : 'Smells new');
       put($('.pick h3'), open ? l.name : l.door ? 'A crooked door' : 'Somebody is hiding here');
-      put($('.pick .line'), open ? l.line : l.door ? `Nailed shut until you are done with “${eveningOf(l.after).name}”.` : `They will come out once you are done with “${LEVELS[i - 1].name}”.`);
+      put($('.pick .line'), open ? l.rule ?? l.line : l.door ? `Nailed shut until you are done with “${eveningOf(l.after).name}”.` : `They will come out once you are done with “${LEVELS[i - 1].name}”.`);
       if (jump) { cam = goal(); tip.x = SPOTS[i].x - 260; tip.y = 640; }
     }
     function refresh() {

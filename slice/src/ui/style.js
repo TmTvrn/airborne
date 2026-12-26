@@ -21,7 +21,7 @@ export const style = `
 #ui .title .menu { position:absolute; left:3%; width:42%; gap:1.5em }
 #ui h1 { width:100%; filter:drop-shadow(0 .25em .35em #130617); transform:rotate(-4deg) }
 #ui h1 canvas { position:static; width:100%; height:auto }
-#ui h2 { font:900 2.45em/1.1 var(--head); letter-spacing:-.04em; text-shadow:0 .07em #34111c }
+#ui h2 { font:900 2.45em/1.1 var(--head); letter-spacing:-.022em; text-shadow:0 .07em #34111c }
 #ui section:not(.title) .menu {
   padding:2.25em 3em; background:var(--felt); border-radius:2em 2.6em 2em 2.3em;
   box-shadow:0 .3em 0 #29101f,0 .8em 2em #100411bb,inset 0 0 0 3px #b17254;
@@ -57,6 +57,8 @@ export const style = `
 #ui button.chip.on { color:#231329; text-shadow:none; background:var(--weave),linear-gradient(#ffedb8,#efb36c) }
 #ui button.shut { opacity:.6 }
 #ui kbd { display:inline-block; font:700 .92em/1 var(--text); padding:.34em .55em; border-radius:.45em; color:#f7e6c4; background:linear-gradient(#6d4a6f,#3a1f43); box-shadow:0 .16em #160a1c,inset 0 .06em .06em #c193b8; text-shadow:none; white-space:nowrap }
+#ui .sign, #hud .sign { width:.95em; height:.95em; vertical-align:-.12em; fill:none; stroke:currentColor; stroke-width:2.3; stroke-linecap:round; stroke-linejoin:round }
+#ui .sign .full, #hud .sign .full { fill:currentColor; stroke-width:.8 }
 #ui kbd.round { border-radius:50%; min-width:1.75em; text-align:center; padding-inline:.3em }
 #ui footer { position:absolute; left:2.4em; bottom:1.25em; display:flex; gap:1.5em; font-size:.84em; color:#f0d9ea; text-shadow:0 .1em .3em #1a0826 }
 #ui footer .hint-key { display:flex; align-items:center; gap:.5em; font:inherit; color:inherit; padding:0; min-width:0; background:none; box-shadow:none; text-shadow:inherit; border-radius:.4em }
