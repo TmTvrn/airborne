@@ -5,6 +5,7 @@
 import { KIND, REACH } from '../core/config.js';
 import { V, abs, clamp, cos, exp, hypot, makeRandom, max, sin } from '../core/math.js';
 import { SIP } from './longshot.js';
+import { lost, MINDS, rude } from './minds.js';
 
 export const SKILL = {
   ace: { react: 0.13, error: 5, hand: 15, forget: 0, plan: 0.3 },
@@ -16,7 +17,7 @@ const VACUUM = 18, RISK = 0.45; // up to here small ones are worth breathing in 
 
 /** `without` forbids one verb, to see whether a level would miss it. */
 export function makePilot({ skill = 'ace', seed = 5, without = null } = {}) {
-  const me = SKILL[skill], rnd = makeRandom(seed), q = V(), seen = new Map();
+  const me = SKILL[skill], rnd = makeRandom(seed), q = V(), seen = new Map(), mem = {};
   let plan = null, think = 0, hold = 0, off = { x: 0, y: 0 }, wobble = 0, burping = false;
   const can = (verb) => without !== verb;
 
@@ -44,14 +45,14 @@ export function makePilot({ skill = 'ace', seed = 5, without = null } = {}) {
   /** Everything worth doing right now, each with how much it matters. */
   function choose(w, foes, throws, parts) {
     const n = w.nose, acid = can('acid') && !n.dry && n.wet > 0.05 && !(w.plug > 0), breath = can('vacuum') && !(w.plug > 0), ready = w.belly.ready;
-    let best = null; const offer = (value, verb, at, charge = 1) => { if (plan && plan.at === at && plan.verb === verb) value += 9; if (value > (best?.value ?? 0)) best = { value, verb, at, charge }; };
+    let best = null; const offer = (value, verb, at, charge = 1) => { if (w.rules.cake && value > 0 && rude(w, verb, at, charge)) return; if (plan && plan.at === at && plan.verb === verb) value += 9; if (value > (best?.value ?? 0)) best = { value, verb, at, charge }; };
     const urgent = foes.some((e) => (e.s === 'tell' && e.wind > 0.3 && e.d < 14) || (small(e) && e.d < 13) || e.s === 'dive') || throws.some((x) => x.p.x < 26);
     if (parts.length) duel(w, parts, offer, { acid, breath, ready, urgent });
     for (const x of throws) if (x.goop && breath) offer(98, 'vacuum', x);
-    for (const x of throws) { const time = x.p.x / max(4, -x.v.x); if (!x.back && time < 1.5) { if (acid) offer(100 - time * 10, 'acid', x); else if (breath && w.has('mint') && !x.bomb) offer(90, 'vacuum', x); else if (can('goop') && !x.goop && !n.borrowed) offer(94 - time * 5, 'goop', x); } }
+    for (const x of throws) { const time = x.p.x / max(4, -x.v.x); if (!x.back && time < 1.5) { if (acid) offer(100 - time * 10, 'acid', x); else if (breath && (w.has('mint') || w.rules.sips) && !x.bomb) offer(90, 'vacuum', x); else if (can('goop') && !x.goop && !n.borrowed) offer(94 - time * 5, 'goop', x); } }
     for (const e of foes) {
       if (e.gold) { if (breath && e.p.distanceTo(n.tip) < 19) offer(urgent ? 40 : 72, 'vacuum', e); else if (acid && e.d < REACH - 2) offer(urgent ? 20 : 42, 'acid', e); continue; }
-      if (e.leaving || e.pull) continue;
+      if (e.leaving || e.pull || e.cake || e.watching) continue;
       const left = e.s === 'tell' ? 1 - e.wind : 1, danger = e.s === 'tell' ? 24 * e.wind : 0;
       if (small(e) && !e.sail) {
         const near = foes.filter((o) => small(o) && o.d < VACUUM + 3 && abs(o.a - e.a) < 0.35).length;
@@ -68,8 +69,8 @@ export function makePilot({ skill = 'ace', seed = 5, without = null } = {}) {
         else if (acid && e.d < REACH + 1) offer(e.sail ? 30 : 34 + (loaded ? 14 : 0) + danger, 'acid', e);
         else if (can('goop') && ((e.kind === 'piper' && !can('longshot')) || (!can('acid') && e.d < 34))) offer(35, 'goop', e);
       } else if (heavy(e)) { if (acid && e.stuck && e.d < REACH) offer(46 + danger * 0.5, 'acid', e); else if (!can('goop') && acid) offer(20 + danger * 0.4, 'acid', e); if (can('goop')) offer(38 + danger * 0.5 + crowd(e, foes, 7) * 2 + (ready ? 14 : 0) - e.d * 0.2 - (left < RISK ? 4 : 0), 'goop', e); }
-      
     }
+    if (w.rules.dark > 0.5 && !urgent) { const x = lost(w, foes, rnd); if (x) offer(34, 'goop', x, 0.6); } // somebody is giggling over there
     if (w.plug > 0 && can('goop')) offer(120, 'goop', foes.filter((e) => !flies(e)).sort((a, b) => a.d - b.d)[0] ?? { p: V(26, 1, 0), dummy: true });
     return best;
   }
@@ -97,10 +98,18 @@ export function makePilot({ skill = 'ace', seed = 5, without = null } = {}) {
     }
   }
 
+  /** Under other rules: the same hand on the way to wherever that mind looks. */
+  function follow(want, input, camera, dt) {
+    const at = q.copy(want.at).project(camera), k = 1 - exp(-dt * me.hand), x = clamp(at.x + off.x, -1, 1), y = clamp(at.y + off.y, -1, 1); input.x += (x - input.x) * k; input.y += (y - input.y) * k;
+    const there = want.now || hypot((x - input.x) * 800, (y - input.y) * 450) < 70;
+    input.acid = !!want.acid && there; input.suck = !!want.suck && (there || input.suck); input.focus = !!want.focus || (input.focus && !there); input.goop = want.let ? !there : !!want.goop && (there || input.goop);
+  }
+
   const steer = (w, input, camera, dt) => {
-    const n = w.nose, foes = notice(w.foes.filter((e) => !e.boss), camera, w.t), throws = notice(w.throws, camera, w.t), parts = spots(w, camera);
+    const n = w.nose, foes = notice(w.foes.filter((e) => !e.boss && !(w.rules.dark > 0.5 && (e.lit ?? 0) < 0.35)), camera, w.t), throws = notice(w.throws, camera, w.t), parts = spots(w, camera);
     think -= dt; wobble -= dt; if (n.wet > 0.8 || n.dry) burping = false; else if (w.has('fizz') && w.foes.filter((e) => !flies(e) && e.d < 23).length > (n.wet > 0.3 ? 4 : 1)) burping = true;
     if (wobble <= 0) { wobble = 0.35; const r = me.error * (rnd() + rnd()), a = rnd(6.3); off = { x: cos(a) * r / 800, y: sin(a) * r / 450 }; }
+    if (MINDS[w.rules.id]) return follow(MINDS[w.rules.id](w, { foes, throws }, me, rnd, mem), input, camera, dt);
     const over = !plan || plan.at.dead || (plan.at.pull && plan.verb !== 'vacuum');
     const busy = plan && !over && !(plan.verb === 'goop' && throws.some((x) => x.goop)) && ((plan.verb === 'goop' && n.charge > 0) || (plan.verb === 'longshot' && n.focus > 0));
     hold -= dt;

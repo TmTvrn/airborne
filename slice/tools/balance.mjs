@@ -1,5 +1,5 @@
 // Plays levels without a screen and prints how they went.
-//   node tools/balance.mjs [level|all] [mode] [--seeds 8] [--without vacuum] [--acts] [--kit dough,mint] [--check]
+//   node tools/balance.mjs [level|all|doors] [mode] [--seeds 8] [--without vacuum] [--acts] [--kit dough,mint] [--check]
 //   --table   the rows of docs/balance.md, every difficulty and every missing verb
 //   --field   who stands where: angle by distance, seconds per foe        --pairs   what they did to each other by accident
 //   --first   the first seed, 1 unless told otherwise. Tune on low ones, report on high ones
@@ -7,6 +7,7 @@
 import * as T from 'three';
 import { CAMERA } from '../src/core/config.js';
 import { frameCamera } from '../src/core/framing.js';
+import { DOORS } from '../src/sim/doors.js';
 import { LEVELS } from '../src/sim/levels.js';
 import { makePilot, SKILL } from '../src/sim/pilot.js';
 import { makeWorld } from '../src/sim/world.js';
@@ -47,7 +48,7 @@ export const TARGET = {
 };
 const aim = (l) => (TARGET[mode].any ?? (l.id === 'rim' ? TARGET[mode].rim : TARGET[mode][l.place] ?? TARGET[mode].early));
 
-const chosen = () => LEVELS.filter((l) => (which === 'all' ? true : which === 'normal' ? !l.boss : which === 'bosses' ? l.boss : which.split(',').includes(l.id)));
+const chosen = () => (which === 'doors' ? DOORS : [...LEVELS, ...DOORS.filter((l) => which.split(',').includes(l.id))]).filter((l) => (which === 'all' || which === 'doors' ? true : which === 'normal' ? !l.boss : which === 'bosses' ? l.boss : which.split(',').includes(l.id)));
 /** One line of docs/balance.md: how Proper goes, the other two difficulties, and what an ace misses without each verb. */
 function row(l) {
   const many = (skill, more = {}, n = seeds) => Array.from({ length: n }, (_, i) => play({ level: l.id, skill, seed: first + i, ...more })), few = Math.ceil(seeds / 2);
@@ -67,7 +68,7 @@ else if (import.meta.url === `file://${process.argv[1]}`) {
       const runs = Array.from({ length: seeds }, (_, i) => play({ level: l.id, skill, seed: first + i, mode, without, kit })), rate = mean(runs, (r) => r.won), goal = aim(l)[skill];
       const off = goal && (rate < goal[0] - 1e-9 || rate > goal[1] + 1e-9); if (off) missed++;
       const verbs = merge(runs.map((r) => r.w.stats.verbs));
-      console.log(`  ${skill.padEnd(7)} ${String(Math.round(rate * 100)).padStart(3)} % ${off ? '✗' : goal ? '✓' : ' '} hits ${mean(runs, (r) => r.w.stats.hits).toFixed(1)}  ${Math.round(mean(runs, (r) => r.w.t))} s  chain ${Math.round(mean(runs, (r) => r.w.stats.bestChain))} (x${mean(runs, (r) => r.times).toFixed(1)}, top ${mean(runs, (r) => r.w.stats.topTime).toFixed(0)} s)  score ${Math.round(mean(runs, (r) => r.w.score))}  crumbs ${Math.round(mean(runs, (r) => r.w.crumbs))}  returned ${mean(runs, (r) => r.w.stats.returned).toFixed(1)}${l.boss ? `  phases ${[0, 1, 2].map((k) => Math.round(mean(runs.filter((r) => r.marks[k + 1] ?? (r.won && k === 2)), (r) => (r.marks[k + 1] ?? r.w.t) - r.marks[k]) || 0)).join(' / ')} s` : ''}  most ${Math.max(...runs.map((r) => r.most))}${runs.some((r) => r.stuck) ? '  STUCK' : ''}`);
+      console.log(`  ${skill.padEnd(7)} ${String(Math.round(rate * 100)).padStart(3)} % ${off ? '✗' : goal ? '✓' : ' '} hits ${mean(runs, (r) => r.w.stats.hits).toFixed(1)}  ${Math.round(mean(runs, (r) => r.w.t))} s  ${l.door ? `feat ${runs.map((r) => r.w.stats.feat).join(' ')}  peak ${runs.map((r) => r.w.stats.peak).join(' ')}  ` : ''}chain ${Math.round(mean(runs, (r) => r.w.stats.bestChain))} (x${mean(runs, (r) => r.times).toFixed(1)}, top ${mean(runs, (r) => r.w.stats.topTime).toFixed(0)} s)  score ${Math.round(mean(runs, (r) => r.w.score))}  crumbs ${Math.round(mean(runs, (r) => r.w.crumbs))}  returned ${mean(runs, (r) => r.w.stats.returned).toFixed(1)}${l.boss ? `  phases ${[0, 1, 2].map((k) => Math.round(mean(runs.filter((r) => r.marks[k + 1] ?? (r.won && k === 2)), (r) => (r.marks[k + 1] ?? r.w.t) - r.marks[k]) || 0)).join(' / ')} s` : ''}  most ${Math.max(...runs.map((r) => r.most))}${runs.some((r) => r.stuck) ? '  STUCK' : ''}`);
       console.log(`          by ${show(merge(runs.map((r) => r.by)))}${sum(runs, (r) => r.plugs) ? ` · nets ${sum(runs, (r) => r.plugs)}` : ''}\n          verbs ${show(verbs)}`);
       console.log(`          bonus ${show(merge(runs.map((r) => r.w.stats.bonus)))} · mishaps ${Math.round(mean(runs, (r) => r.w.stats.mishaps))}`);
       if (args.includes('--field')) map(runs);

@@ -25,7 +25,7 @@ export function makeBelly(g) {
   function choose(x) {
     let best = null, least = 1e9;
     for (const e of w.foes.flatMap((o) => (o.boss ? o.parts.filter((x) => !x.idle) : o))) {
-      if (!g.here(e) || e.pull || x.seen.has(e.id) || e.s === 'under' || e.d > FAR + 4 || (e.p.y > 20 && !e.boss) || (e.kind === 'piper' && e.d > REACH)) continue; // a piper far back hears them coming
+      if (!g.here(e) || e.pull || e.cake || x.seen.has(e.id) || e.s === 'under' || e.d > FAR + 4 || (e.p.y > 20 && !e.boss) || (e.kind === 'piper' && e.d > REACH)) continue; // a piper far back hears them coming
       const far = hypot(e.p.x - x.p.x, e.p.z - x.p.z); if (far > 26) continue;
       const value = far + (!e.boss && w.passengers.some((o) => o !== x && o.aim === e.id) ? 14 : 0) + e.d * 0.12;
       if (value < least) { least = value; best = e; }
@@ -53,7 +53,7 @@ export function makeBelly(g) {
     for (const x of w.passengers) {
       x.t += dt; x.v.y -= GRAVITY * dt; x.p.addScaledVector(x.v, dt);
       for (const e of w.foes.flatMap((o) => (o.boss ? o.parts.filter((x) => !x.idle) : o))) {
-        if (!g.here(e) || x.seen.has(e.id) || x.p.distanceTo(e.p) > (e.r ?? KIND[e.kind].size) + 1.9) continue;
+        if (!g.here(e) || e.cake || x.seen.has(e.id) || x.p.distanceTo(e.p) > (e.r ?? KIND[e.kind].size) + 1.9) continue;
         x.seen.add(e.id); x.knocks++; const before = e.hp; g.harm(e, 6, 'return');
         if (e.dead || e.hp < before) { if (!e.dead) count(e); w.stop = max(w.stop, 0.028); w.shake = max(w.shake, 0.22); }
         tell('passenger', { p: x.p.clone(), kind: x.kind, foe: e, who: x }); if (x.knocks >= KNOCKS) { x.dead = true; tell('home', { p: x.p.clone(), who: x }); } else hop(x); break;

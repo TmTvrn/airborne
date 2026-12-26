@@ -18,7 +18,7 @@ export function makeNose(g) {
 
   function takeAim(input, camera, width, height) {
     ray.setFromCamera(input, camera); n.locked = null; const far = input.focus || n.focus; const reach = far ? clamp(height * .044, 22, 52) : 48, zoom = far ? 0 : height * 0.5 * camera.projectionMatrix.elements[5]; let best = 1;
-    for (const e of w.foes.flatMap((o) => (o.boss ? (o.parts ?? []).filter((x) => !x.idle) : o))) { if (!g.here(e) || (e.s === 'under' && n.charge === 0)) continue; scr.copy(e.p).project(camera); const d = hypot((scr.x - input.x) * width / 2, (scr.y - input.y) * height / 2) / (reach + 0.7 * zoom * (e.r ?? KIND[e.kind].size) / q.copy(e.p).distanceTo(camera.position)) * (e.boss && e.open < 0.3 ? 1.5 : e.s === 'dive' ? 0.7 : 1); if (d < best && scr.z < 1) { best = d; n.locked = e; } } // big and close things are easy to point at, and so is what comes diving
+    for (const e of w.foes.flatMap((o) => (o.boss ? (o.parts ?? []).filter((x) => !x.idle) : o))) { if (!g.here(e) || (e.s === 'under' && n.charge === 0) || g.house.hidden?.(e)) continue; scr.copy(e.p).project(camera); const d = hypot((scr.x - input.x) * width / 2, (scr.y - input.y) * height / 2) / (reach + 0.7 * zoom * (e.r ?? KIND[e.kind].size) / q.copy(e.p).distanceTo(camera.position)) * (e.boss && e.open < 0.3 ? 1.5 : e.s === 'dive' ? 0.7 : 1); if (d < best && scr.z < 1) { best = d; n.locked = e; } } // big and close things are easy to point at, and so is what comes diving
     // Acid also locks on to what they throw, so swatting is a matter of looking, not of luck.
     let thrown = null;
     if (!far && !n.charge && !input.goop) for (const x of w.throws) { if (x.dead || x.back) continue; scr.copy(x.p).project(camera); const d = hypot((scr.x - input.x) * width / 2, (scr.y - input.y) * height / 2) / (reach + zoom * x.r / q.copy(x.p).distanceTo(camera.position)); if (d < best && scr.z < 1) { best = d; thrown = x; } }
@@ -60,6 +60,7 @@ export function makeNose(g) {
     n.charge = n.over = 0; n.slipped = true; tell('slip', { p: n.tip.clone() }); g.splash(n.tip.clone().setY(0.2), 0.4);
   }
   function burst(s) {
+    if (g.house.landed?.(s)) return;
     if (s.borrowed) g.splash(s.p, 1, 'goop', 8, 42); // it knows how this tastes
     if (s.riders) return g.burst(s.p, s.riders, s.over);
     if (!s.borrowed) g.splash(s.p, s.big, 'goop', (2.4 + s.big * 4.2) * (1 + 0.35 * (s.over ?? 0)), 3 + s.big * 8, s.over);
@@ -93,24 +94,24 @@ export function makeNose(g) {
 
   // --- Vacuum ---
   function letGo(e) { e.pull = 0; e.a = clamp(atan2(e.p.z, e.p.x), -HALF, HALF); e.d = hypot(e.p.x, e.p.z); e.y = max(2, e.p.y); e.s = 'fall'; e.vy = 0; if (e.kind === 'floater') e.kind = 'runner'; }
-  function grab(e) { e.late = e.s === 'tell' && e.wind > LATE; if (e.band) g.insult(e); e.ride = null; e.pull = 0.01; e.held = 0; e.from = e.p.distanceTo(n.tip) + 1; e.s = 'in'; e.wind = 0; e.sail = false; tell('grab', { foe: e }); }
+  function grab(e) { e.late = e.s === 'tell' && e.wind > LATE; if (e.band) g.insult(e); e.ride = e.ball = null; e.pull = 0.01; e.held = 0; e.from = e.p.distanceTo(n.tip) + 1; e.s = 'in'; e.wind = 0; e.sail = false; tell('grab', { foe: e }); }
   function inhale(on, dt) {
-    if (on && n.suck === 0) tell('inhale'); n.suck = clamp(n.suck + (on ? dt * 6 : -dt * 7)); let leaf = null, least = 0.8, room = THROAT - w.foes.filter((e) => e.pull > 0).length;
+    if (on && n.suck === 0) tell('inhale'); n.suck = clamp(n.suck + (on ? dt * 6 : -dt * 7)); let leaf = null, least = 0.8, room = THROAT + w.rules.throat - w.foes.filter((e) => e.pull > 0).length;
     if (on) { g.breathe(dt); drink(dt); }
     for (const e of on ? [...w.foes].sort((a, b) => a.d - b.d) : w.foes) {
       if (!g.here(e)) continue;
-      if (!on) { if (e.pull) letGo(e); continue; }
-      if (e.pull) continue;
+      if (!on) { if (e.pull && w.rules.id !== 'appetite') letGo(e); continue; } // the really hungry never let go
+      if (e.pull) continue; const fits = g.house.eats?.(e);
       q.copy(e.p).sub(n.tip); const far = q.length(), along = q.normalize().dot(n.aim);
-      if (e.s === 'dive' && e.kind === 'glider') { if (far < 26 && along > 0.75 && (e.drag = (e.drag ?? 0) + dt) > DRAG) { tell('tumble', { foe: e, p: e.p.clone() }); g.kill(e, 'vacuum'); } continue; } // wings are made of paper
-      if (e.roof > 0) { if (far < 26 && along > least) { least = along; leaf = e; } continue; }
-      if (!g.edible(e) || e.s === 'under' || e.safe > 0 || (far >= 8 && !(far < PULL && along > 0.72))) continue;
+      if (e.s === 'dive' && e.kind === 'glider' && !fits) { if (far < 26 && along > 0.75 && (e.drag = (e.drag ?? 0) + dt) > DRAG) { tell('tumble', { foe: e, p: e.p.clone() }); g.kill(e, 'vacuum'); } continue; } // wings are made of paper
+      if (e.roof > 0 && !fits) { if (far < 26 && along > least) { least = along; leaf = e; } continue; }
+      if (!g.edible(e) || e.s === 'under' || e.safe > 0 || (far >= 8 && !(far < PULL + w.rules.reach && along > 0.72))) continue;
       if (e.ward) { e.ward = 0; e.safe = 0.35; tell('ward', { foe: e, on: false }); continue; }
       if (room-- <= 0) break;
       grab(e);
     }
     if (leaf) { leaf.roof = max(0.001, leaf.roof - dt / RIP); leaf.torn = 0.15; if (leaf.roof <= 0.001) g.strip(leaf); }
-    if (on && w.has('mint')) for (const x of w.throws) if (!x.bomb && !x.goop && !x.dead && !x.back) { q.copy(x.p).sub(n.tip); const far = q.length(); if (far < 5 || (far < 13 && q.normalize().dot(n.aim) > 0.6)) { x.dead = true; if (x.net) w.stats.nets++; n.wet = min(1, n.wet + 0.1); tell('sip', { p: x.p.clone() }); } }
+    if (on && (w.has('mint') || w.rules.sips)) for (const x of w.throws) if (!x.bomb && !x.goop && !x.dead && !x.back) { q.copy(x.p).sub(n.tip); const far = q.length(); if (far < 5 || (far < 13 && q.normalize().dot(n.aim) > 0.6)) { x.dead = true; if (x.net) w.stats.nets++; n.wet = min(1, n.wet + 0.1); tell('sip', { p: x.p.clone() }); } }
   }
   /** Goop that is not ours. It tastes of varnish, and the next ball is ready at once. */
   function drink(dt) {
@@ -124,7 +125,7 @@ export function makeNose(g) {
   function carry(e, dt) {
     q.copy(n.tip).sub(e.p); const far = q.length(); e.held += dt; e.pull = clamp(1 - far / e.from, 0.01); e.p.addScaledVector(q.normalize(), min(far, dt * (7 + e.held * 30 + 60 / (far + 2))));
     if (far >= 1.8) return;
-    e.dead = true; if (e.gold) g.caught(e, 'vacuum'); else g.swallow(e.kind); n.wet = min(1, n.wet + 0.15); n.kick = max(n.kick, 0.18); w.stats.eaten++; g.score(e, 'vacuum'); tell('gulp', { foe: e }); if (e.late) g.bonus('nick', e);
+    e.dead = true; if (e.gold) g.caught(e, 'vacuum'); else if (!g.house.swallow?.(e)) g.swallow(e.kind); n.wet = min(1, n.wet + 0.15); n.kick = max(n.kick, 0.18); w.stats.eaten++; g.score(e, 'vacuum'); tell('gulp', { foe: e }); if (e.late) g.bonus('nick', e);
   }
 
   // --- Drops and balls in the air ---
@@ -135,12 +136,13 @@ export function makeNose(g) {
   }
   function shots(dt) {
     for (const s of w.shots) {
+      if (s.giant) continue; // that one follows its own rules, see twists/boing.js
       s.t += dt; if (!s.big && s.t > s.life) { s.v.multiplyScalar(1 - dt * 3); s.g = 95; }
       if (s.big && !s.child) s.v.z += w.wind.z * dt * 0.9;
       if (s.home && !s.home.dead) follow(s, dt);
       s.v.y -= s.g * dt; s.p.addScaledVector(s.v, dt);
       for (const e of [...w.foes]) {
-        if (!g.here(e) || s.dead || e.pull) continue;
+        if (!g.here(e) || s.dead || e.pull || s.known) continue;
         if (!s.big && e.s === 'under') continue;
         if (e.boss) { meet(s, e); continue; }
         const sail = e.sail && s.p.distanceTo(q.set(e.p.x, e.p.y + 5, e.p.z)) < 2.6 + s.r, body = s.p.distanceTo(e.p) < KIND[e.kind].size + s.r + 0.35;

@@ -19,6 +19,7 @@
 // world.offer      in the feast after every second course: three snack ids. The clock stands until pick(id)
 //
 // The parts: foes.js who comes and what they do · nose.js the four verbs · blows.js hits, score, chain · belly.js the Return
+//            house.js one rule more or less: the side doors and the chef's surprises, see doors.js for w.rules
 //            chain.js what it is worth · mishaps.js what they do to each other · straggler.js the golden one
 //            boss/ four of them, each in a file of its own · script.js acts, wind, checkpoints, goals · levels.js the program · feast.js courses without end
 import { HEALTH } from '../core/config.js';
@@ -28,6 +29,7 @@ import { makeBoss } from './boss/index.js';
 import { makeBlows } from './blows.js';
 import { BONUS, freshChain, makeChain } from './chain.js';
 import { makeFoes } from './foes.js';
+import { makeHouse } from './house.js';
 import { HEAT, levelOf, MODES } from './levels.js';
 import { makeLongshot } from './longshot.js';
 import { makeNose } from './nose.js';
@@ -36,7 +38,7 @@ import { makeScript } from './script.js';
 import { makeStraggler } from './straggler.js';
 export { makePilot } from './pilot.js';
 
-const stats = () => ({ eaten: 0, splat: 0, hits: 0, inARow: 0, topTime: 0, mishaps: 0, golden: 0, bonus: Object.fromEntries(Object.keys(BONUS).map((id) => [id, 0])), sniped: 0, intercepts: 0, returned: 0, bestReturn: 0, bestChain: 0, swatted: 0, nets: 0, borrowed: 0, sneezed: 0, stripped: 0, flipped: 0, critic: 0, heavies: 0, filled: 0, dried: 0, hitsInTune: 0, bossShots: 0, partsGone: 0, time: 0, verbs: { acid: 0, goop: 0, vacuum: 0, longshot: 0, return: 0, bomb: 0 } });
+const stats = () => ({ eaten: 0, splat: 0, hits: 0, inARow: 0, topTime: 0, mishaps: 0, golden: 0, bonus: Object.fromEntries(Object.keys(BONUS).map((id) => [id, 0])), sniped: 0, intercepts: 0, returned: 0, bestReturn: 0, bestChain: 0, swatted: 0, nets: 0, borrowed: 0, sneezed: 0, stripped: 0, flipped: 0, critic: 0, heavies: 0, filled: 0, dried: 0, hitsInTune: 0, bossShots: 0, feat: 0, peak: 0, slips: 0, hellos: 0, partsGone: 0, time: 0, verbs: { acid: 0, goop: 0, vacuum: 0, longshot: 0, return: 0, bomb: 0 } });
 
 /** `from` is an act number, or the `saved` of an earlier world to keep its score too. */
 export function makeWorld({ seed = 1, level = 'rim', kit = [], mode = 'proper', endless = false, from = 0, acts = levelOf(level).acts } = {}) {
@@ -55,7 +57,7 @@ export function makeWorld({ seed = 1, level = 'rim', kit = [], mode = 'proper', 
   });
   rest();
   const heat = HEAT[w.level.place], g = { w, seed, rnd: makeRandom(seed), mode: { rest: 1, ...rules, warn: rules.warn * heat.warn, speed: rules.speed * heat.speed, pace: w.level.pace * (rules.haste ?? 1) }, acts };
-  makeChain(g); makeBlows(g); makeMishaps(g); makeStraggler(g); makeBelly(g); makeNose(g); makeFoes(g); makeBoss(g); makeScript(g);
+  makeHouse(g); makeChain(g); makeBlows(g); makeMishaps(g); makeStraggler(g); makeBelly(g); makeNose(g); makeFoes(g); makeBoss(g); makeScript(g);
   const longshot = makeLongshot(g), n = w.nose;
 
   w.start = () => {
@@ -75,17 +77,19 @@ export function makeWorld({ seed = 1, level = 'rim', kit = [], mode = 'proper', 
     if (w.stop > 0) { w.stop -= dt; return; }
     clocks(dt);
     const play = w.state === 'play'; if (play) g.script(dt);
+    const pressed = input; input = g.allow(input);
     g.takeAim(input, camera, width, height);
     if (!input.goop) n.slipped = false;
     if (play && input.goop && !n.slipped) g.hold(dt); else if (n.charge > 0) g.release();
     const aiming = longshot(input, dt), clear = play && !(w.plug > 0), suck = clear && input.suck && !n.charge;
     g.spray(clear && !aiming && !!input.acid && !suck && !n.dry && !n.charge, dt, !aiming);
+    if (play) g.house.step?.(dt, pressed);
     g.moveNose(dt); g.inhale(suck, dt);
     for (const e of [...w.foes]) if (!e.dead) g.live(e, dt);
     g.shots(dt); g.roll(dt); g.throws(dt);
     for (const s of w.splats) s.t += dt;
     for (const k of ['foes', 'shots', 'throws', 'passengers']) w[k] = w[k].filter((x) => !x.dead);
-    const last = w.has('honey') ? 12 : 6; w.splats = w.splats.filter((s) => s.t < last);
+    const last = w.has('honey') || w.rules.dark ? 12 : 6; w.splats = w.splats.filter((s) => s.t < last);
   };
   Object.assign(w, { spawn: g.spawn, call: g.call, harm: g.harm }); return w;
 }

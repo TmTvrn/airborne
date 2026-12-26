@@ -1,4 +1,4 @@
-// The twelve levels in the order they are played. The rules read `acts`, screens read the rest.
+// The twelve levels in the order they are played. The eight side doors are in doors.js. The rules read `acts`, screens read the rest.
 //
 // act   { name, menu?: { course, dish, hint }, list: [[second, what, how many, options?]] }
 //   what     a kind, or 'rush' (a squad behind its captain), 'bomb' (a dragon with a bomb), 'wind', 'hush'
@@ -9,6 +9,7 @@ import { KITCHEN, PARADE } from './acts/heart.js';
 import { CELLAR, ROOFS } from './acts/lantern.js';
 import { actsOf } from './boss/index.js';
 import { LOOM, MUSIC } from './acts/storm.js';
+import { DOORS } from './doors.js';
 
 const PROGRAM = { rim: RIM, parcel: PARCEL, roofs: ROOFS, cellar: CELLAR, music: MUSIC, loom: LOOM, parade: PARADE, kitchen: KITCHEN };
 
@@ -41,7 +42,8 @@ export const LEVELS = [
   { id: 'double', name: 'You, But Better', place: 'heart', boss: 'double', line: 'They have built a you that knocks first.', idea: 'Swallow its goop and send it back.',
     goals: [done('Meet yourself'), goal('mirror', 'Take no more than three hits', (s) => s.hits <= 3), goal('polite', 'Eat 30 of the crew', (s) => s.eaten >= 30)] },
 ].map((l, i) => ({ boss: null, wind: false, pace: 1, acts: PROGRAM[l.id] ?? actsOf(l.boss), ...l, n: i + 1 }));
-export const levelOf = (id) => LEVELS.find((l) => l.id === id) ?? LEVELS[0];
+/** A level or a side door. */
+export const levelOf = (id) => LEVELS.find((l) => l.id === id) ?? DOORS.find((l) => l.id === id) ?? LEVELS[0];
 
 /** The further in, the less patient they are. Multiplied with the difficulty. A level's own `pace` is how fast its clock runs. */
 export const HEAT = { glade: { warn: 1, speed: 1 }, lantern: { warn: 0.9, speed: 1.15 }, storm: { warn: 0.8, speed: 1.25 }, heart: { warn: 0.86, speed: 1.15 } };

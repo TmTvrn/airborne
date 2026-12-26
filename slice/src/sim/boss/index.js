@@ -20,18 +20,20 @@ import * as airship from './airship.js';
 import * as double from './double.js';
 import * as kite from './kite.js';
 import * as tower from './tower.js';
+import { opponent, PHASES as SETS } from '../twists/tennis.js';
 
 export const BOSSES = { airship, tower, kite, double };
 /** The boss levels as acts, so that maps, pauses and checkpoints can read them like any other level. */
 export const actsOf = (kind) => BOSSES[kind].PHASES.map(({ name, list }) => ({ name, list }));
 /** Every tenth course of the feast, in the order the guest has met them. */
 export const GUESTS = Object.keys(BOSSES);
+const TENNIS = { PHASES: SETS, make: opponent }; // the double again, with other plans for the evening
 
 const IN = 2.6, CHANGE = 2.8, FALL = 3.4; // seconds to arrive, to change, to fall apart
 const LINK = 8; // so much damage is worth one link of the chain
 
 export function makeBoss(g) {
-  const { w, rnd } = g, { tell } = w; let brain = null, size = 1, ending = 0, owed = 0;
+  const { w, rnd } = g, { tell } = w, book = (kind) => (w.level.match && !w.endless ? TENNIS : BOSSES[kind]); let brain = null, size = 1, ending = 0, owed = 0;
 
   // Local places: forward is towards the player, side is to the right.
   const at = (e, forward, up, side, out = V()) => out.set(e.p.x - cos(e.a) * forward - sin(e.a) * side, e.p.y + up, e.p.z - sin(e.a) * forward + cos(e.a) * side);
@@ -53,13 +55,13 @@ export function makeBoss(g) {
     b.hp = b.phases - b.phase + clamp(brain.left?.(e) ?? live.reduce((s, x) => s + (x.dead ? 0 : max(0, x.hp)), 0) / e.whole);
   }
   function begin(phase) {
-    const e = w.boss.foe, { line } = BOSSES[e.kind].PHASES[phase - 1];
+    const e = w.boss.foe, { line } = book(e.kind).PHASES[phase - 1];
     e.phase = w.boss.phase = phase; w.boss.line = line; e.s = 'in'; e.wind = 0; e.timer = 0; e.dizzy = 0; e.wise = 0; e.blow = 0; owed = 0;
     brain.enter(e, phase); e.whole = e.parts.filter((x) => x.counts !== false && !x.dead).reduce((s, x) => s + x.hp, 0); bar();
   }
   /** `hp` makes the short visit in the feast shorter than the great evening. */
   function boss(kind, phase = 1, hp = 1) {
-    size = hp; ending = 0; brain = BOSSES[kind].make(g, tools);
+    size = hp; ending = 0; brain = book(kind).make(g, tools);
     const e = g.spawn(kind, { a: 0, d: 60, boss: true, limp: IN, dizzy: 0, crew: false, parts: [], tip: 0 });
     w.boss = { foe: e, name: KIND[kind].name, phase, phases: 3, hp: 3, max: 3, line: '' };
     begin(phase); update(e, 0); tell('bossIn', { foe: e, line: w.boss.line });
@@ -111,6 +113,6 @@ export function makeBoss(g) {
   /** True while the end is still being watched. */
   function watching(dt) { if (ending <= 0) return false; ending -= dt; return ending > 0; }
   const body = (e, p, r) => brain.body?.(e, p, r) ?? p.distanceTo(e.p) < KIND[e.kind].size + r;
-  const phaseOf = (kind, phase) => BOSSES[kind].PHASES[phase - 1];
+  const phaseOf = (kind, phase) => book(kind).PHASES[phase - 1];
   Object.assign(g, { boss, struck, breathe, watching, bossBody: body, bossLive: live, bossUpdate: update, phaseOf });
 }

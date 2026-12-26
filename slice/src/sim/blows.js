@@ -28,6 +28,7 @@ export function makeBlows(g) {
   function harm(e, n, by, p) {
     if (e.boss) return g.struck(e, n, by, p);
     if (e.dead || e.safe > 0) return false;
+    const other = g.house.harm?.(e, n, by, p); if (other !== undefined) return other;
     if (e.band) g.insult(e);
     // Under ground only goop reaches them, and it throws them out instead of hurting.
     if (e.kind === 'digger' && e.up < 0.3 && e.s === 'under') { if (by === 'goop' || by === 'return' || by === 'bomb') g.flip(e); return false; }
@@ -49,6 +50,7 @@ export function makeBlows(g) {
       if (g.small(e) && e.d < 15) e.panic = max(e.panic, 0.6);
       if (e.s === 'tell') { e.wind = 0; e.timer = 0; e.s = 'aim'; if (e.slot?.by === e) e.slot.at = 0; }
     }
+    g.house.hurt?.(p, by);
     if (w.has('bib') && w.belly.list.length) { const lost = w.belly.list.splice(0); w.belly.ready = false; tell('spill', { p: p.clone(), lost, by }); return; }
     w.stats.hits++; if (w.foes.some((e) => e.kind === 'piper' && e.playing && !e.dead)) w.stats.hitsInTune++;
     tell('ouch', { p: p.clone(), by });
@@ -78,6 +80,7 @@ export function makeBlows(g) {
   function splash(p, c, by = 'goop', r = 2.4 + c * 4.2, damage = 3 + c * 8, over = 0) {
     let under = 0; w.shake = max(w.shake, 0.25 + c * 0.5); tell('splash', { p: p.clone(), r, big: c, by });
     if (p.y < 1.2) { w.splats.push({ p: V(p.x, 0.1, p.z), r, t: 0 }); if (w.splats.length > 24) w.splats.shift(); }
+    if (g.house.splash?.(p, r, c, by)) return;
     for (const e of [...w.foes]) if (e.boss) {
       const near = e.dead ? [] : e.parts.filter((x) => !x.dead && !x.idle && x.p.distanceTo(p) < r + x.r).sort((a, b) => a.p.distanceTo(p) - b.p.distanceTo(p)).slice(0, by === 'return' ? 2 : 1);
       for (const x of near) harm(x, damage, by, p); if (!near.length && !e.dead && g.bossBody(e, p, r * 0.6)) harm(e, damage, by, p);

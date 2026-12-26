@@ -12,7 +12,7 @@ import { clamp, max, min } from '../core/math.js';
 export const POINTS = { runner: 50, floater: 60, captain: 90, glider: 120, brute: 260, packer: 260, hauler: 240, ram: 260, dragon: 240, roof: 260, digger: 160, piper: 220, netter: 220, airship: 40, tower: 40, kite: 40, double: 40, part: 400 };
 export const CHAIN_TIME = 2.5; // seconds to find the next one
 export const TOP = 50, STAGES = [5, 10, 20, 30, 40]; // from here on the multiplier reads 1.5, 2, 3, 4, 5
-const VERB = { acid: 'acid', fall: 'acid', pepper: 'acid', fizz: 'acid', goop: 'goop', snipe: 'longshot', bomb: 'bomb', mishap: 'bomb', vacuum: 'vacuum', return: 'return' };
+const VERB = { acid: 'acid', fall: 'acid', pepper: 'acid', fizz: 'acid', goop: 'goop', snipe: 'longshot', bomb: 'bomb', mishap: 'bomb', vacuum: 'vacuum', sneeze: 'vacuum', return: 'return' };
 const NEWS = [1, 2, 3.5]; // links for a verb that was last used one, two or more verbs ago
 const LEAK = 0.21; // links a second at ten, four times that at twenty: the top can be reached, not lived on
 /** Brave or clever things. `links` for the chain, `points` before the multiplier. Everyone is told as { type: 'bonus', id, p, foe, points }. */
@@ -26,7 +26,7 @@ export const BONUS = {
 };
 
 export function makeChain(g) {
-  const { w } = g, { tell } = w; let bored = 0;
+  const { w } = g, { tell } = w; let bored = 0, recent = [];
   const stageOf = (n) => STAGES.filter((from) => n >= from).length;
   function set(heat) {
     const c = w.chain; c.heat = clamp(heat, 0, TOP); c.n = Math.ceil(c.heat - 1e-6); c.stage = stageOf(c.n); c.times = min(5, 1 + c.n / 10);
@@ -37,9 +37,10 @@ export function makeChain(g) {
   /** One for somebody dealt with. The tenth in a row by the same verb is hardly news, a verb nobody expected is. */
   function score(foe, by) {
     const verb = VERB[by]; if (!verb || w.state !== 'play') return;
-    const c = w.chain, ago = c.verbs.length - 1 - c.verbs.lastIndexOf(verb); let links = 1;
-    if (verb === c.verb) links = 1 / ++bored;
-    else { bored = 1; if (c.verbs.length) links = NEWS[min(NEWS.length, ago) - 1]; c.verbs = [...c.verbs.filter((v) => v !== verb), verb].slice(-4); }
+    const c = w.chain, key = w.rules.byKind ? foe.kind : verb, ago = recent.length - 1 - recent.lastIndexOf(key); let links = 1; // with a single verb it is the menu that has to vary
+    if (key === recent.at(-1)) links = 1 / ++bored;
+    else { bored = 1; if (recent.length) links = NEWS[min(NEWS.length, ago) - 1]; recent = [...recent.filter((v) => v !== key), key].slice(-4); }
+    c.verbs = [...c.verbs.filter((v) => v !== verb), verb].slice(-4);
     if (KIND[foe.kind]?.boss) links *= 0.6; // there is always more of a boss to hit
     if (verb === 'return' && c.verb !== verb) links += 1.5;
     c.verb = verb; c.t = 1; c.count++; set(c.heat + links); w.stats.verbs[verb]++; w.stats.inARow = max(w.stats.inARow, c.count);
@@ -51,7 +52,7 @@ export function makeChain(g) {
     const c = w.chain; c.t = 1; set(c.heat + BONUS[id].links); w.stats.bonus[id]++;
     tell('bonus', { id, foe, p: p.clone(), points: pay(BONUS[id].points) });
   }
-  function endChain() { Object.assign(w.chain, { n: 0, t: 0, verb: null, verbs: [], heat: 0, stage: 0, times: 1, count: 0 }); bored = 0; }
+  function endChain() { Object.assign(w.chain, { n: 0, t: 0, verb: null, verbs: [], heat: 0, stage: 0, times: 1, count: 0 }); bored = 0; recent = []; }
   function cool(dt) {
     const c = w.chain; if (!(c.t > 0) || w.state !== 'play') return;
     if (c.stage === 5) w.stats.topTime += dt;

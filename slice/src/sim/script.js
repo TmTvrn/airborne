@@ -38,6 +38,7 @@ export function makeScript(g) {
     const { a, spread = 0.8, form, gap, to, guest, ...rest } = o, more = to === undefined ? rest : { ...rest, to: spot(to) }, many = n > 1 || what === 'rush' || what === 'runner' ? max(1, Math.round(n * g.mode.crowd)) : n;
     if (what === 'gust') { gust = { dir: o.dir ?? (rnd() < 0.5 ? -1 : 1), time: o.time ?? 4, t: -1, leaves: !!o.leaves }; tell('gust', { dir: gust.dir, time: gust.time }); return; }
     if (what === 'hush' || what === 'clear') return;
+    if (g.house.call?.(what, n, o)) return;
     if (what === 'gold') return g.gold(o.side ?? (rnd() < 0.5 ? -1 : 1));
     if (what === 'cavein') return g.cavein();
     if (what === 'rush') return g.rush(many, a === undefined ? rnd(-HALF, HALF) * 0.6 : spot(a), form, more);
@@ -70,6 +71,7 @@ export function makeScript(g) {
   function open() {
     act = w.endless ? course(w.act, seed) : g.acts[w.act]; w.actT = w.next = 0; w.boss = null;
     if (w.endless) { const now = hurry(w.act); g.mode.warn = patience.warn * now.warn; g.mode.speed = patience.speed * now.speed; }
+    g.rules(w.endless ? act.rules : w.level.twist); g.house.open?.(w.endless ? 2 : w.act);
     const boss = w.endless ? act.boss : w.level.boss; if (boss) { g.boss(boss, w.endless ? 1 : w.act + 1, act.hp); act = { ...g.phaseOf(boss, w.boss.phase), menu: act.menu }; }
     tell('act', { act: w.act, name: act.name, menu: act.menu });
   }
@@ -90,11 +92,11 @@ export function makeScript(g) {
     while (due() && w.actT >= due()[0]) {
       const [at, what, n, o] = due();
       if (what === 'clear' && others() > (n ?? 0)) { w.actT = at; return; }
-      if (KIND[what] || what === 'rush' || what === 'bomb') { const now = others(); if (now && now + n * g.mode.crowd > ROOM) { w.actT = at; return; } }
+      if (KIND[what] || what === 'rush' || what === 'bomb' || what === 'snowball') { const now = others(); if (now && now + n * g.mode.crowd > ROOM) { w.actT = at; return; } }
       w.next++; call(what, n, o);
     }
     if (w.boss && !w.boss.foe.dead) { if (!due()) { w.next = 0; w.actT = -(act.again ?? 0); } return; }
-    if (w.foes.some((e) => !e.leaving && !e.dead)) return; // whoever is on the way home is not worth waiting for
+    if (w.foes.some((e) => !e.leaving && !e.dead) || (g.house.busy?.() && !due())) return; // whoever is on the way home is not worth waiting for
     if (due()) { if (!(w.next && list[w.next - 1][1] === 'hush')) w.actT = max(w.actT, due()[0] - 0.5); } // never an empty stage unless it is meant
     else if (w.throws.length === 0) finish();
   }
@@ -118,6 +120,6 @@ export function makeScript(g) {
     w.goals = w.level.goals.filter((x) => x.test(w.stats, w)).map((x) => x.id);
     for (const id of w.goals) tell('goal', { id }); tell('won');
   }
-  const reset = () => { gust = null; w.wind.x = w.wind.z = w.gust = 0; };
+  const reset = () => { gust = null; g.rules(null); w.wind.x = w.wind.z = w.gust = 0; };
   Object.assign(g, { call, script, open, save, reset, nextPhase });
 }
