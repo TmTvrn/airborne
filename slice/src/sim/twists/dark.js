@@ -18,9 +18,9 @@ export const ACTS = [
     [0.6, 'rush', 9, { a: -0.8 }], [1.5, 'rush', 9, { a: 0.8 }], [6, 'floater', 7, { a: 0, spread: 1.6, d: 36, y: 16, gap: 0.8 }], [8, 'brute', 3, { a: 0.3, spread: 1.4 }], [11, 'digger', 2, { a: -0.4, spread: 0.8 }], [14, 'rush', 11, { a: -0.2, form: 'snake' }], [16, 'gold', 1], [17, 'roof', 3, { a: 0.6, spread: 0.6 }], [20, 'glider', 1, { a: 0 }]] },
   { name: 'Something large is breathing', list: [
     [0.6, 'hush'], [2.5, 'brute', 4, { a: 0, spread: 1.7 }], [4, 'packer', 2, { a: 0, spread: 1.2 }], [8, 'rush', 11, { a: 0.8 }], [11, 'floater', 8, { a: -0.5, spread: 1, d: 34, y: 15, gap: 0.6 }], [14, 'digger', 3, { a: 0.3, spread: 1.4 }], [17, 'roof', 4, { a: -0.4, spread: 1 }], [20, 'rush', 12, { a: -0.8, to: 0.2 }], [22, 'glider', 2, { a: 0, spread: 1.4 }]] },
-  { name: 'Surprise', list: [ // everybody has been standing there the whole time, and then somebody finds the switch
+  { name: 'Surprise', list: [ // everybody has been standing there the whole time, and then somebody finds the switch. And then somebody finds it again
     [0.4, 'hush'], [0.5, 'rush', 16, { a: -0.6, form: 'row', hold: 34, wait: 9 }], [0.6, 'rush', 16, { a: 0.6, form: 'row', hold: 34, wait: 9 }], [0.7, 'brute', 3, { a: 0, spread: 1.4, stop: 36 }], [7, 'lights', 1], [9, 'hush'], [14, 'clear', 8],
-    [15, 'rush', 13, { a: 0.7 }], [17, 'roof', 4, { a: -0.4, spread: 1.2 }], [19, 'glider', 2, { a: 0, spread: 1.6 }], [21, 'brute', 3, { a: 0.4, spread: 1 }], [23, 'packer', 2, { a: 0.3, spread: 0.8 }], [25, 'rush', 14, { a: -0.7 }]] },
+    [14.4, 'dark', 1], [15, 'rush', 13, { a: 0.7 }], [17, 'roof', 4, { a: -0.4, spread: 1.2 }], [19, 'glider', 3, { a: 0, spread: 1.6 }], [21, 'brute', 4, { a: 0.3, spread: 1.4 }], [22, 'digger', 3, { a: 0, spread: 1.6 }], [23, 'packer', 3, { a: 0, spread: 1.4 }], [24, 'bomb', 2, { a: 0, spread: 1.4, gap: 8 }], [25, 'rush', 14, { a: -0.7 }], [27, 'glider', 3, { a: 0.2, spread: 1.6 }], [28, 'brute', 3, { a: -0.3, spread: 1.2 }]] },
 ];
 
 export function make(g) {
@@ -35,7 +35,7 @@ export function make(g) {
   }
   return {
     open() { dark = 1; },
-    call(what) { if (what !== 'lights') return false; dark = 0; w.shake = 0.6; tell('lights', { on: true }); for (const e of w.foes) if (g.here(e) && !g.flies(e)) { e.daze = 4.5; e.wind = 0; e.lit = 1; w.stats.feat++; } return true; },
+    call(what) { if (what === 'dark') { dark = 1; w.shake = 0.6; tell('lights', { on: false }); return true; } if (what !== 'lights') return false; dark = 0; w.shake = 0.6; tell('lights', { on: true }); for (const e of w.foes) if (g.here(e) && !g.flies(e)) { e.daze = 4.5; e.wind = 0; e.lit = 1; w.stats.feat++; } return true; },
     hidden: (e) => !e.foe && w.rules.dark > 0.5 && (e.lit ?? 0) < SEEN,
     haste: (e) => (w.rules.dark > 0.5 && (e.lit ?? 0) < SEEN && !g.flies(e) ? BRAVE : 1),
     step(dt) {

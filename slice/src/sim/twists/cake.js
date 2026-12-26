@@ -9,6 +9,7 @@ import { KIND } from '../../core/config.js';
 import { abs, clamp, hypot, max, min, sin } from '../../core/math.js';
 
 const EDGE = 0.92, SPEED = 4.4, ROOM = 9, SORRY = 2.4, GIFT = 11; // where he comes in · units a second · so close they are polite · seconds he sits down · where he hands it over
+const EDGY = 0.65, DROPS = 4; // this far from the middle of a splash he can still hop aside · so many drops of acid before he notices what is raining on him
 const SLICES = 6;
 export const RULES = { name: 'Mind the Smallest One', line: 'He is carrying the cake. Whatever you do, do not hit him.', cake: { foe: null, done: 0, slices: SLICES }, meter: { name: 'His way across', value: 0, max: 1 } };
 
@@ -40,6 +41,8 @@ export function make(g) {
     if (e.sorry > 0 || w.mercy > 0) return; e.sorry = SORRY; w.stats.slips++; w.rules.cake.slices = max(0, w.rules.cake.slices - 1); tell('cake', { state: 'hit', foe: e, p: e.p.clone() }); g.hurtYou(e.p, e);
   }
   return {
+    /** The rim of a puddle is no hit: he sees it coming and hops. */
+    splash(p, r) { if (he && !he.dead && hypot(he.p.x - p.x, he.p.z - p.z) > r * EDGY) { he.hop = w.t + 0.05; tell('hop', { foe: he, p: he.p.clone() }); } return false; },
     open() { he = null; w.rules.cake.foe = null; w.rules.meter.value = 0; },
     busy: () => !!he && !he.dead,
     hidden: (e) => !!e.cake,
@@ -56,7 +59,8 @@ export function make(g) {
       return false;
     },
     eats: (e) => (e.watching ? false : undefined),
-    harm(e, n, by) { if (e.watching) return false; if (!e.cake) return undefined; if (by !== 'mishap' && by !== 'fall' && by !== 'thud') ouch(e); return false; },
+    harm(e, n, by) { if (e.watching) return false; if (!e.cake) return undefined; if (e.hop > w.t) return false; if (by === 'acid') { if (w.t - (e.wetted ?? -9) > 1.5) e.drops = 0; e.wetted = w.t; if (++e.drops < DROPS) return false; }
+      if (by !== 'mishap' && by !== 'fall' && by !== 'thud') ouch(e); return false; },
     /** Breathed in by mistake. He is put down again at once, with apologies. */
     swallow(e) { if (!e.cake) return false; const x = he = w.rules.cake.foe = g.spawn('runner', { cake: true, gift: e.gift, a: e.a, d: max(16, e.lane - 4), lane: e.lane, way: e.way, stroll: 4, curious: 0, sorry: 0, wait: 0 }); ouch(x); return true; },
   };

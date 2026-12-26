@@ -35,7 +35,7 @@ export const MINDS = {
     return { at: x?.p ?? on(0, 24), now: true, goop: !mem.sleeps && b.left <= mem.press && b.left > mem.press - 0.1 };
   },
   fuse(w, eyes, me, rnd, mem) {
-    const n = w.nose, flying = incoming(eyes); if (flying && !(n.charge > 0)) return { at: flying.p, acid: true };
+    const n = w.nose, flying = incoming(eyes) ?? best(eyes.foes.filter((e) => e.brave && e.d < 34), (e) => -e.d); if (flying && !(n.charge > 0)) return { at: flying.p, acid: true };
     const foes = eyes.foes.filter((e) => !(e.fuse > 0) && !flies(e) && e.s !== 'under'), links = (e) => { const seen = new Set([e]), todo = [e]; for (let x; (x = todo.pop());) for (const o of foes) if (!seen.has(o) && flat(o, x) < 6) { seen.add(o); todo.push(o); } return seen.size; };
     const air = eyes.foes.filter((e) => flies(e) && !(e.fuse > 0) && e.d < 36), close = foes.filter((e) => e.d < 15);
     if (n.charge > 0 || close.length) { if (!(n.charge > 0) && mem.swept > w.t) return { at: on(0, 24) }; const a = close.length ? close.reduce((s, e) => s + e.a, 0) / close.length : mem.a ?? 0; mem.a = a; if (n.charge > 0) mem.swept = w.t + 0.5; return { at: on(a, 21), goop: n.charge < 0.8 }; }

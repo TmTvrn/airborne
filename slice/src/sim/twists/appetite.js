@@ -15,6 +15,7 @@ const LEAST = [0, 1, 2, 3, 4]; // an act never begins smaller than this, or a se
 const ALONE = 1.4, PLATE = 8; // seconds without anything that fits before somebody sends up a plate, and how many are on it
 export const RULES = { name: 'All You Can Eat', line: 'Only the nose works. Eat, grow, eat something bigger.', verbs: { acid: false, goop: false, longshot: false }, how: { vacuum: 'Eat whatever fits. Pink is hot' }, byKind: true, sips: true, meter: { name: NAMES[0], value: 0, max: 1 } };
 
+// The last act has teeth: they hold on to their hats now (only straight in front of the nose the draught still stops them, and a ram not even there), bombs that have to be eaten before they fall, and between all the big ones the pink ones, who make you cough at the worst moment.
 export const ACTS = [
   { name: 'Finger food', list: [
     [0.6, 'floater', 8, { a: 0.1, spread: 1.2, d: 30, y: 12, gap: 0.6 }], [3, 'rush', 8, { a: -0.4 }], [6, 'rush', 8, { a: 0.7, form: 'row' }], [8, 'brute', 1, { a: 0.1 }], // too big, for now
@@ -26,11 +27,11 @@ export const ACTS = [
   { name: 'Mains', list: [
     [0.6, 'brute', 3, { a: 0, spread: 1.4 }], [3, 'rush', 10, { a: 0.8 }], [6, 'packer', 3, { a: -0.3, spread: 1.4 }], [10, 'brute', 3, { a: 0.5, spread: 0.9 }], [12, 'roof', 3, { a: -0.7, spread: 0.6 }], [14, 'ram', 1, { a: 0 }], [15, 'packer', 3, { a: 0.7, spread: 0.7 }], [16, 'rush', 8, { a: 0.1 }], [18, 'glider', 3, { a: 0, spread: 1.6 }], [21, 'rush', 12, { a: -0.4 }]] },
   { name: 'The whole buffet', list: [
-    [0.6, 'dragon', 2, { a: 0, spread: 1.2 }], [4, 'ram', 3, { a: 0, spread: 1.6 }], [8, 'rush', 12, { a: -0.8, to: 0 }], [9, 'brute', 5, { a: 0.3, spread: 1.4 }], [11, 'packer', 4, { a: -0.2, spread: 1.5 }], [14, 'hauler', 2, { a: 0, spread: 1.2, gap: 6 }], [18, 'dragon', 2, { a: -0.3, spread: 1.4 }], [20, 'rush', 12, { a: 0.7 }], [21, 'packer', 5, { a: 0, spread: 1.6 }], [24, 'glider', 3, { a: 0, spread: 1.7 }], [27, 'ram', 3, { a: -0.2, spread: 1.4 }], [30, 'hauler', 3, { a: 0, spread: 1.6, gap: 5 }], [33, 'brute', 4, { a: 0, spread: 1.7 }]] },
+    [0.6, 'dragon', 2, { a: 0, spread: 1.2 }], [4, 'ram', 3, { a: 0, spread: 1.6 }], [8, 'rush', 12, { a: -0.8, to: 0 }], [9, 'brute', 5, { a: 0.3, spread: 1.4 }], [11, 'packer', 4, { a: -0.2, spread: 1.5 }], [14, 'hauler', 2, { a: 0, spread: 1.2, gap: 6 }], [16, 'bomb', 2, { a: 0, spread: 1.6, gap: 9 }], [18, 'captain', 4, { a: 0.1, spread: 1 }], [20, 'rush', 12, { a: 0.7 }], [21, 'packer', 5, { a: 0, spread: 1.6 }], [23, 'bomb', 3, { a: 0, spread: 1.8, gap: 8 }], [24, 'glider', 3, { a: 0, spread: 1.7 }], [25, 'captain', 5, { a: -0.2, spread: 1.4 }], [27, 'ram', 3, { a: -0.2, spread: 1.4 }], [30, 'hauler', 3, { a: 0, spread: 1.6, gap: 5 }], [33, 'brute', 4, { a: 0, spread: 1.7 }], [34, 'bomb', 3, { a: 0, spread: 1.8, gap: 8 }], [35, 'captain', 5, { a: 0.2, spread: 1.4 }], [36, 'glider', 3, { a: 0, spread: 1.8 }], [37, 'ram', 3, { a: 0, spread: 1.8 }]] },
 ];
 
 export function make(g) {
-  const { w } = g, { tell } = w, q = V(), sizeOf = (e) => MENU.findIndex((list) => list.includes(e.kind)); let full = 0, least = 0, bare = 0, cough = 0;
+  const { w } = g, { tell } = w, q = V(), sizeOf = (e) => MENU.findIndex((list) => list.includes(e.kind)); let last = false, full = 0, least = 0, bare = 0, cough = 0;
   function show() {
     const r = w.rules, size = min(TOP, floor(full + (floor(full) < r.size && r.size - full < SLACK ? SLACK : 0))); r.throat = size; r.reach = size * 2.0;
     r.meter = { name: NAMES[size], value: size === TOP ? 1 : clamp(full - size), max: 1 };
@@ -39,7 +40,7 @@ export function make(g) {
   }
   const fits = (e) => !e.boss && sizeOf(e) <= w.rules.size && !(e.kind === 'digger' && e.s === 'under' && e.up < 0.3);
   return {
-    open(act) { least = min(TOP - 1, LEAST[act] ?? 2); full = max(full, least); bare = 0; show(); },
+    open(act) { last = act === ACTS.length - 1; least = min(TOP - 1, LEAST[act] ?? 2); full = max(full, least); bare = 0; show(); },
     eats: fits, allow: () => ({ vacuum: cough <= 0 }),
     swallow(e) {
       const size = sizeOf(e); full = min(TOP + 1, full + FOOD[size]); w.belly.list.push(e.kind); if (w.belly.list.length > w.belly.max) w.belly.list.shift(); w.nose.gulps.push({ u: 1, kind: e.kind });
@@ -54,7 +55,7 @@ export function make(g) {
       for (const e of w.foes) if (e.stop > CLOSE) e.stop = CLOSE; // nobody shoots from where he cannot be eaten one day
       if (input.suck && !cough) for (const e of w.foes) {
         if (!g.here(e) || fits(e) || e.pull || g.flies(e) || e.s === 'under') continue; q.copy(e.p).sub(w.nose.tip); const far = q.length();
-        if (far < 24 && q.divideScalar(far).dot(w.nose.aim) > 0.86) { e.wind = 0; e.daze = max(e.daze, 0.15); e.torn = 0.15; }
+        if (far < 24 && q.divideScalar(far).dot(w.nose.aim) > (last ? 0.95 : 0.86) && !(last && e.kind === 'ram')) { e.wind = 0; e.daze = max(e.daze, 0.15); e.torn = 0.15; }
       }
       const here = w.foes.filter((e) => g.here(e) && !e.leaving); bare = here.length && !here.some((e) => fits(e)) ? bare + dt : 0;
       if (bare > ALONE) { bare = 0; for (let i = 0; i < PLATE; i++) g.spawn('floater', { a: clamp((i - (PLATE - 1) / 2) * 0.11, -1, 1), d: 24 + i % 2 * 3, y: 11 }); tell('plate', { p: V(24, 11) }); }

@@ -1,7 +1,7 @@
 // Match Point. The double has brought one ball of varnished goop, and it wants to play. Breathe the ball in, aim, let go. It runs, it breathes it in, it lets go.
 // Hitting it is worth nothing. Put the ball where it is not: it needs a moment to turn round, and it runs back to the middle only as fast as it runs.
 // It also watches your nose while you hold the ball, and runs to wherever it points. So point left, and let go right.
-// From the second exchange on, in later sets from the first, it throws a stone along with the ball. That one is for the acid.
+// From the second exchange on, in the second set from the first, it throws a stone along with the ball. That one is for the acid. In the last set there are two, one before the ball and one after.
 // Breathe in at the very last moment (less than EARLY before you have it) and it is a smash: your ball flies so fast that it hardly gets anywhere.
 // Every exchange is quicker than the one before, and long rallies make it tired. What you miss costs a heart, what lands outside costs the point.
 //
@@ -9,7 +9,7 @@
 // The ball is a throw with goop: true on its way to you and a shot with borrowed: 1 on its way back, like in the great evening with the double.
 import { V, abs, clamp, cos, hypot, max, min, sin } from '../../core/math.js';
 
-const NEED = [3, 4, 4]; // points for each set
+const NEED = [3, 3, 3]; // points for each set
 const COURT = { near: 22, far: 48, wide: 0.72 }; // what is in: units, units, radians
 const SPEED = [13, 16.5, 20], ARM = 6.5, REACT = 0.26, GUESS = 0.75, TIRED = 0.07; // how it runs in each set · how far its nose reaches · seconds until it understands · how fast it follows your nose while you still hold the ball · slower with every exchange
 const EARLY = 0.32, SMASH = 1.3; // seconds the nose may have been at it · how much faster a smash is
@@ -20,11 +20,11 @@ export const RULES = { name: 'Match Point', line: 'Breathe the ball in, send it 
 export const PHASES = [
   { name: 'First set', line: 'It bows. It has practised this.', cap: 7, again: 6, list: [[10, 'rush', 4, { a: 0.9 }], [24, 'rush', 4, { a: -0.9 }]] },
   { name: 'Second set', line: 'It has put on a headband.', cap: 9, again: 5, list: [[7, 'floater', 4, { a: -0.7, spread: 0.6, d: 27, y: 12, gap: 0.6 }], [17, 'rush', 5, { a: 0.9 }], [24, 'gold', 1], [29, 'glider', 1, { a: 0 }]] },
-  { name: 'Match point', line: 'It has stopped smiling. It could never smile.', cap: 10, again: 4, list: [[6, 'rush', 5, { a: -0.9 }], [15, 'glider', 1, { a: 0.4 }], [22, 'floater', 5, { a: 0.7, spread: 0.6, d: 27, y: 12, gap: 0.6 }], [30, 'rush', 5, { a: 0.9 }]] },
+  { name: 'Match point', line: 'It has stopped smiling. It could never smile.', cap: 10, again: 4, list: [[4, 'rush', 6, { a: -0.9 }], [12, 'glider', 2, { a: 0.4, spread: 1.2 }], [20, 'floater', 5, { a: 0.7, spread: 0.6, d: 27, y: 12, gap: 0.6 }], [30, 'rush', 5, { a: 0.9 }]] },
 ];
 /** The opponent: the body of the double, but nothing on it can be hurt, it only counts points. */
 export function opponent(g, { at, part }) {
-  const { w, rnd } = g, { tell } = w, me = () => w.rules.tennis; let e = null, wait = 0, plan = null, ball = null, stone = 0;
+  const { w, rnd } = g, { tell } = w, me = () => w.rules.tennis; let e = null, wait = 0, plan = null, ball = null, stone = 0, second = 0;
   const say = () => { const t = me(), left = t.need - max(t.you, t.it); t.calls = `${CALLS[min(4, t.you)]} : ${CALLS[min(4, t.it)]}`; t.last = left === 1; };
   function enter(foe, phase) {
     e = foe; if (!e.parts.length) e.parts = [part(e, 'body', 5, 9999), part(e, 'nose', 2, 1, { counts: false })];
@@ -40,7 +40,7 @@ export function opponent(g, { at, part }) {
   const pace = () => min(FASTEST, (BALL + FASTER * me().rally) * (0.75 + 0.25 * g.mode.speed));
   /** Over the net. The later it gets, the further it swings to one side before it comes to you. */
   function play() {
-    const p = e.parts[1].p.clone(), speed = pace(); ball = g.toss(e, p, V(0, 6.2, 0), speed, true, { goop: true, hp: 99, r: 2.4, tennis: true, curl: rnd(-1, 1) * min(1, me().rally * 0.2 + (e.phase - 1) * 0.3) }); e.swing = 1; if (e.phase + me().rally > 2) stone = 0.35; tell('rally', { n: me().rally, p });
+    const p = e.parts[1].p.clone(), speed = pace(); ball = g.toss(e, p, V(0, 6.2, 0), speed, true, { goop: true, hp: 99, r: 2.4, tennis: true, curl: rnd(-1, 1) * min(1, me().rally * 0.2 + (e.phase - 1) * 0.3) }); e.swing = 1; if (e.phase + me().rally > 2) stone = e.phase === 3 ? 0.12 : 0.35; second = e.phase === 3 ? 1.25 : 0; tell('rally', { n: me().rally, p });
   }
   function act(foe, dt, go) {
     const t = me(); e.swing = max(0, e.swing - dt * 3); e.inhale = max(0, e.inhale - dt * 3); e.d += clamp(38 - e.d, -go * 7, go * 7);
@@ -49,6 +49,7 @@ export function opponent(g, { at, part }) {
     if (plan) return chase(dt, go);
     if (w.nose.borrowed) { const n = w.nose, a = clamp(Math.atan2(n.aim.z, n.aim.x), -COURT.wide, COURT.wide), step = go * pull() * GUESS / e.d; e.a += clamp(a - e.a, -step, step); return; }
     if (stone > 0 && (stone -= dt) <= 0) g.toss(e, at(e, 6, 9, 3), V(0, 6.3, 0), pace() * 1.1, true);
+    if (second > 0 && (second -= dt) <= 0) g.toss(e, at(e, 6, 9, -3), V(0, 6.3, 0), pace() * 0.9, true);
     const home = -e.a; if (abs(home) * e.d > 0.5 && !wait) e.a += clamp(home, -go * pull() / e.d, go * pull() / e.d);
     if (wait > 0) { e.a += clamp(-e.a, -go * 12 / e.d, go * 12 / e.d); if (ball || w.nose.borrowed) return; wait = max(0, wait - dt); e.s = wait < LEAD ? 'tell' : 'in'; e.wind = clamp(1 - wait / LEAD); if (!wait) { e.wind = 0; e.s = 'in'; play(); } }
   }
