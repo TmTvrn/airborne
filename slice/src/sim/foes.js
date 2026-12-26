@@ -164,15 +164,16 @@ export function makeFoes(g) {
       e.stuck = !flies(e) && e.s !== 'under' && w.splats.some((s) => hypot(s.p.x - e.p.x, s.p.z - e.p.z) < s.r);
       // A squad that loses its captain before the whistle looks at each other, then everybody goes alone.
       if (e.squad?.state === 'march' && e.squad.captain.dead) { e.squad.state = 'lost'; tell('lostStep', { foe: e.squad.captain }); for (const o of w.foes) if (o.squad === e.squad) o.daze = rnd(0.6, 1.8); }
-      const go = dt * g.mode.speed * (e.tune > 0 ? 1.35 : 1) * (e.stuck ? (w.has('honey') && small(e) ? 0.04 : 0.3) : 1);
-      if (e.tug) { const t = e.tug; e.p.x += t.x * dt / 0.4; e.p.z += t.z * dt / 0.4; e.a = clamp(atan2(e.p.z, e.p.x), -HALF, HALF); e.d = max(6, hypot(e.p.x, e.p.z)); if ((t.t -= dt) <= 0) e.tug = null; }
-      if (flies(e) && w.wind.z && e.kind !== 'netter') e.a = clamp(e.a + w.wind.z * (e.kind === 'floater' ? 0.7 : 0.25) * dt / max(e.d, 14), -HALF, HALF);
-      if (e.s === 'approach') approach(e, go);
+      const go = dt * g.mode.speed * (e.tune > 0 ? 1.35 : 1) * (e.stuck ? (e.boss ? 0.65 : w.has('honey') && small(e) ? 0.04 : 0.3) : 1);
+      if (e.tug && !e.boss) { const t = e.tug; e.p.x += t.x * dt / 0.4; e.p.z += t.z * dt / 0.4; e.a = clamp(atan2(e.p.z, e.p.x), -HALF, HALF); e.d = max(6, hypot(e.p.x, e.p.z)); if ((t.t -= dt) <= 0) e.tug = null; }
+      if (flies(e) && w.wind.z && e.kind !== 'netter' && !e.boss) e.a = clamp(e.a + w.wind.z * (e.kind === 'floater' ? 0.7 : 0.25) * dt / max(e.d, 14), -HALF, HALF);
+      if (e.boss) g.bossLive(e, dt, go);
+      else if (e.s === 'approach') approach(e, go);
       else if (e.s === 'fall') fall(e, dt);
       else if (e.panic > 0) { e.panic = max(0, e.panic - dt); if (e.d < FAR) e.d += go * 7; e.s = 'in'; e.wind = 0; }
       else if (e.daze > 0 && !flies(e)) { e.daze = max(0, e.daze - dt); e.wind = 0; if (e.s === 'tell') e.s = 'in'; }
       else ACT[e.kind]?.(e, dt, go);
-      place(e);
+      place(e); if (e.boss) g.bossUpdate(e, dt);
     }
     if (dt > 0) e.v.copy(e.p).sub(e.old).divideScalar(dt); e.old.copy(e.p); e.yaw = -e.a;
   }
@@ -193,5 +194,5 @@ export function makeFoes(g) {
     }
   }
   const floor3 = (k) => Math.floor(k / 3);
-  Object.assign(g, { small, flies, here, edible, loose, spawn, live, rush, flip, strip, silence });
+  Object.assign(g, { windUp, small, flies, here, edible, loose, spawn, live, rush, flip, strip, silence });
 }

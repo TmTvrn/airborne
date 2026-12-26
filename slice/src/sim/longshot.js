@@ -20,7 +20,7 @@ export function makeLongshot(g) {
   /** With the Long Skewer: everybody close to the line behind the first one. */
   function behind(from, foe) {
     const dir = foe.p.clone().sub(from).normalize(), q = V();
-    return w.foes.filter((e) => { if (e === foe || !g.here(e) || e.s === 'under') return false; q.copy(e.p).sub(from); const u = q.dot(dir); return u > 4 && q.addScaledVector(dir, -u).length() < KIND[e.kind].size + 1.6; });
+    return w.foes.filter((e) => { if (e === foe || e.boss || !g.here(e) || e.s === 'under') return false; q.copy(e.p).sub(from); const u = q.dot(dir); return u > 4 && q.addScaledVector(dir, -u).length() < KIND[e.kind].size + 1.6; });
   }
   return function longshot(input, dt) {
     n.reload = Math.max(0, n.reload - dt);

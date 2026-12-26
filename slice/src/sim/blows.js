@@ -3,7 +3,7 @@ import { KIND } from '../core/config.js';
 import { crumbsOf } from './script.js';
 import { V, abs, clamp, hypot, max, min } from '../core/math.js';
 
-export const POINTS = { runner: 50, floater: 60, captain: 90, glider: 120, brute: 260, packer: 260, hauler: 240, ram: 260, dragon: 240, roof: 260, digger: 160, piper: 220, netter: 220 };
+export const POINTS = { runner: 50, floater: 60, captain: 90, glider: 120, brute: 260, packer: 260, hauler: 240, ram: 260, dragon: 240, roof: 260, digger: 160, piper: 220, netter: 220, airship: 60, tower: 60, kite: 60, double: 60, part: 500 };
 export const CHAIN_TIME = 2.5; // seconds to find the next one
 export const MERCY = 0.8; // after a hit nothing else counts for this long
 export const BREATHER = 2.6; // and nobody starts a blow that would land sooner than this
@@ -28,11 +28,12 @@ export function makeBlows(g) {
     e.dead = true; w.stats.splat++; score(e, by); tell('gone', { foe: e, by }); if (by === 'return') g.countReturn(e);
     if (e.load === 'bomb') w.throws.push(g.bomb(V(e.p.x, e.p.y - 4, e.p.z), V(), 26));
     if (e.crew) g.spawn('captain', { a: e.a, d: e.d - 1, y: 6, s: 'fall', vy: 6 });
-    if (KIND[e.kind].size > 2) { w.stats.heavies++; w.stop = max(w.stop, 0.05); w.shake = max(w.shake, 0.35); }
+    if (KIND[e.kind].size > 2 && !e.boss) { w.stats.heavies++; w.stop = max(w.stop, 0.05); w.shake = max(w.shake, 0.35); }
     if (e.kind === 'piper') g.silence(e);
   }
 
-  function harm(e, n, by) {
+  function harm(e, n, by, p) {
+    if (e.boss) return g.struck(e, n, by, p);
     if (e.dead || e.safe > 0) return false;
     // Under ground only goop reaches them, and it throws them out instead of hurting.
     if (e.kind === 'digger' && e.up < 0.3 && e.s === 'under') { if (by === 'goop' || by === 'return' || by === 'bomb') g.flip(e); return false; }
@@ -70,7 +71,7 @@ export function makeBlows(g) {
 
   function boom(s) {
     s.dead = true; w.shake = max(w.shake, 0.8); w.stop = max(w.stop, 0.06); tell('boom', { p: s.p.clone() });
-    for (const e of [...w.foes]) if (g.here(e) && hypot(e.p.x - s.p.x, e.p.z - s.p.z) < 8 && abs(e.p.y - s.p.y) < 9) harm(e, 14, 'bomb');
+    for (const e of [...w.foes]) if (g.here(e)) { if (e.boss ? g.bossBody(e, s.p, 7) : hypot(e.p.x - s.p.x, e.p.z - s.p.z) < 8 && abs(e.p.y - s.p.y) < 9) harm(e, 14, 'bomb', s.p); }
   }
 
   /** Something flies at the nose. `more` makes it a net or dirt. */
@@ -83,8 +84,11 @@ export function makeBlows(g) {
   function splash(p, c, by = 'goop', r = 2.4 + c * 4.2, damage = 3 + c * 8) {
     w.shake = max(w.shake, 0.25 + c * 0.5); tell('splash', { p: p.clone(), r, big: c, by });
     if (p.y < 1.2) { w.splats.push({ p: V(p.x, 0.1, p.z), r, t: 0 }); if (w.splats.length > 24) w.splats.shift(); }
-    for (const e of [...w.foes]) if (g.here(e) && e.p.distanceTo(p) < r + KIND[e.kind].size) {
-      const heavy = !e.boss && KIND[e.kind].size > 2 && !g.flies(e);
+    for (const e of [...w.foes]) if (e.boss) {
+      const near = e.dead ? [] : e.parts.filter((x) => !x.dead && !x.idle && x.p.distanceTo(p) < r + x.r).sort((a, b) => a.p.distanceTo(p) - b.p.distanceTo(p)).slice(0, 2);
+      for (const x of near) harm(x, damage, by, p); if (!near.length && !e.dead && g.bossBody(e, p, r * 0.6)) harm(e, damage, by, p);
+    } else if (g.here(e) && e.p.distanceTo(p) < r + KIND[e.kind].size) {
+      const heavy = KIND[e.kind].size > 2 && !g.flies(e);
       if (harm(e, damage, by) && !e.dead && heavy && c > 0.95) { e.d = min(e.d + 3.5, 50); e.timer = min(e.timer, 0); e.wind = 0; } // a full load pushes the big ones off their feet
     }
     if (w.has('onion')) for (const e of w.foes) if (g.here(e) && g.edible(e) && !g.flies(e) && e.s !== 'under') {

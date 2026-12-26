@@ -12,14 +12,16 @@
 // world.passengers the ones bouncing on after a Return, see belly.js
 // world.throws     what they shoot: { p, v, r, bomb, net, dirt, back, kind, by }
 // world.splats     goop on the ground: { p, r, t }
-// world.nose       { base, bend, tip, aim, charge, fired, kick, suck, wet, dry, spray, locked: the foe under the pointer, swat: the thrown thing under it, gulps: [{ u 1..0, kind }] }
+// world.nose       { base, bend, tip, aim, charge, fired, kick, suck, wet, dry, spray, locked: the foe under the pointer, swat: the thrown thing under it, gulps: [{ u 1..0, kind }],
+//                    borrowed: 0|1 the double's goop is in the cheeks }. locked can also be a part of a boss, see boss/index.js
 // world.offer      in the feast after every second course: three snack ids. The clock stands until pick(id)
 //
 // The parts: foes.js who comes and what they do · nose.js the four verbs · blows.js hits, score, chain · belly.js the Return
-//            script.js acts, wind, checkpoints, goals · levels.js the program · feast.js courses without end
+//            boss/ four of them, each in a file of its own · script.js acts, wind, checkpoints, goals · levels.js the program · feast.js courses without end
 import { HEALTH } from '../core/config.js';
 import { V, max, makeRandom } from '../core/math.js';
 import { makeBelly } from './belly.js';
+import { makeBoss } from './boss/index.js';
 import { CHAIN_TIME, makeBlows } from './blows.js';
 import { makeFoes } from './foes.js';
 import { HEAT, levelOf, MODES } from './levels.js';
@@ -28,7 +30,7 @@ import { CHARGE, makeNose } from './nose.js';
 import { makeScript } from './script.js';
 export { makePilot } from './pilot.js';
 
-const stats = () => ({ eaten: 0, splat: 0, hits: 0, sniped: 0, intercepts: 0, returned: 0, bestReturn: 0, bestChain: 0, swatted: 0, nets: 0, sneezed: 0, stripped: 0, flipped: 0, critic: 0, heavies: 0, filled: 0, dried: 0, hitsInTune: 0, bossShots: 0, time: 0, verbs: { acid: 0, goop: 0, vacuum: 0, longshot: 0, return: 0, bomb: 0 } });
+const stats = () => ({ eaten: 0, splat: 0, hits: 0, sniped: 0, intercepts: 0, returned: 0, bestReturn: 0, bestChain: 0, swatted: 0, nets: 0, borrowed: 0, sneezed: 0, stripped: 0, flipped: 0, critic: 0, heavies: 0, filled: 0, dried: 0, hitsInTune: 0, bossShots: 0, partsGone: 0, time: 0, verbs: { acid: 0, goop: 0, vacuum: 0, longshot: 0, return: 0, bomb: 0 } });
 
 /** `from` is an act number, or the `saved` of an earlier world to keep its score too. */
 export function makeWorld({ seed = 1, level = 'rim', kit = [], mode = 'proper', endless = false, from = 0, acts = levelOf(level).acts } = {}) {
@@ -36,23 +38,23 @@ export function makeWorld({ seed = 1, level = 'rim', kit = [], mode = 'proper', 
   const w = {
     level: levelOf(level), mode: rules.id, kit: [...kit], maxHealth: mode === 'proper' ? HEALTH : rules.health, endless, checkpoint: start.act, saved: null, goals: [],
     state: 'title', events: [],
-    nose: { base: V(0, 6.4), bend: V(4, 4), tip: V(8, 6), aim: V(1, 0, 0), target: V(30, 6), land: V(), locked: null, swat: null, charge: 0, focus: 0, reload: 0, last: 0, fired: 1, kick: 0, suck: 0, wet: 1, dry: false, spray: false, gulps: [], cool: 0 },
+    nose: { base: V(0, 6.4), bend: V(4, 4), tip: V(8, 6), aim: V(1, 0, 0), target: V(30, 6), land: V(), locked: null, swat: null, charge: 0, focus: 0, reload: 0, last: 0, fired: 1, kick: 0, suck: 0, wet: 1, dry: false, spray: false, gulps: [], cool: 0, borrowed: 0 },
   };
   w.tell = (type, more) => w.events.push({ type, ...more });
   w.has = (id) => w.kit.includes(id);
   const rest = () => Object.assign(w, {
-    t: 0, act: start.act, actT: 0, next: 0, rest: 0, health: w.maxHealth, shake: 0, stop: 0, hurt: 0, mercy: 0, calm: 0, plug: 0, gust: 0, wind: { x: 0, z: 0 }, boss: null, offer: null, due: [],
+    t: 0, act: start.act, actT: 0, next: 0, rest: 0, health: w.maxHealth, shake: 0, stop: 0, hurt: 0, mercy: 0, calm: 0, plug: 0, gust: 0, wind: { x: 0, z: 0 }, boss: null, offer: null, lanes: [], due: [],
     foes: [], shots: [], throws: [], splats: [], passengers: [], events: [], stats: structuredClone(start.stats ?? stats()), score: start.score ?? 0, crumbs: 0, goals: [], returnHits: 0,
     belly: { list: [], max: 6, ready: false }, chain: { n: 0, t: 0, verb: null },
   });
   rest();
   const heat = HEAT[w.level.place], g = { w, seed, rnd: makeRandom(seed), mode: { ...rules, warn: rules.warn * heat.warn, speed: rules.speed * heat.speed, pace: w.level.pace }, acts };
-  makeBlows(g); makeBelly(g); makeNose(g); makeFoes(g); makeScript(g);
+  makeBlows(g); makeBelly(g); makeNose(g); makeFoes(g); makeBoss(g); makeScript(g);
   const longshot = makeLongshot(g), n = w.nose;
 
   w.start = () => {
     rest(); g.reset(); w.state = 'play';
-    Object.assign(n, { charge: 0, focus: 0, reload: 0, cool: 0, fired: 1, kick: 0, suck: 0, wet: 1, dry: false, spray: false, gulps: [], locked: null });
+    Object.assign(n, { charge: 0, focus: 0, reload: 0, cool: 0, fired: 1, kick: 0, suck: 0, wet: 1, dry: false, spray: false, gulps: [], locked: null, borrowed: 0 });
     w.tell('start'); g.open(); g.save();
   };
 
@@ -68,7 +70,7 @@ export function makeWorld({ seed = 1, level = 'rim', kit = [], mode = 'proper', 
     clocks(dt);
     const play = w.state === 'play'; if (play) g.script(dt);
     g.takeAim(input, camera, width, height);
-    if (play && input.goop) n.charge = Math.min(1, n.charge + dt / CHARGE); else if (n.charge > 0) g.release();
+    if (play && input.goop) n.charge = Math.min(1, n.charge + dt * (n.borrowed ? 3 : 1) / CHARGE); else if (n.charge > 0) g.release();
     const aiming = longshot(input, dt), clear = play && !(w.plug > 0), suck = clear && input.suck && !n.charge;
     g.spray(clear && !aiming && !!input.acid && !suck && !n.dry && !n.charge, dt, !aiming);
     g.moveNose(dt); g.inhale(suck, dt);

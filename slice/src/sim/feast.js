@@ -1,5 +1,6 @@
 // Midnight Feast and the daily: courses without end, each cooked from a budget that grows.
 // The same seed and number always give the same course, so a day has one menu for everybody.
+import { GUESTS } from './boss/index.js';
 import { floor, makeRandom, max, min } from '../core/math.js';
 
 // what it costs · from which course it may be served · the most in one helping · what comes with it
@@ -25,7 +26,9 @@ const DISHES = [
 ];
 const HELPINGS = 3, SECONDS = 9; // a course comes in three helpings, one entry lands at least every few seconds of each
 
+const BY = 10; // every tenth course has a guest of honor
 export function course(n, seed = 1) {
+  if (n % BY === BY - 1) { const i = floor(n / BY); return { name: 'A guest of honor', boss: GUESTS[i % GUESTS.length], hp: min(1.6, 0.55 + i * 0.12), menu: { course: `Course ${n + 1}`, dish: 'A guest of honor', hint: 'It has not been invited either.' }, list: [] }; }
   const rnd = makeRandom(seed * 131 + n * 7919), open = Object.keys(PANTRY).filter((k) => PANTRY[k].from <= n), pick = (list) => list[floor(rnd(list.length * 0.9999))];
   const [name, leads] = pick(DISHES.filter(([, need]) => need.every((k) => open.includes(k)))), list = [];
   const budget = 9 + n * 2.8 + 0.3 * max(0, n - 12) ** 2; // from course 13 on nobody is meant to get away

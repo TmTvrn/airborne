@@ -4,10 +4,10 @@
 //   what     a kind, or 'rush' (a squad behind its captain), 'bomb' (a dragon with a bomb), 'wind', 'hush'
 //   options  { a } fixed angle, -1 left .. 1 right · { spread } how wide the group stands · any field of a foe
 // goal  { id, text, test(stats, w) }: the first one is always "finish it"
-import { ACTS } from './acts.js';
 import { PARCEL, RIM } from './acts/glade.js';
 import { KITCHEN, PARADE } from './acts/heart.js';
 import { CELLAR, ROOFS } from './acts/lantern.js';
+import { actsOf } from './boss/index.js';
 import { LOOM, MUSIC } from './acts/storm.js';
 
 const PROGRAM = { rim: RIM, parcel: PARCEL, roofs: ROOFS, cellar: CELLAR, music: MUSIC, loom: LOOM, parade: PARADE, kitchen: KITCHEN };
@@ -40,7 +40,7 @@ export const LEVELS = [
     goals: [done('Finish everything'), goal('manners', 'Take no more than three hits', (s) => s.hits <= 3), goal('full', 'Fill the belly to the top 6 times', (s) => s.filled >= 6)] },
   { id: 'double', name: 'You, But Better', place: 'heart', boss: 'double', line: 'They have built a you that knocks first.', idea: 'Swallow its goop and send it back.',
     goals: [done('Meet yourself'), goal('mirror', 'Take no more than three hits', (s) => s.hits <= 3), goal('polite', 'Eat 20 of the crew', (s) => s.eaten >= 20)] },
-].map((l, i) => ({ boss: null, wind: false, pace: 1, acts: PROGRAM[l.id] ?? ACTS, ...l, n: i + 1 }));
+].map((l, i) => ({ boss: null, wind: false, pace: 1, acts: PROGRAM[l.id] ?? actsOf(l.boss), ...l, n: i + 1 }));
 export const levelOf = (id) => LEVELS.find((l) => l.id === id) ?? LEVELS[0];
 
 /** The further in, the less patient they are. Multiplied with the difficulty. A level's own `pace` is how fast its clock runs. */

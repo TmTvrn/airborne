@@ -14,13 +14,13 @@ const [which = 'all', mode = 'proper'] = named, seeds = Number(value('--seeds', 
 const camera = new T.PerspectiveCamera(CAMERA.fov, 16 / 9, 0.5, 260); camera.position.set(...CAMERA.at); camera.lookAt(...CAMERA.to); camera.updateMatrixWorld(); frameCamera(camera, 16 / 9);
 
 export function play({ level, skill, seed, mode = 'proper', without = null, kit = [], endless = false, limit = 600 }) {
-  const w = makeWorld({ level, seed, mode, kit, endless }), pilot = makePilot({ skill, seed: seed * 7 + 1, without }), input = { x: 0, y: 0 }, by = {}, acts = {}, plugs = { n: 0 }; let gulps = 0, most = 0;
+  const w = makeWorld({ level, seed, mode, kit, endless }), pilot = makePilot({ skill, seed: seed * 7 + 1, without }), input = { x: 0, y: 0 }, by = {}, acts = {}, plugs = { n: 0 }, marks = [0]; let most = 0;
   w.start();
   for (let i = 0; i < limit * 60 && w.state === 'play'; i++) {
     pilot(w, input, camera, 1 / 60); w.step(1 / 60, input, camera); most = Math.max(most, w.foes.length); if (w.offer) w.pick(w.offer[0]);
-    for (const e of w.events.splice(0)) { if (e.type === 'ouch') { const k = e.by.kind ?? (e.by.bomb ? 'bomb' : '?'); by[k] = (by[k] ?? 0) + 1; acts[w.act + 1] = (acts[w.act + 1] ?? 0) + 1; } if (e.type === 'plug') plugs.n++; }
+    for (const e of w.events.splice(0)) { if (e.type === 'ouch') { const k = e.by.kind ?? (e.by.bomb ? 'bomb' : '?'); by[k] = (by[k] ?? 0) + 1; acts[w.act + 1] = (acts[w.act + 1] ?? 0) + 1; } if (e.type === 'plug') plugs.n++; if (e.type === 'phase') marks.push(w.t); }
   }
-  return { w, by, acts, plugs: plugs.n, most, won: w.state === 'won', stuck: w.state === 'play' };
+  return { w, by, acts, plugs: plugs.n, marks, most, won: w.state === 'won', stuck: w.state === 'play' };
 }
 const sum = (list, f) => list.reduce((s, x) => s + f(x), 0), mean = (list, f) => sum(list, f) / list.length;
 const merge = (list) => { const o = {}; for (const x of list) for (const k in x) o[k] = (o[k] ?? 0) + x[k]; return o; };
@@ -35,13 +35,13 @@ const aim = (l) => (TARGET[mode].any ?? (l.id === 'rim' ? TARGET[mode].rim : TAR
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   let missed = 0;
-  for (const l of LEVELS.filter((l) => (which === 'all' ? true : which === 'normal' ? !l.boss : which.split(',').includes(l.id)))) {
+  for (const l of LEVELS.filter((l) => (which === 'all' ? true : which === 'normal' ? !l.boss : which === 'bosses' ? l.boss : which.split(',').includes(l.id)))) {
     console.log(`\n${l.n} ${l.id} · ${mode}${without ? ' · without ' + without : ''}${kit.length ? ' · ' + kit : ''}`);
     for (const skill of Object.keys(SKILL)) {
       const runs = Array.from({ length: seeds }, (_, i) => play({ level: l.id, skill, seed: i + 1, mode, without, kit })), rate = mean(runs, (r) => r.won), goal = aim(l)[skill];
       const off = goal && (rate < goal[0] - 1e-9 || rate > goal[1] + 1e-9); if (off) missed++;
       const verbs = merge(runs.map((r) => r.w.stats.verbs));
-      console.log(`  ${skill.padEnd(7)} ${String(Math.round(rate * 100)).padStart(3)} % ${off ? '✗' : goal ? '✓' : ' '} hits ${mean(runs, (r) => r.w.stats.hits).toFixed(1)}  ${Math.round(mean(runs, (r) => r.w.t))} s  chain ${Math.round(mean(runs, (r) => r.w.stats.bestChain))}  score ${Math.round(mean(runs, (r) => r.w.score))}  crumbs ${Math.round(mean(runs, (r) => r.w.crumbs))}  returned ${mean(runs, (r) => r.w.stats.returned).toFixed(1)}  most ${Math.max(...runs.map((r) => r.most))}${runs.some((r) => r.stuck) ? '  STUCK' : ''}`);
+      console.log(`  ${skill.padEnd(7)} ${String(Math.round(rate * 100)).padStart(3)} % ${off ? '✗' : goal ? '✓' : ' '} hits ${mean(runs, (r) => r.w.stats.hits).toFixed(1)}  ${Math.round(mean(runs, (r) => r.w.t))} s  chain ${Math.round(mean(runs, (r) => r.w.stats.bestChain))}  score ${Math.round(mean(runs, (r) => r.w.score))}  crumbs ${Math.round(mean(runs, (r) => r.w.crumbs))}  returned ${mean(runs, (r) => r.w.stats.returned).toFixed(1)}${l.boss ? `  phases ${[0, 1, 2].map((k) => Math.round(mean(runs.filter((r) => r.marks[k + 1] ?? (r.won && k === 2)), (r) => (r.marks[k + 1] ?? r.w.t) - r.marks[k]) || 0)).join(' / ')} s` : ''}  most ${Math.max(...runs.map((r) => r.most))}${runs.some((r) => r.stuck) ? '  STUCK' : ''}`);
       console.log(`          by ${show(merge(runs.map((r) => r.by)))}${sum(runs, (r) => r.plugs) ? ` · nets ${sum(runs, (r) => r.plugs)}` : ''}\n          verbs ${show(verbs)}`);
       if (args.includes('--acts')) console.log(`          hits in act ${show(merge(runs.map((r) => r.acts)))} · lost in act ${show(merge(runs.filter((r) => !r.won).map((r) => ({ [r.w.act + 1]: 1 }))))}\n          goals ${show(merge(runs.map((r) => Object.fromEntries(r.w.goals.map((x) => [x, 1])))))}`);
     }

@@ -24,10 +24,10 @@ export function makeBelly(g) {
   // A passenger looks for somebody nobody else is flying at, near first. Bowling should feel lucky every time.
   function choose(x) {
     let best = null, least = 1e9;
-    for (const e of w.foes) {
-      if (!g.here(e) || e.pull || x.seen.has(e.id) || e.s === 'under' || e.d > FAR + 4 || e.p.y > 20) continue;
+    for (const e of w.foes.flatMap((o) => (o.boss ? o.parts.filter((x) => !x.idle) : o))) {
+      if (!g.here(e) || e.pull || x.seen.has(e.id) || e.s === 'under' || e.d > FAR + 4 || (e.p.y > 20 && !e.boss)) continue;
       const far = hypot(e.p.x - x.p.x, e.p.z - x.p.z); if (far > 26) continue;
-      const value = far + (w.passengers.some((o) => o !== x && o.aim === e.id) ? 14 : 0) + e.d * 0.12;
+      const value = far + (!e.boss && w.passengers.some((o) => o !== x && o.aim === e.id) ? 14 : 0) + e.d * 0.12;
       if (value < least) { least = value; best = e; }
     }
     return best;
@@ -52,14 +52,14 @@ export function makeBelly(g) {
   function roll(dt) {
     for (const x of w.passengers) {
       x.t += dt; x.v.y -= GRAVITY * dt; x.p.addScaledVector(x.v, dt);
-      for (const e of [...w.foes]) {
-        if (!g.here(e) || x.seen.has(e.id) || x.p.distanceTo(e.p) > KIND[e.kind].size + 1.9) continue;
+      for (const e of w.foes.flatMap((o) => (o.boss ? o.parts.filter((x) => !x.idle) : o))) {
+        if (!g.here(e) || x.seen.has(e.id) || x.p.distanceTo(e.p) > (e.r ?? KIND[e.kind].size) + 1.9) continue;
         x.seen.add(e.id); x.knocks++; const before = e.hp; g.harm(e, 6, 'return');
         if (e.dead || e.hp < before) { if (!e.dead) count(e); w.stop = max(w.stop, 0.028); w.shake = max(w.shake, 0.22); }
         tell('passenger', { p: x.p.clone(), kind: x.kind, foe: e, who: x }); if (x.knocks >= KNOCKS) { x.dead = true; tell('home', { p: x.p.clone(), who: x }); } else hop(x); break;
       }
       for (const s of w.throws) if (!s.dead && !s.back && s.p.distanceTo(x.p) < s.r + 1.6) g.swat(s);
-      if (x.p.y < 1.6 && x.v.y < 0) { x.p.y = 1.6; if (x.hops > HOPS) x.dead = true; else { tell('passenger', { p: x.p.clone(), kind: x.kind, foe: null, who: x }); hop(x); } }
+      if (x.p.y < 1.6 && x.v.y < 0) { x.p.y = 1.6; if (x.hops > HOPS) x.dead = true; else { x.seen.clear(); tell('passenger', { p: x.p.clone(), kind: x.kind, foe: null, who: x }); hop(x); } }
       if (x.dead) continue;
       if (x.t > 4.5 || x.p.x > 74 || x.p.x < -4) x.dead = true;
     }

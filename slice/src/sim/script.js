@@ -6,13 +6,13 @@
 //   'hush'   the clock still runs, but nobody hurries the next entry along: a chosen silence.
 import { APPROACH, FAR, HALF } from '../core/config.js';
 import { clamp, floor, max, min, mix } from '../core/math.js';
-import { BREATH } from './acts.js';
 import { course, hurry } from './feast.js';
 import { SNACKS } from './kit.js';
 
 /** What a score is worth in the pantry, won or lost: about one snack for every level. */
 export const crumbsOf = (score) => floor(score / 900);
 
+const BREATH = 4; // quiet seconds between two acts
 const EDGE = 0.85, BLOW = 9; // how far out an angle of 1 is · strength of a gust
 export function makeScript(g) {
   const { w, rnd, seed } = g, { tell } = w, patience = { ...g.mode }; let gust = null, act = null;
@@ -47,9 +47,15 @@ export function makeScript(g) {
   }
 
   function open() {
-    act = w.endless ? course(w.act, seed) : g.acts[w.act]; w.actT = w.next = 0;
+    act = w.endless ? course(w.act, seed) : g.acts[w.act]; w.actT = w.next = 0; w.boss = null;
     if (w.endless) { const now = hurry(w.act); g.mode.warn = patience.warn * now.warn; g.mode.speed = patience.speed * now.speed; }
+    const boss = w.endless ? act.boss : w.level.boss; if (boss) { g.boss(boss, w.endless ? 1 : w.act + 1, act.hp); act = { ...g.phaseOf(boss, w.boss.phase), menu: act.menu }; }
     tell('act', { act: w.act, name: act.name, menu: act.menu });
+  }
+  /** A boss changes without a pause: the next act of its level begins, and the evening may start from here again. */
+  function nextPhase(phase) {
+    act = g.phaseOf(w.boss.foe.kind, phase); w.actT = w.next = 0; if (g.mode.heal) w.health = min(w.maxHealth, w.health + 1); if (w.endless) return;
+    w.act++; tell('act', { act: w.act, name: act.name }); save();
   }
   /** An act that has begun can be started again: score and numbers of that moment are kept. */
   function save() { w.checkpoint = w.act; w.saved = { act: w.act, score: w.score, stats: structuredClone(w.stats) }; if (w.act) tell('checkpoint', { act: w.act }); }
@@ -58,15 +64,23 @@ export function makeScript(g) {
     wind(dt);
     if (w.offer) return; // the next course waits for the guest
     if (w.rest > 0) { w.rest -= dt; if (w.rest <= 0) { w.act++; open(); save(); } return; }
+    if (w.boss) { if (company(dt)) return; }
     w.actT += dt * g.mode.pace; const { list } = act, due = () => list[w.next];
     while (due() && w.actT >= due()[0]) {
       const [at, what, n, o] = due();
-      if (what === 'clear' && w.foes.length > (n ?? 0)) { w.actT = at; return; }
+      if (what === 'clear' && others() > (n ?? 0)) { w.actT = at; return; }
       w.next++; call(what, n, o);
     }
+    if (w.boss && !w.boss.foe.dead) { if (!due()) { w.next = 0; w.actT = -(act.again ?? 0); } return; }
     if (w.foes.length) return;
     if (due()) { if (!(w.next && list[w.next - 1][1] === 'hush')) w.actT = max(w.actT, due()[0] - 0.5); } // never an empty stage unless it is meant
     else if (w.throws.length === 0) finish();
+  }
+  const others = () => w.foes.reduce((n, e) => n + (e.boss || e.dead ? 0 : 1), 0);
+  /** While a boss is here the others come in small groups. True when nobody else may come now. */
+  function company(dt) {
+    if (g.watching(dt)) return true; if (!w.boss.foe.dead) return w.boss.foe.limp > 0 || others() >= (act.cap ?? 12);
+    finish(); return true;
   }
   /** Three snacks the guest does not have yet. Null once the pantry is empty. */
   function tray() {
@@ -76,11 +90,12 @@ export function makeScript(g) {
   }
   w.pick = (id) => { if (w.offer?.includes(id)) { w.kit.push(id); w.offer = null; } };
   function finish() {
-    if (w.endless || w.act + 1 < g.acts.length) { w.rest = BREATH; gust = null; if (g.mode.heal || (w.endless && w.act % 2)) w.health = min(w.maxHealth, w.health + 1); tell('breath', { act: w.act }); if (w.endless && w.act % 2) w.offer = tray(); return; }
+    if (w.endless) w.boss = null;
+    if (w.endless || (w.act + 1 < g.acts.length && !w.boss)) { w.rest = BREATH; gust = null; if (g.mode.heal || (w.endless && w.act % 2)) w.health = min(w.maxHealth, w.health + 1); tell('breath', { act: w.act }); if (w.endless && w.act % 2) w.offer = tray(); return; }
     w.state = 'won'; w.stats.time = w.t; w.crumbs = crumbsOf(w.score);
     w.goals = w.level.goals.filter((x) => x.test(w.stats, w)).map((x) => x.id);
     for (const id of w.goals) tell('goal', { id }); tell('won');
   }
   const reset = () => { gust = null; w.wind.x = w.wind.z = w.gust = 0; };
-  Object.assign(g, { call, script, open, save, reset });
+  Object.assign(g, { call, script, open, save, reset, nextPhase });
 }
