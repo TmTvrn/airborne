@@ -7,7 +7,7 @@
 import { clamp, hypot, max, abs } from '../../core/math.js';
 
 const GLOW = 6.5, LAMP = 6, NOSE = 11, CHARGED = 20, SEEN = 0.35; // reach of a puddle beyond its edge, a lantern, the nose, a full ball on top of that · from here on the pointer finds somebody
-const BLINK = 1.5, BRAVE = 1.25, AWAKE = 5; // seconds of blinking · speed in the dark · seconds until light surprises somebody again
+const BLINK = 1.5, BRAVE = 1.3, AWAKE = 5, ONE = 0.6; // seconds of blinking · speed in the dark · seconds until light surprises somebody again · how long one flash of light lasts
 export const RULES = { name: 'Lights Out', line: 'Only goop glows. What you cannot see cannot be aimed at.', how: { goop: 'Makes light' }, dark: 1 };
 
 export const ACTS = [
@@ -24,7 +24,7 @@ export const ACTS = [
 ];
 
 export function make(g) {
-  const { w } = g, { tell } = w; let dark = 1;
+  const { w } = g, { tell } = w; let dark = 1, flash = 0, caught = 0; // one flash of light, and how many it has caught
   /** How bright it is where somebody stands. */
   function light(e, lamps) {
     if (e.boss || e.gold || e.flash > 0.2 || (e.s === 'tell' && e.wind > 0.1) || e.s === 'dive' || e.kind === 'floater' || e.pull) return 1;
@@ -43,7 +43,7 @@ export function make(g) {
       for (const e of w.foes) {
         if (!g.here(e)) continue; const was = e.lit ?? 0; e.lit = clamp(was + clamp(1 - r.dark * (1 - light(e, lamps)) - was, -dt * 1.6, dt * 6));
         if (was >= SEEN || e.lit < SEEN || r.dark < 0.5 || (e.seen ?? 0) > w.t || g.flies(e) || e.boss || e.s === 'under' || e.s === 'tell') continue;
-        e.seen = w.t + AWAKE; if (abs(e.d) < 9) continue; e.daze = max(e.daze, BLINK); e.wind = 0; w.stats.feat++; tell('blink', { foe: e, p: e.p.clone() });
+        e.seen = w.t + AWAKE; if (abs(e.d) < 9) continue; e.daze = max(e.daze, BLINK); e.wind = 0; w.stats.feat++; if (w.t - flash > ONE) { flash = w.t; caught = 0; } w.stats.peak = max(w.stats.peak, ++caught); tell('blink', { foe: e, p: e.p.clone() });
       }
     },
   };

@@ -17,7 +17,7 @@ const incoming = ({ foes, throws }) => best([...throws.filter((x) => !x.back && 
 export const MINDS = {
   appetite(w, eyes) {
     const n = w.nose, fits = (e) => MENU.findIndex((l) => l.includes(e.kind)) <= w.rules.size && e.s !== 'under', reach = 19 + w.rules.reach, flying = incoming(eyes); if (flying && !(flying.kind && fits(flying))) return { at: flying.p, suck: true };
-    const x = best(eyes.foes.filter((e) => !e.pull), (e) => { const far = e.p.distanceTo(n.tip); return fits(e) ? 60 - far + (far < reach ? 30 : 0) + (e.s === 'tell' ? 25 * e.wind : 0) + min(5, eyes.foes.filter((o) => flat(o, e) < 6).length) * 3 : e.s === 'tell' && far < 26 + w.rules.reach ? 45 + 60 * e.wind : -99; });
+    const x = best(eyes.foes.filter((e) => !e.pull), (e) => { const far = e.p.distanceTo(n.tip); return fits(e) ? 60 - far + (far < reach ? 30 : 0) + (e.s === 'tell' ? 25 * e.wind : 0) + min(5, eyes.foes.filter((o) => flat(o, e) < 6).length) * 3 : e.s === 'tell' && far < 24 ? 45 + 60 * e.wind : -99; });
     return { at: x?.p ?? on(0, 26), suck: !!x };
   },
   bless(w, eyes, me, rnd, mem) {

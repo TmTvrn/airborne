@@ -20,7 +20,7 @@ export const ACTS = [
   { name: 'Hopscotch', list: [
     [0.6, 'roof', 5, { a: 0, spread: 1.7, gap: 0 }], [5, 'rush', 10, { a: -0.8, to: 0.1 }], [7, 'digger', 3, { a: 0.2, spread: 1.4 }], [10, 'brute', 3, { a: 0.4, spread: 0.9 }], [12, 'rush', 10, { a: 0.8, form: 'snake' }], [15, 'glider', 2, { a: 0, spread: 1.5, gap: 3 }], [18, 'packer', 2, { a: 0.5, spread: 0.6 }], [20, 'rush', 12, { a: -0.3, form: 'row' }]] },
   { name: 'Everybody on the dance floor', list: [
-    [0.6, 'rush', 12, { a: -0.7 }], [2, 'rush', 12, { a: 0.7 }], [7, 'ram', 1, { a: 0 }], [9, 'roof', 4, { a: -0.4, spread: 1 }], [12, 'brute', 4, { a: 0.1, spread: 1.6 }], [15, 'dragon', 2, { a: 0, spread: 1.4 }], [18, 'rush', 14, { a: 0.4 }], [21, 'packer', 3, { a: -0.3, spread: 1.2 }], [24, 'digger', 4, { a: 0, spread: 1.6 }], [27, 'rush', 14, { a: -0.6 }], [30, 'ram', 2, { a: 0.3, spread: 1 }]] },
+    [0.6, 'rush', 12, { a: -0.7 }], [2, 'rush', 12, { a: 0.7 }], [7, 'ram', 1, { a: 0 }], [9, 'roof', 4, { a: -0.4, spread: 1 }], [12, 'brute', 4, { a: 0.1, spread: 1.6 }], [15, 'dragon', 2, { a: 0, spread: 1.4 }], [18, 'rush', 14, { a: 0.4 }], [21, 'packer', 3, { a: -0.3, spread: 1.2 }], [24, 'digger', 4, { a: 0, spread: 1.6 }], [27, 'rush', 14, { a: -0.6 }], [30, 'brute', 2, { a: 0.3, spread: 1 }]] },
 ];
 
 export function make(g) {
