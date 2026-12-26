@@ -15,15 +15,15 @@ Every second asks one question: **which of my four verbs, and on whom first?**
 | Verb | Good at | Bad at | Costs |
 |---|---|---|---|
 | **Acid** · left mouse | cutting seeds, gliders, swatting shots | armor, range | runs dry |
-| **Goop** · right mouse or Space, hold and let go | crowds, armor, slowing ground | flyers, takes a second | time |
-| **Vacuum** · F | small ones up close, stripping leaf roofs, refilling | everything big, you cannot shoot | risk |
-| **Longshot** · Shift, hold and let go | carriers and pipers far away | anything close | a quarter of the acid, reload |
+| **Goop** · right mouse or Space, hold and let go | crowds, armor, slowing ground. The closer it bursts, the wider | flyers, takes a second | time |
+| **Vacuum** · F | small ones up close, stripping leaf roofs, refilling. Five in one breath fill the tank | everything big, you cannot shoot | risk |
+| **Longshot** · Shift, hold and let go | carriers and pipers far away, parcels above a crowd, a captain before his whistle | anything close | a quarter of the acid, reload |
 
 **The belly** ties them together. Everybody you swallow sits in the belly, up to six, in their own color. The next **fully charged** goop ball with three or more in the belly becomes the **Return**: all of them fly out in one enormous ball, burst, bounce on across the clearing and knock over whoever they hit. Nobody dies in this game: whoever is hit is splattered, falls over, shakes a fist and runs or flaps home.
 
-**The chain** rewards using everything. Each foe dealt with inside 2.5 seconds adds one link. A different verb than last time adds two. Score = points × (1 + chain / 10), at most ×5. Being hit ends the chain.
+**The chain** rewards using everything. Each foe dealt with inside 2.5 seconds adds one link. A different verb than last time adds two. Score = points × (1 + chain / 10), at most ×5. Being hit ends the chain. Whoever is dealt with close by (inside 18) counts half as much again.
 
-**Fair:** every hit is announced for at least 0.9 seconds by a shape on the ground or body, a word at the edge and a sound. Never two undodgeable hits inside 0.8 seconds. Everything that can hurt can be stopped by at least two verbs. No hit from outside the picture.
+**Fair:** every hit is announced for at least 0.9 seconds by a shape on the ground or body, a word at the edge and a sound. Never two undodgeable hits inside 0.8 seconds. Everything that can hurt can be stopped by at least two verbs. No hit from outside the picture. With one heart left everybody aims longer, and a boss that has hit you stops to admire it: that is when it is open.
 
 ## 2 · Who arrives
 
@@ -76,23 +76,28 @@ About 2.5 to 3.5 minutes each. Every level has **one idea**, taught safely in it
 
 **Leaves:** every level has three: finish it, one skill goal, one funny goal. **Crumbs:** score turns into crumbs. **The pantry:** crumbs buy snacks, three shelves with four each, and two of the bought ones can be packed for a level (three after place 3). Snacks change how you play instead of adding percent: `src/sim/kit.js`.
 
-**Difficulty**, changeable at any time: *Gentle* (8 hearts, slower warnings), *Proper* (6 hearts), *Ferocious* (5 hearts, denser, faster). Same leaves everywhere, a little crown for Ferocious.
+**Difficulty**, changeable at any time: *Gentle* (8 hearts, slower warnings), *Proper* (6 hearts), *Ferocious* (5 hearts, faster, with a plan: wings instead of crowds, feints, bosses that strike three times. Not more people). Same leaves everywhere, a little crown for Ferocious.
 
-**Losing** costs nothing but the attempt: again at once, or from the last checkpoint with the score of that checkpoint.
+**Losing** costs nothing but the attempt: again at once, or from the last checkpoint with the score of that checkpoint. After the second defeat in one place the game offers one small gift (a heart, a full belly, longer warnings). It says so, and it can be refused. Never on Ferocious or in the feast.
 
 ## 5 · Contracts
 
 ```js
-makeWorld({ seed, level, kit, mode, endless, from })  // level: id from sim/levels.js · kit: [snack ids] · mode: 'gentle'|'proper'|'ferocious' · from: checkpoint act
+makeWorld({ seed, level, kit, mode, endless, from, defeats, gift })  // defeats: how often this checkpoint was lost before · gift: the accepted w.gift.id · level: id from sim/levels.js · kit: [snack ids] · mode: 'gentle'|'proper'|'ferocious' · from: checkpoint act
 LEVELS = [{ id, n, name, place, line, idea, boss?, wind?, acts: [{ name, menu?, list: [[second, what, how many, options?]] }], goals: [{ id, text, test(stats, w) }] }]
 w.level   the level          w.mode    w.kit    w.maxHealth
 w.belly   { list: [kind, ...], max: 6, ready: list.length >= 3 }
 w.chain   { n, t (1..0 time left), verb }      w.score      w.crumbs (at the end)
 w.boss    null | { foe, name, phase, phases, hp, max }
+w.gift    null | { id: 'heart'|'belly'|'patience', line, taken }. taken false: an offer, there as soon as w.state is 'lost'. How the shell uses it: src/sim/gift.js
+w.nose.thin  how wide goop bursts at the distance you aim at, 1.15 close to .7 far. A preview of the splash multiplies by it
 w.wind    { x, z } now, w.gust 0..1 (announced 1 s ahead)     w.plug  seconds left with a plugged nose
 w.stats   { eaten, splat, hits, sniped, intercepts, returned, bestChain, swatted, stripped, time, verbs: { acid, goop, vacuum, longshot, return, bomb } }
 new foe fields: ward (0|1), parts, boss, phase, up (digger 0..1), roof (0..1 leaf still on)
-events added: chain, feast (belly just became ready), return, passenger, strip, digup, flip, tune, ward, net, plug, unplug, gust, bossIn, phase, partGone, bossDown, checkpoint, goal
+events added: chain, feast (belly just became ready), return, passenger, strip, digup, flip, tune, ward, net, plug, unplug, gust, bossIn, phase, partGone, bossDown, checkpoint, goal,
+              gift { id, line } at the start of an evening with one, gloat { foe } a boss admires its hit, cornered on the last heart, awe { foe } a small one stops and looks up,
+              headless a squad lost its captain before the whistle, passed a parcel flew by, brave { foe } a volunteer with a lit fuse, bonus id 'mouthful'
+level fields: press, bite  how hard Gentle and Proper, Ferocious press · swap, flock, plot, stout  the plan on Ferocious, see levels.js and script.js
 ```
 
 `gone` now carries `by` and means *splattered*, and `src/fx` shows them leaving.
@@ -105,13 +110,12 @@ events added: chain, feast (belly just became ready), return, passenger, strip, 
 
 ## 6 · Balance is measured
 
-`node tools/balance.mjs [level] [mode]` plays every level without a screen with three pilots, at least six seeds each: **ace** (quick, exact), **human** (0.28 s reaction, aim error, forgets one threat in eight, looks at one thing at a time), **clumsy** (0.5 s, twice the error). It prints wins, hits, length, chain, verbs used. The numbers to reach on *Proper*:
+`node tools/balance.mjs [level] [mode]` plays every level without a screen with three pilots, at least six seeds each: **ace** (quick, exact), **human** (0.28 s reaction, aim error, forgets one threat in eight, looks at one thing at a time), **clumsy** (0.5 s, twice the error). It prints wins, hits, length, chain, verbs used. `--tries` plays like people do, up to four attempts from the last checkpoint. The numbers to reach on *Proper*, per attempt from the start unless it says otherwise:
 
 | | Ace | Human | Clumsy |
 |---|---|---|---|
 | Level 1 | 100 % | 100 % | 85 %+ |
-| Place 1 and 2 | 100 % | 75 to 95 % | 30 %+ |
-| Place 3 | 95 %+ | 60 to 80 % | |
-| Place 4 | 90 %+ | 45 to 70 % | |
+| Levels 2 to 6 | 90 %+ | falling gently from 95 to 80 % | 30 %+, nearly always within four attempts |
+| Levels 7 to 12 | 90 %+ | on to about 50 %, a little easier after every boss | 60 %+ within four attempts |
 
-*Gentle*: human 95 %+ everywhere. *Ferocious*: ace 60 to 90 %. From place 2 on, an ace who never uses one of the four verbs has to do clearly worse. Hits spread over kinds: no kind causes more than 40 percent of all hits in a level that is not about it.
+*Gentle*: human 95 %+ everywhere. *Ferocious*: ace 65 to 90 %, human 5 to 35 %. What is reached stands in `docs/balance.md`. From place 2 on, an ace who never uses one of the four verbs has to do clearly worse. Hits spread over kinds: no kind causes more than 40 percent of all hits in a level that is not about it.

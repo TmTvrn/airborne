@@ -57,7 +57,7 @@ function map(runs) {
 // [least, most] share of single attempts from the start that are won. The human of Proper goes down a gentle slope and gets a breath after every boss.
 const SLOPE = { rim: 1, parcel: .95, airship: .88, roofs: .92, cellar: .86, tower: .8, music: .84, loom: .76, kite: .68, parade: .72, kitchen: .62, double: .52 }, LOOSE = .15;
 export const TARGET = {
-  proper: (l) => ({ ace: [.9, 1], human: l.door ? [.75, 1] : [SLOPE[l.id] - LOOSE, SLOPE[l.id] + LOOSE], clumsy: l.n <= 6 ? [.3, 1] : [0, 1] }),
+  proper: (l) => ({ ace: [.9, 1], human: l.door ? [.75, 1] : [SLOPE[l.id] - LOOSE, SLOPE[l.id] + LOOSE], clumsy: l.id === 'rim' ? [.85, 1] : l.n <= 6 ? [.3, 1] : [0, 1] }),
   gentle: () => ({ human: [.95, 1] }), ferocious: (l) => (l.door ? {} : { ace: [.65, .9], human: [.05, .35] }),
 };
 const aim = (l) => TARGET[mode](l);
