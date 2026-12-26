@@ -17,7 +17,7 @@ const VACUUM = 18, RISK = 0.45; // up to here small ones are worth breathing in 
 /** `without` forbids one verb, to see whether a level would miss it. */
 export function makePilot({ skill = 'ace', seed = 5, without = null } = {}) {
   const me = SKILL[skill], rnd = makeRandom(seed), q = V(), seen = new Map();
-  let plan = null, think = 0, off = { x: 0, y: 0 }, wobble = 0;
+  let plan = null, think = 0, hold = 0, off = { x: 0, y: 0 }, wobble = 0;
   const can = (verb) => without !== verb;
 
   /** What I am aware of: in the picture, long enough, and not overlooked. */
@@ -54,9 +54,9 @@ export function makePilot({ skill = 'ace', seed = 5, without = null } = {}) {
         const loaded = e.load === 'bomb' || e.load === 'ram', worth = e.kind === 'piper' ? 44 : loaded ? 50 : 26;
         if (e.d > REACH && !urgent && can('longshot') && !n.reload && n.wet >= SIP && !n.dry && !(w.plug > 0)) offer(worth, 'longshot', e);
         else if (acid && e.d < REACH + 1) offer(e.sail ? 30 : 34 + (loaded ? 14 : 0) + danger, 'acid', e);
-        else if (e.kind === 'piper' && can('goop') && !can('longshot')) offer(35, 'goop', e);
-      } else if (heavy(e) && can('goop')) offer(38 + danger * 0.5 + crowd(e, foes, 7) * 2 + (ready ? 14 : 0) - e.d * 0.2 - (left < RISK ? 4 : 0), 'goop', e);
-      else if (heavy(e) && acid) offer(20 + danger * 0.4, 'acid', e);
+        else if (can('goop') && ((e.kind === 'piper' && !can('longshot')) || (!can('acid') && e.d < 34))) offer(35, 'goop', e);
+      } else if (heavy(e)) { if (acid && e.stuck && e.d < REACH) offer(46 + danger * 0.5, 'acid', e); else if (!can('goop') && acid) offer(20 + danger * 0.4, 'acid', e); if (can('goop')) offer(38 + danger * 0.5 + crowd(e, foes, 7) * 2 + (ready ? 14 : 0) - e.d * 0.2 - (left < RISK ? 4 : 0), 'goop', e); }
+      
     }
     if (w.plug > 0 && can('goop')) offer(120, 'goop', foes.filter((e) => !flies(e)).sort((a, b) => a.d - b.d)[0] ?? { p: V(26, 1, 0), dummy: true });
     return best;
@@ -68,21 +68,23 @@ export function makePilot({ skill = 'ace', seed = 5, without = null } = {}) {
     if (wobble <= 0) { wobble = 0.35; const r = me.error * (rnd() + rnd()), a = rnd(6.3); off = { x: cos(a) * r / 800, y: sin(a) * r / 450 }; }
     const over = !plan || plan.at.dead || (plan.at.pull && plan.verb !== 'vacuum');
     const busy = plan && !over && ((plan.verb === 'goop' && n.charge > 0) || (plan.verb === 'longshot' && n.focus > 0));
+    hold -= dt;
     if ((think <= 0 && !busy) || over) {
+      const before = plan;
       const next = choose(w, foes, throws);
       // Goop already in the nose has to go somewhere, so it goes to the nearest thing on the ground.
       if (n.charge > 0 && next?.verb !== 'goop') { const e = foes.filter((o) => !flies(o)).sort((a, b) => a.d - b.d)[0]; plan = e ? { verb: 'goop', at: e, charge: 0.12 } : next; } else plan = next;
-      think = me.plan;
+      think = me.plan; if (plan && (plan.at !== before?.at || plan.verb !== before?.verb)) hold = plan.verb === before?.verb && plan.verb === 'vacuum' ? 0 : me.react; // looking at something else takes a moment
     }
     input.acid = input.suck = input.focus = false;
     if (!plan) { input.goop = false; const lane = w.foes.find((e) => e.s === 'warn' && e.wind > 0.3), at = V(cos(lane?.a ?? 0) * 40, lane ? 14 : 5, sin(lane?.a ?? 0) * 40).project(camera), k = 1 - exp(-dt * 4); input.x += (at.x - input.x) * k; input.y += (at.y - input.y) * k; return; }
     const at = q.copy(plan.at.p).project(camera), k = 1 - exp(-dt * me.hand), x = clamp(at.x + off.x, -1, 1), y = clamp(at.y + off.y, -1, 1);
     input.x += (x - input.x) * k; input.y += (y - input.y) * k;
-    const close = hypot((x - input.x) * 800, (y - input.y) * 450) < 60;
-    input.goop = plan.verb === 'goop' && !(n.charge >= plan.charge && close);
-    if (plan.verb === 'acid') input.acid = close || n.spray;
-    if (plan.verb === 'vacuum') input.suck = true;
-    if (plan.verb === 'longshot') { input.focus = !(n.focus >= 1 && close); if (!input.focus) think = 0; }
+    const ready = hold <= 0, close = hypot((x - input.x) * 800, (y - input.y) * 450) < 60;
+    input.goop = plan.verb === 'goop' && (n.charge > 0 || ready) && !(n.charge >= plan.charge && close);
+    if (plan.verb === 'acid') input.acid = ready && (close || n.spray);
+    if (plan.verb === 'vacuum') input.suck = ready || n.suck > 0.5;
+    if (plan.verb === 'longshot') { input.focus = ready && !(n.focus >= 1 && close); if (!input.focus && ready) think = 0; }
     if (plan.verb === 'goop' && !input.goop && n.charge > 0) think = 0;
   };
 }

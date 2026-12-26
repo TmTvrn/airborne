@@ -13,7 +13,7 @@ export const KIND = {
   floater: { name: 'Floater', color: '#6f9e34', hp: 1, size: 1.4, small: true, fly: true }, // dangles from dandelion seeds
   runner: { name: 'Runner', color: '#6f9e34', hp: 1, size: 1.4, small: true }, // the floater after landing
   captain: { name: 'Captain', color: '#ff4fa8', hp: 1, size: 1.4, small: true }, // leads a squad, rides the brute
-  glider: { name: 'Glider', color: '#4a86ff', hp: 3, size: 2.1, fly: true }, // dives on wings it built itself
+  glider: { name: 'Glider', color: '#4a86ff', hp: 2, size: 2.1, fly: true }, // dives on wings it built itself
   brute: { name: 'Brute', color: '#ffd23c', hp: 14, size: 3 }, // walking shield in a coat of leaves
   packer: { name: 'Packer', color: '#ff7a33', hp: 12, size: 2.7 }, // four legs, basket, crew
   hauler: { name: 'Hauler', color: '#ffe3a2', hp: 18, size: 3.5, fly: true },

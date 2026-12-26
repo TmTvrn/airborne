@@ -5,7 +5,7 @@ import { V, atan2, clamp, exp, hypot, max, min } from '../core/math.js';
 
 const ground = new T.Plane(V(0, 1, 0), 0), wall = new T.Plane(V(1, 0, 0), -38);
 const STREAM = 78, PLUG = 3, RIP = 0.7;
-export const CHARGE = 0.95, TANK = 0.2, REFILL = 0.42, PULL = 20; // seconds to charge · acid per second out and in · how far the vacuum reaches
+export const CHARGE = 0.95, TANK = 0.2, REFILL = 0.3, PULL = 20; // seconds to charge · acid per second out and in · how far the vacuum reaches
 
 export function makeNose(g) {
   const { w, rnd } = g, { tell } = w, n = w.nose, q = V(), scr = V(), ray = new T.Raycaster();
@@ -29,7 +29,7 @@ export function makeNose(g) {
   // --- Goop, and the Return when the belly is ready ---
   function release() {
     const c = n.charge; n.charge = 0; if (c < 0.12) return;
-    const T0 = 0.38 + n.tip.distanceTo(n.land) / 46, v = n.land.clone().sub(n.tip).divideScalar(T0); v.y += 15 * T0; if (n.locked) v.addScaledVector(V(n.locked.v.x, 0, n.locked.v.z), 0.9);
+    const T0 = 0.42 + n.tip.distanceTo(n.land) / 38, v = n.land.clone().sub(n.tip).divideScalar(T0); v.y += 15 * T0; if (n.locked) v.addScaledVector(V(n.locked.v.x, 0, n.locked.v.z), 0.9);
     const riders = c >= 1 ? g.unload() : null;
     if (w.plug > 0 && c >= 1) { w.plug = 0; w.stats.sneezed++; tell('unplug', { p: n.tip.clone(), blown: true }); }
     w.shots.push({ p: n.tip.clone(), v, g: 30, r: riders ? 2.8 : 0.75 + c * 0.95, big: c, riders, t: 0 }); n.fired = 0; n.last = c; n.kick = 0.5 + c; w.shake = max(w.shake, c * 0.4);
@@ -86,7 +86,7 @@ export function makeNose(g) {
   function carry(e, dt) {
     q.copy(n.tip).sub(e.p); const far = q.length(); e.held += dt; e.pull = clamp(1 - far / e.from, 0.01); e.p.addScaledVector(q.normalize(), min(far, dt * (7 + e.held * 30 + 60 / (far + 2))));
     if (far >= 1.8) return;
-    e.dead = true; g.swallow(e.kind); n.wet = min(1, n.wet + 0.12); n.kick = max(n.kick, 0.18); w.stats.eaten++; g.score(e, 'vacuum'); tell('gulp', { foe: e });
+    e.dead = true; g.swallow(e.kind); n.wet = min(1, n.wet + 0.15); n.kick = max(n.kick, 0.18); w.stats.eaten++; g.score(e, 'vacuum'); tell('gulp', { foe: e });
   }
 
   // --- Drops and balls in the air ---
@@ -107,8 +107,9 @@ export function makeNose(g) {
       if (s.t > 2.6) s.dead = true;
     }
   }
-  // Acid cuts what flies. On the ground small ones hold up their arms and need three drops, and armor hardly notices.
-  const sting = (e) => (g.flies(e) || e.kind === 'digger' || e.kind === 'piper' ? 1 : g.small(e) ? 0.34 : 0.22);
+  // Acid cuts what flies. On the ground small ones hold up their arms and need three drops.
+  // Armor hardly notices, unless it stands in goop: that is where it comes apart.
+  const sting = (e) => (g.flies(e) || e.kind === 'digger' || e.kind === 'piper' ? 1 : g.small(e) ? 0.34 : e.stuck ? 0.7 : 0.22);
 
   Object.assign(g, { takeAim, moveNose, release, spray, plug, inhale, carry, shots });
 }

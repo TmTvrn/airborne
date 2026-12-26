@@ -45,9 +45,19 @@ export function makeFoes(g) {
     for (const s of w.splats) { const d = hypot(s.p.x, s.p.z), a = atan2(s.p.z, s.p.x), side = (e.a - a) * d; if (d < e.d && e.d - d < s.r + 6 && abs(side) < s.r + 1.6) turn += (side >= 0 ? 1 : -1) * 6; }
     if (turn) e.a = clamp(e.a + clamp(turn, -6, 6) * go / e.d, -HALF, HALF);
   }
+  // A shadow grows, half of them look up in time and jump aside. A squad still in line does not dare to.
+  function dodge(e, go) {
+    if (e.stuck || (e.kind !== 'piper' && e.seed % 1 < 0.4)) return false;
+    for (const s of w.shots) {
+      if (!s.big || s.dead) continue; const left = (s.v.y + Math.sqrt(max(0, s.v.y * s.v.y + 2 * s.g * s.p.y))) / s.g; if (left > (e.kind === 'piper' ? 1 : 0.55)) continue;
+      const dx = e.p.x - s.p.x - s.v.x * left, dz = e.p.z - s.p.z - s.v.z * left, far = hypot(dx, dz); if (far > 3.5 + s.big * 4) continue;
+      e.a = clamp(e.a + (dz >= 0 ? 1 : -1) * 9.5 * go / e.d, -HALF, HALF); if (dx < 0) e.d -= go * 3; return true;
+    }
+    return false;
+  }
   function strike(e, dt) {
     if (e.wind < 0) { e.wind = min(0, e.wind + dt); return; } // the little jump back after a blow
-    if (windUp(e, dt, 0, 1.5, 0)) { g.hurtYou(e.p, e); e.wind = -0.45; }
+    if (windUp(e, dt, 0, 1.25, 0)) { g.hurtYou(e.p, e); e.wind = -0.45; }
   }
   const loose = (e) => { const s = e.squad; return !s || s.state === 'lost'; };
 
@@ -70,7 +80,8 @@ export function makeFoes(g) {
       if (e.d <= NEAR) return strike(e, dt);
       const s = e.squad; e.s = 'in'; e.wind = 0;
       if (s?.state === 'march') { e.d = max(e.hold, e.d - go * 7); return; }
-      around(e, go); e.d -= go * (s?.state === 'charge' && e.d < FRONT + 6 ? 8.5 : 4.4);
+      if (dodge(e, go)) return;
+      around(e, go); e.d -= go * (s?.state === 'charge' && e.d < FRONT + 6 ? 9.5 : 5);
     },
     // Brings the squad up to a line, takes a breath, whistles. Without a captain nobody knows when to run.
     captain(e, dt, go) {
@@ -98,10 +109,10 @@ export function makeFoes(g) {
       if (e.s === 'warn') {
         e.wind = clamp(e.t / max(LEAST, 1.7 * g.mode.warn));
         if (e.entry) { e.d = mix(e.entry, FAR + 4, e.wind); e.y = mix(24, e.cruise, ease(e.wind)); }
-        if (e.wind >= 1) { e.s = 'dive'; w.due.push({ at: w.t + (e.d - 4) / 27, by: e }); tell('dive', { foe: e }); }
+        if (e.wind >= 1) { e.s = 'dive'; w.due.push({ at: w.t + (e.d - 4) / 24, by: e }); tell('dive', { foe: e }); }
         return;
       }
-      e.d -= go * 27; const u = clamp(1 - e.d / FAR); e.y = mix(e.y, mix(18, 6, ease(u)), dt * 5); if (e.d < 4) { g.hurtYou(e.p, e); g.kill(e, 'crash'); }
+      e.d -= go * 24; const u = clamp(1 - e.d / FAR); e.y = mix(e.y, mix(18, 6, ease(u)), dt * 5); if (e.d < 4) { g.hurtYou(e.p, e); g.kill(e, 'crash'); }
     },
     // Four pairs of feet under one leaf. Acid runs off, so either the leaf goes or everybody goes.
     roof(e, dt, go) { if (walkTo(e, go, 13, 4.6)) return; if (windUp(e, dt, 0.4, 1.6, 0.9)) { g.toss(e, V(e.p.x - 2, 4, e.p.z), V(0, 6, 0), 15); e.timer = -0.6; } },
@@ -117,11 +128,12 @@ export function makeFoes(g) {
         e.s = 'aim'; e.timer = 0; e.shots = 0; tell('digup', { foe: e }); return;
       }
       e.up = min(1, e.up + dt * 4);
-      if (windUp(e, dt, 0.35, 1.1, 0.95)) { g.toss(e, V(e.p.x - 1, 3, e.p.z), V(0, 6, 0), 14, true, { dirt: true, r: 1.5 }); e.shots++; }
+      if (windUp(e, dt, 0.35, 1.1, 1.1)) { g.toss(e, V(e.p.x - 1, 3, e.p.z), V(0, 6, 0), 12, true, { dirt: true, r: 1.5 }); e.shots++; }
       else if (e.shots && e.timer > 0.7) { e.s = 'under'; e.timer = -0.8; e.to = clamp(e.a + (e.a > 0 ? -1 : 1) * rnd(0.3, 0.8), -HALF, HALF); tell('digdown', { foe: e }); }
     },
     // Far away, playing. As long as it plays, the others are quick and wear a ward. Alone on stage it comes closer to be heard.
     piper(e, dt, go) {
+      if (e.alone > 3 ? false : dodge(e, dt)) return; // it has good ears: goop is heard a second ahead
       if (!w.foes.some((o) => here(o) && o.kind !== 'piper')) e.alone = (e.alone ?? 0) + dt; if (e.alone > 3) e.stop = 32;
       if (walkTo(e, go, e.stop, 6)) { e.playing = e.d < FAR - 4; if (!e.playing) return; } else { e.playing = true; e.s = 'play'; }
       e.beat = (e.beat ?? 0) - dt; if (e.beat > 0) return; e.beat = 0.5; e.bar = (e.bar ?? 0) + 1; if (e.bar % 4 === 1) tell('tune', { foe: e });

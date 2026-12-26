@@ -72,7 +72,7 @@ export function makeBlows(g) {
     w.throws.push(x); if (e.slot) e.slot.by = x; tell('toss', { foe: e, p: from.clone(), what: x }); return x;
   }
 
-  function splash(p, c, by = 'goop', r = 3 + c * 4.2, damage = 3 + c * 8) {
+  function splash(p, c, by = 'goop', r = 2.4 + c * 4.2, damage = 3 + c * 8) {
     w.shake = max(w.shake, 0.25 + c * 0.5); tell('splash', { p: p.clone(), r, big: c, by });
     if (p.y < 1.2) { w.splats.push({ p: V(p.x, 0.1, p.z), r, t: 0 }); if (w.splats.length > 24) w.splats.shift(); }
     for (const e of [...w.foes]) if (g.here(e) && e.p.distanceTo(p) < r + KIND[e.kind].size) {
