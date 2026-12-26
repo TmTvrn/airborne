@@ -107,7 +107,7 @@ export function impacts(scene) {
       normal.subVectors(eye,b.p).normalize();
       right.crossVectors(UP,normal).normalize();
       up.crossVectors(normal,right);
-      const r = b.r, flash = Math.max(0,1-3*t);
+      const r = b.r, flash = b.rays > 6 ? Math.max(0,1-3*t) : 0; // a small blow keeps its middle free, there is somebody in it
       if (b.rays > 6 && !b.flat) wave(b,r*(.31+.61*travel),r*.28*fade,.92*fade);
       for (let i = 0; i < b.rays; i++) {
         const a = b.phase+i*2*PI/b.rays+.09*sin(i*7);
@@ -131,5 +131,5 @@ export function impacts(scene) {
       attr.needsUpdate = true;
     }
   }
-  return { on, draw };
+  return { on, draw, fire };
 }

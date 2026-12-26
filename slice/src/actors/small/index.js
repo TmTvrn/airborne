@@ -19,12 +19,14 @@ export function makeSmall({kind}) {
   const root=new T.SkinnedMesh(near,material);
   // A veil of transmitted light through the thin seed and wing membranes.
   // Blending the base colour here keeps the tiny bead eyes dark against moss.
+  const gold={value:0};
   material.fog=false;
   material.customProgramCacheKey=()=>green?'moss':'petal';
   material.onBeforeCompile=shader=>{
     shader.vertexShader='attribute float exposure; varying float vOpen;\n'+shader.vertexShader.replace(
       '#include <begin_vertex>', '#include <begin_vertex>\n vOpen=exposure;');
-    shader.fragmentShader='varying float vOpen;\n'+shader.fragmentShader
+    shader.uniforms.uGold=gold;
+    shader.fragmentShader='varying float vOpen; uniform float uGold;\n'+shader.fragmentShader
     .replace('#include <aomap_fragment>', `
       reflectedLight.indirectDiffuse *= vOpen;
       reflectedLight.indirectSpecular *= vOpen*vOpen;
@@ -39,6 +41,12 @@ export function makeSmall({kind}) {
       float rim = pow(1.-saturate(dot(normal,geometryViewDir)), 3.);
       if (wool) outgoingLight += vOpen*(diffuseColor.rgb*.13 + ${green?'vec3(.80,.95,1.)*rim*.62':'sqrt(diffuseColor.rgb)*rim*.44'});
       if (membrane) outgoingLight += diffuseColor.rgb * (.57+.28*rim);
+      if (uGold > 0.) { // the same felt, dipped in gold: folds stay dark, the eyes stay eyes
+        // Light divided by dye leaves the light alone, so green and white parts turn into the same metal.
+        float dye = dot(diffuseColor.rgb, vec3(.35,.5,.15)), shine = clamp(dot(outgoingLight, vec3(.35,.5,.15)) / max(dye,.05), 0., 1.6);
+        vec3 gilt = vec3(1.,.47,.035)*(.1+.5*shine)*(.4+.6*vOpen) + vec3(1.,.8,.36)*(.1*shine*shine*shine+.8*rim);
+        outgoingLight = mix(outgoingLight, gilt*smoothstep(.004,.03,dye), uGold);
+      }
       #include <opaque_fragment>
     `);
     struckLight(shader, material);
@@ -57,7 +65,7 @@ export function makeSmall({kind}) {
   let spring=0, velocity=0, target=0;
 
   function pose(e,time) {
-    root.geometry=e.d>36?far:near;
+    root.geometry=e.d>36?far:near; gold.value=e.gold?1:0;
     const q=time+e.seed, rhythm=q%8;
     const drop=e.s==='fall', panic=drop||e.pull>0, fist=e.fist||0, sail=e.sail&&!panic, angry=e.s==='tell'||e.s==='whistle';
     // Seeing stars: hips on the ground, legs out in front, head on a slow circle.

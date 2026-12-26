@@ -5,13 +5,14 @@ import { makeRandom } from '../core/math.js';
 
 // Two lines are split by a slash. `nose` is a drawing: you, crossed out.
 const WORDS = ['nose', 'NO', 'SHOO', 'GO HOME', 'OUT', 'BOO', 'RUDE', 'HA!', '10', '10', '9½', '0', 'DAVE?!', 'GIVE HIM/BACK', 'OOOH', 'POST!',
-  'MUM?', 'AGAIN?', 'FINE.', 'SIGH', 'BYE!', 'TA-TA', 'BACK/SOON', 'DO NOT/SIT', 'HOLD ON', 'WIND!', 'PUT IT/BACK', 'YES!', '1', '2', 'ENCORE', 'CAKE?'];
-const COLS = 4, ROWS = 8;
+  'MUM?', 'AGAIN?', 'FINE.', 'SIGH', 'BYE!', 'TA-TA', 'BACK/SOON', 'DO NOT/SIT', 'HOLD ON', 'WIND!', 'PUT IT/BACK', 'YES!', '1', '2', 'ENCORE', 'CAKE?',
+  'WOW', 'BIG!', 'OUCH', 'MY LEAF!', 'RUN!', 'SHHH', 'HOW DARE/YOU', 'GOLD!', 'HELLO!', 'LIGHTS?', 'BLESS/YOU', 'BOING'];
+const COLS = 4, ROWS = 11;
 export const cell = (word) => WORDS.indexOf(word);
 
 function sheet() {
   if (typeof document === 'undefined') return null;
-  const canvas = Object.assign(document.createElement('canvas'), { width: 1024, height: 1024 }), c = canvas.getContext('2d'), rnd = makeRandom(12), w = canvas.width / COLS, h = canvas.height / ROWS;
+  const canvas = Object.assign(document.createElement('canvas'), { width: 1024, height: 1408 }), c = canvas.getContext('2d'), rnd = makeRandom(12), w = canvas.width / COLS, h = canvas.height / ROWS;
   WORDS.forEach((word, i) => {
     const x = (i % COLS) * w, y = Math.floor(i / COLS) * h;
     c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip();

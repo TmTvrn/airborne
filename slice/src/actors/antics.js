@@ -139,15 +139,17 @@ export function idle(e) {
 
 export function makeAntics() {
   // What everybody is up to, by id: { what, move, from, last } and when they may be silly again.
-  const now = new Map(); let mourned = null;
+  const now = new Map(); let mourned = null, shock = 0, before = 0;
   const begin = (id, e, t, what, wait = 0) => { const mine = now.get(id) ?? { turn: Math.floor((e.seed ?? 0) * 5) }; Object.assign(mine, { what, from: t + wait, move: what === 'gag' ? ANTICS[e.kind].gags[mine.turn++ % 2] : ANTICS[e.kind][what], next: t + wait + LONG[what] + 3 + ((e.seed ?? 0) * 3.7) % 5 }); now.set(id, mine); };
   return {
     on(e) {
-      if (e.type === 'start') { now.clear(); mourned = null; }
+      if (e.type === 'start') { now.clear(); mourned = null; shock = 0; }
+      if (e.type === 'gasp') shock = e.seconds; // everybody at once, hands to the cheeks
       if (e.type === 'gulp' && e.foe && !e.goop) mourned = e.foe;
     },
     /** Before anybody is posed: who starts something? */
     plan(w, t) {
+      shock = max(0, shock - clamp(t - before, 0, 0.2)); before = t;
       if (mourned) {
         const p = mourned.p; mourned = null;
         w.foes.filter((e) => ANTICS[e.kind] && idle(e) && e.d < 46).sort((a, b) => a.p.distanceToSquared(p) - b.p.distanceToSquared(p)).slice(0, WITNESSES).forEach((e, i) => { if (now.get(e.id)?.what !== 'horror') begin(e.id, e, t, 'horror', 0.09 * i); });
@@ -162,8 +164,11 @@ export function makeAntics() {
         if (beaten ? t > m.next - 2.6 : t > m.next && busy < WATCHED) { begin(e.id, e, t, beaten ? 'dance' : 'gag'); busy++; }
       }
     },
+    /** Who is too shocked to sit down and see stars, as they should be posed. */
+    seen: (e) => (shock > 0 && e.daze > 0 && ANTICS[e.kind] ? Object.create(e, { daze: { value: 0 } }) : e),
     /** On top of the pose of this one. */
     play(e, body, t) {
+      if (shock > 0 && e.daze > 0 && !e.pull && ANTICS[e.kind] && body.parts) { ANTICS[e.kind].horror(body.parts, body.root, 0.6, clamp(shock * 4), t); return; }
       const m = now.get(e.id); if (!m?.what) return;
       const u = (t - m.from) / LONG[m.what];
       if (u >= 1 || !idle(e)) { m.what = null; return; }

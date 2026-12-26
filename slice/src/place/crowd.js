@@ -17,6 +17,11 @@ const SAY = {
   bossIn: [['WOW', 'OOOH', 'BIG!', 'MUM?', '10', 'WOW'], 3.4],
   gust: [['HOLD ON', 'WIND!'], 2.4],
   breath: [['SIGH', 'AGAIN?', 'BOO', 'MUM?'], 3],
+  sitdown: [['OUCH', 'OOOH', 'BIG!', 'WOW'], 2.6],
+  leafstorm: [['MY LEAF!', 'WIND!', 'HOLD ON', 'MY LEAF!'], 3],
+  cavein: [['OOOH', 'MUM?', 'BIG!', 'OUCH'], 3],
+  insulted: [['HOW DARE/YOU', 'RUDE', 'BOO', 'HOW DARE/YOU'], 3.2],
+  gold: [['GOLD!', 'WOW', 'RUN!', 'GOLD!'], 2.6],
   won: [['FINE.', 'SIGH', 'CAKE?', 'nose'], 6],
   lost: [['BYE!', 'TA-TA', 'YES!', '10', 'ENCORE'], 6],
 };
@@ -83,7 +88,7 @@ export function audience(scene, seats, breeze) {
   }
 
   const rest = (empty = 0) => Object.assign(now,{ gasp:0, duck:0, shy:0, wave:-1, sulk:0, empty });
-  let last = -1, stand = 0; // seconds until the wave for a boss
+  let last = -1, stage = 0, stand = 0; // seconds until the wave for a boss
   function react(w, dt) {
     if(stand > 0 && (stand -= dt) <= 0) now.wave = 0;
     now.gasp = max(0, now.gasp - dt); now.shy = max(0, now.shy - dt); hush = max(0, hush - dt);
@@ -125,6 +130,12 @@ export function audience(scene, seats, breeze) {
       // The ones in the bushes duck at every loud noise beside them, and need a while to dare again.
       if(e.type === 'snipe' || e.type === 'unplug' || e.type === 'ouch' || e.type === 'boom' || (e.type === 'lob' && e.big > .8)) now.shy = 2.2;
       if(e.type === 'lastBreath') { now.gasp = 2.4; }
+      if(e.type === 'gasp') now.gasp = e.seconds + .4;
+      if(e.type === 'sitdown' || e.type === 'cavein' || e.type === 'leafstorm' || e.type === 'insulted') { now.gasp = 1.1; say(e.type,.7); hush = 4; }
+      if(e.type === 'gold' && e.state === 'in') { say('gold',.5); hush = 4; }
+      // At the top of a chain even they get up. They would never admit it.
+      if(e.type === 'chain' && e.stage >= 4 && e.stage > stage) now.wave = 0;
+      if(e.type === 'chain' || e.type === 'chainDrop') stage = e.stage ?? 0;
       if(e.type === 'ouch') say('ouch',.8);
       if(e.type === 'drop' && e.what === 'ram') { now.gasp = 1.5; if(!hush) { say('drop',.5); hush = 4; } }
       if(e.type === 'gulp' && ++meals%4 === 0 && !hush) { say('gulp',.4); hush = 6; }

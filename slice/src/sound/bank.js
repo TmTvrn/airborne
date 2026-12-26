@@ -74,6 +74,11 @@ const FX = {
   boing: { loud: .13, every: .045, takes: 3, make: make(.34, (s, k) => s.tone(0, .3, [190 * k, 520 * k, 380 * k], .8, { wob: .09, wobble: 19, fall: 1.6, edge: .15 }).air(0, .04, 1800, .4)) },
   bowl: { loud: .16, every: .05, takes: 3, make: make(.3, (s, k) => s.knock(0, 520 * k, .9, .2, [1, 1.83, 2.9]).knock(.03, 690 * k, .5, .16, [1, 1.83]).tone(0, .1, [240, 90], .7)) },
   link: { loud: .05, every: .04, make: make(.3, (s) => s.pluck(0, N(74), .28, .7, .7)) },
+  // Near miss: a little wind past the ear, and then, against all odds, a bell.
+  save: { loud: .09, every: .12, takes: 2, make: make(.6, (s, k) => { s.air(0, .16, [5200 * k, 1400], .5, { q: 1.8, rise: .03 }); note(s, .08, 83, .4, .5, .9); note(s, .14, 90, .4, .4, .9); }) },
+  glint: { loud: .035, every: .1, takes: 3, make: make(.5, (s, k) => { for (let i = 0; i < 3; i++) s.knock(i * .06, N(93 + [0, 4, 7][(i + Math.round(k * 9)) % 3]) * k, .35, .3, [1, 2.76], 6); }) },
+  jackpot: { loud: .13, every: .4, make: make(1.1, (s) => { [81, 85, 88, 93, 97, 100].forEach((n, i) => { s.knock(.05 * i, N(n), .6, .45, [1, 2.76, 5.4], 5); note(s, .05 * i, n - 12, .4, .3, .8); }); for (let i = 0; i < 14; i++) s.knock(.3 + s.rnd(.6), 3200 + s.rnd(2600), .12, .16, [1, 2.4], 9); }) },
+  wilt: { loud: .06, every: .3, make: make(.6, (s) => s.tone(0, .5, [560, 470, 250], .4, { fall: 1.8, wob: .04, wobble: 9 }).tone(0, .5, [840, 700, 380], .12, { fall: 1.8 })) },
   flourish: { loud: .14, every: .5, make: make(.7, (s) => { [74, 78, 81, 86].forEach((n, i) => note(s, i * .05, n, .5, .5, .8)); s.air(.15, .3, 7000, .2, { rise: .05 }); }) },
   // --- The room ---
   gasp: { loud: .1, every: 1, make: make(.9, (s) => { for (let i = 0; i < 12; i++) s.voice(s.rnd(.12), .35 + s.rnd(.25), 'ao', [330 + s.rnd(260), 460 + s.rnd(300)], .4, { head: 1.4, breath: 1.4, rise: .09, fall: .8 }); }) },

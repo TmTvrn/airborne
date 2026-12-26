@@ -63,6 +63,16 @@ export function makeSound() {
     passenger: (e, w) => (e.foe ? play('bowl', { p: e.p, rate: tone(SCALE[(w?.returnHits ?? 0) % 5] + 12 * Math.min(1, Math.floor((w?.returnHits ?? 0) / 5))) }) : play('boing', { p: e.p })),
     home: (e) => say(e.who?.kind ?? 'runner', 'huff', e.p, 0.1),
     chain: (e) => { if (e.n > 1) play('link', { rate: tone(SCALE[(e.n - 2) % 5] + 12 * Math.min(1, Math.floor((e.n - 2) / 5)) - 5) }); if (e.n && e.n % 10 === 0) play('flourish', { rate: tone(Math.min(7, e.n / 10)) }); if (e.n === 20 || e.n === 50) play('oooh', { after: 0.2 }); },
+    chainDrop: (e) => play('wilt', { rate: 1.3 - 0.06 * (e.stage ?? 0) }), bonus: (e) => play(e.id === 'gold' ? 'jackpot' : 'save', { p: e.p, rate: e.id === 'bomb' ? 0.8 : 1 }),
+    gold: (e) => { if (e.state === 'in') { play('jackpot', { p: e.p, gain: 0.5, rate: 1.2 }); play('oooh', { after: 0.15 }); } else if (e.state === 'away') play('wilt', { p: e.p }); },
+    // The moments nobody forgets
+    sitdown: (e) => { play('bigfall', { p: e.p ?? e.foe?.p }); play('unplug', { p: e.p ?? e.foe?.p, after: 0.12, rate: 0.6 }); say('captain', 'yelp', e.p ?? e.foe?.p, 0.2); play('gasp', { after: 0.1 }); mixer.duck(0.3, 1, 0.6); },
+    leafstorm: (e) => { play('gustIn', { p: { x: 20, z: -(e.dir ?? 1) * 30 }, rate: 0.8 }); for (let i = 0; i < Math.min(4, e.n); i++) { play('strip', { after: 0.15 + i * 0.13, rate: 0.9 + i * 0.08 }); say('roof', 'yelp', null, 0.3 + i * 0.13); } },
+    cavein: (e) => { mixer.duck(0.12, 1, 1.4); play('bigfall', { rate: 0.8 }); for (let i = 0; i < Math.min(5, e.n); i++) { play('digup', { after: 0.12 + i * 0.1, rate: 0.75 }); say('brute', 'yelp', null, 0.25 + i * 0.12, 0.8); } play('gasp', { after: 0.3 }); },
+    sink: (e) => play('digup', { p: e.p, rate: 0.8, gain: 0.6 }), climb: (e) => say(e.foe?.kind, 'huff', e.foe?.p),
+    gasp: () => { mixer.duck(0.05, 1, 1.6); play('gasp', { after: 0.05, gain: 1.3 }); for (let i = 0; i < 4; i++) say('runner', 'yelp', null, 0.2 + i * 0.16, 0.5); },
+    // The whole orchestra stops in the middle of a bar.
+    insulted: (e) => { mixer.duck(0.03, 1, 1.5); play('silence', { p: e.foe?.p }); say('captain', 'huff', e.foe?.p, 0.35); play('gasp', { after: 0.2 }); play('boo', { after: 0.9, gain: 0.7 }); },
     // bosses
     bossIn: (e) => {
       const { kind, p } = e.foe; mixer.duck(0.05, 0.8, 3.1); play('bossIn'); play('gasp', { after: 0.15 }); play('oooh', { after: REVEAL }); play('party', { p, after: REVEAL, gain: 0.7 });
@@ -109,6 +119,7 @@ export function makeSound() {
     let small = 0;
     for (const e of w.foes) {
       if (e.dead || e.t < 0 || e.pull || e.s === 'drop' || e.s === 'under') continue;
+      if (e.gold && rnd() < dt * 7) play('glint', { p: e.p });
       const way = hypot(e.v.x, e.v.z) * dt; if (way < 0.001 || way > 1) continue;
       if (about(e.kind).small && !KIND[e.kind].fly) { small += e.d < 40 ? 1 : 0; continue; }
       const stride = STRIDE[e.kind]; if (!stride) continue;

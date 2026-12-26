@@ -87,7 +87,8 @@ export function makeTroupe({ scene, renderer }) {
         b.root.rotation.set(0, e.yaw, e.s === 'fall' ? time * 9 : 0);
         b.root.scale.setScalar(b.full * grow);
       }
-      b.pose(e, time);
+      if (e.sunk > 0 && b.root.position.y < 2) b.root.position.y -= 0.32 * about(e.kind).size * clamp((2 - e.p.y) / 3.4); // up to the belly, the rules only say that it is stuck
+      b.pose(antics.seen(e), time);
       b.tick(dt, e);
       antics.play(e, b, time);
       b.struck.watch(e, w.nose.tip); b.struck.apply(dt);
