@@ -86,6 +86,11 @@ export function makeSound() {
       case 'land': if (e.foe.kind === 'ram') play('land',p); break;
       case 'toss': play('cannon',p); break;
       case 'swat': case 'snip': play('pop',p); break;
+      // A part of a boss comes off: a crack, and something rolling away.
+      case 'partGone': play('boom',e.part?.p ?? p); play('pop',e.part?.p ?? p,.12); play('pop',p,.21); break;
+      case 'phase': play('cannon',p); play('land',p,.16); break;
+      // Falls apart in the rhythm of its body, see fx.
+      case 'bossDown': [.05,.3,.62].forEach((t)=>play('pop',p,t)); play('land',p,1.05); play('boom',p,1.1); play('ready',null,2.2); break;
       case 'gone':
         if (e.by !== 'bomb') play(about(e.foe.kind).size>2 ? 'boom' : 'pop',p,e.by==='snipe' ? .065 : 0);
         break;

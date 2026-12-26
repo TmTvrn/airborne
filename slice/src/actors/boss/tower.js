@@ -189,7 +189,7 @@ export function tower({ kind }) {
         if (gone) continue;
         y += TALL; n++; shift(TALL, n);
       }
-      const alone = first < 0, base = high[4]?.y ?? y, flat = going ? stage(down, 0.35, 0.6) : 0;
+      const alone = first < 0, base = (high[4]?.y ?? y) * (1 - stage(down, 0.3, 0.75)), flat = going ? stage(down, 0.35, 0.6) : 0;
       const last = list[4] ? mind.of(list[4]) : { open: 0, hit: 0 };
       p.flock.position.set(lean.x, FLOOR + base, lean.z); p.flock.rotation.set(lean.roll, 0, lean.pitch);
       p.flock.scale.set(1, 1 - 0.0 * flat, 1);

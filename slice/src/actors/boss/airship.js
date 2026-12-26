@@ -195,7 +195,7 @@ export function airship({ kind }) {
       const hang = going ? stage(down, 0, 0.35) * 0.35 - 0.35 * stage(down, 0.7, 0.9) : 0;
       const high = max(0, (root.position.y - 2.75 * root.scale.x) / root.scale.x); // up to the ground in our own units
       const drop = going ? thump(down - 0.85, high, 0.45) - high : 0, hit = going ? max(0, 1 - abs(down - 1.36) * 6) : 0;
-      p.body.position.set(0, 0.2 * sin(t * 1.4) * (going ? 0 : 1) + hang + drop, 0);
+      p.body.position.set(0, 0.2 * sin(t * 1.4) * (going ? 0 : 1) + hang + drop - 0.4 * stage(down, 1.25, 1.35), 0);
       p.body.rotation.set(sway + jolt + 0.16 * stage(down, 1.3, 1.6) + 0.05 * sin(down * 22) * hit, 0, 0.03 * sin(t * 1.1) + 0.1 * w * (stageNow === 3 ? 1 : 0) + 0.1 * stage(down, 1.3, 1.7));
       p.body.scale.set(1 + 0.1 * hit, 1 - 0.24 * hit, 1 + 0.08 * hit);
       p.body.updateMatrix();

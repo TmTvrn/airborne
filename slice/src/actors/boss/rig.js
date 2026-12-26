@@ -1,5 +1,16 @@
 // What the four bosses share: one skinned draw whose joints can each glow, go sooty or flash,
 // and the small memory of which part was open, hit or lost a moment ago.
+//
+// What the bodies read from a foe: p, yaw, v, phase 1..3, s 'tell' with wind 0..1, timer < 0 right after a blow, flash, and
+// parts [{ id, p (world), r, hp, open 0..1, dead }]. A part is drawn where its p is. Where it looks best, in world units
+// from foe.p, first number towards the nose:
+//   airship  p at the middle of the hull, y 9 to 11. Balloons (ids start with b) r 2.8: 7.7 aside and 8.8 up, 0 and 8.3, then 10.7 aside
+//            and 14.8 up, 3.7 and 15.4. Hatches (any other id) r 1.6: 3.7 forward, 1.2 down, 4.8 aside and in the middle
+//   tower    p.y 2. Five parts from the bottom up (an id with 'bomb' in it is left out), 4.3 apart, the last one is the three
+//            gliders. The lowest living one shows its sole while open > 0: 5 forward, 0.8 up, 2.8 aside, side by foe.foot -1|1
+//   kite     p is the head. Seven parts, front to back, r about 2, 3.8 to 4.5 apart
+//   double   p.y 2. Any spots, up to five: 5 forward, 4 to 9 up. The one called nose is the bell, about 11 forward and 4 to 9 up
+// `foe.down` is set by the troupe after the last blow and counts the seconds of the fall.
 import * as T from 'three';
 import { AMBER } from '../../core/config.js';
 import { clamp } from '../../core/math.js';
