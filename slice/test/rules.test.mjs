@@ -115,9 +115,9 @@ test('every snack changes the world it is packed for', () => {
 });
 test('the feast cooks the same course for the same day, starts small and never runs out', () => {
   assert.deepEqual(course(7, 20261224), course(7, 20261224)); assert.notDeepEqual(course(7, 1).list, course(7, 2).list);
-  const heads = (n) => { let sum = 0; for (let s = 1; s < 20; s++) sum += course(n, s).list.reduce((a, [, what, many]) => a + (what === 'clear' ? 0 : many), 0); return sum / 19; };
+  const heads = (n) => { let sum = 0; for (let s = 1; s < 20; s++) sum += course(n, s).list.reduce((a, [, what, many]) => a + (what === 'clear' || !many ? 0 : many), 0); return sum / 19; };
   assert.ok(heads(20) > heads(0) * 2);
-  for (let n = 0; n < 60; n++) course(n, 3).list.forEach(([at, what], i, all) => { assert.ok(KIND[what] || ['rush', 'bomb', 'clear'].includes(what)); assert.ok(!i || at >= all[i - 1][0]); });
+  for (let n = 0; n < 60; n++) course(n, 3).list.forEach(([at, what], i, all) => { assert.ok(KIND[what] || ['rush', 'bomb', 'clear', 'hush', 'gust', 'gold', 'cavein', 'snowball', 'small', 'crowd', 'lights'].includes(what), what); assert.ok(!i || at >= all[i - 1][0]); });
   const w = makeWorld({ seed: 3, endless: true }); w.start();
   for (let i = 0; i < 60 * 60 && w.act < 2; i++) { w.foes.length = w.throws.length = 0; w.step(1 / 60, { x: 0, y: 0 }, camera); }
   assert.equal(w.act, 1); assert.equal(w.offer.length, 3); w.pick('nothing'); assert.ok(w.offer);

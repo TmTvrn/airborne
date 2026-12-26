@@ -46,7 +46,7 @@ export function make(g) {
     call(what, n, o) {
       if (what === 'crowd') { for (let i = 0; i < n; i++) g.spawn('runner', { a: (i / (n - 1) - 0.5) * 1.7, d: 44 + 3 * abs(sin(i * 5)), watching: true, s: 'in' }); return true; }
       if (what !== 'small') return false; const side = o.side ?? 1, d = o.d ?? 24;
-      he = g.spawn('runner', { cake: true, gift: !!o.gift, a: o.gift ? o.a : side * EDGE, d, lane: d, way: -side, stroll: 3, curious: 0, sorry: 0, wait: 0 }); if (he) tell('cake', { state: 'in', foe: he, p: he.p.clone() }); return true;
+      he = g.spawn('runner', { cake: true, gift: !!o.gift, a: o.gift ? o.a : side * EDGE, d, lane: d, way: -side, stroll: 3, curious: 0, sorry: 0, wait: 0 }); w.rules.cake.foe = he; if (he) tell('cake', { state: 'in', foe: he, p: he.p.clone() }); return true;
     },
     live(e, dt) {
       if (e.cake) { walk(e, dt); e.p.set(Math.cos(e.a) * e.d, e.y, Math.sin(e.a) * e.d); return true; }

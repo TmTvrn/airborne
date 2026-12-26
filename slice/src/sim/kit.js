@@ -14,6 +14,16 @@ export const SNACKS = [
   { id: 'soda', shelf: 'belly', name: 'Warm Soda', line: 'Once in every act: a Return that knocks over twelve gives you a heart back.', price: 120 },
   { id: 'bib', shelf: 'belly', name: 'Clean Bib', line: 'With somebody in the belly, a hit costs you your passengers, not a heart.', price: 160 },
 ];
+/** Two that were made for each other. Whoever has both gets something on top: w.combo(id). Everyone is told as { type: 'combo', id, name, line }. */
+export const COMBOS = [
+  { id: 'burps', of: ['noodle', 'fizz'], name: 'Stereo', line: 'The burp reaches all the way back, and the tank is full again.' },
+  { id: 'pinball', of: ['skewer', 'dumpling'], name: 'Pinball', line: 'The longshot jumps on to three more.' },
+  { id: 'spit', of: ['pepper', 'mint'], name: 'Return to Sender', line: 'Stones and nets you breathe in fly straight back, three for one.' },
+  { id: 'flypaper', of: ['honey', 'onion'], name: 'Fly Paper', line: 'Puddles keep on pulling for as long as they last.' },
+  { id: 'dumplings', of: ['popcorn', 'dumpling'], name: 'Popping Dumplings', line: 'The small balls bounce as well. All of them.' },
+  { id: 'fireworks', of: ['popcorn', 'soda'], name: 'Fireworks', line: 'A Return bursts into six more balls.' },
+  { id: 'revenge', of: ['dough', 'bib'], name: 'Hard Feelings', line: 'Passengers you lose to a hit jump straight at whoever did it.' },
+];
 export const SHELVES = [
   { id: 'nose', name: 'For the nose' },
   { id: 'paws', name: 'For the goop' },

@@ -3,7 +3,8 @@
 // Every twist is a file in twists/ that exports
 //   RULES       what the screens and the stage may read, copied into w.rules when it begins. The fields are listed in doors.js
 //   make(g)     the hooks. Whatever a twist leaves out goes on as always:
-//     open(act)            an act or a course begins                    step(dt, input)      once a step, with everything that is pressed, forbidden or not
+//     open(act)            an act or a course begins                    close()              the next course has other rules
+//     step(dt, input)      once a step, with everything that is pressed, forbidden or not
 //     call(what, n, o)     stage directions of its own. True: done      busy()               true while the act must not end yet
 //     harm(e, n, by, p)    true or false: dealt with. undefined: go on  splash(p, r, c, by)  true: this goop has done its work
 //     live(e, dt, go)      true: it has moved, e.p included             haste(e)             how much faster somebody is
@@ -28,7 +29,7 @@ export function makeHouse(g) {
   const { w } = g;
   function rules(id = null) {
     if ((w.rules?.id ?? null) === id) return;
-    const { verbs, ...more } = TWISTS[id]?.RULES ?? {}, before = w.rules?.id;
+    g.house.close?.(); const { verbs, ...more } = TWISTS[id]?.RULES ?? {}, before = w.rules?.id;
     w.rules = { ...plain(), id, ...structuredClone(more), verbs: { ...ALL, ...verbs } };
     g.house = id ? TWISTS[id].make(g) : {};
     if (id || before) w.tell('rules', { id, name: w.rules.name, line: w.rules.line });

@@ -51,7 +51,7 @@ export function makeBlows(g) {
       if (e.s === 'tell') { e.wind = 0; e.timer = 0; e.s = 'aim'; if (e.slot?.by === e) e.slot.at = 0; }
     }
     g.house.hurt?.(p, by);
-    if (w.has('bib') && w.belly.list.length) { const lost = w.belly.list.splice(0); w.belly.ready = false; tell('spill', { p: p.clone(), lost, by }); return; }
+    if (w.has('bib') && w.belly.list.length) { const lost = w.belly.list.splice(0); w.belly.ready = false; tell('spill', { p: p.clone(), lost, by }); if (w.combo('revenge')) g.burst(V(14, 2, p.z * 0.6), lost); return; }
     w.stats.hits++; if (w.foes.some((e) => e.kind === 'piper' && e.playing && !e.dead)) w.stats.hitsInTune++;
     tell('ouch', { p: p.clone(), by });
     if (--w.health <= 0) { w.state = 'lost'; w.stats.time = w.t; w.crumbs = g.crumbs(); tell('lost'); }

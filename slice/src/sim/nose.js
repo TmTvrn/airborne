@@ -62,12 +62,12 @@ export function makeNose(g) {
   function burst(s) {
     if (g.house.landed?.(s)) return;
     if (s.borrowed) g.splash(s.p, 1, 'goop', 8, 42); // it knows how this tastes
-    if (s.riders) return g.burst(s.p, s.riders, s.over);
+    if (s.riders) { if (w.combo('fireworks')) for (let i = 0; i < 6; i++) w.shots.push({ p: s.p.clone().setY(1), v: V(Math.cos(i * 1.047) * 13, 15, Math.sin(i * 1.047) * 13), g: 30, r: 1.2, big: 0.5, t: 0, child: true, last: true }); return g.burst(s.p, s.riders, s.over); }
     if (!s.borrowed) g.splash(s.p, s.big, 'goop', (2.4 + s.big * 4.2) * (1 + 0.35 * (s.over ?? 0)), 3 + s.big * 8, s.over);
-    const again = (big, vx, vz) => w.shots.push({ p: s.p.clone().setY(max(0.8, s.p.y)), v: V(vx, 12, vz), g: 30, r: 0.75 + big * 0.95, big, t: 0, child: true });
-    if (s.child) return;
+    const again = (big, vx, vz, last = true) => w.shots.push({ p: s.p.clone().setY(max(0.8, s.p.y)), v: V(vx, 12, vz), g: 30, r: 0.75 + big * 0.95, big, t: 0, child: true, last });
+    if (s.child) { if (!s.last) again(s.big, s.v.x, s.v.z); return; }
     if (w.has('dumpling')) { const k = max(3, hypot(s.v.x, s.v.z)); again(max(0.15, s.big * 0.6), s.v.x / k * 11, s.v.z / k * 11); }
-    if (w.has('popcorn') && s.big >= 1) for (const a of [-1, 0, 1]) again(0.35, 9, a * 9);
+    if (w.has('popcorn') && s.big >= 1) for (const a of [-1, 0, 1]) again(0.35, 9, a * 9, !w.combo('dumplings'));
   }
 
   // --- Acid ---
@@ -84,10 +84,10 @@ export function makeNose(g) {
     }
   }
   function burp() {
-    tell('burp', { p: n.tip.clone() }); w.shake = 0.8;
-    for (const e of [...w.foes]) if (g.here(e) && !g.flies(e) && e.d < BURP) { g.harm(e, 6, 'fizz'); if (!e.dead) e.d = min(40, e.d + 5); }
+    const stereo = w.combo('burps'); tell('burp', { p: n.tip.clone() }); w.shake = 0.8;
+    for (const e of [...w.foes]) if (g.here(e) && !g.flies(e) && e.d < BURP * (stereo ? 1.75 : 1)) { g.harm(e, 6, 'fizz'); if (!e.dead) e.d = min(40, e.d + 5); }
     for (const x of w.throws) if (!x.bomb && x.p.x < BURP) x.dead = true;
-    n.wet = 0.5; n.dry = false;
+    n.wet = stereo ? 1 : 0.5; n.dry = false;
   }
   /** A net sits on the nose: no acid, no vacuum, no longshot, until time or a full goop ball helps. */
   function plug(x) { if (w.mercy > 0 || w.plug > 0) return; w.plug = PLUG; w.mercy = 0.8; w.shake = 0.7; n.focus = 0; tell('plug', { by: x.by, p: x.p.clone() }); }
@@ -111,7 +111,7 @@ export function makeNose(g) {
       grab(e);
     }
     if (leaf) { leaf.roof = max(0.001, leaf.roof - dt / RIP); leaf.torn = 0.15; if (leaf.roof <= 0.001) g.strip(leaf); }
-    if (on && (w.has('mint') || w.rules.sips)) for (const x of w.throws) if (!x.bomb && !x.goop && !x.dead && !x.back) { q.copy(x.p).sub(n.tip); const far = q.length(); if (far < 5 || (far < 13 && q.normalize().dot(n.aim) > 0.6)) { x.dead = true; if (x.net) w.stats.nets++; n.wet = min(1, n.wet + 0.1); tell('sip', { p: x.p.clone() }); } }
+    if (on && (w.has('mint') || w.rules.sips)) for (const x of w.throws) if (!x.bomb && !x.goop && !x.dead && !x.back) { q.copy(x.p).sub(n.tip); const far = q.length(); if (far < 5 || (far < 13 && q.normalize().dot(n.aim) > 0.6)) { x.dead = true; if (x.net) w.stats.nets++; n.wet = min(1, n.wet + 0.1); tell('sip', { p: x.p.clone() }); if (w.combo('spit') && x.by && !x.by.dead) for (const z of [-3, 0, 3]) w.throws.push({ p: n.tip.clone(), v: V(x.by.p.x, x.by.p.y, x.by.p.z + z).sub(n.tip).normalize().multiplyScalar(40), g: 0, t: 0, hp: 1, r: 1.4, back: true, by: x.by, kind: x.kind }); } }
   }
   /** Goop that is not ours. It tastes of varnish, and the next ball is ready at once. */
   function drink(dt) {

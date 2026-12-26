@@ -49,6 +49,7 @@ export function make(g) {
   function beat() { b.beat++; w.stats.feat++; since = 9; spent = false; tell('beat', { n: b.beat, p: b.p.clone() }); hop(true); }
   return {
     open() { if (!b) wait = 0.4; },
+    close() { if (b) b.dead = true; },
     step(dt, input) {
       const press = input.goop && !held; held = !!input.goop; pressed -= dt; since += dt;
       if (!b) { w.rules.meter.value = 0; if ((wait -= dt) <= 0) drop(); return; }

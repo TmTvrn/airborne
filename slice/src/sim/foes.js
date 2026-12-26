@@ -191,6 +191,8 @@ export function makeFoes(g) {
   /** The music stops in the middle of a step, and everybody trips over it. */
   function silence(e) { if (w.foes.some((o) => o !== e && o.kind === 'piper' && o.playing && here(o))) return; tell('silence', { foe: e }); for (const o of w.foes) if (o.tune > 0 && here(o)) { o.tune = 0; o.ward = 0; g.mishap('tune', 'piper', o); if (!flies(o)) o.daze = max(o.daze, 1); if (o.squad?.audience) o.squad.state = 'lost'; } }
 
+  /** Fly Paper: goop on the ground has not let go of them yet. */
+  function cling(e) { if (e.tug || e.stuck || !small(e) || flies(e)) return; for (const s of w.splats) { const dx = s.p.x - e.p.x, dz = s.p.z - e.p.z, far = hypot(dx, dz); if (far < s.r + 7 && far > s.r * 0.6) { e.tug = { x: dx * 0.5, z: dz * 0.5, t: 0.4 }; return; } } }
   function live(e, dt) {
     e.t += dt; e.flash = max(0, e.flash - dt * 7); e.safe = max(0, e.safe - dt); e.tune = max(0, e.tune - dt); e.torn = max(0, (e.torn ?? 0) - dt); e.blind = max(0, e.blind - dt);
     if (e.pull > 0) g.carry(e, dt);
@@ -199,6 +201,7 @@ export function makeFoes(g) {
       // A squad that loses its captain before the whistle looks at each other, then everybody goes alone.
       if (e.squad?.state === 'march' && e.squad.captain.dead) { e.squad.state = 'lost'; tell('lostStep', { foe: e.squad.captain }); for (const o of w.foes) if (o.squad === e.squad) o.daze = rnd(0.6, 1.8); }
       const go = dt * g.mode.speed * (e.tune > 0 ? 1.35 : 1) * (g.house.haste?.(e) ?? 1) * (e.stuck ? (e.boss ? 0.65 : w.has('honey') && small(e) ? 0.04 : 0.3) : 1);
+      if (w.splats.length && w.combo('flypaper')) cling(e);
       if (e.tug && !e.boss) { const t = e.tug; e.p.x += t.x * dt / 0.4; e.p.z += t.z * dt / 0.4; e.a = clamp(atan2(e.p.z, e.p.x), -HALF, HALF); e.d = max(6, hypot(e.p.x, e.p.z)); if ((t.t -= dt) <= 0) e.tug = null; }
       if (flies(e) && w.wind.z && e.kind !== 'netter' && !e.boss) e.a = clamp(e.a + w.wind.z * (e.kind === 'floater' ? 0.7 : 0.25) * dt / max(e.d, 14), -HALF, HALF);
       const own = !e.boss && g.house.live?.(e, dt, go);
@@ -211,7 +214,7 @@ export function makeFoes(g) {
       else if (e.home) { e.d += go * 7; if (e.d > FAR + 4) e.dead = true; }
       else if (e.s === 'approach') approach(e, go);
       else if (e.s === 'fall') fall(e, dt);
-      else if (e.panic > 0) { e.panic = max(0, e.panic - dt); if (e.d < FAR) e.d += go * 7; e.s = 'in'; e.wind = 0; }
+      else if (e.panic > 0) { e.panic = max(0, e.panic - dt); if (e.d < FAR) e.d += go * 7; e.s = e.kind === 'digger' ? 'under' : 'in'; e.wind = 0; }
       else if (e.daze > 0 && !flies(e)) { e.daze = max(0, e.daze - dt); e.wind = 0; if (e.s === 'tell') e.s = 'in'; }
       else { ACT[e.kind]?.(e, dt, go); drift(e, go); if (broad(e) && e.s !== 'drop') elbow(e, go); }
       if (!own) place(e); if (e.boss) g.bossUpdate(e, dt);

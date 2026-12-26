@@ -25,6 +25,13 @@ export function makeLongshot(g) {
     const dir = foe.p.clone().sub(from).normalize(), q = V();
     return w.foes.filter((e) => { if (e === foe || e.boss || !g.here(e) || e.s === 'under') return false; q.copy(e.p).sub(from); const u = q.dot(dir); return u > 4 && q.addScaledVector(dir, -u).length() < KIND[e.kind].size + SKEWER; });
   }
+  /** Pinball: from one to the next that is close enough, three times. */
+  function jump(from, met) {
+    for (let i = 0, at = from; i < 3; i++) {
+      const next = w.foes.filter((e) => !e.boss && !met.includes(e) && g.here(e) && e.s !== 'under' && !e.cake && e.p.distanceTo(at.p) < 18).sort((a, b) => a.p.distanceTo(at.p) - b.p.distanceTo(at.p))[0]; if (!next) return;
+      w.tell('snipe', { from: at.p.clone(), p: next.p.clone(), foe: next, far: true }); g.harm(next, 14, 'snipe'); met.push(at = next);
+    }
+  }
   /** It also clears the air: whatever they have thrown and is close to the line is gone. */
   function clear(from, p) {
     const dir = p.clone().sub(from), long = dir.length(), q = V(); dir.divideScalar(long);
@@ -55,7 +62,7 @@ export function makeLongshot(g) {
     w.shake = Math.max(w.shake, .24);
     w.tell('snipe', { from, p, foe, far: !!foe && foe.d >= REACH });
     clear(from, p);
-    if (foe) { const more = w.has('skewer') ? behind(from, foe) : []; hit(foe); more.forEach(hit); if (more.length) { n.reload = RECOVERY * .35; n.wet = Math.min(1, n.wet + SIP); } } // two on one skewer cost nothing
+    if (foe) { const more = w.has('skewer') ? behind(from, foe) : []; hit(foe); more.forEach(hit); if (w.combo('pinball')) jump(foe, [foe, ...more]); if (more.length) { n.reload = RECOVERY * .35; n.wet = Math.min(1, n.wet + SIP); } } // two on one skewer cost nothing
     return true;
   };
 }

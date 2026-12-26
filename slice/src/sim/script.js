@@ -8,8 +8,8 @@
 //   'hush'   the clock still runs, but nobody hurries the next entry along: a chosen silence.
 import { APPROACH, FAR, HALF, KIND } from '../core/config.js';
 import { abs, clamp, floor, max, min, mix } from '../core/math.js';
-import { course, hurry, LATE } from './feast.js';
-import { SNACKS } from './kit.js';
+import { CLOSING, course, hurry, LATE } from './feast.js';
+import { COMBOS, SNACKS } from './kit.js';
 
 /** What a score is worth in the pantry, won or lost. With the leaves it is about two snacks for every place, and the whole pantry after two and a half evenings. */
 export const crumbsOf = (score) => floor(score / 2700);
@@ -70,7 +70,7 @@ export function makeScript(g) {
 
   function open() {
     act = w.endless ? course(w.act, seed) : g.acts[w.act]; w.actT = w.next = 0; w.boss = null;
-    if (w.endless) { const now = hurry(w.act); g.mode.warn = patience.warn * now.warn; g.mode.speed = patience.speed * now.speed; }
+    if (w.endless) { const now = hurry(w.act); g.mode.warn = patience.warn * now.warn; g.mode.speed = patience.speed * now.speed; g.mode.pace = patience.pace * now.pace; g.mode.rest = patience.rest * now.rest; g.mode.sly = patience.sly || now.sly; g.mode.crowd = patience.crowd * (act.rules ? now.crowd : 1); }
     g.rules(w.endless ? act.rules : w.level.twist); g.house.open?.(w.endless ? 2 : w.act);
     const boss = w.endless ? act.boss : w.level.boss; if (boss) { g.boss(boss, w.endless ? 1 : w.act + 1, act.hp); act = { ...g.phaseOf(boss, w.boss.phase), menu: act.menu }; }
     tell('act', { act: w.act, name: act.name, menu: act.menu });
@@ -112,10 +112,15 @@ export function makeScript(g) {
     while (left.length && out.length < 3) out.push(left.splice(floor(rnd(left.length * 0.9999)), 1)[0]);
     return out.length ? out : null;
   }
-  w.pick = (id) => { if (w.offer?.includes(id)) { w.kit.push(id); w.offer = null; } };
+  w.pick = (id) => { if (w.offer?.includes(id)) { const had = COMBOS.filter((c) => w.combo(c.id)); w.kit.push(id); w.offer = null; for (const c of COMBOS) if (w.combo(c.id) && !had.includes(c)) tell('combo', { id: c.id, name: c.name, line: c.line, of: c.of }); } };
+  /** Between two courses: a snack after every second one. And once it is really late, last orders: after every second course one heart is not coming back. */
+  function after() {
+    if (w.act % 2) w.offer = tray(); if (w.act < CLOSING || w.act % 2 || w.maxHealth < 2) return;
+    w.maxHealth--; w.health = min(w.health, w.maxHealth); tell('lastOrders', { left: w.maxHealth });
+  }
   function finish() {
     if (w.endless) w.boss = null;
-    if (w.endless || (w.act + 1 < g.acts.length && !w.boss)) { w.rest = BREATH; gust = null; if (w.endless ? w.act < LATE * 1.5 && w.act % (w.act < LATE ? 2 : 4) === 1 : g.mode.heal) w.health = min(w.maxHealth, w.health + 1); tell('breath', { act: w.act }); if (w.endless && w.act % 2) w.offer = tray(); return; }
+    if (w.endless || (w.act + 1 < g.acts.length && !w.boss)) { w.rest = BREATH; gust = null; if (w.endless ? w.act < CLOSING && w.act % (w.act < LATE ? 2 : 4) === 1 : g.mode.heal) w.health = min(w.maxHealth, w.health + 1); tell('breath', { act: w.act }); if (w.endless) after(); return; }
     w.state = 'won'; w.stats.time = w.t; w.crumbs = g.crumbs();
     w.goals = w.level.goals.filter((x) => x.test(w.stats, w)).map((x) => x.id);
     for (const id of w.goals) tell('goal', { id }); tell('won');

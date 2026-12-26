@@ -31,6 +31,7 @@ import { BONUS, freshChain, makeChain } from './chain.js';
 import { makeFoes } from './foes.js';
 import { makeHouse } from './house.js';
 import { HEAT, levelOf, MODES } from './levels.js';
+import { COMBOS } from './kit.js';
 import { makeLongshot } from './longshot.js';
 import { makeNose } from './nose.js';
 import { makeMishaps } from './mishaps.js';
@@ -50,6 +51,7 @@ export function makeWorld({ seed = 1, level = 'rim', kit = [], mode = 'proper', 
   };
   w.tell = (type, more) => w.events.push({ type, ...more });
   w.has = (id) => w.kit.includes(id);
+  w.combo = (id) => COMBOS.find((c) => c.id === id).of.every(w.has);
   const rest = () => Object.assign(w, {
     t: 0, act: start.act, actT: 0, next: 0, rest: 0, health: w.maxHealth, shake: 0, stop: 0, hurt: 0, mercy: 0, calm: 0, plug: 0, gust: 0, wind: { x: 0, z: 0 }, boss: null, offer: null, lanes: [], due: [],
     foes: [], shots: [], throws: [], splats: [], passengers: [], events: [], stats: structuredClone(start.stats ?? stats()), score: start.score ?? 0, loot: start.loot ?? 0, crumbs: 0, goals: [], returnHits: 0, sodaAct: -1, // the act that has had its Warm Soda
