@@ -36,7 +36,8 @@ export function makeFoes(g) {
   function windUp(e, dt, rest, seconds, flight) {
     e.timer += dt; const D = max(LEAST, seconds * g.mode.warn);
     if (e.timer < rest * g.mode.rest || (!e.wind && !g.claim(e, D + flight))) { e.s = 'aim'; e.wind = 0; return false; }
-    e.s = 'tell'; e.wind = min(1, e.wind + dt / D); if (e.wind < 1) return false;
+    e.s = 'tell'; const slow = e.stuck && w.has('honey') ? 0.5 : 1; if (slow < 1 && e.slot) e.slot.at += dt * (1 - slow); // up to the knees in honey nobody is quick
+    e.wind = min(1, e.wind + dt * slow / D); if (e.wind < 1) return false;
     e.wind = 0; e.timer = 0; e.s = 'aim'; return true;
   }
   const walkTo = (e, go, stop, speed) => { if (e.d <= stop) return false; e.d = max(stop, e.d - go * speed); e.s = 'in'; e.wind = 0; return true; };

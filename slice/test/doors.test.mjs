@@ -72,6 +72,6 @@ test('every snack has somebody it was made for, and each pair does what it says'
   for (const s of SNACKS) assert.ok(COMBOS.some((c) => c.of.includes(s.id)), s.id); const kit = (id) => COMBOS.find((c) => c.id === id).of, one = (id, options) => stage('rim', { kit: kit(id), ...options });
   { const { w, run } = one('fireworks'); w.belly.list.push('runner', 'runner', 'runner'); w.belly.ready = true; run(1.05, { goop: true }); let most = 0; for (let i = 0; i < 90; i++) { run(1 / 60); most = Math.max(most, w.shots.filter((s) => s.child).length); } assert.equal(most, 6); }
   { const { w, run } = one('pinball'); const row = [0, 1, 2, 3].map((i) => w.spawn('runner', { a: i * .3 - .3, d: 48, daze: 9 })); run(.75, { focus: true }, row[0]); run(.1, {}, row[0]); assert.equal(row.filter((e) => e.dead).length, 4); }
-  { const { w, run } = one('revenge'); w.belly.list.push('runner', 'runner'); const e = w.spawn('runner', { a: 0, d: 10 }); run(4, {}, e); assert.equal(w.health, w.maxHealth); assert.ok(w.stats.returned > 0); }
+  { const { w, run } = one('revenge'); w.belly.list.push('runner', 'runner'); w.belly.ready = true; const e = w.spawn('runner', { a: 0, d: 10 }); run(4, {}, e); assert.equal(w.health, w.maxHealth); assert.ok(w.stats.returned > 0); }
   { const { w, run } = one('flypaper'); const e = w.spawn('runner', { a: 0, d: 30, daze: 9 }); w.splats.push({ p: e.p.clone().setY(.1).add({ x: 0, y: 0, z: 9 }), r: 4, t: 0 }); run(1.5); assert.ok(Math.abs(e.p.z - 9) < 5, `${e.p.z}`); }
 });

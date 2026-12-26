@@ -5,6 +5,7 @@ export const FOCUS_TIME = .68;
 export const RECOVERY = 1.65;
 export const SIP = .25;
 const SWEEP = 1.6; // how close to the line a stone or a net is taken along
+const CLOSE = 15, QUICK = .42; // with the Long Skewer: what it does up close · seconds to aim
 const SKEWER = 3; // how far from the line the Long Skewer still catches somebody
 
 // A compressed pulse crosses the air in one step. The normal acid stream
@@ -13,7 +14,7 @@ export function makeLongshot(g) {
   const { w } = g, n = w.nose;
   function hit(foe) {
     const far = foe.d >= REACH, carried = foe.load === 'ram', bomber = foe.load === 'bomb', piper = foe.kind === 'piper';
-    g.harm(foe, far ? (foe.boss ? 20 : 30) : 6, 'snipe'); // whoever is far away goes down, only bosses take several
+    g.harm(foe, far ? (foe.boss ? 20 : 30) : w.has('skewer') ? CLOSE : 6, 'snipe'); // whoever is far away goes down, only bosses take several
     if (!foe.dead || !far) return;
     w.stats.sniped++;
     if (carried) w.stats.intercepts++;
@@ -47,7 +48,7 @@ export function makeLongshot(g) {
     }
     if (input.focus) {
       if (n.reload || n.wet < SIP || n.dry) return false;
-      n.focus = clamp(n.focus + dt / FOCUS_TIME);
+      n.focus = clamp(n.focus + dt / (w.has('skewer') ? QUICK : FOCUS_TIME));
       return true;
     }
     if (!n.focus) return false;
